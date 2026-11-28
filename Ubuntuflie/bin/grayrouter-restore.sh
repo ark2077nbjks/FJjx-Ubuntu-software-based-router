@@ -27,6 +27,13 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
 tar tzf "$SRC" > "$TMP/list.txt" 2>/dev/null || { echo "× 不是合法的 tar.gz"; exit 2; }
 
+# 只接受普通文件和目录，拒绝包内符号链接/硬链接，避免恢复时把路径带到白名单目录之外。
+if tar tvzf "$SRC" 2>/dev/null | awk '$1 ~ /^[lh]/ { found=1 } END { exit found }'; then
+  :
+else
+  echo "× 包里含符号链接或硬链接，拒绝恢复"; log "拒绝链接成员：$SRC"; exit 3
+fi
+
 if grep -q '\.\.' "$TMP/list.txt"; then
   echo "× 包里含 .. 路径，拒绝恢复（防目录穿越）"; log "拒绝 .. : $SRC"; exit 3
 fi
@@ -66,6 +73,11 @@ else
 fi
 
 if [ -d "$TMP/etc-grayrouter" ]; then
+  # 这些文件会被 root source，不能从不可信备份包恢复。
+  find "$TMP/etc-grayrouter" -mindepth 1 \
+    \( -name 'ctl.conf' -o -name 'config.env' -o -name '*.env' \
+       -o -name 'cron.conf' -o -name 'limits.conf' \) \
+    -exec rm -rf -- {} +
   mkdir -p /etc/grayrouter
   cp -a "$TMP/etc-grayrouter/." /etc/grayrouter/ 2>/dev/null || true
   chown -R root:root /etc/grayrouter 2>/dev/null || true

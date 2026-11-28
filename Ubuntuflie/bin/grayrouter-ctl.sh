@@ -12,16 +12,109 @@ RES=/run/grayrouter/result.json
 RDIR=/run/grayrouter/res
 SEEN=/run/grayrouter/ctl.seen
 LOG=/var/log/grayrouter-ctl.log
+CTL_CONF=/etc/grayrouter/ctl.conf
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+valid_name() {
+  [ -n "${1:-}" ] || return 1
+  [ "${#1}" -le 40 ] || return 1
+  case "$1" in .|..) return 1 ;; esac
+  [[ "$1" =~ ^[A-Za-z0-9_.+-]+$ ]]
+}
+
+valid_iface() {
+  [ -n "${1:-}" ] || return 1
+  [ "${#1}" -le 64 ] || return 1
+  case "$1" in .|..) return 1 ;; esac
+  [[ "$1" =~ ^[A-Za-z0-9_.-]+$ ]]
+}
+
+valid_ipv4() {
+  local part
+  local -a octets
+  IFS=. read -r -a octets <<< "${1:-}"
+  [ "${#octets[@]}" -eq 4 ] || return 1
+  for part in "${octets[@]}"; do
+    [[ "$part" =~ ^[0-9]{1,3}$ ]] || return 1
+    [ "$((10#$part))" -le 255 ] || return 1
+  done
+}
+
+valid_iface_list() {
+  [ -n "${1:-}" ] || return 1
+  local item
+  local -a items
+  read -r -a items <<< "$1"
+  [ "${#items[@]}" -gt 0 ] || return 1
+  for item in "${items[@]}"; do valid_iface "$item" || return 1; done
+}
+
+valid_restore_path() {
+  local path=${1:-}
+  case "$path" in *..*|*//* ) return 1 ;; esac
+  [[ "$path" =~ ^/home/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\.tar\.gz$ ]]
+}
+
+valid_wanfail_set() {
+  local value=${1:-} key val
+  key=${value%% *}
+  if [ "$key" = "$value" ]; then val=""; else val=${value#"$key"}; val=${val# }; fi
+  case "$key" in
+    enable|disable) [ -z "$val" ] ;;
+    prefer) [ "$val" = "auto" ] || valid_iface "$val" ;;
+    wans|prio) valid_iface_list "$val" ;;
+    staticip|staticgw) [ -z "$val" ] || valid_ipv4 "$val" ;;
+    checkip) valid_ipv4 "$val" ;;
+    failn|okn) [[ "$val" =~ ^[0-9]{1,3}$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+validate_request() {
+  local raw=${1:-} rid cmd rest ip kb extra a b
+  rid=$(printf '%s' "$raw" | awk '{print $1}')
+  cmd=$(printf '%s' "$raw" | awk '{print $2}')
+  rest=$(printf '%s' "$raw" | cut -d' ' -f3- | tr -d '\r')
+  [[ "$rid" =~ ^[A-Za-z0-9_-]{1,40}$ ]] || return 2
+  case "$cmd" in
+    restore-file) valid_restore_path "$rest" ;;
+    wanfail-set) valid_wanfail_set "$rest" ;;
+    wanfail-switch) [ -z "$rest" ] || [ "$rest" = auto ] || [ "$rest" = primary ] || valid_iface "$rest" ;;
+    roles-set)
+      if [ "$rest" = auto ]; then return 0; fi
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] && valid_iface "$a" && valid_iface "$b" ;;
+    limit-set)
+      read -r ip kb extra <<< "$rest"
+      [ -n "$ip" ] && [ -n "$kb" ] && [ -z "${extra:-}" ] && valid_ipv4 "$ip" && [[ "$kb" =~ ^[0-9]{1,6}$ ]] ;;
+    drift-check) [ -z "$rest" ] || valid_name "$rest" ;;
+    *) return 0 ;;
+  esac
+}
+
+if [ "${GRAYROUTER_CTL_VALIDATE:-0}" = "1" ]; then
+  [ "${1:-}" = "--validate" ] || exit 2
+  validate_request "${2:-}"
+  exit $?
+fi
 
 # 安装时写入的用户（面板登录的那个账号），脚本都放在它的家目录
 GR_USER=""
-[ -f /etc/grayrouter/ctl.conf ] && . /etc/grayrouter/ctl.conf
+[ -r "$CTL_CONF" ] && GR_USER=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' "$CTL_CONF" | head -1)
+if ! getent passwd "${GR_USER:-}" >/dev/null 2>&1; then GR_USER=root; fi
+GR_GROUP=$(id -gn "$GR_USER" 2>/dev/null || printf '%s' root)
 HOMEDIR=$(getent passwd "${GR_USER:-root}" 2>/dev/null | cut -d: -f6)
 [ -n "$HOMEDIR" ] || HOMEDIR=/root
 
-mkdir -p /run/grayrouter 2>/dev/null
-[ -f "$REQ" ] || { : > "$REQ"; chmod 666 "$REQ" 2>/dev/null; }
 [ "$(id -u)" -eq 0 ] || exit 0
+
+mkdir -p /run/grayrouter 2>/dev/null
+chown root:"$GR_GROUP" /run/grayrouter 2>/dev/null || true
+chmod 750 /run/grayrouter 2>/dev/null || true
+[ -f "$REQ" ] || : > "$REQ"
+chown root:"$GR_GROUP" "$REQ" 2>/dev/null || true
+chmod 660 "$REQ" 2>/dev/null || true
 
 # ---------- 队列化：mv 抢占请求文件，处理完再检查有没有新请求 ----------
 exec 9>/run/grayrouter/ctl.lock 2>/dev/null || true
@@ -39,16 +132,19 @@ if [ -s "$REQ.proc" ]; then
       echo "$(date '+%F %T') WARN: 残留高危命令 $precmd，不自动重放" >> "$LOG"
       rm -f "$REQ.proc" ;;
     *)
-      mv "$REQ.proc" "$REQ" 2>/dev/null && chmod 666 "$REQ" 2>/dev/null || true ;;
+      mv "$REQ.proc" "$REQ" 2>/dev/null && chown root:"$GR_GROUP" "$REQ" 2>/dev/null && chmod 660 "$REQ" 2>/dev/null || true ;;
   esac
 fi
 
 while :; do
+  ARGS=""; DEVCAP=0; SCRIPT=""
   [ -s "$REQ" ] || { sleep 0.2; [ -s "$REQ" ] || break; }
   mv "$REQ" "$REQ.proc" 2>/dev/null || break
-  # mv 走后立刻重建一个空 request（666）：/run/grayrouter 是 root 755，
+  # mv 走后立刻重建一个空 request（660）：/run/grayrouter 由面板账号所属组可写，
   # 不重建的话普通用户（面板）下次写入会「权限不够」
-  : > "$REQ" 2>/dev/null; chmod 666 "$REQ" 2>/dev/null || true
+  : > "$REQ" 2>/dev/null
+  chown root:"$GR_GROUP" "$REQ" 2>/dev/null || true
+  chmod 660 "$REQ" 2>/dev/null || true
   raw=$(tr -d "\r\n" < "$REQ.proc" 2>/dev/null || true)
   rm -f "$REQ.proc" 2>/dev/null || true
   [ -z "${raw// /}" ] && continue
@@ -58,12 +154,15 @@ rid=$(printf '%s' "$raw" | awk '{print $1}')
 cmd=$(printf '%s' "$raw" | awk '{print $2}')
 arg=$(printf '%s' "$raw" | awk '{print $3}')
 rest=$(printf '%s' "$raw" | cut -d' ' -f3- | tr -d '\r')
-case "${arg:-}" in ''|*[!0-9]*) arg="" ;; esac
+  case "${arg:-}" in ''|*[!0-9]*) arg="" ;; esac
+
+  if ! validate_request "$raw"; then
+    log "拒绝请求：id=$rid cmd=$cmd"
+    continue
+  fi
 
 # 注：队列化后每个请求被 mv 消费一次，天然只处理一次。
 # 原来的 SEEN 去重已删除——它会把「崩溃残留后恢复」的请求当重复吞掉，让重放机制失效。
-
-log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 
 ## 把执行结果写成 JSON 给面板读（同时写 result.json 和 res/<id>.json）
 ## 副作用：会写 /run/grayrouter/ 下的结果文件（原子写，先 tmp 再 rename）
@@ -74,23 +173,29 @@ log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 write_res() {   # $1=state  $2=exit  $3=msg
   STATE="$1" CODE="$2" RID="$rid" CMD="$cmd" MSG="$3"
   export STATE CODE RID CMD MSG RES RDIR
-  mkdir -p "$RDIR" 2>/dev/null; chmod 777 "$RDIR" 2>/dev/null
+  mkdir -p "$RDIR" 2>/dev/null
+  chown root:"$GR_GROUP" "$RDIR" 2>/dev/null || true
+  chmod 750 "$RDIR" 2>/dev/null || true
   python3 - <<'PY' 2>/dev/null || echo "{\"state\":\"$1\",\"exit\":$2}" > "$RES"
-import json, os, time
+import json, os, tempfile, time
 d = {"state": os.environ["STATE"], "exit": int(os.environ["CODE"]),
      "id": os.environ["RID"], "cmd": os.environ["CMD"],
      "msg": os.environ["MSG"], "ts": int(time.time())}
 for p in (os.environ["RES"], os.path.join(os.environ["RDIR"], os.environ["RID"] + ".json")):
+    tmp = None
     try:
-        tmp = p + ".tmp"
-        with open(tmp, "w") as f:
+        fd, tmp = tempfile.mkstemp(prefix=".ctl-", dir=os.environ["RDIR"])
+        os.fchmod(fd, 0o640)
+        with os.fdopen(fd, "w") as f:
             json.dump(d, f, ensure_ascii=False)
         os.replace(tmp, p)
     except Exception:
-        pass
+        if tmp:
+            try: os.unlink(tmp)
+            except OSError: pass
 PY
-  chmod 644 "$RES" 2>/dev/null
-  chmod 644 "$RDIR/$rid.json" 2>/dev/null
+  chown root:"$GR_GROUP" "$RES" "$RDIR/$rid.json" 2>/dev/null || true
+  chmod 640 "$RES" "$RDIR/$rid.json" 2>/dev/null
   # 只留最近 40 份，别把 /run 塞满
   ls -t "$RDIR"/*.json 2>/dev/null | tail -n +41 | xargs -r rm -f 2>/dev/null
 }
@@ -197,7 +302,7 @@ case "$cmd" in
   # ---- 配置备份 / 还原（grayrouter-backup.sh，与面板的备份按钮对接）----
   backup-save)   SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="save panel"; DEVCAP=1 ;;
   backup-list)   SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="list"; DEVCAP=1 ;;
-  backup-export) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="export $rest ${GR_USER:-zy-star}"; DEVCAP=1
+  backup-export) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="export $rest"; DEVCAP=1
                  printf '%s' "$rest" | grep -Eq '^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$' || {
                    write_res "error" 73 "备份 id 不合法：$rest"; log "拒绝 backup-export: $rest"; continue; } ;;
   backup-restore) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="restore $rest --yes"; DEVCAP=1

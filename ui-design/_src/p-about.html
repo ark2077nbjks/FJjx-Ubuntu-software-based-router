@@ -1,0 +1,78 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-info"/></svg><h1>关于</h1></div>
+      <div class="sub">版本、常用文件、运行环境、托盘与日志位置 · 无遥测、不上传任何数据</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-download"/></svg>检查更新</button>
+    </div>
+  </div>
+
+  <div class="agrid">
+    <div class="acol">
+      <section class="card h190">
+        <div class="card-b" style="padding:16px">
+          <div class="ver">
+            <div class="logo"><svg class="i24" viewBox="0 0 24 24" style="color:#fff"><use href="#ic-router"/></svg></div>
+            <div class="nm"><b>NetPanel</b><span>v1.51.12 · 自包含版</span></div>
+            <div class="right"><button class="btn sm">检查更新</button><button class="btn sm primary">下载并重启</button></div>
+          </div>
+          <div class="verhint">已是最新版本（今天 09:00 检查）</div>
+          <div class="fr" style="margin-top:8px"><span class="nm">项目地址</span><span class="p">github.com/&lt;owner&gt;/grayrouter</span><span class="grow"></span><button class="btn">打开</button></div>
+          <div class="fr"><span class="nm">更新说明</span><span class="p">1.51.12 修点分流时 UI 冻结 8–15 秒</span><span class="grow"></span><button class="btn">查看</button></div>
+        </div>
+      </section>
+
+      <section class="card h234">
+        <div class="card-h"><h2>常用文件</h2><span class="hint">都在 exe 旁边的 data\</span></div>
+        <div class="card-b" style="padding:2px 16px 10px">
+          <div class="fr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-file"/></svg><span class="nm">日志</span><span class="p">data\app.log</span><span class="grow"></span><button class="btn">打开</button></div>
+          <div class="fr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-settings"/></svg><span class="nm">设置</span><span class="p">data\settings.ini（记事本可改）</span><span class="grow"></span><button class="btn">打开</button></div>
+          <div class="fr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span class="nm">导出目录</span><span class="p">data\export\</span><span class="grow"></span><button class="btn">打开</button></div>
+          <div class="fr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-trash"/></svg><span class="nm">卸载程序</span><span class="p">uninstall.exe</span><span class="grow"></span><button class="btn">打开</button></div>
+          <div class="fr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-clock"/></svg><span class="nm">采样记录</span><span class="p">data\traffic\ · 保留 30 天</span><span class="grow"></span><button class="btn">打开</button></div>
+        </div>
+      </section>
+
+      <section class="card h150">
+        <div class="card-h"><h2>运行环境</h2></div>
+        <div class="card-b" style="padding:2px 16px 8px">
+          <div class="kvrow"><span class="k">运行时</span><span class="v">.NET 10.0.1 · x64</span></div>
+          <div class="kvrow"><span class="k">系统</span><span class="v">Windows 11 23H2（22631）</span></div>
+          <div class="kvrow"><span class="k">权限</span><span class="v">管理员（读网卡/WiFi 需要）</span></div>
+          <div class="kvrow"><span class="k">实例</span><span class="v">单实例锁 · 已启用</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="acol">
+      <section class="card h150">
+        <div class="card-h"><h2>日志保存位置</h2><div class="right"><button class="btn sm">更改</button></div></div>
+        <div class="card-b" style="padding:2px 16px 8px">
+          <div class="fld"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span class="mono" style="font-size:12px">C:\Tools\NetPanel\data\app.log</span></div>
+          <div class="fhint">更改位置是「剪切」语义：源文件不保留。目标目录需要写权限。</div>
+        </div>
+      </section>
+
+      <section class="card h170">
+        <div class="card-h"><h2>托盘与提醒</h2><span class="hint">影响点 × 时的行为</span></div>
+        <div class="card-b" style="padding:2px 16px 8px">
+          <div class="kvrow"><span class="k" style="width:auto;color:var(--t2)">关闭窗口时缩到托盘</span><span style="margin-left:auto"><span class="switch on" role="switch" aria-checked="true"></span></span></div>
+          <div class="kvrow"><span class="k" style="width:auto;color:var(--t2)">断网提醒（60 秒一次心跳）</span><span style="margin-left:auto"><span class="switch on" role="switch" aria-checked="true"></span></span></div>
+          <div class="kvrow"><span class="k" style="width:auto;color:var(--t2)">开机自启面板</span><span style="margin-left:auto"><span class="switch" role="switch" aria-checked="false"></span></span></div>
+          <div class="fhint">托盘右键可退出；退出后流量采样停止。</div>
+        </div>
+      </section>
+
+      <section class="card lic">
+        <div class="card-h"><h2>许可与致谢</h2></div>
+        <div class="card-b" style="padding:4px 16px 12px">
+          <p>自用分享，随便改；出问题自己担，别拿去卖。</p>
+          <p>图标来自 Lucide（MIT），保留原始许可；不使用其他来源不明的字体、图标或图片。</p>
+          <p>没有遥测、没有外部上报；唯一的网络行为是你主动触发的测速、ping 与动作命令。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>

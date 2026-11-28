@@ -1,3 +1,15 @@
+## 1.51.13 · 2026-11-28
+
+### 安全加固：ctl 请求通道 A1-A6
+
+- 请求文件改为 root:面板账号主组、`0660`，`/run/grayrouter` 与结果目录改为 `0750`，安装脚本同步设置权限。
+- 请求 `rid` 限制为 `^[A-Za-z0-9_-]{1,40}$`，结果使用受保护目录、临时文件和原子替换，避免路径穿越与符号链接写入。
+- `restore-file` 拒绝 `..`/重复斜杠路径，恢复包拒绝链接成员并排除 `etc-grayrouter/ctl.conf`，ctl 配置改为只解析并校验 `GR_USER` 一行。
+- `wanfail-set` 在 ctl 和脚本两层校验网口、IPv4、数字参数，配置写入使用 shell 安全转义。
+- 面板安装改为嵌入并上传仓库唯一的 `Ubuntuflie/bin/grayrouter-ctl.sh`，移除 C# 内嵌旧副本，避免加固回退。
+- ctl 队列每轮重置 `ARGS`、`DEVCAP`、`SCRIPT`，并补齐 `limit-set`、`roles-set`、`drift-check` 参数校验。
+- 新增 `tools/test-ctl-validate.sh`，覆盖 A1-A6 及拒绝/放行假输入。
+
 ## 1.51.12 · 2026-11-23
 
 ### 修复：点「一键分流」界面冻结 8-15 秒
@@ -556,3 +568,44 @@
 - 校园网登录/注销（srun，运营商可选，密码走 Windows DPAPI）
 
 > 旧编号的 Release 和 tag 保持原样，不改写历史。
+## 1.51.14 · 2026-11-28
+
+### 复核修复：ctl 通道 R1-R3、R5
+
+- restore 恢复包继续排除会被 root 读取的配置文件，运行时权限统一由 `60-grayrouter.conf` 的 tmpfiles 模板创建，目录为 `0750`，面板账号主组可写文件为 `0660`。
+- 看门狗、设备管理器安装脚本和面板遥控安装器不再通过 `chmod 666/777` 补建 `/run/grayrouter`，统一使用同一份 tmpfiles 模板。面板嵌入资源改为引用仓库的 `60-grayrouter.conf`，删除重复模板。
+- ctl 的 `valid_iface_list` 改为数组读取并逐项校验，避免未引用展开造成 glob 绕过。
+- `tools/test-ctl-validate.sh` 增加全仓危险权限扫描并覆盖上述路径。静态校验 39/39 通过，脚本 `bash -n` 通过，`dotnet build` 0 错误，`dotnet test` 7/7 通过。构建仍报告既有 NU1903 与编译警告，SSH.NET 未升级。
+
+## 1.51.15 · 2026-11-28
+
+### M2：状态采集取消传播
+
+- `Proc.RunAsync`、`Proc.CmdAsync` 接受并传递 `CancellationToken`，主动取消会终止子进程并继续抛出取消异常，超时仍返回原有超时结果。
+- `StatusGather` 将令牌传入本机命令、校园网 HTTP、远端 SSH、网关 Ping 和网卡查询，取消异常不再被普通降级 catch 吞掉。
+- 前端 `OverviewViewModel` 与 `MainWindow.xaml.cs` 的令牌调用点仍由前端接线，后端没有修改已交接的 `MainWindow.xaml.cs`。
+
+## 1.51.16 · 2026-11-28
+
+### 通用化第 1 批：备份导出账号
+
+- `grayrouter-configbackup.sh` 从 `ctl.conf` 解析 `GR_USER`，无效或缺失时按当前登录账号查询 `getent passwd`，仍找不到就报错退出。
+- 备份白名单的用户配置路径由解析出的家目录生成，导出默认目标同样使用该账号，不再回退到固定用户名。
+- `grayrouter-ctl.sh backup-export` 不再拼接固定账号参数。测试覆盖检测成功、账号缺失拒绝和静态无固定用户名检查，ctl 测试总计 44/44 通过。
+
+## 1.51.17 · 2026-11-28
+
+### 通用化第 2 批：看门狗活动连接
+
+- Ubuntu 看门狗按 AP/角色接口查询 NetworkManager 活动连接，依次使用设备连接、默认路由接口和活动连接列表，最后读取现有配置中的 `LAN_CON`。
+- 面板内嵌看门狗脚本同步采用相同检测和配置回退逻辑，找不到连接时停止并输出现象、可能原因、解决方法三段式提示。
+- 测试加入固定连接名扫描和无连接运行用例。静态脚本测试 51/51，通过 `bash -n`；`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在，SSH.NET 未升级。
+
+## 1.51.18 · 2026-11-28
+
+### 通用化第 3 批：WAN fail 静态回退
+
+- WAN fail 的静态回退地址默认留空。配置未提供时按所选接口现有 IPv4 地址和网关推导，推导失败输出三段式错误并跳过静态回退。
+- 删除固定地址比较，改为比较当前接口真实地址；`staticip` 与 `staticgw` 支持清空以恢复自动推导。
+- 同步修复 WAN fail 自身接口列表的 glob 展开问题。测试静态回退默认、网关推导入口、失败提示和清空配置，脚本测试 59/59 通过，`bash -n`、`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在。
+

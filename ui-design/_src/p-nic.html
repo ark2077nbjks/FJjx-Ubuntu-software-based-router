@@ -1,0 +1,82 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-cable"/></svg><h1>网卡</h1></div>
+      <div class="sub">线路状态、故障转移、静态兜底、角色、智能队列、多网卡分流 · 所有操作先弹确认框</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+      <button class="btn ghost">恢复系统路由</button>
+    </div>
+  </div>
+
+  <section class="rowA">
+    <div class="card">
+      <div class="card-h compact"><h2>线路状态</h2><span class="hint">远端软路由 · 4 个网口</span><div class="right"><span class="pill ok"><span class="dot ok"></span>3 在线</span></div></div>
+      <div class="card-b flush">
+        <table class="tbl">
+          <colgroup><col style="width:90px"><col style="width:86px"><col style="width:144px"><col style="width:96px"><col style="width:60px"><col style="width:64px"><col style="width:96px"></colgroup>
+          <thead><tr><th>网口</th><th>类型</th><th>地址</th><th>状态</th><th class="tright">延迟</th><th class="tright">优先级</th><th class="tright">操作</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">eth0</td><td>有线 WAN</td><td class="mono">192.0.2.2/24</td><td><span class="st"><span class="dot ok"></span>在线</span></td><td class="num">4 ms</td><td class="num">1</td><td><div class="acts"><button class="btn sm danger-ghost">禁用</button></div></td></tr>
+            <tr><td class="mono">wlan0</td><td>无线 LAN</td><td class="mono">192.168.50.1/24</td><td><span class="st"><span class="dot ok"></span>在线</span></td><td class="num">—</td><td class="num">2</td><td><div class="acts"><button class="btn sm danger-ghost">禁用</button></div></td></tr>
+            <tr><td class="mono">usb0</td><td>USB 网卡</td><td class="mono" style="color:var(--t3)">未配置</td><td><span class="st"><span class="dot"></span>未插入</span></td><td class="num">—</td><td class="num">—</td><td><div class="acts"><span style="font-size:11px;color:var(--t3)">—</span></div></td></tr>
+            <tr><td class="mono">tailscale0</td><td>虚拟</td><td class="mono">100.64.0.2/32</td><td><span class="st"><span class="dot ok"></span>在线</span></td><td class="num">46 ms</td><td class="num">—</td><td><div class="acts"><span style="font-size:11px;color:var(--t3)">—</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h compact"><h2>故障转移与角色</h2><div class="right"><span class="pill">自动</span></div></div>
+      <div class="card-b" style="padding:4px 14px 10px">
+        <div class="kv"><span class="k">切换条件</span><span>当前出口连续失败 <b class="mono">3</b> 次切走 · 更高优先级连续恢复 <b class="mono">2</b> 次切回</span></div>
+        <div class="kv"><span class="k">自动故障转移</span><span class="switch on" role="switch" aria-checked="true" style="margin-left:auto"></span><span style="margin-left:8px">开</span></div>
+        <div class="kv"><span class="k">静态兜底 IP</span><div class="field"><span class="mono">192.0.2.1</span></div></div>
+        <div class="kv"><span class="k">网关</span><div class="field"><span class="mono">192.0.2.254</span></div></div>
+        <div class="kv"><span class="k">WAN 角色</span><div class="field"><span>eth0 · 手动</span><svg class="i14" viewBox="0 0 24 24" style="margin-left:auto;color:var(--t3)"><use href="#ic-chevron"/></svg></div></div>
+        <div class="qbar"><button class="btn sm">保存网段</button><button class="btn sm">自动识别角色</button><button class="btn sm ghost">激活 USB 网卡</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card rowB">
+    <div class="card-h compact"><h2>多网卡路由（分流）</h2><span class="hint">外网走热点、内网走网线，含 DNS 防泄漏</span>
+      <div class="right"><button class="btn sm">一键分流</button><button class="btn sm ghost">恢复自动</button></div></div>
+    <div class="card-b flush">
+      <table class="tbl">
+        <colgroup><col style="width:130px"><col style="width:160px"><col style="width:170px"><col style="width:80px"><col style="width:100px"><col style="width:170px"><col style="width:170px"></colgroup>
+        <thead><tr><th>网卡</th><th>IP 地址</th><th>默认网关</th><th class="tright">跃点</th><th>状态</th><th>外网走</th><th>内网走</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">wlan0</td><td class="mono">192.168.50.1</td><td class="mono">192.168.50.1</td><td class="num">5</td><td><span class="st"><span class="dot ok"></span>在线</span></td><td><span class="pill ok" style="height:20px;font-size:11px">首选</span></td><td><span style="color:var(--t3)">—</span></td></tr>
+          <tr><td class="mono">eth0</td><td class="mono">192.0.2.2</td><td class="mono">192.0.2.254</td><td class="num">10</td><td><span class="st"><span class="dot ok"></span>在线</span></td><td><span style="color:var(--t3)">—</span></td><td><span class="pill info" style="height:20px;font-size:11px">首选</span></td></tr>
+          <tr><td class="mono">usb0</td><td class="mono">192.0.2.30</td><td class="mono">192.0.2.1</td><td class="num">20</td><td><span class="st"><span class="dot"></span>离线</span></td><td><span style="color:var(--t3)">备用</span></td><td><span style="color:var(--t3)">—</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rowC">
+    <div class="card">
+      <div class="card-h compact"><h2>智能队列（cake）</h2><div class="right"><span class="pill ok" style="height:20px;font-size:11px">运行中</span></div></div>
+      <div class="card-b" style="padding:2px 14px 8px">
+        <div class="qbar">
+          <div class="numfield"><b>81</b><span>Mbit</span></div><span style="font-size:11px;color:var(--t3)">下行</span>
+          <div class="numfield" style="margin-left:8px"><b>81</b><span>Mbit</span></div><span style="font-size:11px;color:var(--t3)">上行</span>
+        </div>
+        <div class="qbar"><button class="btn sm primary">应用</button><button class="btn sm">关闭</button><button class="btn sm ghost">测一下带宽</button></div>
+        <div class="note">整形立即生效，不断线。带宽值应略低于实测速率（约 90%）。</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h compact"><h2>本机网卡</h2><span class="hint">这台 Windows</span><div class="right"><button class="btn sm ghost"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新列表</button></div></div>
+      <div class="card-b" style="padding:0 14px 8px">
+        <div class="nlist">
+          <div class="nrow"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg><b>以太网</b><span class="mono">2.5 Gbps</span><span class="tag">已启用</span><span class="grow"></span><button class="btn sm danger-ghost">禁用</button></div>
+          <div class="nrow"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-wifi"/></svg><b>WLAN</b><span class="mono">867 Mbps</span><span class="tag">已启用</span><span class="grow"></span><button class="btn sm danger-ghost">禁用</button></div>
+        </div>
+        <div class="note">禁用会让本机立刻断网，走三段确认、默认「取消」。</div>
+      </div>
+    </div>
+  </section>
+</main>

@@ -1,0 +1,24 @@
+/* 测速 */
+.sgrid{display:grid;grid-template-columns:600px 1fr;gap:16px;flex:1;min-height:0}
+.gaugecard{flex:none;height:392px}
+.gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:4px}
+.gauge svg{width:320px;height:170px;display:block}
+.gauge .big{font-family:var(--mono);font-size:32px;font-weight:600;line-height:36px;margin-top:-46px;text-align:center}
+.gauge .u{font-size:12px;color:var(--t3);text-align:center;margin-top:2px}
+.resrow{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--t2)}
+.resrow b{font-family:var(--mono);font-size:14px;color:var(--t1);margin-left:auto}
+.resrow .k{color:var(--t3);width:64px;flex:none}
+.resrow .src{margin-left:auto;font-size:12px;color:var(--t2)}
+.speedgrid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 18px 14px}
+.spbox{background:var(--subtle);border-radius:var(--r-md);padding:8px 10px}
+.spbox .l{font-size:11px;color:var(--t3)}
+.spbox .v{font-family:var(--mono);font-size:18px;font-weight:600;margin-top:2px}
+.spbox .v span{font-family:var(--ui);font-size:11px;font-weight:400;color:var(--t3);margin-left:2px}
+.setcard{flex:none;height:342px}
+.histcard{flex:1;min-height:0}
+.hrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--t2)}
+.hrow:last-child{border-bottom:0}
+.hrow .t{font-family:var(--mono);font-size:11px;color:var(--t3);width:86px;flex:none}
+.hrow b{font-family:var(--mono);font-weight:600;color:var(--t1)}
+.hrow .grow{margin-left:auto}
+.sethint{font-size:11px;line-height:16px;color:var(--t3);margin-top:8px}

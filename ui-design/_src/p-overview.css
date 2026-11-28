@@ -1,0 +1,62 @@
+/* 总览 */
+.health{height:76px;flex:none;margin-bottom:14px;display:flex;flex-direction:row;align-items:stretch;overflow:hidden}
+.hcell{display:flex;align-items:center;gap:10px;padding:0 16px;min-width:0}
+.hcell .ico{width:32px;height:32px;border-radius:8px;background:var(--subtle);display:flex;align-items:center;justify-content:center;color:var(--t3);flex:none}
+.hcell.warn{background:var(--warn-soft)}
+.hcell.warn .ico{background:transparent;color:var(--warn)}
+.hl{font-size:12px;color:var(--t3)}
+.hv{font-size:14px;font-weight:600;color:var(--t1);margin-top:1px;white-space:nowrap}
+.hr{font-size:12px;color:var(--warn);margin-top:2px;white-space:nowrap}
+.hsep{width:1px;background:var(--line);flex:none;margin:14px 0}
+.health .tail{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 16px;flex:none}
+.health .tail .when{font-size:12px;color:var(--t3);text-align:right}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;flex:none;margin-bottom:16px}
+.kpi{height:100px;padding:11px 14px;position:relative;overflow:hidden}
+.kpi .top{display:flex;align-items:center;gap:8px}
+.kpi .top .lb{font-size:12px;color:var(--t2)}
+.kpi .top svg{margin-left:auto;color:var(--t3)}
+.kpi .val{display:flex;align-items:baseline;gap:4px;margin-top:8px}
+.kpi .val b{font-family:var(--mono);font-size:26px;font-weight:600;line-height:30px;font-variant-numeric:tabular-nums}
+.kpi .val span{font-size:12px;color:var(--t3)}
+.kpi .val .up{font-family:var(--mono);font-size:13px;color:var(--t3);margin-left:6px}
+.kpi .foot{position:absolute;right:12px;bottom:10px;display:flex;align-items:flex-end;gap:6px;color:var(--accent-text);font-size:12px}
+.spark{width:64px;height:24px;display:block}
+.spark polyline{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.minibars{display:flex;align-items:flex-end;gap:3px;height:22px}
+.minibars i{width:6px;border-radius:2px 2px 0 0;background:var(--accent-soft);border:1px solid var(--accent);border-bottom:0}
+.minibars i:nth-child(1){height:9px}.minibars i:nth-child(2){height:14px}.minibars i:nth-child(3){height:18px}.minibars i:nth-child(4){height:12px}.minibars i:nth-child(5){height:20px}
+.minibars i.on{background:var(--accent)}
+.kpi .ring{position:absolute;right:12px;bottom:12px}
+
+.grid2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:16px}
+.chartcard .card-h{padding-bottom:8px}
+.chartcard .legend{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--t2)}
+.chartcard .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.chartwrap{flex:1;min-height:0;position:relative;padding:4px 4px 0}
+.chartwrap svg{display:block;width:100%;height:100%}
+.chartcard .card-foot{flex:none;display:flex;align-items:center;gap:12px;padding:6px 16px 10px;font-size:12px;color:var(--t3)}
+.chartcard .card-foot .grow{margin-left:auto}
+.rtcol{display:flex;flex-direction:column;gap:16px;min-height:0}
+.events{flex:1;min-height:0}
+.ev{display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}
+.ev .when{font-family:var(--mono);font-size:12px;color:var(--t3);width:42px;flex:none;padding-top:1px}
+.ev .txt{font-size:12px;color:var(--t2);line-height:17px}
+.ev .txt b{color:var(--t1);font-weight:600}
+.ev .d{margin-top:4px}
+.modecard{height:134px;flex:none}
+.modecard .row{display:flex;align-items:center;gap:8px;margin-top:2px}
+.modecard .hint{font-size:11px;line-height:16px;color:var(--t3);margin-top:8px}
+.modecard .btns{display:flex;gap:6px;margin-top:10px}
+.modecard .btns .btn{height:30px;padding:0 10px;font-size:12px}
+/* 本机与守护（调研期间暂放总览） */
+.mtcard{height:84px;flex:none}
+.mrow{display:flex;align-items:center;gap:8px;padding:1px 0;color:inherit;text-decoration:none;border-radius:4px}
+.mrow + .mrow{border-top:1px solid var(--line)}
+.mrow>.t{flex:1;min-width:0}
+.mrow>.t b{display:block;font-size:12px;font-weight:600;color:var(--t1);line-height:15px}
+.mrow>.t span{display:block;font-size:11px;color:var(--t3);line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow>svg{color:var(--t3)}
+.mrow.link:hover{background:var(--hover)}
+.mrow.link:hover .t b{color:var(--accent-text)}
+.mrow>svg:last-child{margin-left:2px}

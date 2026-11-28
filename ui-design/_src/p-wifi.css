@@ -1,0 +1,23 @@
+/* 无线 */
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;flex:none;margin-bottom:14px}
+.tile{height:84px;padding:10px 12px}
+.tile .l{font-size:11px;color:var(--t3);display:flex;align-items:center;gap:6px}
+.tile .l svg{margin-left:auto;color:var(--t3)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:600;margin-top:8px;line-height:22px}
+.tile .v span{font-family:var(--ui);font-size:11px;font-weight:400;color:var(--t3);margin-left:2px}
+.wgrid{display:grid;grid-template-columns:620px 1fr;gap:16px;flex:1;min-height:0}
+.ctbl .tbl th{height:34px;font-size:11px}
+.ctbl .tbl td{height:40px;font-size:12px}
+.sigbar{display:flex;align-items:center;gap:8px}
+.sigbar .track{width:52px}
+.sigbar .track>i{background:var(--ok-fill)}
+.sigbar .track.warn>i{background:var(--warn-fill)}
+.switchcard{flex:none;height:296px}
+.chrow{display:flex;align-items:center;gap:8px;margin:10px 0}
+.chrow .k{font-size:12px;color:var(--t3);width:52px;flex:none}
+.chrow .seg button{height:26px;padding:0 14px}
+.chrow .fldsel{height:32px;flex:1;display:flex;align-items:center;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);font-size:13px;background:var(--surface)}
+.chrow .fldsel svg{margin-left:auto;color:var(--t3)}
+.warnbox{margin-top:10px;padding:8px 10px;border-radius:var(--r-md);background:var(--warn-soft);color:var(--warn);font-size:11.5px;line-height:17px}
+.hintcard{flex:1;min-height:0}
+.hintcard p{margin:0;font-size:12px;line-height:18px;color:var(--t2)}

@@ -1,0 +1,34 @@
+/* ===== NetPanel 设计令牌（浅/深两套，来自 ui-design/01-设计令牌.md 与 tokens.json） ===== */
+:root {
+  --canvas:#F5F7FA; --surface:#FFFFFF; --subtle:#F2F4F7; --chip:#EAECF0; --selected:#E7F0FE;
+  --hover:rgba(22,32,46,.06); --press:rgba(22,32,46,.10);
+  --line:#E4E7EC; --line-strong:#D0D5DD;
+  --t1:#101828; --t2:#475467; --t3:#5D6B82; --t-disabled:#8A94A6; --on-accent:#FFFFFF;
+  --accent:#1F6FEB; --accent-text:#0B5BC4; --accent-soft:#E7F0FE;
+  --ok:#067A52; --ok-fill:#0E9F6E; --ok-soft:#E6F6EF;
+  --warn:#8A4B00; --warn-fill:#C77A10; --warn-soft:#FFF4E5;
+  --danger:#B3261E; --danger-fill:#D93A3A; --danger-solid:#B3261E; --danger-soft:#FDECEA;
+  --idle:#8A94A6;
+  --chart-down:#067A52; --chart-up:#1F6FEB; --chart-grid:#EEF0F3;
+  --shadow-1:0 1px 2px rgba(16,24,40,.05); --shadow-2:0 8px 24px rgba(16,24,40,.10);
+  --shadow-3:0 16px 48px rgba(16,32,64,.16);
+  --mask:rgba(15,20,27,.32);
+  --ui:"Microsoft YaHei UI","Segoe UI",sans-serif;
+  --mono:Consolas,"Microsoft YaHei UI",monospace;
+  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px;
+}
+[data-theme="dark"] {
+  --canvas:#0F141B; --surface:#161D26; --subtle:#1C2530; --chip:#23303F; --selected:#1B2A3D;
+  --hover:rgba(232,238,247,.08); --press:rgba(232,238,247,.14);
+  --line:#2A3644; --line-strong:#3A4859;
+  --t1:#E8EEF7; --t2:#A9B6C8; --t3:#8492A6; --t-disabled:#5C6A7A; --on-accent:#FFFFFF;
+  --accent:#1F6FEB; --accent-text:#7CB6FF; --accent-soft:#1B2A3D;
+  --ok:#3DDC97; --ok-fill:#34D399; --ok-soft:#12301F;
+  --warn:#F0B04A; --warn-fill:#F0B04A; --warn-soft:#3A2E14;
+  --danger:#FF8A80; --danger-fill:#FF6B6B; --danger-solid:#B3261E; --danger-soft:#3A1D1F;
+  --idle:#7D8B9F;
+  --chart-down:#34D399; --chart-up:#4C9AFF; --chart-grid:#22303E;
+  --shadow-2:0 8px 24px rgba(0,0,0,.55);
+  --shadow-3:0 16px 48px rgba(0,0,0,.65);
+  --mask:rgba(0,0,0,.48);
+}

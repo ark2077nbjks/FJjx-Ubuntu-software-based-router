@@ -1,0 +1,16 @@
+/* 日志 */
+.logbar{display:flex;align-items:center;gap:8px;flex:none;margin-bottom:10px}
+.logbar .grow{margin-left:auto}
+.logcard{flex:1;min-height:0;display:flex;flex-direction:column}
+.logtbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.logtbl th{height:32px;padding:0 12px;text-align:left;font-size:11px;font-weight:600;color:var(--t2);background:var(--subtle);border-bottom:1px solid var(--line)}
+.logtbl td{height:30px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.logtbl tr:hover td{background:var(--hover)}
+.logtbl .msg{font-family:var(--ui)}
+.badge{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:10px;font-family:var(--ui);font-weight:600}
+.badge.err{background:var(--danger-soft);color:var(--danger)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.info{background:var(--accent-soft);color:var(--accent-text)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.logfoot{height:34px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:11px;color:var(--t3);border-top:1px solid var(--line);flex:none}
+.logfoot .grow{margin-left:auto}

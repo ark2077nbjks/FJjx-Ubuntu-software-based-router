@@ -13,21 +13,62 @@ public static class Watchdog
 # GrayRouter 看门狗 —— 检测"假在线"（AP 有 IP、有设备、但数据不动）
 # MODE=observe 只记录；MODE=act 才真的重启 AP 连接
 set -u
-IFACE="${IFACE:-wlp2s0}"
+IFACE="${IFACE:-}"
 EXPECT_IP="${EXPECT_IP:-192.168.50.1}"
 MODE="${MODE:-observe}"
-MODE_FILE="$STATE_DIR/mode.request"
 STATE_DIR="${STATE_DIR:-/run/grayrouter}"
+MODE_FILE="$STATE_DIR/mode.request"
 OUT="$STATE_DIR/watch.json"
 LAST="$STATE_DIR/last.txt"
 LOG="${LOG:-/var/log/grayrouter-watch.log}"
 SPAN=180                # 观察窗口：秒
 HOT=0                    # 连续可疑次数
 
-mkdir -p "$STATE_DIR" 2>/dev/null; chmod 755 "$STATE_DIR" 2>/dev/null
-[ -f "$STATE_DIR/mode.request" ] || { echo observe > "$STATE_DIR/mode.request"; chmod 666 "$STATE_DIR/mode.request" 2>/dev/null; }
+if [ ! -d "$STATE_DIR" ] || [ ! -f "$STATE_DIR/mode.request" ] || [ ! -f "$STATE_DIR/restart.request" ]; then
+  echo "现象：看门狗控制文件缺失。可能原因：systemd-tmpfiles 未创建运行时 IPC。怎么解决：重新安装遥控组件并检查 /etc/tmpfiles.d/grayrouter.conf。" >> "$LOG" 2>/dev/null || true
+  exit 1
+fi
 [ -s "$STATE_DIR/mode.request" ] && MODE=$(tr -d " \r\n" < "$STATE_DIR/mode.request")
-[ -f "$STATE_DIR/restart.request" ] || { : > "$STATE_DIR/restart.request"; chmod 666 "$STATE_DIR/restart.request" 2>/dev/null; }
+
+detect_ap_iface() {
+  local iface
+  if [ -n "$IFACE" ] && [ -d "/sys/class/net/$IFACE" ]; then
+    printf '%s\n' "$IFACE"
+    return 0
+  fi
+  if command -v iw >/dev/null 2>&1; then
+    while IFS= read -r iface; do
+      [ -n "$iface" ] || continue
+      [ "$(iw dev "$iface" info 2>/dev/null | awk '/type/{print $2}')" = "AP" ] && {
+        printf '%s\n' "$iface"
+        return 0
+      }
+    done < <(iw dev 2>/dev/null | sed -n 's/^[[:space:]]*Interface //p')
+  fi
+  ip route show default 2>/dev/null | awk '$1 == "default" {print $5; exit}'
+}
+
+IFACE=$(detect_ap_iface)
+detect_ap_connection() {
+  local iface="$IFACE" name="" conf="${GR_ETC:-/etc/grayrouter}/config.env"
+  if [ -n "$iface" ] && command -v nmcli >/dev/null 2>&1; then
+    name=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null | sed '/^--$/d' | head -1)
+  fi
+  if [ -z "$name" ] && command -v nmcli >/dev/null 2>&1; then
+    name=$(nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null |
+      awk -F: -v d="$iface" '$2 == d {print $1; exit}')
+  fi
+  if [ -z "$name" ] && [ -r "$conf" ]; then
+    name=$(sed -nE 's/^LAN_CON="?([^"#]+)"?$/\1/p' "$conf" | head -1)
+  fi
+  printf '%s\n' "$name"
+}
+
+AP_CON="${AP_CON:-$(detect_ap_connection)}"
+if [ -z "$AP_CON" ] || [ "$AP_CON" = "--" ]; then
+  echo "现象：看门狗找不到 AP 的活动连接。可能原因：AP 接口未激活，或 /etc/grayrouter/config.env 没有 LAN_CON。怎么解决：先启动 AP，或在配置中填写实际的 LAN_CON 后重试。" >> "$LOG" 2>/dev/null || true
+  exit 1
+fi
 
 ts=$(date '+%Y-%m-%d %H:%M:%S')
 now=$(date +%s)
@@ -37,7 +78,7 @@ if [ -s "$REQ" ]; then
   : > "$REQ"
   logger -t grayrouter-watch "收到面板重启请求，重启 AP"
   echo "$ts [执行] 面板请求 → 重启 AP 连接" >> "$LOG"
-  nmcli connection up Gray-Router >/dev/null 2>&1
+  nmcli connection up "$AP_CON" >/dev/null 2>&1
   echo "$now 0 0" > "$LAST"
 fi
 
@@ -81,8 +122,8 @@ echo "$HOT" > "$STATE_DIR/hot"
 acted=false
 if [ "$verdict" = suspect ] && [ "$MODE" = act ] && [ "$HOT" -le 3 ]; then
   logger -t grayrouter-watch "假在线（第 $HOT 次），重启 AP 连接 $IFACE"
-  echo "$ts [执行] 第 ${HOT} 次假在线 → nmcli connection up Gray-Router" >> "$LOG"
-  nmcli connection up Gray-Router >/dev/null 2>&1 && acted=true
+  echo "$ts [执行] 第 ${HOT} 次假在线 → nmcli connection up $AP_CON" >> "$LOG"
+  nmcli connection up "$AP_CON" >/dev/null 2>&1 && acted=true
   echo "$now 0 0" > "$LAST"   # 重置基线，避免立刻又判定
 elif [ "$verdict" = suspect ]; then
   echo "$ts [观察] 本应重启 AP（模式=$MODE，连续第 ${HOT} 次，窗口 ${span}s，字节增量 ${delta}）" >> "$LOG"
@@ -128,9 +169,15 @@ D="$(cd "$(dirname "$0")" && pwd)"
 install -m 755 "$D/grayrouter-watch.sh" /usr/local/bin/grayrouter-watch.sh
 install -m 644 "$D/grayrouter-watch.service" /etc/systemd/system/grayrouter-watch.service
 install -m 644 "$D/grayrouter-watch.timer" /etc/systemd/system/grayrouter-watch.timer
-mkdir -p /run/grayrouter && chmod 755 /run/grayrouter
-: > /run/grayrouter/restart.request && chmod 666 /run/grayrouter/restart.request
-echo observe > /run/grayrouter/mode.request && chmod 666 /run/grayrouter/mode.request
+GR_USER=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' /etc/grayrouter/ctl.conf 2>/dev/null | head -1)
+[ -n "$GR_USER" ] || GR_USER="${SUDO_USER:-}"
+[ -n "$GR_USER" ] || GR_USER=$(logname 2>/dev/null || true)
+[ -n "$GR_USER" ] && getent passwd "$GR_USER" >/dev/null 2>&1 || { echo "找不到面板账号，无法创建安全 IPC"; exit 1; }
+GR_GROUP=$(id -gn "$GR_USER")
+sed "s/@GR_GROUP@/$GR_GROUP/g" "$D/grayrouter-tmpfiles.conf" > /etc/tmpfiles.d/grayrouter.conf
+chown root:root /etc/tmpfiles.d/grayrouter.conf
+chmod 644 /etc/tmpfiles.d/grayrouter.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf
 touch /var/log/grayrouter-watch.log && chmod 644 /var/log/grayrouter-watch.log
 systemctl daemon-reload
 systemctl enable --now grayrouter-watch.timer >/dev/null
@@ -161,7 +208,18 @@ cat /run/grayrouter/watch.json 2>/dev/null
 """;
 
     private static readonly string[] Names =
-        { "grayrouter-watch.sh", "grayrouter-watch.service", "grayrouter-watch.timer", "install-watch.sh", "toggle-watch-mode.sh" };
+        { "grayrouter-watch.sh", "grayrouter-watch.service", "grayrouter-watch.timer", "grayrouter-tmpfiles.conf", "install-watch.sh", "toggle-watch-mode.sh" };
+
+    private static string TmpfilesTemplate
+    {
+        get
+        {
+            using var stream = typeof(Watchdog).Assembly.GetManifestResourceStream("grayrouter-tmpfiles.conf")
+                ?? throw new InvalidOperationException("缺少 grayrouter-tmpfiles.conf 嵌入资源");
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+    }
 
     private static string StageFiles()
     {
@@ -172,6 +230,7 @@ cat /run/grayrouter/watch.json 2>/dev/null
             ("grayrouter-watch.sh", Script),
             ("grayrouter-watch.service", Service),
             ("grayrouter-watch.timer", Timer),
+            ("grayrouter-tmpfiles.conf", TmpfilesTemplate),
             ("install-watch.sh", Install),
             ("toggle-watch-mode.sh", Toggle),
         };

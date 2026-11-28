@@ -1,0 +1,160 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-dashboard"/></svg><h1>总览</h1></div>
+      <div class="sub">网络健康、实时速率与远端摘要 · 每 15 秒刷新（图 2 秒）</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-stethoscope"/></svg>一键诊断</button>
+      <button class="btn primary"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+    </div>
+  </div>
+
+  <section class="card health" aria-label="网络健康">
+    <div class="hcell warn" style="flex:1.35">
+      <div class="ico"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-alert"/></svg></div>
+      <div style="min-width:0">
+        <div class="hl">存储 · 需要处理</div>
+        <div class="hv">磁盘 86%，剩 412 MB</div>
+        <div class="hr">日志可能写满 · 去「系统」清理</div>
+      </div>
+    </div>
+    <div class="hsep"></div>
+    <div class="hcell" style="flex:1">
+      <div class="ico" style="color:var(--ok)"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-globe"/></svg></div>
+      <div>
+        <div class="hl">外网</div>
+        <div class="hv">已认证 · 中国联通</div>
+        <div class="hl" style="margin-top:2px">出口 203.0.113.7 · 延迟 46 ms</div>
+      </div>
+    </div>
+    <div class="hsep"></div>
+    <div class="hcell" style="flex:1">
+      <div class="ico" style="color:var(--ok)"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-server"/></svg></div>
+      <div>
+        <div class="hl">软路由</div>
+        <div class="hv">在线 12 天 3 小时</div>
+        <div class="hl" style="margin-top:2px">负载 0.15 · 内存 42%</div>
+      </div>
+    </div>
+    <div class="hsep"></div>
+    <div class="hcell" style="flex:1">
+      <div class="ico" style="color:var(--ok)"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-wifi"/></svg></div>
+      <div>
+        <div class="hl">无线</div>
+        <div class="hv">2.4G · 信道 6</div>
+        <div class="hl" style="margin-top:2px">12 台客户端 · 信号最弱 −72 dBm</div>
+      </div>
+    </div>
+    <div class="tail">
+      <button class="btn sm" title="外网异常时的一键恢复：关自动切换、删临时路由、重连、校园网重新认证"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>恢复上网</button>
+      <div class="when">上次检查<br><span class="mono">10:24:31</span></div>
+    </div>
+  </section>
+
+  <section class="kpis" aria-label="关键指标">
+    <div class="card kpi">
+      <div class="top"><span class="lb">实时速率</span><svg class="i" viewBox="0 0 24 24"><use href="#ic-activity"/></svg></div>
+      <div class="val"><b>12.4</b><span>MB/s</span><span class="up">↑ 1.1 MB/s</span></div>
+      <div class="foot">
+        <svg class="spark" viewBox="0 0 64 24"><polyline style="stroke:var(--chart-down)" points="0,20 8,17 16,19 24,12 32,14 40,8 48,11 56,6 64,9"/></svg>
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="lb">在线设备</span><svg class="i" viewBox="0 0 24 24"><use href="#ic-users"/></svg></div>
+      <div class="val"><b>8</b><span>台在线 · 11 台已知</span></div>
+      <div class="foot"><div class="minibars"><i></i><i></i><i class="on"></i><i></i><i class="on"></i></div></div>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="lb">网关延迟</span><svg class="i" viewBox="0 0 24 24"><use href="#ic-gauge"/></svg></div>
+      <div class="val"><b>46</b><span>ms · 抖动 3 ms</span></div>
+      <div class="foot">
+        <svg class="spark" viewBox="0 0 64 24"><polyline style="stroke:var(--chart-up)" points="0,12 8,10 16,13 24,9 32,11 40,8 48,10 56,7 64,9"/></svg>
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="top"><span class="lb">远端内存</span><svg class="i" viewBox="0 0 24 24"><use href="#ic-cpu"/></svg></div>
+      <div class="val"><b>42</b><span>% · 1.2 / 2.9 GB</span></div>
+      <div class="ring" role="img" aria-label="内存占用 42%"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card chartcard">
+      <div class="card-h">
+        <h2>实时速率</h2>
+        <span class="hint">本机全部网卡合计</span>
+        <div class="right">
+          <div class="legend"><span><i style="background:var(--chart-down)"></i>下行</span><span><i style="background:var(--chart-up)"></i>上行</span></div>
+          <div class="seg"><button class="on">2 分钟</button><button>1 小时</button><button>24 小时</button></div>
+        </div>
+      </div>
+      <div class="chartwrap">
+        <svg viewBox="0 0 660 250" preserveAspectRatio="none" role="img" aria-label="最近 2 分钟上下行速率折线">
+          <g style="stroke:var(--chart-grid);stroke-width:1">
+            <line x1="44" y1="60" x2="636" y2="60"/><line x1="44" y1="110" x2="636" y2="110"/>
+            <line x1="44" y1="160" x2="636" y2="160"/><line x1="44" y1="210" x2="636" y2="210"/>
+          </g>
+          <g style="fill:var(--t3);font-family:'Microsoft YaHei UI',sans-serif;font-size:10px">
+            <text x="36" y="64" text-anchor="end">12</text><text x="36" y="114" text-anchor="end">8</text>
+            <text x="36" y="164" text-anchor="end">4</text><text x="36" y="214" text-anchor="end">0</text>
+            <text x="44" y="232" text-anchor="middle">10:22</text><text x="340" y="232" text-anchor="middle">10:23</text>
+            <text x="636" y="232" text-anchor="end">现在</text>
+            <text x="44" y="18">MB/s</text>
+          </g>
+          <polyline style="fill:none;stroke:var(--chart-down);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round"
+            points="44,120 74,128 103,104 133,100 162,92 192,96 222,88 251,84 281,70 310,80 340,104 370,110 399,98 429,92 458,82 488,86 518,68 547,82 577,96 606,78 636,86"/>
+          <polyline style="fill:none;stroke:var(--chart-up);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round"
+            points="44,168 74,164 103,168 133,160 162,156 192,152 222,156 251,150 281,158 310,166 340,166 370,158 399,158 429,166 458,164 488,170 518,166 547,158 577,162 606,166 636,162"/>
+          <line x1="636" y1="40" x2="636" y2="210" style="stroke:var(--line-strong);stroke-width:1"/>
+          <circle cx="636" cy="86" r="3" style="fill:var(--surface);stroke:var(--chart-down);stroke-width:1.6"/>
+          <circle cx="636" cy="162" r="3" style="fill:var(--surface);stroke:var(--chart-up);stroke-width:1.6"/>
+        </svg>
+      </div>
+      <div class="card-foot">
+        <span>采样 2 秒 · 缺数据断线，不补零</span>
+        <span class="grow"></span>
+        <span>2 分钟峰值 ↓ 18.6 MB/s</span>
+        <a href="#" style="color:var(--accent-text);text-decoration:none;font-size:12px">看流量页 ›</a>
+      </div>
+    </div>
+
+    <div class="rtcol">
+      <div class="card events">
+        <div class="card-h"><h2>最近事件</h2><span class="hint">24 小时</span><div class="right"><button class="btn ghost sm">全部</button></div></div>
+        <div class="card-b" style="padding-top:4px">
+          <div class="ev"><div class="when">10:18</div><div class="d"><span class="dot ok"></span></div><div class="txt"><b>校园网认证成功</b> · 中国联通 · 耗时 3 秒</div></div>
+          <div class="ev"><div class="when">08:12</div><div class="d"><span class="dot warn"></span></div><div class="txt"><b>AP 假在线</b> · 看门狗检测到 3 分钟零流量，已自动重启</div></div>
+          <div class="ev"><div class="when">07:55</div><div class="d"><span class="dot warn"></span></div><div class="txt"><b>磁盘 86%</b> · 远端 / 分区剩余 412 MB</div></div>
+        </div>
+      </div>
+
+      <div class="card mtcard">
+        <div class="card-h" style="padding:10px 14px 0"><h2 style="font-size:14px">本机与守护</h2><div class="right"><span class="hint">只读摘要</span></div></div>
+        <div class="card-b" style="padding:2px 14px 6px">
+          <a class="mrow link" href="#" role="link">
+            <span class="dot ok"></span>
+            <div class="t"><b>看门狗</b><span>已安装 · 自动执行：开</span></div>
+            <svg class="i14" viewBox="0 0 24 24"><use href="#ic-chevron"/></svg>
+          </a>
+          <a class="mrow link" href="#" role="link">
+            <svg class="i14" viewBox="0 0 24 24"><use href="#ic-cpu"/></svg>
+            <div class="t"><b>本机内存</b><span>可用 3.2 GB / 16 GB</span></div>
+            <svg class="i14" viewBox="0 0 24 24"><use href="#ic-chevron"/></svg>
+          </a>
+        </div>
+      </div>
+      <div class="card modecard">
+        <div class="card-h"><h2>运行模式</h2><div class="right"><span class="pill info"><span class="dot info"></span>软路由 AP</span></div></div>
+        <div class="card-b" style="padding-top:2px">
+          <div class="hint">切模式会断网重连：切软路由前主力机先注销校园网，回滚前先开热点。变更 120 秒内不确认自动回滚。</div>
+          <div class="btns">
+            <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg>切到软路由</button>
+            <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>加固伪装</button>
+            <button class="btn danger-ghost"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>回滚到热点</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>

@@ -158,8 +158,9 @@ public static class StatusGather
         _ => k,
     };
 
-    public static async Task<Snapshot> CollectAsync()
+    public static async Task<Snapshot> CollectAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var snap = new Snapshot();
         var local = new StringBuilder();
         var campus = new StringBuilder();
@@ -168,7 +169,7 @@ public static class StatusGather
         // ---------------- 本机网卡（只列物理网卡，虚拟/过滤器不算） ----------------
         local.AppendLine("【网卡】状态 / 速率 / IP / 网关");
         var secNic = new StatusSection { Title = "网卡" };
-        var adapters = await GetPhysicalAdaptersAsync();
+        var adapters = await GetPhysicalAdaptersAsync(cancellationToken);
         var nicByName = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .GroupBy(n => n.Name)
@@ -256,7 +257,7 @@ public static class StatusGather
         local.AppendLine("【无线连接】");
         var secWifi = new StatusSection { Title = "无线连接" };
         // 只看「当前实际连接的无线」，不再把保存过的配置文件当 SSID 显示
-        var w = await Proc.CmdAsync("netsh wlan show interfaces");
+        var w = await Proc.CmdAsync("netsh wlan show interfaces", cancellationToken: cancellationToken);
         var wd = new Dictionary<string, string>();
         foreach (var raw in w.Output.Split('\n'))
         {
@@ -312,17 +313,28 @@ public static class StatusGather
         try
         {
             using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            var resp = await c.GetAsync("http://connect.rom.miui.com/generate_204");
+            var resp = await c.GetAsync("http://connect.rom.miui.com/generate_204", cancellationToken);
             code = ((int)resp.StatusCode).ToString();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex) { code = "失败：" + ex.GetType().Name; }
 
         try
         {
             using var c2 = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            egress = (await c2.GetStringAsync("http://ip.3322.net")).Trim();
+            egress = (await c2.GetStringAsync("http://ip.3322.net", cancellationToken)).Trim();
         }
-        catch { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("出口地址探测失败：" + ex.Message);
+        }
 
         campus.AppendLine($"  generate_204 : {code}   {(code == "204" ? "√ 能上网" : "× 不通")}");
         snap.CampusOk = code == "204";
@@ -346,7 +358,7 @@ public static class StatusGather
         else
         {
             // 多地址：先探一遍，把能用的那个选出来（HTTP 层不管，纯 TCP 探测很快）
-            await Remote.ResolveAsync(rc);
+            await Remote.ResolveAsync(rc, cancellationToken: cancellationToken);
 
             var (rc2, out2, err2) = await Remote.RunAsync("ssh.exe",
                 $"-o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=accept-new " +
@@ -355,7 +367,8 @@ public static class StatusGather
                 "|| bash ~/grayrouter-info.sh 2>/dev/null " +
                 "|| bash ~/netpanel-info.sh 2>/dev/null || echo NOINFO; " +
                 "echo ---NICS---; (bash ~/netpanel-nics.sh 2>/dev/null || bash /opt/grayrouter/bin/netpanel-nics.sh 2>/dev/null)\"",
-                25);
+                25,
+                cancellationToken);
 
             var nics = new List<RemoteNic>();
             if (out2.Contains("---NICS---"))
@@ -542,11 +555,18 @@ public static class StatusGather
                 try
                 {
                     using var pg = new Ping();
-                    var rtt = await pg.SendPingAsync(snap.MiniGw, 1500);
+                    var rtt = await pg.SendPingAsync(snap.MiniGw, 1500).WaitAsync(cancellationToken);
                     if (rtt.Status == IPStatus.Success) snap.MiniRtt = rtt.RoundtripTime + " ms";
                     else snap.MiniRtt = "不通";
                 }
-                catch { snap.MiniRtt = ""; }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    snap.MiniRtt = "";
+                }
             }
 
             secSys.Rows.Add(new StatusRow
@@ -747,19 +767,30 @@ public static class StatusGather
 
 
     /// <summary>只取远端网口名字（一行），给热插拔检测用 —— 一次 ssh，几百字节</summary>
-    public static async Task<string> RemoteNicNamesAsync(RemoteConfig rc)
+    public static async Task<string> RemoteNicNamesAsync(
+        RemoteConfig rc,
+        CancellationToken cancellationToken = default)
     {
         if (!rc.IsConfigured) return "";
         try
         {
-            await Remote.ResolveAsync(rc);
+            await Remote.ResolveAsync(rc, cancellationToken: cancellationToken);
             var (code, outp, _) = await Remote.RunAsync("ssh.exe",
                 $"-o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=accept-new " +
                 $"-o NumberOfPasswordPrompts=0 -p {rc.Port} {rc.Target} " +
-                "\"ls /sys/class/net 2>/dev/null | sort | tr '\\n' ' '\"", 10);
+                "\"ls /sys/class/net 2>/dev/null | sort | tr '\\n' ' '\"",
+                10,
+                cancellationToken);
             return code == 0 ? outp.Trim() : "";
         }
-        catch { return ""; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return "";
+        }
     }
 
     /// <summary>只取物理网卡（WLAN / 以太网），虚拟网卡和过滤器驱动不算</summary>
@@ -778,7 +809,8 @@ public static class StatusGather
         };
     }
 
-    public static async Task<List<AdapterInfo>> GetPhysicalAdaptersAsync()
+    public static async Task<List<AdapterInfo>> GetPhysicalAdaptersAsync(
+        CancellationToken cancellationToken = default)
     {
         var list = new List<AdapterInfo>();
 
@@ -791,7 +823,10 @@ public static class StatusGather
             "Select-Object -ExpandProperty FriendlyName); " +
             "[pscustomobject]@{adapters=$a;disabled=$d} | ConvertTo-Json -Depth 4 -Compress";
 
-        var (rc, outText) = await Proc.CmdAsync("powershell -NoProfile -NonInteractive -Command \"" + ps + "\"", 30);
+        var (rc, outText) = await Proc.CmdAsync(
+            "powershell -NoProfile -NonInteractive -Command \"" + ps + "\"",
+            30,
+            cancellationToken);
         if (rc != 0 || string.IsNullOrWhiteSpace(outText))
         {
             var first = (outText ?? "").Split('\n').FirstOrDefault(x => x.Trim() != "") ?? "";
@@ -857,12 +892,14 @@ public static class StatusGather
         return list;
     }
 
-    public static async Task<List<WifiProfile>> GetWifiProfilesAsync()
+    public static async Task<List<WifiProfile>> GetWifiProfilesAsync(
+        CancellationToken cancellationToken = default)
     {
         var list = new List<WifiProfile>();
         var (rc, outText) = await Proc.CmdAsync(
             "powershell -NoProfile -NonInteractive -Command \"Get-NetConnectionProfile | Select-Object Name,InterfaceAlias | ConvertTo-Json -Compress\"",
-            30);
+            30,
+            cancellationToken);
         if (rc != 0 || string.IsNullOrWhiteSpace(outText))
         {
             var first = (outText ?? "").Split('\n').FirstOrDefault(x => x.Trim() != "") ?? "";

@@ -70,27 +70,37 @@ public static class Remote
     }
 
     /// <summary>不带认证地探一下 22 端口开不开（快、也不会触发密码框）</summary>
-    public static async Task<bool> ProbeTcpAsync(string host, int port, int timeoutMs = 1200)
+    public static async Task<bool> ProbeTcpAsync(
+        string host,
+        int port,
+        int timeoutMs = 1200,
+        CancellationToken cancellationToken = default)
     {
         try
         {
             using var tcp = new System.Net.Sockets.TcpClient();
-            var task = tcp.ConnectAsync(host, port);
-            var done = await Task.WhenAny(task, Task.Delay(timeoutMs));
-            return done == task && tcp.Connected;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(timeoutMs);
+            await tcp.ConnectAsync(host, port, timeout.Token);
+            return tcp.Connected;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch { return false; }
     }
 
     /// <summary>多地址：按顺序探，第一个通的设为当前地址。返回 null 表示都不通。</summary>
-    public static async Task<string?> ResolveAsync(RemoteConfig cfg, Action<string>? log = null)
+    public static async Task<string?> ResolveAsync(
+        RemoteConfig cfg,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
     {
         var hosts = cfg.HostList();
         if (hosts.Count == 0) { log?.Invoke("× 没填地址"); return null; }
 
         foreach (var h in hosts)
         {
-            var ok = await ProbeTcpAsync(h, cfg.Port);
+            cancellationToken.ThrowIfCancellationRequested();
+            var ok = await ProbeTcpAsync(h, cfg.Port, cancellationToken: cancellationToken);
             log?.Invoke((ok ? "√ " : "× ") + $"{h}:{cfg.Port}" + (ok ? "  通" : "  连不上"));
             if (ok)
             {
@@ -212,7 +222,11 @@ echo ==== 已完成，按任意键关闭 ====
 pause >nul
 """);
 
-    public static async Task<(int Rc, string Out, string Err)> RunAsync(string exe, string args, int timeoutSec = 30)
+    public static async Task<(int Rc, string Out, string Err)> RunAsync(
+        string exe,
+        string args,
+        int timeoutSec = 30,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -228,21 +242,35 @@ pause >nul
             using var p = Process.Start(psi)!;
             var outTask = p.StandardOutput.ReadToEndAsync();
             var errTask = p.StandardError.ReadToEndAsync();
-            var waitTask = p.WaitForExitAsync();                 // ← 必须存下来，不能重复调用后比对象
-            var done = await Task.WhenAny(waitTask, Task.Delay(timeoutSec * 1000));
-            if (done != waitTask)
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
+            try
+            {
+                await p.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
+            catch (OperationCanceledException)
             {
                 try { p.Kill(true); } catch { }
                 return (-1, "", "超时");
             }
             return (p.ExitCode, await outTask, await errTask);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex) { return (-1, "", ex.Message); }
     }
 
     /// <summary>跑一条命令并把内容喂给它的 stdin（写远端文件用，密码不进命令行参数）</summary>
     public static async Task<(int Rc, string Out, string Err)> RunWithInputAsync(
-        string exe, string args, string stdinText, int timeoutSec = 30)
+        string exe,
+        string args,
+        string stdinText,
+        int timeoutSec = 30,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -267,15 +295,25 @@ pause >nul
             }
             catch { }
 
-            var waitTask = p.WaitForExitAsync();
-            var done = await Task.WhenAny(waitTask, Task.Delay(timeoutSec * 1000));
-            if (done != waitTask)
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
+            try
+            {
+                await p.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
+            catch (OperationCanceledException)
             {
                 try { p.Kill(true); } catch { }
                 return (-1, "", "超时");
             }
             return (p.ExitCode, await outTask, await errTask);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex) { return (-1, "", ex.Message); }
     }
 }

@@ -1,0 +1,25 @@
+/* 校园网 */
+.gridc{display:grid;grid-template-columns:560px 1fr;gap:16px;flex:1;min-height:0}
+.formpad{padding:16px 18px}
+.frow{margin-bottom:14px}
+.flabel{display:block;font-size:12px;color:var(--t2);margin-bottom:6px}
+.fld{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm)}
+.fld input{border:0;outline:0;background:transparent;font-family:var(--ui);font-size:14px;color:var(--t1);width:100%}
+.fld .act{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--t3);flex:none}
+.fld .mono{font-size:13px}
+.fhint{font-size:11px;line-height:16px;color:var(--t3);margin-top:6px}
+.fbtns{display:flex;gap:8px;margin-top:18px}
+.sidecol{display:flex;flex-direction:column;gap:16px;min-height:0}
+.statcard{flex:none;height:212px}
+.statcard .big{display:flex;align-items:center;gap:10px;padding:4px 0 10px}
+.statcard .big b{font-family:var(--mono);font-size:26px;font-weight:600}
+.kv2{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);padding:6px 0;border-top:1px solid var(--line)}
+.kv2 .k{color:var(--t3);width:76px;flex:none}
+.kv2 .v{margin-left:auto;font-family:var(--mono);color:var(--t1)}
+.reccard{flex:1;min-height:0}
+.rec{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);padding:6px 0;border-bottom:1px solid var(--line)}
+.rec:last-child{border-bottom:0}
+.rec .t{font-family:var(--mono);font-size:11px;color:var(--t3);width:76px;flex:none}
+.tipcard{flex:none;height:104px;background:var(--warn-soft);border-color:var(--warn-soft)}
+.tipcard .card-h h2{font-size:14px;color:var(--warn)}
+.tipcard p{margin:0;font-size:12px;line-height:18px;color:var(--warn)}

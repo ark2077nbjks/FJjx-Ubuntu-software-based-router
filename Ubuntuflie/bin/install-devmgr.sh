@@ -14,13 +14,16 @@ if [ -f "$DIR/grayrouter-snapshot.sh" ]; then
 fi
 
 echo "⓪.5 遥控通道保险（/run 被清也能自己恢复）"
-install -m 644 "$DIR/60-grayrouter.conf" /etc/tmpfiles.d/grayrouter.conf || true
-systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf >/dev/null 2>&1 || true
-mkdir -p /run/grayrouter
-[ -f /run/grayrouter/request ] || : > /run/grayrouter/request
-chmod 666 /run/grayrouter/request
-[ -f /run/grayrouter/result.json ] || echo '{}' > /run/grayrouter/result.json
-chmod 644 /run/grayrouter/result.json
+GR_USER=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' /etc/grayrouter/ctl.conf 2>/dev/null | head -1)
+[ -n "$GR_USER" ] || GR_USER="${SUDO_USER:-}"
+[ -n "$GR_USER" ] || GR_USER=$(logname 2>/dev/null || true)
+[ -n "$GR_USER" ] && getent passwd "$GR_USER" >/dev/null 2>&1 || { echo "找不到面板账号，无法设置安全请求权限"; exit 1; }
+GR_GROUP=$(id -gn "$GR_USER") || { echo "无法读取面板账号主组"; exit 1; }
+install -d -m 755 /etc/tmpfiles.d
+sed "s/@GR_GROUP@/$GR_GROUP/g" "$DIR/60-grayrouter.conf" > /etc/tmpfiles.d/grayrouter.conf
+chown root:root /etc/tmpfiles.d/grayrouter.conf
+chmod 644 /etc/tmpfiles.d/grayrouter.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf || exit 1
 echo "   请求文件："$(ls -l /run/grayrouter/request | awk '{print $1, $3}')
 
 echo "① 装脚本"

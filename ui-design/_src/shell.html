@@ -1,0 +1,39 @@
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-router"/></svg></div>
+      <b>NetPanel</b><span>v1.51.12</span>
+    </div>
+    <div class="crumb">{{CRUMB}}</div>
+    <div class="searchbox"><svg class="i" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span>搜索页面、设备、设置…</span><kbd>Ctrl K</kbd></div>
+    <span class="pill ok"><span class="dot ok"></span>在线 · 192.0.2.10</span>
+    <span class="pill">软路由 AP</span>
+    <span class="exit-ip">出口 203.0.113.7</span>
+    <button class="iconbtn" title="刷新本页（F5）"><svg class="i" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg></button>
+    <button class="iconbtn" title="更多"><svg class="i" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
+  </header>
+  <div class="body">
+    <nav class="sidenav">
+      <a class="nav-item{{A-overview}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-dashboard"/></svg>总览</a>
+      <div class="navgroup">设备与网络</div>
+      <a class="nav-item{{A-devices}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-device"/></svg>设备<span class="count">8</span></a>
+      <a class="nav-item{{A-wifi}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-wifi"/></svg>无线</a>
+      <a class="nav-item{{A-nic}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-cable"/></svg>网卡</a>
+      <a class="nav-item{{A-campus}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-school"/></svg>校园网</a>
+      <div class="navgroup">流量与测速</div>
+      <a class="nav-item{{A-traffic}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-chart"/></svg>流量</a>
+      <a class="nav-item{{A-speed}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-gauge"/></svg>测速</a>
+      <div class="navgroup">工具</div>
+      <a class="nav-item{{A-diagnose}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-stethoscope"/></svg>诊断</a>
+      <a class="nav-item{{A-remote}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-link"/></svg>连接</a>
+      <div class="navgroup">系统</div>
+      <a class="nav-item{{A-log}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-file"/></svg>日志</a>
+      <a class="nav-item{{A-system}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-settings"/></svg>系统</a>
+      <a class="nav-item{{A-about}}" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-info"/></svg>关于</a>
+    </nav>
+    {{CONTENT}}
+  </div>
+  <footer class="statusbar">
+    <span class="dot ok"></span><span>软路由在线</span><span>·</span><span>运行 12 天 3 小时</span><span class="grow">自动刷新 10:24:31 · 窗口 1280×800 · 主题：{{THEME_LABEL}}</span>
+  </footer>
+</div>

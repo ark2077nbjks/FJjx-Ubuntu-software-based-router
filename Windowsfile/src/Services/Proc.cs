@@ -7,7 +7,8 @@ public static class Proc
 {
     /// <summary>执行外部命令，统一按 UTF-8 收输出（配合 chcp 65001）</summary>
     public static async Task<(int Code, string Output)> RunAsync(
-        string file, string args, int timeoutSec = 25)
+        string file, string args, int timeoutSec = 25,
+        CancellationToken cancellationToken = default)
     {
         var psi = new ProcessStartInfo(file, args)
         {
@@ -31,10 +32,16 @@ public static class Proc
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSec));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(timeoutSec));
             try
             {
                 await p.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
             }
             catch (OperationCanceledException)
             {
@@ -45,6 +52,10 @@ public static class Proc
 
             return (p.ExitCode, sb.ToString());
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return (-1, "执行失败：" + ex.Message);
@@ -52,6 +63,8 @@ public static class Proc
     }
 
     /// <summary>跑一条 cmd 命令（先切 UTF-8 代码页，中文才不乱码）</summary>
-    public static Task<(int Code, string Output)> CmdAsync(string command, int timeoutSec = 25)
-        => RunAsync("cmd.exe", "/c chcp 65001>nul && " + command, timeoutSec);
+    public static Task<(int Code, string Output)> CmdAsync(
+        string command, int timeoutSec = 25,
+        CancellationToken cancellationToken = default)
+        => RunAsync("cmd.exe", "/c chcp 65001>nul && " + command, timeoutSec, cancellationToken);
 }

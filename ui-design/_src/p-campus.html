@@ -1,0 +1,69 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-school"/></svg><h1>校园网</h1></div>
+      <div class="sub">账号只在本机加密保存，认证命令在软路由上执行 · 不做自动登录</div>
+    </div>
+    <div class="actions">
+      <span class="pill ok"><span class="dot ok"></span>已认证 · 中国联通</span>
+    </div>
+  </div>
+
+  <div class="gridc">
+    <section class="card">
+      <div class="card-h"><h2>认证设置</h2><span class="hint">srun 校园网</span></div>
+      <div class="formpad">
+        <div class="frow">
+          <label class="flabel" for="acc">账号</label>
+          <div class="fld"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-users"/></svg><input id="acc" class="mono" value="2023000001" aria-label="账号"></div>
+        </div>
+        <div class="frow">
+          <label class="flabel" for="pwd">密码</label>
+          <div class="fld"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-shield"/></svg><input id="pwd" class="mono" type="password" value="example-password" aria-label="密码"><span class="act" role="img" aria-label="显示密码"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-eye"/></svg></span></div>
+          <div class="fhint">用 Windows DPAPI 加密存放在本机 <span class="mono">data\</span>；不打印、不写日志、不随部署包上传。</div>
+        </div>
+        <div class="frow">
+          <label class="flabel" for="isp">运营商</label>
+          <div class="fld"><span style="flex:1">中国联通</span><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-chevron"/></svg></div>
+          <div class="fhint">选错运营商时登录会报 <span class="mono">user_type</span> 错；可换一个再试。</div>
+        </div>
+        <div class="fbtns">
+          <button class="btn primary lg"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-link"/></svg>登录</button>
+          <button class="btn lg">注销</button>
+          <button class="btn lg ghost">查询在线状态</button>
+        </div>
+        <div class="fhint" style="margin-top:14px">认证在软路由上执行：本机只负责保存账号并发命令，出口 IP 由软路由决定。</div>
+      </div>
+    </section>
+
+    <div class="sidecol">
+      <section class="card statcard">
+        <div class="card-h"><h2>当前状态</h2><div class="right"><span class="pill ok"><span class="dot ok"></span>在线</span></div></div>
+        <div class="card-b" style="padding-top:6px">
+          <div class="big"><svg class="i24" viewBox="0 0 24 24" style="color:var(--ok)"><use href="#ic-globe"/></svg><b>已认证</b><span style="font-size:12px;color:var(--t3)">已在线 2 小时 18 分</span></div>
+          <div class="kv2"><span class="k">运营商</span><span class="v">中国联通</span></div>
+          <div class="kv2"><span class="k">出口 IP</span><span class="v">203.0.113.7</span></div>
+          <div class="kv2"><span class="k">认证时间</span><span class="v">08:06:12</span></div>
+          <div class="kv2"><span class="k">本机 IP</span><span class="v">192.0.2.2</span></div>
+        </div>
+      </section>
+
+      <section class="card reccard">
+        <div class="card-h"><h2>最近认证</h2><span class="hint">最近 5 次</span></div>
+        <div class="card-b" style="padding-top:4px">
+          <div class="rec"><span class="t">08:06</span><span class="dot ok"></span><span>成功 · 中国联通 · 3.2 秒</span></div>
+          <div class="rec"><span class="t">昨天 23:40</span><span class="dot warn"></span><span>失败 · user_type 不匹配</span></div>
+          <div class="rec"><span class="t">昨天 23:38</span><span class="dot ok"></span><span>成功 · 中国移动 · 4.1 秒</span></div>
+          <div class="rec"><span class="t">昨天 19:02</span><span class="dot"></span><span>注销 · 用户主动</span></div>
+        </div>
+      </section>
+
+      <section class="card tipcard">
+        <div class="card-h"><h2>一号一设备</h2></div>
+        <div class="card-b" style="padding-top:4px">
+          <p>两台设备同时在线会互相踢下线。换到软路由前，先在主力机上注销；手机等下游设备通过热点共享，不需要各自认证。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>

@@ -45,6 +45,32 @@ RESTORE_DIR="${BK_DIR}/restore-points"
 KEEP=${GR_KEEP:-10}
 TS=$(date '+%Y%m%d-%H%M%S')
 
+panel_user_from_config() {
+  local conf="${ROOT}/etc/grayrouter/ctl.conf" user=""
+  [ -n "$ROOT" ] || conf=/etc/grayrouter/ctl.conf
+  if [ -r "$conf" ]; then
+    user=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' "$conf" | head -1)
+  fi
+  if [ -n "$user" ] && getent passwd "$user" >/dev/null 2>&1; then
+    printf '%s\n' "$user"
+    return 0
+  fi
+
+  user="${SUDO_USER:-}"
+  [ -n "$user" ] || user=$(logname 2>/dev/null || true)
+  [ -n "$user" ] || user=$(id -un 2>/dev/null || true)
+  if [ -n "$user" ] && getent passwd "$user" >/dev/null 2>&1; then
+    printf '%s\n' "$user"
+    return 0
+  fi
+  printf '%s\n' "找不到面板账号，请在 /etc/grayrouter/ctl.conf 配置 GR_USER" >&2
+  return 1
+}
+
+PANEL_USER=$(panel_user_from_config) || exit 1
+PANEL_HOME=$(getent passwd "$PANEL_USER" 2>/dev/null | cut -d: -f6)
+[ -n "$PANEL_HOME" ] || { printf '%s\n' "找不到面板账号家目录：$PANEL_USER" >&2; exit 1; }
+
 # 白名单：只有这些东西会被备份/还原
 ITEMS=(
   "/etc/grayrouter"
@@ -56,7 +82,7 @@ ITEMS=(
   "/etc/systemd/system/ua3f.service"
   "/etc/sysctl.d/99-grayrouter.conf"
   "/etc/NetworkManager/dnsmasq-shared.d"
-  "/home/zy-star/config.yaml"
+  "$PANEL_HOME/config.yaml"
   "/var/lib/grayrouter/install.log"
 )
 
@@ -403,9 +429,10 @@ do_export() {
   [ -n "$id" ] || die "用法：$0 export <id> [用户]"
   tarf=$(pkg_path "$id")
   [ -f "$tarf" ] || die "找不到备份：$tarf"
-  [ -n "$who" ] || who=zy-star
+  [ -n "$who" ] || who="$PANEL_USER"
   home=$(getent passwd "$who" 2>/dev/null | cut -d: -f6)
   [ -n "$home" ] || die "用户不存在：$who"
+  [ -z "$ROOT" ] || home="$ROOT$home"
   dst="$home/grayrouter-export-$id.tar.gz"
   cp -f "$tarf" "$dst" || die "复制失败：$dst"
   chown "$who:$who" "$dst" 2>/dev/null || true

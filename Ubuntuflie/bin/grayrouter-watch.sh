@@ -12,19 +12,15 @@
 ##        这些都会造成短暂断网，是它存在的意义（自愈），但也意味着不要手动频繁触发
 ## 模式：MODE=observe 只看不动手；MODE=act（默认）真自愈
 set -u
-STATE=/run/grayrouter
-LOG=/var/log/grayrouter-watch.log
+STATE="${STATE:-/run/grayrouter}"
+LOG="${LOG:-/var/log/grayrouter-watch.log}"
 OUT=$STATE/watch.json
 FAILS=$STATE/watch.fails
 
-mkdir -p "$STATE" 2>/dev/null; chmod 755 "$STATE" 2>/dev/null
-# 遥控通道保险：请求文件丢了（/run 被清）就补回来，否则面板永远发不出命令
-[ -f "$STATE/request" ] || { : > "$STATE/request"; }
-chmod 666 "$STATE/request" 2>/dev/null
-[ -f "$STATE/result.json" ] || echo '{}' > "$STATE/result.json"
-chmod 644 "$STATE/result.json" 2>/dev/null
-[ -f "$STATE/mode.request" ] || { : > "$STATE/mode.request"; chmod 666 "$STATE/mode.request" 2>/dev/null; }
-[ -f "$STATE/restart.request" ] || { : > "$STATE/restart.request"; chmod 666 "$STATE/restart.request" 2>/dev/null; }
+if [ ! -d "$STATE" ] || [ ! -f "$STATE/mode.request" ] || [ ! -f "$STATE/restart.request" ]; then
+  echo "$(date '+%F %T') 看门狗请求目录或控制文件缺失。可能原因：systemd-tmpfiles 未创建运行时 IPC。怎么解决：重新安装遥控组件并检查 /etc/tmpfiles.d/grayrouter.conf。" >> "$LOG" 2>/dev/null || true
+  exit 1
+fi
 
 MODE="${MODE:-act}"
 MREQ="$STATE/mode.request"
@@ -46,7 +42,31 @@ fi
 [ -z "$LAN" ] && LAN=$(ip -4 -o addr show 2>/dev/null | awk '$4 ~ /^192\.168\.50\./ {print $2; exit}')
 [ -z "$LAN" ] && LAN=wlp2s0
 EXPECT_IP="${EXPECT_IP:-192.168.50.1}"
-AP_CON="${AP_CON:-Gray-Router}"
+
+detect_ap_connection() {
+  local iface="${LAN:-}" name="" route_dev="" conf="${GR_ETC:-/etc/grayrouter}/config.env"
+  if [ -n "$iface" ] && command -v nmcli >/dev/null 2>&1; then
+    name=$(nmcli -g GENERAL.CONNECTION dev show "$iface" 2>/dev/null | sed '/^--$/d' | head -1)
+  fi
+  if [ -z "$name" ] && command -v ip >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1; then
+    route_dev=$(ip route show default 2>/dev/null | awk '$1 == "default" {print $5; exit}')
+    [ -n "$route_dev" ] && name=$(nmcli -g GENERAL.CONNECTION dev show "$route_dev" 2>/dev/null | sed '/^--$/d' | head -1)
+  fi
+  if [ -z "$name" ] && command -v nmcli >/dev/null 2>&1; then
+    name=$(nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null |
+      awk -F: -v d="$iface" '$2 == d {print $1; exit}')
+  fi
+  if [ -z "$name" ] && [ -r "$conf" ]; then
+    name=$(sed -nE 's/^LAN_CON="?([^"#]+)"?$/\1/p' "$conf" | head -1)
+  fi
+  printf '%s\n' "$name"
+}
+
+AP_CON="${AP_CON:-$(detect_ap_connection)}"
+if [ -z "$AP_CON" ] || [ "$AP_CON" = "--" ]; then
+  echo "现象：看门狗找不到 AP 的活动连接。可能原因：AP 接口未激活，或 /etc/grayrouter/config.env 没有 LAN_CON。怎么解决：先启动 AP，或在配置中填写实际的 LAN_CON 后重试。" >> "$LOG" 2>/dev/null || true
+  exit 1
+fi
 
 # --- 首次开机的宽限期 ---
 UP=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 9999)

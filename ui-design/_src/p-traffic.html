@@ -1,0 +1,96 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-chart"/></svg><h1>流量</h1></div>
+      <div class="sub">每 1 分钟读一次系统计数器，只读、不发包 · 设备流量由软路由每小时记一次</div>
+    </div>
+    <div class="actions">
+      <span class="pill info" style="height:30px"><span class="dot info"></span>实时 ↓ 12.4 MB/s　↑ 1.1 MB/s</span>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-download"/></svg>导出</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+      <button class="btn danger-ghost">清空历史</button>
+    </div>
+  </div>
+
+  <section class="klines">
+    <div class="card kline">
+      <div class="lb">今日合计 <svg class="i14" viewBox="0 0 24 24"><use href="#ic-clock"/></svg></div>
+      <div class="v"><span class="ki" style="background:var(--chart-down)"></span><b>4.2</b><s>GB</s><span class="ki" style="background:var(--chart-up)"></span><b style="font-size:16px">0.6</b><s>GB</s></div>
+      <div class="sub">截至 10:24 · 10 个整点已记录</div>
+    </div>
+    <div class="card kline">
+      <div class="lb">近 7 天 <svg class="i14" viewBox="0 0 24 24"><use href="#ic-chart"/></svg></div>
+      <div class="v"><span class="ki" style="background:var(--chart-down)"></span><b>18.7</b><s>GB</s><span class="ki" style="background:var(--chart-up)"></span><b style="font-size:16px">2.9</b><s>GB</s></div>
+      <div class="sub">较上周 +8% · 平均 2.7 GB/天</div>
+    </div>
+    <div class="card kline">
+      <div class="lb">网卡占比（今日下行）<svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg></div>
+      <div class="v" style="gap:14px">
+        <span style="display:flex;align-items:center;gap:7px"><span class="mono" style="font-size:11px;color:var(--t3)">wlan0</span><span class="track" style="width:72px"><i style="width:78%"></i></span><span class="mono" style="font-size:12px">78%</span></span>
+        <span style="display:flex;align-items:center;gap:7px"><span class="mono" style="font-size:11px;color:var(--t3)">eno1</span><span class="track" style="width:56px"><i style="width:22%"></i></span><span class="mono" style="font-size:12px">22%</span></span>
+      </div>
+      <div class="sub">其余网卡 &lt; 1% · 点在页内可见时刷新</div>
+    </div>
+  </section>
+
+  <section class="card chartcard">
+    <div class="card-h">
+      <h2>今天每小时用量</h2><span class="hint">所有设备合计 · 单位 GB</span>
+      <div class="right">
+        <div class="legend" style="display:flex;gap:12px;font-size:12px;color:var(--t2)"><span><i class="ki" style="background:var(--chart-down)"></i>下行</span><span><i class="ki" style="background:var(--chart-up)"></i>上行</span></div>
+        <div class="seg"><button class="on">今天</button><button>昨天</button><button>近 7 天</button></div>
+      </div>
+    </div>
+    <div class="chartarea">
+      <div class="gridline" style="top:16px"><span>1.8</span></div>
+      <div class="gridline" style="top:52px"><span>1.35</span></div>
+      <div class="gridline" style="top:88px"><span>0.9</span></div>
+      <div class="gridline" style="top:124px"><span>0.45</span></div>
+      <div class="gridline" style="top:160px"><span>0</span></div>
+      <div class="bars">
+        <div class="slot"><i class="bd" style="height:8%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:4%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:2%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:2%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:1%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:1%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:3%"></i><i class="bu" style="height:1%"></i></div>
+        <div class="slot"><i class="bd" style="height:18%"></i><i class="bu" style="height:2%"></i></div>
+        <div class="slot"><i class="bd" style="height:55%"></i><i class="bu" style="height:5%"></i></div>
+        <div class="slot"><i class="bd" style="height:78%"></i><i class="bu" style="height:6%"></i></div>
+        <div class="slot nowline"><i class="bd" style="height:61%;opacity:.45;border-top:1px dashed var(--chart-down)"></i><i class="bu" style="height:4%;opacity:.45"></i></div>
+        <div class="slot future"></div><div class="slot future"></div><div class="slot future"></div><div class="slot future"></div>
+        <div class="slot future"></div><div class="slot future"></div><div class="slot future"></div><div class="slot future"></div>
+        <div class="slot future"></div><div class="slot future"></div><div class="slot future"></div><div class="slot future"></div>
+      </div>
+    </div>
+    <div class="xaxis"><span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>23:00</span></div>
+    <div class="trafficfoot"><span>峰值 1.4 GB（09:00）</span><span>·</span><span>当前小时统计中（已过 24 分钟）</span><span class="grow"></span><span>缺采样的小时画空柱，不补零</span></div>
+  </section>
+
+  <section class="card tablecard">
+    <div class="card-h"><h2>设备流量</h2><span class="hint">软路由每小时自动记一次 · 只读计数器</span><div class="right"><a href="#" style="font-size:12px;color:var(--accent-text);text-decoration:none">查看全部 11 台 ›</a></div></div>
+    <table class="tbl">
+      <colgroup><col style="width:300px"><col style="width:76px"><col style="width:140px"><col style="width:100px"><col style="width:100px"><col style="width:96px"><col style="width:96px"><col style="width:116px"></colgroup>
+      <thead><tr><th>设备</th><th>状态</th><th>占比（今日下行）</th><th class="tright">今日 ↑</th><th class="tright">今日 ↓</th><th class="tright">近30天 ↑</th><th class="tright">近30天 ↓</th><th class="tright">最后在线</th></tr></thead>
+      <tbody>
+        <tr><td><div class="name" style="display:flex"><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i16" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-tv"/></svg>TV-Box</span><small>192.0.2.42</small></div></td>
+          <td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td><div class="share"><span class="track"><i style="width:80%"></i></span><span class="mono">46%</span></div></td>
+          <td class="num">0.0 GB</td><td class="num">4.9 GB</td><td class="num">0.1 GB</td><td class="num">58.2 GB</td><td class="num" style="font-size:12px">刚刚</td></tr>
+        <tr><td><div class="name" style="display:flex"><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i16" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-phone"/></svg>iPhone-13</span><small>192.0.2.23</small></div></td>
+          <td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td><div class="share"><span class="track"><i style="width:28%"></i></span><span class="mono">16%</span></div></td>
+          <td class="num">0.1 GB</td><td class="num">1.2 GB</td><td class="num">0.9 GB</td><td class="num">9.4 GB</td><td class="num" style="font-size:12px">刚刚</td></tr>
+        <tr><td><div class="name" style="display:flex"><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i16" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-laptop"/></svg>ThinkPad</span><small>192.0.2.31</small></div></td>
+          <td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td><div class="share"><span class="track"><i style="width:34%"></i></span><span class="mono">19%</span></div></td>
+          <td class="num">0.3 GB</td><td class="num">1.8 GB</td><td class="num">4.1 GB</td><td class="num">22.6 GB</td><td class="num" style="font-size:12px">刚刚</td></tr>
+        <tr><td><div class="name" style="display:flex"><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i16" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-disk"/></svg>NAS</span><small>192.0.2.10</small></div></td>
+          <td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td><div class="share"><span class="track"><i style="width:18%"></i></span><span class="mono">10%</span></div></td>
+          <td class="num">2.2 GB</td><td class="num">1.1 GB</td><td class="num">18.4 GB</td><td class="num">12.0 GB</td><td class="num" style="font-size:12px">刚刚</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>

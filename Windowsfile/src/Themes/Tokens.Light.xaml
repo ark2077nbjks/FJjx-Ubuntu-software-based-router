@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Themes/Tokens.Light.xaml —— 设计令牌·浅色（真实值）
+  来源：ui-design/tokens.json（v1.0，2026-11-28，UI设计）color.light 一节，逐项照抄。
+  键名：见 迁移清单.md「令牌键 ↔ tokens.json」对照；旧的 TextT1/AccentBrush 等同义键在
+        正式接入时映射到这里的 TextPrimary/AccentFill 等，App.xaml 不再各自硬编码颜色。
+  说明：本文件暂不并入 App.xaml 的 MergedDictionaries（App.xaml 里仍有旧同名键，且旧值不同）。
+        接入步骤：Styles.xaml 组件样式全部改用 {DynamicResource …} 引用本令牌 → 删除 App.xaml 里
+        被替代的旧画笔 → 在 App.xaml 合并本文件（并接切换器切到 Tokens.Dark）。
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 背景 -->
+    <SolidColorBrush x:Key="BgCanvas" Color="#F6F8FC" />
+    <SolidColorBrush x:Key="BgSurface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BgSubtle" Color="#EEF3FA" />
+    <SolidColorBrush x:Key="BgChip" Color="#E9EFF7" />
+    <SolidColorBrush x:Key="BgSelected" Color="#E7F0FE" />
+
+    <!-- 交互叠色（带透明度，tokens.json: rgba(...)） -->
+    <SolidColorBrush x:Key="OverlayHover" Color="#0F16202E" />
+    <SolidColorBrush x:Key="OverlayPress" Color="#1A16202E" />
+
+    <!-- 边框 -->
+    <SolidColorBrush x:Key="BorderHair" Color="#DCE6F2" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#C8D6E8" />
+    <!-- 输入框悬停加粗一档；来源：03-组件规范 §2（tokens.json 未给，按规范补充） -->
+    <SolidColorBrush x:Key="BorderStrongHover" Color="#BCCBE0" />
+
+    <!-- 文字 -->
+    <SolidColorBrush x:Key="TextPrimary" Color="#16202E" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#46536B" />
+    <SolidColorBrush x:Key="TextTertiary" Color="#616F87" />
+    <SolidColorBrush x:Key="TextDisabled" Color="#8A94A6" />
+    <SolidColorBrush x:Key="TextOnAccent" Color="#FFFFFF" />
+
+    <!-- 强调 -->
+    <SolidColorBrush x:Key="AccentFill" Color="#1F6FEB" />
+    <SolidColorBrush x:Key="AccentText" Color="#0B5BC4" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#E7F0FE" />
+
+    <!-- 成功 / 警告 / 危险 / 信息 -->
+    <SolidColorBrush x:Key="SuccessText" Color="#067A52" />
+    <SolidColorBrush x:Key="SuccessFill" Color="#0E9F6E" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#E6F6EF" />
+
+    <SolidColorBrush x:Key="WarningText" Color="#8A4B00" />
+    <SolidColorBrush x:Key="WarningFill" Color="#C77A10" />
+    <SolidColorBrush x:Key="WarningSoft" Color="#FFF4E5" />
+
+    <SolidColorBrush x:Key="DangerText" Color="#B3261E" />
+    <SolidColorBrush x:Key="DangerFill" Color="#D93A3A" />
+    <SolidColorBrush x:Key="DangerSolid" Color="#B3261E" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#FDECEA" />
+
+    <SolidColorBrush x:Key="InfoText" Color="#0B5BC4" />
+    <SolidColorBrush x:Key="InfoFill" Color="#1F6FEB" />
+    <SolidColorBrush x:Key="InfoSoft" Color="#E7F0FE" />
+
+    <!-- 中性 / 图表 -->
+    <SolidColorBrush x:Key="Idle" Color="#8A94A6" />
+    <SolidColorBrush x:Key="ChartDown" Color="#067A52" />
+    <SolidColorBrush x:Key="ChartUp" Color="#1F6FEB" />
+    <SolidColorBrush x:Key="ChartGrid" Color="#E6EEF8" />
+</ResourceDictionary>

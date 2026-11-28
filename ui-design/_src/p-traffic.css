@@ -1,0 +1,36 @@
+/* 流量 */
+.klines{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:none;margin-bottom:12px}
+.kline{height:76px;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.kline .lb{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.kline .lb svg{margin-left:auto;color:var(--t3)}
+.kline .v{display:flex;align-items:baseline;gap:10px}
+.kline .v b{font-family:var(--mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.kline .v s{text-decoration:none;font-size:11px;color:var(--t3)}
+.kline .v em{font-style:normal;font-family:var(--mono);font-size:13px;color:var(--t3)}
+.kline .sub{font-size:11px;color:var(--t3)}
+.ki{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.chartcard{flex:none;height:264px}
+.chartarea{flex:1;min-height:0;position:relative;padding:16px 6px 24px 42px}
+.gridline{position:absolute;left:42px;right:6px;border-top:1px dashed var(--chart-grid);height:0}
+.gridline span{position:absolute;left:-34px;top:-8px;font-family:var(--mono);font-size:10px;color:var(--t3);width:30px;text-align:right}
+.bars{height:100%;display:flex;align-items:flex-end;gap:0}
+.slot{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;position:relative}
+.slot .bd{width:11px;border-radius:2px 2px 0 0;background:var(--chart-down)}
+.slot .bu{width:7px;border-radius:2px 2px 0 0;background:var(--chart-up)}
+.slot.future .bd,.slot.future .bu{background:var(--chip);border-radius:0}
+.slot.nowline::before{content:"";position:absolute;top:-6px;bottom:-18px;right:-1px;width:1px;background:var(--line-strong)}
+.slot.nowline::after{content:"现在";position:absolute;top:-22px;right:-14px;font-size:10px;color:var(--t3);white-space:nowrap}
+.peak{position:absolute;top:-2px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:10px;color:var(--t2);white-space:nowrap}
+.xaxis{display:flex;justify-content:space-between;padding:4px 6px 0 42px;font-family:var(--mono);font-size:10px;color:var(--t3);flex:none}
+.trafficfoot{display:flex;align-items:center;gap:14px;padding:4px 16px 10px;font-size:11px;color:var(--t3);flex:none}
+.trafficfoot .grow{margin-left:auto}
+.tablecard{flex:1;min-height:0;overflow:hidden;margin-top:12px;display:flex;flex-direction:column}
+.tablecard .tbl th{height:36px}
+.tablecard .tbl td{height:42px}
+.tablecard .tfoot{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:11px;color:var(--t3);border-top:1px solid var(--line)}
+.tablecard .tfoot .grow{margin-left:auto}
+.tablecard .card-h{padding:10px 14px 0}
+.tablecard .card-h h2{font-size:14px}
+.share{display:flex;align-items:center;gap:8px}
+.share .track{width:60px}
+.share .mono{font-size:12px;color:var(--t2)}

@@ -1,0 +1,73 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-link"/></svg><h1>连接</h1></div>
+      <div class="sub">找到软路由、验证 SSH、上传部署包 · 地址可填多个，逗号隔开</div>
+    </div>
+    <div class="actions">
+      <span class="pill ok"><span class="dot ok"></span>SSH 已连通 · 8 ms</span>
+    </div>
+  </div>
+
+  <div class="cgrid">
+    <section class="card addrcard">
+      <div class="card-h"><h2>远端地址</h2><span class="hint">上次连接成功：今天 09:58</span></div>
+      <div class="card-b" style="padding-top:2px">
+        <div class="frow">
+          <label class="flabel">地址（可多个，逗号隔开）</label>
+          <div class="fld"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg><input class="mono" value="192.0.2.10, 192.168.50.1" aria-label="远端地址"><button class="btn sm" style="margin-left:6px">自动探测</button></div>
+        </div>
+        <div class="probe">
+          <div class="pstep ok"><span class="idx">1</span><span>上次地址</span><span class="ms">0.4 s</span></div>
+          <div class="pstep ok"><span class="idx">2</span><span>默认网关</span><span class="ms">0.4 s</span></div>
+          <div class="pstep run"><span class="idx">3</span><span>ARP 邻居表（扫 12 个地址，并发 4）</span><span class="ms">探测中…</span></div>
+          <div class="pstep"><span class="idx">4</span><span>同网段 .1</span><span class="ms">未执行</span></div>
+        </div>
+        <div class="pbar"><i></i></div>
+        <div class="frow" style="margin-top:14px">
+          <label class="flabel">用户名</label>
+          <div class="fld"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-users"/></svg><input class="mono" value="root" aria-label="用户名"></div>
+        </div>
+        <div class="qbar" style="margin-top:6px">
+          <button class="btn primary"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-search"/></svg>测试 SSH</button>
+          <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-terminal"/></svg>打开终端</button>
+          <span class="pill ok" style="margin-left:auto"><span class="dot ok"></span>密钥登录可用</span>
+        </div>
+        <div class="fhint">自动探测顺序：上次地址 → 默认网关 → ARP 邻居 → 同网段 .1；找到后先用密钥跑一次 <span class="mono">hostname</span> 验证再自动填入。</div>
+      </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-height:0">
+      <section class="card depcard">
+        <div class="card-h"><h2>远程部署</h2><span class="hint">装到 Ubuntu 软路由</span><div class="right"><span class="pill">演练模式可先跑</span></div></div>
+        <div class="card-b" style="padding-top:4px">
+          <div class="pkg"><svg class="i20" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-file"/></svg>
+            <div class="t"><b>NetPanel-deploy-1.51.12.zip</b><span>86 MB · 内置在程序里，无需另下</span></div>
+            <span class="grow"></span><button class="btn sm">选择</button></div>
+          <div class="qbar" style="margin-top:12px">
+            <span class="switch" role="switch" aria-checked="false"></span><span style="font-size:12px;color:var(--t2)">演练模式</span>
+            <span class="fhint" style="margin:0 0 0 6px">只探测硬件、打印计划，不写文件、不改网络</span>
+          </div>
+          <div class="qbar" style="margin-top:12px">
+            <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>上传部署包</button>
+            <button class="btn primary"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-play"/></svg>一键部署</button>
+          </div>
+          <div class="deplog" style="padding:10px 0 0">
+            <pre>[部署] 09:58:02 链路已连通
+[部署] 09:58:04 演练：拓扑 A · 无线支持 AP
+[部署] 09:58:05 未写入任何文件（演练）</pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="card seccard">
+        <div class="card-h"><h2>密码与安全</h2></div>
+        <div class="card-b" style="padding-top:2px">
+          <div class="row"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-check"/></svg><span>SSH 密码与 sudo 密码只在本机内存，不落盘、不进日志、不进命令行。</span></div>
+          <div class="row"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-check"/></svg><span>sudo 密码写进远端 <span class="mono">600</span> 临时文件喂给 <span class="mono">sudo -S</span>，跑完立即删除。</span></div>
+          <div class="row"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-check"/></svg><span>部署中途断线属正常：AP 起来后旧链路被接管，连上新热点再继续。</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>

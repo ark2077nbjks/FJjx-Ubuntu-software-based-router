@@ -1,0 +1,129 @@
+/* ===== v2 视觉覆盖（令牌 v1.1）：只改视觉，不改结构与功能 ===== */
+/* 图标：v1 只有 svg.i 设了 fill:none，i14/i20 被填成黑块 */
+svg.i,svg.i14,svg.i20,svg.i24{flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+body{background:#E4E7EC}
+.content{padding:24px 28px}
+/* 顶栏：降噪，状态三块合成一组 */
+.topbar{gap:12px}
+.searchbox{width:280px;background:var(--surface);border-color:var(--line)}
+.pill{height:24px;font-weight:500}
+.exit-ip{font-family:var(--mono)}
+/* 侧栏 */
+.sidenav{padding:12px}
+.navgroup{font-size:11px;font-weight:600;letter-spacing:.4px;padding:16px 10px 6px}
+.nav-item{height:34px;font-size:13.5px}
+.nav-item.active{background:var(--subtle);color:var(--t1)}
+.nav-item.active svg{color:var(--accent)}
+.nav-item.active::before{left:-12px}
+/* 页头：去掉标题图标，标题 22/600 */
+.pagehead{align-items:center;margin-bottom:20px}
+.pagehead .title svg{display:none}
+.pagehead h1{font-size:22px;line-height:28px;letter-spacing:-.2px}
+.pagehead .sub{margin-top:2px;font-size:12.5px}
+/* 卡片：细边 + 极轻阴影，统一内边距 20 */
+.card{border-color:var(--line);box-shadow:var(--shadow-1)}
+.card-h{padding:16px 20px 0}
+.card-h h2{font-size:15px}
+.card-b{padding:12px 20px 18px}
+.btn{border-color:var(--line-strong);box-shadow:var(--shadow-1);font-weight:500}
+.btn.primary,.btn.ghost,.btn.danger-ghost{box-shadow:none}
+.seg{background:var(--chip);border:0}
+.seg button{height:26px}
+.tbl th{background:var(--surface);color:var(--t3);font-weight:500;height:40px}
+.tbl td{height:48px}
+.tbl tr:last-child td{border-bottom:0}
+/* ---- 总览 ---- */
+.health{height:72px;margin-bottom:16px}
+.hcell{padding:0 18px;gap:12px}
+.hcell .ico{width:32px;height:32px;border-radius:8px;background:var(--ok-soft);color:var(--ok)!important}
+.hcell.warn{background:var(--warn-soft);box-shadow:inset 3px 0 0 var(--warn-fill)}
+.hcell.warn .ico{background:#FFE7C2}
+.hl{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcell>div{min-width:0}
+.hv{font-size:14px}
+.hsep{margin:16px 0}
+.kpis{gap:16px;margin-bottom:16px}
+.kpi{height:104px;padding:16px 20px}
+.kpi .top .lb{font-size:12.5px;color:var(--t3);font-weight:500}
+.kpi .val{margin-top:10px}
+.kpi .val b{font-size:28px;line-height:32px;letter-spacing:-.5px}
+.kpi .foot{right:20px;bottom:16px}
+.kpi .ring{right:20px;bottom:16px}
+.minibars i{border:0;background:var(--chip)}
+.minibars i.on{background:var(--accent)}
+.grid2{grid-template-columns:minmax(0,1fr) 340px}
+.chartcard .card-foot{padding:8px 20px 14px}
+.rtcol{gap:16px}
+.events .card-b{padding:6px 20px 12px}
+.ev{padding:9px 0;align-items:flex-start}
+.ev .when{padding-top:0}
+.ev .d{margin-top:5px}
+.ev .txt{line-height:18px}
+.mtcard{height:auto}
+.mtcard .card-h{padding:14px 20px 0!important}
+.mtcard .card-h h2{font-size:15px!important}
+.mtcard .card-b{padding:6px 12px 10px!important}
+.mrow{padding:7px 8px;gap:10px;border-radius:6px}
+.mrow+.mrow{border-top:0}
+.mrow>.t b{font-size:13px;line-height:18px}
+.mrow>.t span{font-size:12px;line-height:16px}
+.modecard{height:auto}
+.modecard .card-b{padding:4px 20px 16px}
+.modecard .hint{font-size:12px;line-height:18px;margin-top:4px}
+/* ---- 设备 ---- */
+.toolbar{gap:8px;margin-bottom:16px}
+.dev .av{background:var(--subtle);color:var(--t3)}
+.st{font-weight:500}
+.drawer{width:420px;border-radius:0;box-shadow:var(--shadow-3)}
+.drawer .dh{padding:18px 20px 16px}
+.drawer .dbody{padding:16px 20px 0;gap:16px}
+.dbox{background:var(--surface);border:1px solid var(--line);padding:10px 12px}
+.dbox .v{font-size:18px}
+.sect{font-size:13px}
+.drawer .dfoot{padding:12px 20px}
+/* ---- 流量 ---- */
+.klines{margin-bottom:16px}
+.kline{height:88px;padding:14px 20px}
+.kline .lb{color:var(--t3);font-weight:500}
+.kline .v b{font-size:24px}
+section.card.chartcard{height:272px}
+.slot .bd{width:12px;border-radius:3px 3px 0 0}
+.slot .bu{width:6px;border-radius:3px 3px 0 0;background:#9DBFF7}
+.slot.future .bd,.slot.future .bu{background:transparent}
+.tablecard{margin-top:16px}
+.tablecard .card-h{padding:14px 20px 8px}
+.tablecard .card-h h2{font-size:15px}
+.tablecard .tbl td,.tablecard .tbl th{padding:0 16px}
+/* 总览 第二轮：给右栏事件腾高度，健康条不截断 */
+.pagehead{margin-bottom:16px}
+.health{height:68px}
+.hcell{padding:0 14px;gap:10px}
+.hcell.warn{flex:1.15!important}
+.health .tail{padding:0 14px}
+.kpi{height:92px;padding:14px 18px}
+.kpi .val{margin-top:8px}
+.kpi .foot,.kpi .ring{bottom:14px;right:18px}
+.events{min-height:176px}
+.mtcard .card-h{padding:12px 20px 0!important}
+.mtcard .card-b{padding:4px 12px 8px!important}
+.mrow{padding:5px 8px}
+.mrow>.t{display:flex;align-items:baseline;gap:8px}
+.mrow>.t b,.mrow>.t span{display:inline}
+.mrow>.t span{margin-left:auto}
+.modecard .card-h{padding-top:14px}
+.modecard .card-b{padding:2px 20px 14px}
+.modecard .btns{margin-top:8px}
+/* 第三轮：迷你图移到右上替代装饰图标，避免压住数值；右栏收 14px */
+.kpi .top svg.i{display:none}
+.kpi .foot,.kpi .ring{top:14px;bottom:auto}
+.kpi .val{margin-top:22px}
+.events{min-height:160px}
+.ev{padding:7px 0}
+.hcell .ico{width:28px;height:28px}
+.hcell{padding:0 12px;gap:8px}
+.hl{font-size:11.5px}
+/* 第四轮：事件不截断；设备表恢复 v1 行高以露出表尾说明 */
+.ev{padding:5px 0}
+.events .card-h{padding-top:12px}
+.tablecard .tbl td{height:44px}
+.kline{height:84px}

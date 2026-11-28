@@ -1,0 +1,82 @@
+/* ===== v2 对比 + 交互态（令牌 v1.1 motion：来源 Fluent 2 tokens durations.ts / curves.ts） ===== */
+:root{--d-press:50ms;--d-hover:100ms;--d-state:150ms;--d-enter:200ms;--d-toast:250ms;
+  --ease-out:cubic-bezier(0.33,0,0.1,1);--ease:cubic-bezier(0.33,0,0.67,1);
+  --nav-bg:#101828;--nav-t:#C0C8D4;--nav-t-dim:#8A94A6;--nav-hover:rgba(255,255,255,.08);--nav-active:#1F2A3C;
+  --focus:#1F6FEB;--stale:#667085}
+/* 对比：深色侧栏 + 白内容区；数据黑粗、标签灰细 */
+.sidenav{background:var(--nav-bg);border-right:0}
+.navgroup{color:var(--nav-t-dim)}
+.nav-item{color:var(--nav-t)}
+.nav-item svg{color:var(--nav-t-dim)}
+.nav-item:hover{background:var(--nav-hover);color:#fff}
+.nav-item.active{background:var(--nav-active);color:#fff}
+.nav-item.active svg{color:#6EA8FF}
+.nav-item.active::before{background:#6EA8FF}
+.nav-item .count{color:var(--nav-t-dim)}
+.kpi .val b,.kline .v b,.dbox .v{color:var(--t1);font-weight:700}
+.hv{font-weight:700}
+.btn.primary{font-weight:600}
+/* 通用过渡（WPF：VisualStateManager + Storyboard，见 06 第 9 节） */
+.btn,.iconbtn,.nav-item,.seg button,.tbl td,.card.click,.switch,.switch::after,.mrow,.field,.fld{transition:background-color var(--d-hover) var(--ease),border-color var(--d-hover) var(--ease),color var(--d-hover) var(--ease),box-shadow var(--d-hover) var(--ease),transform var(--d-press) var(--ease)}
+/* 四态：常态 / 悬停 / 按下 / 键盘焦点 / 禁用 */
+.btn:hover{background:var(--subtle);border-color:#98A2B3}
+.btn:active{background:var(--chip);transform:translateY(1px)}
+.btn.primary:hover{background:#1A5FD0;filter:none}
+.btn.primary:active{background:#154FB0}
+.btn.danger-ghost:active{background:#F9D7D3}
+.iconbtn:active,.mrow:active{background:var(--press)}
+.nav-item:active{background:rgba(255,255,255,.14)}
+.seg button:hover:not(.on){background:rgba(16,24,40,.06);color:var(--t1)}
+.seg button:active{transform:translateY(1px)}
+:is(.btn,.iconbtn,.nav-item,.seg button,.mrow,.switch,.tbl tr,.card.click,a):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.nav-item:focus-visible{outline-color:#6EA8FF}
+.btn:disabled,.btn.is-busy{pointer-events:none}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:active td{background:var(--press)}
+.card.click{cursor:pointer}
+.card.click:hover{border-color:#98A2B3;box-shadow:0 4px 12px rgba(16,24,40,.08)}
+.card.click:active{transform:translateY(1px);box-shadow:var(--shadow-1)}
+.switch{cursor:pointer}.switch:hover{border-color:#98A2B3}
+/* 执行中：转圈 + 禁用 + 取消入口 */
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.btn.is-busy{opacity:.8}
+.busy-tip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t3)}
+.busy-tip a{color:var(--accent-text);cursor:pointer;text-decoration:underline}
+/* 更新中：保留旧数据，只加标记 */
+.is-updating .val b,.is-updating .v b{opacity:.55}
+.updbadge{font-size:11px;color:var(--accent-text);background:var(--accent-soft);border-radius:999px;padding:1px 8px;margin-left:6px}
+.stale{color:var(--stale)!important}
+.stalebadge{font-size:11px;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 8px;margin-left:6px}
+/* 骨架 */
+.skel{display:block;border-radius:4px;background:linear-gradient(90deg,#EAECF0 25%,#F2F4F7 50%,#EAECF0 75%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+/* Toast（右下，4 秒自动消失；失败不自动消失） */
+.toasts{position:fixed;right:24px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{width:340px;background:var(--t1);color:#fff;border-radius:10px;padding:12px 14px;font-size:13px;box-shadow:var(--shadow-3);display:flex;gap:10px;animation:tin var(--d-toast) var(--ease-out)}
+.toast .ti{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.toast.ok .ti{background:#12B76A}.toast.bad{background:#fff;color:var(--t1);border:1px solid #F4B4AE;box-shadow:inset 3px 0 0 var(--danger),var(--shadow-3)}
+.toast.bad .ti{background:var(--danger);color:#fff}
+.toast b{display:block;margin-bottom:2px}.toast p{margin:2px 0 0;font-size:12px;color:var(--t2);line-height:17px}
+.toast .acts{margin-top:8px;display:flex;gap:6px}
+.toast .x{margin-left:auto;cursor:pointer;opacity:.7}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+/* 确认框：默认焦点在取消 */
+.dlg-mask{position:fixed;inset:0;background:var(--mask);display:none;align-items:center;justify-content:center;z-index:60}
+.dlg-mask.on{display:flex}
+.dlg{width:420px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow-3);padding:20px;animation:tin var(--d-enter) var(--ease-out)}
+.dlg h3{margin:0 0 8px;font-size:16px}.dlg p{margin:0;font-size:13px;line-height:20px;color:var(--t2)}
+.dlg .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+/* 断开整页降级 */
+.offline-bar{display:none;align-items:center;gap:10px;background:var(--danger-soft);color:var(--danger);border-bottom:1px solid #F4B4AE;padding:0 28px;height:40px;font-size:13px;flex:none}
+body.offline .offline-bar{display:flex}
+body.offline .content .card:not(.keep){filter:grayscale(1);opacity:.6}
+body.offline .content .btn:not(.keep){pointer-events:none;opacity:.5}
+/* 演示面板 */
+.demo{position:fixed;left:12px;bottom:40px;z-index:40;background:#fff;border:1px solid var(--line-strong);border-radius:10px;box-shadow:var(--shadow-2);padding:10px;font-size:12px;width:184px}
+.demo b{display:block;margin-bottom:6px;color:var(--t1)}
+.demo button{display:block;width:100%;text-align:left;margin-top:4px;height:26px;border:1px solid var(--line);background:var(--subtle);border-radius:6px;font-family:var(--ui);font-size:12px;cursor:pointer;color:var(--t2)}
+.demo button:hover{background:var(--chip);color:var(--t1)}
+.demo{left:auto;right:12px;bottom:36px;width:auto;max-height:30px;overflow:hidden;transition:max-height var(--d-enter) var(--ease-out)}
+.demo:hover,.demo:focus-within{max-height:260px;width:184px}
+.demo b{margin:0 0 6px;line-height:10px}

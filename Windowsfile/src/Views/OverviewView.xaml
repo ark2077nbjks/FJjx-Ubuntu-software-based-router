@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="NetPanel.Views.OverviewView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:NetPanel.ViewModels"
+    mc:Ignorable="d"
+    d:DesignWidth="1024"
+    d:DesignHeight="740"
+    FontFamily="Microsoft YaHei UI"
+    d:DataContext="{d:DesignInstance Type=vm:OverviewViewModel, IsDesignTimeCreatable=True}">
+
+    <!--
+      总览页（浅色）。本期只做浅色；深色下阶段。
+      本页尚未接进 MainWindow 导航（等 GPT代码交接 MainWindow.xaml.cs 后再接线），
+      目前靠本地合并 Themes 字典 + design-time 假数据即可单独预览/运行。
+      颜色全部走 Themes 令牌；看门狗、内存优化入口位置未定，本页不放。
+    -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/NetPanel;component/Themes/Tokens.Light.xaml" />
+                <ResourceDictionary Source="/NetPanel;component/Themes/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+            <!-- 页头刷新按钮（次要样式，圆角 8，32 高） -->
+            <Style x:Key="HeaderButtonStyle" TargetType="Button">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="14,0" />
+                <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bg" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BgSubtle}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource BgChip}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 网络健康条单项 -->
+            <DataTemplate x:Key="HealthItemTemplate">
+                <StackPanel Margin="0,0,16,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,6,0"
+                                 VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
+                        <TextBlock x:Name="Title" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                               Margin="14,2,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:HealthKind.Ok}">
+                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SuccessFill}" />
+                        <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource SuccessText}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:HealthKind.Warn}">
+                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource WarningFill}" />
+                        <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource WarningText}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:HealthKind.Danger}">
+                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource DangerFill}" />
+                        <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource DangerText}" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
+            <!-- KPI 卡片 -->
+            <DataTemplate x:Key="KpiItemTemplate">
+                <Border Style="{DynamicResource CardCompactStyle}" Height="100" Margin="0,0,16,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource TextTertiary}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="26" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding Unit}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                                       Margin="6,0,0,6" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                                   Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+
+            <!-- 远端状态键值行 -->
+            <DataTemplate x:Key="RemoteRowTemplate">
+                <Grid Margin="0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="72" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource TextTertiary}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontFamily="Consolas"
+                               HorizontalAlignment="Right" Foreground="{DynamicResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 0. 页头 -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="总览" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="软路由与本机状态一览"
+                           FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="上次刷新" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding LastRefreshText}" FontSize="12" FontFamily="Consolas"
+                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button Content="刷新" Style="{StaticResource HeaderButtonStyle}" Command="{Binding RefreshCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 1. 错误条（三段式，仅出错时显示） -->
+        <Border Grid.Row="1" Margin="0,12,0,0" Padding="12" CornerRadius="8"
+                Background="{DynamicResource DangerSoft}" BorderBrush="{DynamicResource DangerFill}" BorderThickness="3,0,0,0"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="{Binding ErrorReason}" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource DangerText}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ErrorPossibleCause}" FontSize="12" Foreground="{DynamicResource DangerText}"
+                           Margin="0,4,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ErrorSolution}" FontSize="12" Foreground="{DynamicResource DangerText}"
+                           Margin="0,2,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- 2. 网络健康条 -->
+        <Border Grid.Row="2" Style="{DynamicResource CardStyle}" Margin="0,16,0,0" Height="76">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ItemsControl Grid.Column="0" ItemsSource="{Binding Health}" ItemTemplate="{StaticResource HealthItemTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" VerticalAlignment="Center" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Button Grid.Column="1" Content="恢复上网" Height="28" Padding="12,0" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Cursor="Hand" Click="OnRescueClick"
+                        ToolTip="兜底重置：关自动切换、删临时路由、重连、校园网重认证（外网异常时用）">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource HeaderButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsInternetOk}" Value="False">
+                                    <Setter Property="Background" Value="{DynamicResource DangerSolid}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerSolid}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- 3. KPI 行 -->
+        <ItemsControl Grid.Row="3" ItemsSource="{Binding Kpis}" ItemTemplate="{StaticResource KpiItemTemplate}" Margin="0,16,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="4" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!-- 4. 主体：左图表占位 + 右远端摘要 -->
+        <Grid Grid.Row="4" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="实时速率" Style="{DynamicResource CardTitleStyle}" />
+                    <TextBlock Text="实时速率曲线将在接入流量数据后显示。"
+                               Style="{DynamicResource CardSubtitleStyle}" TextWrapping="Wrap" />
+                    <Border Height="200" Margin="0,12,0,0" CornerRadius="8" Background="{DynamicResource BgSubtle}">
+                        <TextBlock Text="暂无实时速率数据" FontSize="13"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextTertiary}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Column="2">
+                <Border Style="{DynamicResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="远端软路由" Style="{DynamicResource CardTitleStyle}" />
+                        <ItemsControl ItemsSource="{Binding RemoteRows}" ItemTemplate="{StaticResource RemoteRowTemplate}"
+                                      Margin="0,8,0,0" />
+                        <TextBlock Text="运行模式、最近事件待接线（见交付差异）。"
+                                   FontSize="12" Foreground="{DynamicResource TextTertiary}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 本机与守护（只读摘要）：用户 2026-11-28 批准，看门狗/内存优化操作在 系统页。
+                     本卡只显示状态与数值；整行可点进 系统；守护未安装/异常时行尾换成「去处理」（仍在系统页执行）。
+                     数据与跳转待接线，先占位。 -->
+                <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="本机与守护" Style="{DynamicResource CardTitleStyle}" />
+                            <TextBlock Text="只读摘要" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Margin="0,10,0,0" ToolTip="接线后可跳转 系统 › 远端守护">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="看门狗" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="—（待接守护状态）" FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="›" FontSize="16" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Margin="0,8,0,0" ToolTip="接线后可跳转 系统 › 本机资源">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="本机内存" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="—（待接本机内存）" FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="›" FontSize="16" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- 5. 页脚 -->
+        <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,12,0,0">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,6,0">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{DynamicResource Idle}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                <Setter Property="Fill" Value="{DynamicResource SuccessFill}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+            <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+            <TextBlock Text="· 数据可能已过期" FontSize="12" Foreground="{DynamicResource WarningText}" VerticalAlignment="Center"
+                       Margin="8,0,0,0" Visibility="{Binding IsStale, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Text="加载中…" FontSize="12" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="12,0,0,0"
+                       Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,14 @@
+[
+  { "dark": true, "key": "overview", "name": "总览", "crumb": "总览", "css": "p-overview.css", "html": "p-overview.html" },
+  { "dark": true, "key": "devices", "name": "设备", "crumb": "设备与网络 <span class=\"sep\">/</span> <b>设备</b>", "css": "p-devices.css", "html": "p-devices.html" },
+  { "dark": true, "key": "traffic", "name": "流量", "crumb": "流量与测速 <span class=\"sep\">/</span> <b>流量</b>", "css": "p-traffic.css", "html": "p-traffic.html" },
+  { "key": "nic", "name": "网卡", "crumb": "设备与网络 <span class=\"sep\">/</span> <b>网卡</b>", "css": "p-nic.css", "html": "p-nic.html" },
+  { "key": "campus", "name": "校园网", "crumb": "设备与网络 <span class=\"sep\">/</span> <b>校园网</b>", "css": "p-campus.css", "html": "p-campus.html" },
+  { "key": "wifi", "name": "无线", "crumb": "设备与网络 <span class=\"sep\">/</span> <b>无线</b>", "css": "p-wifi.css", "html": "p-wifi.html" },
+  { "key": "speed", "name": "测速", "crumb": "流量与测速 <span class=\"sep\">/</span> <b>测速</b>", "css": "p-speed.css", "html": "p-speed.html" },
+  { "key": "remote", "name": "连接", "crumb": "工具 <span class=\"sep\">/</span> <b>连接</b>", "css": "p-remote.css", "html": "p-remote.html" },
+  { "key": "log", "name": "日志", "crumb": "系统 <span class=\"sep\">/</span> <b>日志</b>", "css": "p-log.css", "html": "p-log.html" },
+  { "key": "system", "name": "系统", "crumb": "系统 <span class=\"sep\">/</span> <b>系统</b>", "css": "p-system.css", "html": "p-system.html" },
+  { "key": "about", "name": "关于", "crumb": "系统 <span class=\"sep\">/</span> <b>关于</b>", "css": "p-about.css", "html": "p-about.html" },
+  { "key": "diagnose", "name": "诊断", "crumb": "工具 <span class=\"sep\">/</span> <b>诊断</b>", "css": "p-diagnose.css", "html": "p-diagnose.html" }
+]

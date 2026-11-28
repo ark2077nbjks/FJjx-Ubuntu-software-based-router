@@ -1,0 +1,164 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-device"/></svg><h1>局域网设备</h1></div>
+      <div class="sub"><span class="pill ok" style="height:20px;font-size:11px"><span class="dot ok"></span>8 台在线</span>
+        <span class="pill warn" style="height:20px;font-size:11px;margin-left:6px"><span class="dot warn"></span>2 台静默</span>
+        <span class="pill bad" style="height:20px;font-size:11px;margin-left:6px"><span class="dot bad"></span>1 台已拉黑</span>
+        <span style="margin-left:8px">共 11 台 · 上次扫描 10:22:08（快速模式 2.1 秒）</span></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="field w200"><svg class="i" viewBox="0 0 24 24"><use href="#ic-search"/></svg><input placeholder="按名称、IP、MAC 筛选" aria-label="筛选设备"></div>
+    <span class="lbl">网段</span>
+    <div class="field w160"><svg class="i" viewBox="0 0 24 24"><use href="#ic-cable"/></svg><span class="mono">192.0.2.0/24</span></div>
+    <div class="swrap"><span class="switch" role="switch" aria-checked="false" aria-label="深度扫描"></span>深度扫描 <span style="color:var(--t3)">约 15 秒</span></div>
+    <div class="grow"></div>
+    <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>解除全部</button>
+    <button class="btn" title="DHCP 租约"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>租约</button>
+    <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-download"/></svg>导出 CSV</button>
+    <button class="btn primary"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>扫描</button>
+    <button class="iconbtn" title="更多：清空固定 IP、扫描设置"><svg class="i" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
+  </div>
+
+  <section class="card tablecard">
+    <table class="tbl">
+      <colgroup>
+        <col style="width:44px"><col style="width:188px"><col style="width:110px"><col style="width:150px">
+        <col style="width:76px"><col style="width:104px"><col style="width:96px"><col style="width:66px"><col style="width:190px">
+      </colgroup>
+      <thead><tr>
+        <th></th><th>设备</th><th>IP 地址</th><th>连接</th><th>状态</th><th class="tright">实时 ↑/↓</th><th class="tright">今日流量</th><th class="tright">延迟</th><th class="tright">操作</th>
+      </tr></thead>
+      <tbody>
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-laptop"/></svg></div></div></td>
+          <td><div class="name">ThinkPad<small>02:00:00:00:00:31</small></div></td>
+          <td class="mono">192.0.2.31</td><td>有线 · 1000 Mbps</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 240 KB/s<br>↓ 3.6 MB/s</td><td class="rate2">↑ 0.3 GB<br>↓ 1.8 GB</td><td class="num">4 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr class="sel"><td><div class="av dev"><div class="av" style="background:var(--accent-soft);color:var(--accent-text)"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-phone"/></svg></div></div></td>
+          <td><div class="name">iPhone-13<small>02:00:00:00:00:23</small></div></td>
+          <td class="mono">192.0.2.23</td><td>无线 2.4G · −58 dBm</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 88 KB/s<br>↓ 2.1 MB/s</td><td class="rate2">↑ 0.1 GB<br>↓ 1.2 GB</td><td class="num">8 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-tv"/></svg></div></div></td>
+          <td><div class="name">TV-Box<small>02:00:00:00:00:42</small></div></td>
+          <td class="mono">192.0.2.42</td><td>无线 5G · −61 dBm</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 12 KB/s<br>↓ 6.8 MB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 4.9 GB</td><td class="num">6 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-disk"/></svg></div></div></td>
+          <td><div class="name">NAS<small>02:00:00:00:00:10</small></div></td>
+          <td class="mono">192.0.2.10</td><td>有线 · 1000 Mbps</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 1.4 MB/s<br>↓ 0.9 MB/s</td><td class="rate2">↑ 2.2 GB<br>↓ 1.1 GB</td><td class="num">2 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-phone"/></svg></div></div></td>
+          <td><div class="name">android<small>02:00:00:00:00:51</small></div></td>
+          <td class="mono">192.0.2.51</td><td>无线 2.4G · −64 dBm</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 4 KB/s<br>↓ 0 KB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 0.2 GB</td><td class="num">11 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr class="blocked"><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-gamepad"/></svg></div></div></td>
+          <td><div class="name">Switch<small>02:00:00:00:00:44</small></div></td>
+          <td class="mono">192.0.2.44</td><td>无线 5G · −70 dBm</td><td><span class="st" style="color:var(--danger)"><span class="dot bad"></span>已拉黑</span></td>
+          <td class="rate2">— <br>— </td><td class="rate2">↑ 0.0 GB<br>↓ 0.0 GB</td><td class="num">—</td>
+          <td><div class="acts"><button class="btn sm ghost">解除</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-laptop"/></svg></div></div></td>
+          <td><div class="name">iPad-Air<small>02:00:00:00:00:36</small></div></td>
+          <td class="mono">192.0.2.36</td><td>无线 5G · −55 dBm</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 20 KB/s<br>↓ 0.4 MB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 0.6 GB</td><td class="num">7 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av" style="color:var(--warn)"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-printer"/></svg></div></div></td>
+          <td><div class="name" style="color:var(--t2)">打印机<small>02:00:00:00:00:60</small></div></td>
+          <td class="mono">192.0.2.60</td><td>有线 · 100 Mbps</td><td><span class="st"><span class="dot warn"></span>静默</span></td>
+          <td class="rate2">↑ 0 KB/s<br>↓ 0 KB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 0.0 GB</td><td class="num">3 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-device"/></svg></div></div></td>
+          <td><div class="name">未知设备<small>02:00:00:00:00:88</small></div></td>
+          <td class="mono">192.0.2.88</td><td>无线 2.4G · −78 dBm</td><td><span class="st"><span class="dot warn"></span>静默</span></td>
+          <td class="rate2">↑ 0 KB/s<br>↓ 0 KB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 0.1 GB</td><td class="num">—</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-tv"/></svg></div></div></td>
+          <td><div class="name">摄像头<small>02:00:00:00:00:70</small></div></td>
+          <td class="mono">192.0.2.70</td><td>无线 2.4G · −66 dBm</td><td><span class="st"><span class="dot ok"></span>在线</span></td>
+          <td class="rate2">↑ 0 KB/s<br>↓ 0.1 MB/s</td><td class="rate2">↑ 0.0 GB<br>↓ 2.4 GB</td><td class="num">14 ms</td>
+          <td><div class="acts"><button class="btn sm">限速</button><button class="btn sm danger-ghost">拉黑</button><button class="iconbtn" style="width:28px;height:28px"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button></div></td></tr>
+
+        <tr><td><div class="av dev"><div class="av"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-router"/></svg></div></div></td>
+          <td><div class="name">本机（Windows）<small>02:00:00:00:00:02</small></div></td>
+          <td class="mono">192.0.2.2</td><td>网关 · 本机直连</td><td><span class="st"><span class="dot ok"></span>本机</span></td>
+          <td class="rate2">— <br>— </td><td class="rate2">— <br>— </td><td class="num">—</td>
+          <td><div class="acts"><span style="font-size:11px;color:var(--t3)">不可操作</span></div></td></tr>
+      </tbody>
+    </table>
+    <div class="tfoot"><span>快速模式：邻居表 + 路由器名字 + 每台 1 个 ping</span><span class="grow"></span><span>固定 IP 2 台</span><span>·</span><span>深度扫描可发现不在邻居表里的静默设备</span></div>
+  </section>
+
+  <div class="scrim"></div>
+  <aside class="drawer" aria-label="设备详情">
+    <div class="dh">
+      <div class="av"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-phone"/></svg></div>
+      <div>
+        <div class="nm">iPhone-13 <svg class="i14" viewBox="0 0 24 24" role="img" aria-label="改名"><use href="#ic-pencil"/></svg></div>
+        <div class="mac">02:00:00:00:00:23 · Apple · 2.4G</div>
+      </div>
+      <button class="iconbtn x" title="关闭（Esc）"><svg class="i" viewBox="0 0 24 24"><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="dbody">
+      <div class="dstatus"><span class="pill ok"><span class="dot ok"></span>在线</span><span>已连 12 分钟 · 信道 6 · −58 dBm</span></div>
+      <div class="dgrid">
+        <div class="dbox"><div class="l">实时下行</div><div class="v">2.1<span>MB/s</span></div></div>
+        <div class="dbox"><div class="l">实时上行</div><div class="v">88<span>KB/s</span></div></div>
+        <div class="dbox"><div class="l">今日 流量 ↓/↑</div><div class="v">1.2<span>GB</span> / 0.1<span>GB</span></div></div>
+        <div class="dbox"><div class="l">延迟</div><div class="v">8<span>ms</span></div></div>
+      </div>
+
+      <div>
+        <div class="sect">24 小时时间线 <span>接入 3 · 漫游 1 · 断开 2</span></div>
+        <div class="tl24" role="img" aria-label="24 小时连接事件时间线">
+          <div class="hr" style="left:25%"></div><div class="hr" style="left:50%"></div><div class="hr" style="left:75%"></div>
+          <span class="evd" style="left:9%;background:var(--ok-fill)" title="09:47 接入"></span>
+          <span class="evd" style="left:14%;background:var(--ok-fill)" title="10:32 漫游 2.4G→5G"></span>
+          <span class="evd" style="left:26%;background:var(--ok-fill)" title="11:14 接入"></span>
+          <span class="evd" style="left:52%;background:var(--idle)" title="14:02 断开"></span>
+          <span class="evd" style="left:58%;background:var(--ok-fill)" title="15:20 接入"></span>
+          <span class="evd" style="left:88%;background:var(--idle)" title="21:40 断开"></span>
+        </div>
+        <div class="tl-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      </div>
+
+      <div>
+        <div class="sect">最近事件</div>
+        <div class="devlist">
+          <div class="row"><span class="t">10:32</span><span class="dot ok"></span><span>漫游 2.4G → 5G（信道 36）</span></div>
+          <div class="row"><span class="t">09:47</span><span class="dot ok"></span><span>接入热点，信号 −58 dBm</span></div>
+          <div class="row"><span class="t">昨天 21:40</span><span class="dot"></span><span>断开（离开热点范围）</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sect">流量合计 <span>来自软路由每小时记录</span></div>
+        <div class="dgrid">
+          <div class="dbox"><div class="l">近 30 天下行</div><div class="v">32.6<span>GB</span></div></div>
+          <div class="dbox"><div class="l">近 30 天上行</div><div class="v">4.8<span>GB</span></div></div>
+        </div>
+        <div class="fhint" style="margin-top:6px">今天 ↓ 1.2 GB / ↑ 0.1 GB · 不做按天曲线</div>
+      </div>
+    </div>
+    <div class="dfoot">
+      <button class="btn">限速</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-pin"/></svg>固定 IP</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>唤醒</button>
+      <span class="grow"></span>
+      <button class="btn danger-ghost">拉黑</button>
+    </div>
+  </aside>
+</main>

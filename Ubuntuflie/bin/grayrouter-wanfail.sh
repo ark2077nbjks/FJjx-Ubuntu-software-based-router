@@ -11,27 +11,52 @@
 # ============================================================
 set -uo pipefail
 
-CONF=/etc/grayrouter/wanfail.env
-STATE=/run/grayrouter/wanfail.state
-CNT=/run/grayrouter/wanfail.counters
-LOG=/var/log/grayrouter-wanfail.log
-ROLES=/usr/local/bin/grayrouter-roles.sh
+CONF="${CONF:-/etc/grayrouter/wanfail.env}"
+STATE="${STATE:-/run/grayrouter/wanfail.state}"
+CNT="${CNT:-/run/grayrouter/wanfail.counters}"
+LOG="${LOG:-/var/log/grayrouter-wanfail.log}"
+ROLES="${ROLES:-/usr/local/bin/grayrouter-roles.sh}"
 
 ENABLE=0
 WANS=""             # 空 = 自动发现（空格分隔，顺序即优先级）
 PREFER=""           # 空/auto = 自动选；填网口 = 钉死这条
 PRIO=""             # 面板调整的顺序（只影响先后，不影响自动发现）
 CHECK_IP=223.5.5.5
-STATIC_IP=192.168.42.100
-STATIC_GW=192.168.42.129
+STATIC_IP=""
+STATIC_GW=""
 FAIL_N=3
 OK_N=2
 [ -f "$CONF" ] && . "$CONF" 2>/dev/null
-mkdir -p /run/grayrouter 2>/dev/null
+mkdir -p "$(dirname "$STATE")" 2>/dev/null
 
 log() { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
 role_wan() { [ -x "$ROLES" ] && "$ROLES" get 2>/dev/null | sed -n 's/^WAN_IF=//p'; }
 role_lan() { [ -x "$ROLES" ] && "$ROLES" get 2>/dev/null | sed -n 's/^LAN_IF=//p'; }
+
+valid_iface() {
+  [ -n "${1:-}" ] && [ "${#1}" -le 64 ] || return 1
+  case "$1" in .|..) return 1 ;; esac
+  [[ "$1" =~ ^[A-Za-z0-9_.-]+$ ]]
+}
+
+valid_ipv4() {
+  local part
+  local -a octets
+  IFS=. read -r -a octets <<< "${1:-}"
+  [ "${#octets[@]}" -eq 4 ] || return 1
+  for part in "${octets[@]}"; do
+    [[ "$part" =~ ^[0-9]{1,3}$ ]] || return 1
+    [ "$((10#$part))" -le 255 ] || return 1
+  done
+}
+
+valid_iface_list() {
+  [ -z "${1:-}" ] && return 0
+  local item
+  local -a items
+  read -r -a items <<< "$1"
+  for item in "${items[@]}"; do valid_iface "$item" || return 1; done
+}
 
 gw_of() {
   local g
@@ -44,6 +69,27 @@ gw_of() {
 carrier() { cat "/sys/class/net/$1/carrier" 2>/dev/null || echo 0; }
 is_wifi() { [ -e "/sys/class/net/$1/wireless" ]; }
 is_ap() { [ "$(iw dev "$1" info 2>/dev/null | awk '/type/{print $2}')" = "AP" ]; }
+
+resolve_static_fallback() {
+  local ifc="$1" addr gw
+  [ -n "$STATIC_IP" ] && [ -n "$STATIC_GW" ] && return 0
+  addr=$(ip -4 -o addr show dev "$ifc" scope global 2>/dev/null |
+    awk '{print $4}' | cut -d/ -f1 | head -1)
+  gw=$(gw_of "$ifc")
+  if [ -z "$addr" ] || [ -z "$gw" ]; then
+    return 1
+  fi
+  [ -n "$STATIC_IP" ] || STATIC_IP="$addr"
+  [ -n "$STATIC_GW" ] || STATIC_GW="$gw"
+  valid_ipv4 "$STATIC_IP" && valid_ipv4 "$STATIC_GW"
+}
+
+report_static_fallback_error() {
+  local ifc="$1"
+  local message="现象：$ifc DHCP 多次失败，无法推导静态回退地址。可能原因：接口没有现有 IPv4 地址或网关，且配置未提供 STATIC_IP/STATIC_GW。怎么解决：恢复 DHCP/网关，或在 /etc/grayrouter/wanfail.env 设置 staticip 和 staticgw 后重试。"
+  printf '%s\n' "$message" >&2
+  log "$message"
+}
 
 # ---------- 自动发现候选出口 ----------
 iface_kind() {  # $1=网口 → phone | usb-eth | wired | wifi | other
@@ -217,18 +263,23 @@ ensure_usb_net() {
     sleep 1
     if ip -4 addr show dev "$n" 2>/dev/null | grep -q 'inet '; then
       log "$n 已拿到 $(ip -4 -o addr show dev "$n" | awk '{print $4}' | head -1)"
-      rm -f "/run/grayrouter/usbnet.fail-$n"
+      rm -f "$(dirname "$STATE")/usbnet.fail-$n"
       continue
     fi
-    # DHCP 拿不到：累计 3 次后试一次静态（安卓共享常见网段 192.168.42.0/24，网关 .129）
-    f="/run/grayrouter/usbnet.fail-$n"
+    # DHCP 拿不到：累计 3 次后尝试配置或推导出的静态地址
+    f="$(dirname "$STATE")/usbnet.fail-$n"
     cnt=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 ))
     echo "$cnt" > "$f" 2>/dev/null
     if [ "$cnt" -lt 3 ]; then
       log "$n 还没有地址（第 $cnt 次，手机没开共享 / 手机没网）"
       continue
     fi
-    if ! ip -4 addr show dev "$n" 2>/dev/null | grep -q '192.168.42.100'; then
+    if ! resolve_static_fallback "$n"; then
+      report_static_fallback_error "$n"
+      continue
+    fi
+    if ! ip -4 -o addr show dev "$n" 2>/dev/null |
+      awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$STATIC_IP"; then
       ip addr add "${STATIC_IP}/24" dev "$n" 2>/dev/null
       ip route replace default via "$STATIC_GW" dev "$n" metric 700 2>/dev/null
       log "$n DHCP 连续 $cnt 次失败 → 试静态 ${STATIC_IP}/24 网关 $STATIC_GW（metric 700，不会抢主线路）"
@@ -350,22 +401,24 @@ case "${1:-get}" in
     mkdir -p /etc/grayrouter; [ -f "$CONF" ] || : > "$CONF"
     case "$k" in
       enable) ENABLE=1 ;; disable) ENABLE=0 ;;
-      prefer) PREFER="${v:-auto}" ;;
-      staticip) STATIC_IP="${v:-192.168.42.100}" ;;
-      staticgw) STATIC_GW="${v:-192.168.42.129}" ;;
-      wans)   WANS="$v" ;;
-      prio)   PRIO="$v" ;;
-      failn)  FAIL_N="${v:-3}" ;; okn) OK_N="${v:-2}" ;;
-      checkip) CHECK_IP="${v:-223.5.5.5}" ;;
+      prefer) PREFER="${v:-auto}"; [ "$PREFER" = auto ] || valid_iface "$PREFER" || { echo "网口名不合法：$PREFER"; exit 2; } ;;
+      staticip) STATIC_IP="$v"; [ -z "$STATIC_IP" ] || valid_ipv4 "$STATIC_IP" || { echo "IP 不合法：$STATIC_IP"; exit 2; } ;;
+      staticgw) STATIC_GW="$v"; [ -z "$STATIC_GW" ] || valid_ipv4 "$STATIC_GW" || { echo "网关不合法：$STATIC_GW"; exit 2; } ;;
+      wans)   WANS="$v"; valid_iface_list "$WANS" || { echo "网口列表不合法：$WANS"; exit 2; } ;;
+      prio)   PRIO="$v"; valid_iface_list "$PRIO" || { echo "优先级列表不合法：$PRIO"; exit 2; } ;;
+      failn)  FAIL_N="${v:-3}"; [[ "$FAIL_N" =~ ^[0-9]{1,3}$ ]] || { echo "失败阈值不合法：$FAIL_N"; exit 2; } ;;
+      okn)    OK_N="${v:-2}"; [[ "$OK_N" =~ ^[0-9]{1,3}$ ]] || { echo "恢复阈值不合法：$OK_N"; exit 2; } ;;
+      checkip) CHECK_IP="${v:-223.5.5.5}"; valid_ipv4 "$CHECK_IP" || { echo "探测 IP 不合法：$CHECK_IP"; exit 2; } ;;
       *) echo "不认识的配置项：$k"; exit 1 ;;
     esac
     {
       echo "ENABLE=$ENABLE"
-      echo "WANS=\"$WANS\""
-      echo "PREFER=\"$PREFER\""
-      echo "CHECK_IP=$CHECK_IP"
-      echo "STATIC_IP=$STATIC_IP"
-      echo "STATIC_GW=$STATIC_GW"
+      printf 'WANS=%q\n' "$WANS"
+      printf 'PREFER=%q\n' "$PREFER"
+      printf 'PRIO=%q\n' "$PRIO"
+      printf 'CHECK_IP=%q\n' "$CHECK_IP"
+      printf 'STATIC_IP=%q\n' "$STATIC_IP"
+      printf 'STATIC_GW=%q\n' "$STATIC_GW"
       echo "FAIL_N=$FAIL_N"
       echo "OK_N=$OK_N"
     } > "$CONF"
