@@ -38,7 +38,7 @@ Windows 面板 NetPanel (WPF)  --SSH-->  Ubuntu 软路由
 ## 3. 公共约定
 
 - **返回值**：`Result<T>`（`Models/Result.cs`）。成功带值；失败带中文的三段式信息（现象、可能原因、怎么解决）。
-- **取消**：每个异步方法接收 `CancellationToken` 并一路传到 `Proc` 和 SSH。取消不得被 `catch` 吞掉（审核 M2）。
+- **取消**：每个异步方法接收 `CancellationToken` 并一路传到 `Proc` 和 SSH。取消不得被 `catch` 吞掉（审核 M2）。现状（2026-11-28）：后端 `Proc`、`StatusGather` 已传播；前端 `OverviewViewModel`、`MainWindow` 调用点仍传 `None`，SSH 路径未核对。此条是目标，未全部达成。
 - **进程**：`Services/Proc.cs` 提供带超时、可取消、并行读 stdout/stderr 的外部命令执行。UI 冻结的根因见 `CHANGELOG.md` 1.51.12。
 - **异常**：不吞。记日志（类型加原始 Message，不含密码），再转成 `Result` 失败。
 - **主题**：令牌在 `Themes/Tokens.Light.xaml`（`Tokens.Dark.xaml` 保留但本期不做深色）；样式在 `Themes/Styles.xaml`。令牌值来自 `ui-design/tokens.json`。组件资源键不得写死颜色。
@@ -77,7 +77,7 @@ Ubuntuflie/
   2. `rid` 只允许 `^[A-Za-z0-9_-]{1,40}$`；结果文件原子写，不跟随符号链接。
   3. 每个命令的参数白名单校验；不拼进 shell；不被 `source`。
   4. 恢复备份包时，包内的 `ctl.conf`、`*.env`、`cron.conf`、`limits.conf` 这类会被 root 读取执行的文件必须排除，或改成不 `source` 的解析。
-  5. 面板「安装遥控」部署的 ctl 必须与仓库版同源，不得有内嵌旧版。
+  5. 面板「安装遥控」部署的 ctl 脚本与 systemd 单元（`.service`、`.path`）都必须与仓库版同源，不得有内嵌旧版。
 - 测试：`tools/test-ctl-validate.sh`。应包含全仓扫描：任何对 `/run/grayrouter` 下文件的 `chmod 666/777` 都失败。
 - 高危命令（还原、重启、切模式）不自动重放。
 
