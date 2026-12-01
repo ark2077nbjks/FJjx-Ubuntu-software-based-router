@@ -1,8 +1,7 @@
 /* ===== 基础与外壳 ===== */
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{background:#E7EBF2;font-family:var(--ui);color:var(--t1);-webkit-font-smoothing:antialiased}
-[data-theme="dark"] body{background:#070A0E}
+body{background:var(--shell-bg);font-family:var(--ui);color:var(--t1);-webkit-font-smoothing:antialiased}
 .app{width:1280px;height:800px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--canvas)}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 svg.i20{width:20px;height:20px}
@@ -13,7 +12,7 @@ svg.i24{width:24px;height:24px}
 /* 顶栏 */
 .topbar{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 16px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;width:192px;flex:none}
-.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#2D8CFF,#1F6FEB);display:flex;align-items:center;justify-content:center;color:#fff}
+.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--logo-from),var(--logo-to));display:flex;align-items:center;justify-content:center;color:var(--on-accent)}
 .brand b{font-size:15px;letter-spacing:.2px}
 .brand span{font-size:11px;color:var(--t3);margin-left:2px}
 .crumb{font-size:13px;color:var(--t2);display:flex;align-items:center;gap:6px}
@@ -65,7 +64,7 @@ svg.i24{width:24px;height:24px}
 .btn.primary:hover{filter:brightness(.92)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--t2)}
 .btn.ghost:hover{background:var(--hover);color:var(--t1)}
-.btn.danger{background:var(--danger-solid);border-color:var(--danger-solid);color:#fff}
+.btn.danger{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-accent)}
 .btn.danger:hover{filter:brightness(.92)}
 .btn.danger-ghost{background:transparent;border-color:transparent;color:var(--danger)}
 .btn.danger-ghost:hover{background:var(--danger-soft)}
@@ -84,16 +83,16 @@ svg.i24{width:24px;height:24px}
 /* 分段控件 */
 .seg{display:inline-flex;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;gap:2px}
 .seg button{height:24px;padding:0 10px;border:0;background:transparent;border-radius:4px;font-family:var(--ui);font-size:12px;color:var(--t2);cursor:pointer}
-.seg button.on{background:var(--surface);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(16,32,64,.08)}
+.seg button.on{background:var(--surface);color:var(--t1);font-weight:600;box-shadow:var(--shadow-seg)}
 
 /* 表单 */
 .field{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);font-size:13px;color:var(--t3)}
 .field input{border:0;outline:0;background:transparent;font-family:var(--ui);font-size:13px;color:var(--t1);width:100%}
 .field .mono{font-size:12px;color:var(--t1)}
 .switch{width:36px;height:20px;border-radius:999px;background:var(--chip);border:1px solid var(--line-strong);position:relative;flex:none}
-.switch::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--surface);top:2px;left:2px;box-shadow:0 1px 2px rgba(16,32,64,.2)}
+.switch::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--surface);top:2px;left:2px;box-shadow:var(--shadow-knob)}
 .switch.on{background:var(--accent);border-color:var(--accent)}
-.switch.on::after{left:auto;right:2px;background:#fff}
+.switch.on::after{left:auto;right:2px;background:var(--on-accent)}
 
 /* 表格 */
 .tbl{width:100%;border-collapse:collapse;table-layout:fixed}

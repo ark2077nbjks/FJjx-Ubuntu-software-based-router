@@ -140,7 +140,7 @@ while :; do
   ARGS=""; DEVCAP=0; SCRIPT=""
   [ -s "$REQ" ] || { sleep 0.2; [ -s "$REQ" ] || break; }
   mv "$REQ" "$REQ.proc" 2>/dev/null || break
-  # mv 走后立刻重建一个空 request（660）：/run/grayrouter 由面板账号所属组可写，
+  # mv 走后立刻重建 request；目录 750、面板账号组可写权限由 tmpfiles 预建，
   # 不重建的话普通用户（面板）下次写入会「权限不够」
   : > "$REQ" 2>/dev/null
   chown root:"$GR_GROUP" "$REQ" 2>/dev/null || true

@@ -26,6 +26,12 @@ public partial class OverviewView : UserControl
 
     /// <summary>总览里点了「恢复上网」：交给宿主 MainWindow 执行兜底重置。</summary>
     public event EventHandler? RescueRequested;
+    public event EventHandler? ModeRouterRequested;
+    public event EventHandler? ModeHotspotRequested;
+    public event EventHandler? HardenRequested;
 
     private void OnRescueClick(object sender, RoutedEventArgs e) => RescueRequested?.Invoke(this, EventArgs.Empty);
+    private void OnModeRouterClick(object sender, RoutedEventArgs e) => ModeRouterRequested?.Invoke(this, EventArgs.Empty);
+    private void OnModeHotspotClick(object sender, RoutedEventArgs e) => ModeHotspotRequested?.Invoke(this, EventArgs.Empty);
+    private void OnHardenClick(object sender, RoutedEventArgs e) => HardenRequested?.Invoke(this, EventArgs.Empty);
 }

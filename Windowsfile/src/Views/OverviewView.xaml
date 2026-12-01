@@ -276,6 +276,22 @@
                         </Grid>
                     </StackPanel>
                 </Border>
+
+                <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="运行模式" Style="{DynamicResource CardTitleStyle}" />
+                        <TextBlock Text="{Binding ModeText}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                                   Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="切到软路由" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                                    Margin="0,0,8,0" Click="OnModeRouterClick" ToolTip="切到软路由模式（会断开本机，需先注销校园网）" />
+                            <Button Content="回滚热点" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                                    Margin="0,0,8,0" Click="OnModeHotspotClick" ToolTip="回滚到热点模式（需先开好手机热点）" />
+                            <Button Content="加固伪装" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                                    Click="OnHardenClick" ToolTip="加固伪装（不断网，会重启相关服务）" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
 

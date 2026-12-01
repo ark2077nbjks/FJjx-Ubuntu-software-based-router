@@ -20,7 +20,9 @@ GR_USER=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' /etc/grayrou
 [ -n "$GR_USER" ] && getent passwd "$GR_USER" >/dev/null 2>&1 || { echo "找不到面板账号，无法设置安全请求权限"; exit 1; }
 GR_GROUP=$(id -gn "$GR_USER") || { echo "无法读取面板账号主组"; exit 1; }
 install -d -m 755 /etc/tmpfiles.d
-sed "s/@GR_GROUP@/$GR_GROUP/g" "$DIR/60-grayrouter.conf" > /etc/tmpfiles.d/grayrouter.conf
+TMPFILES_TEMPLATE="$DIR/60-grayrouter.conf"
+[ -f "$TMPFILES_TEMPLATE" ] || { echo "缺少运行时权限模板：$TMPFILES_TEMPLATE，请重新解压完整安装包"; exit 1; }
+sed "s/@GR_GROUP@/$GR_GROUP/g" "$TMPFILES_TEMPLATE" > /etc/tmpfiles.d/grayrouter.conf || exit 1
 chown root:root /etc/tmpfiles.d/grayrouter.conf
 chmod 644 /etc/tmpfiles.d/grayrouter.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf || exit 1

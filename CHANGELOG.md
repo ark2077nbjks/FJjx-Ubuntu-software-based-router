@@ -6,6 +6,29 @@
 - 更新 `docs/HANDOFF.md`（各线状态、R8/R9、所有者新决定、`tmp/` 实况）与 `docs/ARCHITECTURE.md`（取消令牌与 systemd 同源标为目标未全达成）。
 - 通用化范围定为 A+B 类；设备 7 天流量改为改脚本做柱状；视觉对齐与 `Themes/` 转交决定见 HANDOFF 第 5 节。
 
+### 前端 · 总览收尾（2026-12-01）
+
+- 新增可复用三段确认对话框 `Views/ConfirmDangerDialog.xaml(.cs)`（影响 → 勾选确认 → 执行；第 1 步默认「取消」、Esc 退出；第 3 步可关窗、后台继续；失败三段式 + [重试][去诊断]）。「恢复上网」改用它（默认取消，对应审核 C6）。
+- 总览新增「运行模式」卡（模式文案 + 切软路由 / 回滚热点 / 加固伪装）；旧页头这三个按钮移除，操作经事件转 `MainWindow`。
+- M2 前端：`OverviewViewModel` 接收窗口生命周期 `CancellationToken` 并在采集时传入；窗口关闭即取消。
+- `dotnet build` Debug/Release 均 0 错误。视觉对齐未目视（无 GUI/真机）。
+
+### 前端 · F2/F3/F4 基础设施与设备页骨架（2026-12-01）
+
+- `NetworkGate`：新增统一入口 `RunAsync`（全局网络锁：被占即拒绝不排队、`finally` 必释放、记录操作名/开始时间、无自动超时）；拆出纯逻辑 `NetworkGateCore` 与 `NetworkGateState`（供 F7 灵动岛绑定，不用静态事件）。恢复上网、校园网登录/注销、快照回滚、模式切换 5 个调用点已改走该入口。
+- `ConfirmDangerDialog` + `DangerConfirm`(AskA/AskB)：校园网注销改 A、登录 B；清空日志/改日志目录/恢复默认日志目录走 AskB；删除死代码 `OnClearLogFile`；快照回滚 A（不断网用「改动网络配置」文案）；SnapshotDiff 回滚执行中禁用按钮。
+- F8 建议改：恢复上网去掉旧双确认；进度回调判 `IsLoaded`；运行模式卡 `_modeBusy` 防重入 + 外层 try/catch；「去诊断」先关模态对话框。
+- F4：`WindowBackdrop` DWM Mica（Win10/不支持降级实色，日志如实）、`UiMotion` 减少动效仅淡入淡出。
+- 设备页 `DeviceViewModel`：扫描 + 列表 + 静态租约骨架（动作命令等 B4 接口）。
+- 验证：`dotnet build` Debug/Release 0 错误；`dotnet test` 7/7；真机/目视未做。
+
+### 后端 · B1 N1 运行时 IPC 安装（2026-12-02）
+
+- `install-extras.sh` 从 `ctl.conf` 读取 `GR_USER`，缺失时使用 `SUDO_USER`，以账号主组渲染 `60-grayrouter.conf`，立即运行 `systemd-tmpfiles --create`；账号无法确定或创建失败时输出三段式错误并返回非零。`install.sh` 传播附加安装器失败。
+- `grayrouter-watch.sh` 检测到状态目录或 `mode.request` 缺失时按 root:面板主组创建目录 0750 和请求文件 0660；不要求该脚本不消费的 `restart.request`。无法读取账号组时记录三段式错误并退出。
+- `RouterCtl.Install` 对 tmpfiles 创建失败显式返回非零；`install-devmgr.sh` 对模板缺失报明确错误；ctl 队列注释说明目录由 tmpfiles 预建。
+- `tools/test-ctl-validate.sh` 加入假安装环境、权限参数、账号缺失、tmpfiles 失败和看门狗自建测试；R1 改为解包假 tar 后断言 root source 文件确实被剔除。总计 69/69；相关 `bash -n` 通过；`dotnet build` 0 错误（2 条 SSH.NET NU1903）；`dotnet test` 7/7。未做真机安装。
+
 ## 1.51.13 · 2026-11-28
 
 ### 安全加固：ctl 请求通道 A1-A6

@@ -116,14 +116,26 @@ public sealed class SnapshotDiffWindow : Window
     private async Task RollbackAsync()
     {
         if (_a.SelectedItem is not string na) { _hint.Text = "× 先选 A 快照"; return; }
-        var r = MessageBox.Show(
-            $"回滚到快照 {na}？\n\n① 会先把当前配置存一份 pre-restore（可再回滚）\n② 只覆盖配置文件，软恢复：不重启网络、不断网\n③ 个别设置在下次重连后才完全生效\n\n继续？",
-            "回滚配置", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (r != MessageBoxResult.Yes) return;
+        // A 类：配置回滚（PLAN §3）。软恢复通常不断网，但个别设置下次重连才生效。
+        if (!NetPanel.Views.DangerConfirm.AskA(this, "回滚配置",
+                $"回滚到快照 {na}：① 先把当前配置存一份 pre-restore（可再回滚）② 只覆盖配置文件，软恢复，通常不重启网络 ③ 个别设置在下次重连后才完全生效。",
+                "通常不断网；极端情况可能短暂中断（估计约 1 分钟内）",
+                confirmText: "我知道这会改动网络配置")) return;
         _hint.Text = "回滚中…";
-        var (ok, detail) = await RouterCtl.RunAsync(RemoteConfig.Load(), $"snapshot-restore-soft {na}");
-        _out.Text = detail;
-        _out.ScrollToHome();
-        _hint.Text = ok ? "√ 已回滚（未断网）" : "× 失败";
+        _roll.IsEnabled = false;
+        _go.IsEnabled = false;
+        try
+        {
+            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("快照回滚", async ct =>
+            {
+                var (ok, detail) = await RouterCtl.RunAsync(RemoteConfig.Load(), $"snapshot-restore-soft {na}");
+                return (ok, detail);
+            });
+            if (!outcome.Ran) { _hint.Text = "× " + outcome.Detail; return; }
+            _out.Text = outcome.Detail;
+            _out.ScrollToHome();
+            _hint.Text = outcome.Ok ? "√ 已回滚（未断网）" : "× 失败";
+        }
+        finally { _roll.IsEnabled = true; _go.IsEnabled = true; }
     }
 }

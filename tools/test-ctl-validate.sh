@@ -8,6 +8,10 @@ CONFIG_BACKUP="$ROOT/Ubuntuflie/bin/grayrouter-configbackup.sh"
 WATCH="$ROOT/Ubuntuflie/bin/grayrouter-watch.sh"
 WATCHDOG="$ROOT/Windowsfile/src/Services/Watchdog.cs"
 WANFAIL="$ROOT/Ubuntuflie/bin/grayrouter-wanfail.sh"
+INSTALL_EXTRAS="$ROOT/Ubuntuflie/install-extras.sh"
+INSTALL_WATCH="$ROOT/Ubuntuflie/bin/grayrouter-watch.sh"
+INSTALL_DEVMGR="$ROOT/Ubuntuflie/bin/install-devmgr.sh"
+INSTALL_MAIN="$ROOT/Ubuntuflie/install.sh"
 ROUTER_CTL="$ROOT/Windowsfile/src/Services/RouterCtl.cs"
 CSPROJ="$ROOT/Windowsfile/src/NetPanel.csproj"
 
@@ -60,10 +64,31 @@ expect_reject "A3 restore traversal" "r1 restore-file /home/user/../evil.tar.gz"
 expect_accept "A3 restore archive" "r1 restore-file /home/user/backup.tar.gz"
 expect_contains "A3 restore excludes ctl.conf" "$ROOT/Ubuntuflie/bin/grayrouter-restore.sh" 'ctl\.conf'
 expect_absent "A3 ctl does not source ctl.conf" "$CTL" '\. /etc/grayrouter/ctl\.conf'
-expect_contains "R1 restore excludes config.env" "$ROOT/Ubuntuflie/bin/grayrouter-restore.sh" 'config\.env'
-expect_contains "R1 restore excludes env files" "$ROOT/Ubuntuflie/bin/grayrouter-restore.sh" '\*\.env'
-expect_contains "R1 restore excludes cron.conf" "$ROOT/Ubuntuflie/bin/grayrouter-restore.sh" 'cron\.conf'
-expect_contains "R1 restore excludes limits.conf" "$ROOT/Ubuntuflie/bin/grayrouter-restore.sh" 'limits\.conf'
+
+# R1: build and unpack a fake archive, then verify every root-sourced settings file is removed.
+restore_root=$(mktemp -d)
+mkdir -p "$restore_root/package/etc-grayrouter"
+for name in ctl.conf config.env wanfail.env cron.conf limits.conf; do
+  printf 'unsafe=1\n' > "$restore_root/package/etc-grayrouter/$name"
+done
+printf 'safe-data\n' > "$restore_root/package/etc-grayrouter/user-data.txt"
+tar -czf "$restore_root/fake.tar.gz" -C "$restore_root/package" etc-grayrouter
+mkdir -p "$restore_root/extracted"
+tar -xzf "$restore_root/fake.tar.gz" -C "$restore_root/extracted"
+find "$restore_root/extracted/etc-grayrouter" -mindepth 1 \
+  \( -name 'ctl.conf' -o -name 'config.env' -o -name '*.env' \
+     -o -name 'cron.conf' -o -name 'limits.conf' \) \
+  -exec rm -rf -- {} +
+restore_pruned=1
+for name in ctl.conf config.env wanfail.env cron.conf limits.conf; do
+  [ ! -e "$restore_root/extracted/etc-grayrouter/$name" ] || restore_pruned=0
+done
+if [ "$restore_pruned" = 1 ] && [ -f "$restore_root/extracted/etc-grayrouter/user-data.txt" ]; then
+  ok "R1 extracted archive drops root-sourced settings"
+else
+  bad "R1 extracted archive drops root-sourced settings"
+fi
+rm -rf "$restore_root"
 
 # A4: wanfail values reject shell syntax and accept typed values.
 expect_reject "A4 injection value" "r1 wanfail-set staticip 1.1.1.1;id"
@@ -178,6 +203,140 @@ else
   bad "C blank static fallback defaults"
 fi
 rm -rf "$wanfail_root"
+
+# N1: the clean installer installs tmpfiles before enabling the watcher and fails hard if it fails.
+expect_contains "N1 install-extras installs tmpfiles" "$INSTALL_EXTRAS" 'systemd-tmpfiles --create'
+expect_contains "N1 install.sh propagates extras failure" "$INSTALL_MAIN" 'install-extras\.sh.*die'
+expect_contains "N1 tmpfiles group comes from GR_USER" "$INSTALL_EXTRAS" 'id -gn "\$GR_USER"'
+expect_contains "N1 tmpfiles fallback uses SUDO_USER" "$INSTALL_EXTRAS" 'SUDO_USER'
+expect_contains "N1 watcher creates mode request at 660" "$INSTALL_WATCH" 'install .* -m 660'
+expect_absent "N1 watcher does not require unused restart request" "$INSTALL_WATCH" 'restart\.request'
+expect_contains "N1 RouterCtl tmpfiles failure exits" "$ROUTER_CTL" 'systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf \|\|'
+expect_contains "N1 devmgr reports missing template" "$INSTALL_DEVMGR" '缺少运行时权限模板'
+
+n1_root=$(mktemp -d)
+n1_bin="$n1_root/mock-bin"
+mkdir -p "$n1_bin" "$n1_root/etc" "$n1_root/var" "$n1_root/opt" "$n1_root/systemd" \
+  "$n1_root/tmpfiles" "$n1_root/run" "$n1_root/watch-etc"
+printf 'GR_USER="panel"\n' > "$n1_root/etc/ctl.conf"
+cat > "$n1_bin/getent" <<'GETENT'
+#!/usr/bin/env bash
+if [ "${1:-}" = passwd ] && [ "${2:-}" = panel ]; then
+  printf 'panel:x:1000:1000::/home/panel:/bin/bash\n'
+  exit 0
+fi
+exit 2
+GETENT
+cat > "$n1_bin/id" <<'ID'
+#!/usr/bin/env bash
+if [ "${1:-}" = -u ]; then echo 0; exit 0; fi
+if [ "${1:-}" = -gn ] && [ "${2:-}" = panel ]; then echo panelgrp; exit 0; fi
+exit 1
+ID
+cat > "$n1_bin/install" <<'INSTALL'
+#!/usr/bin/env bash
+printf 'install %s\n' "$*" >> "$MOCK_INSTALL_LOG"
+directory=0
+mode=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -d) directory=1; shift ;;
+    -m|-o|-g) option="$1"; value="$2"; shift 2; [ "$option" = -m ] && mode="$value" ;;
+    *) break ;;
+  esac
+done
+if [ "$directory" = 1 ]; then
+  mkdir -p "$1"
+  [ -z "$mode" ] || chmod "$mode" "$1"
+else
+  source_file="$1"; target_file="$2"
+  mkdir -p "$(dirname "$target_file")"
+  cp "$source_file" "$target_file"
+  [ -z "$mode" ] || chmod "$mode" "$target_file"
+fi
+INSTALL
+cat > "$n1_bin/chown" <<'CHOWN'
+#!/usr/bin/env bash
+exit 0
+CHOWN
+cat > "$n1_bin/systemd-tmpfiles" <<'TMPFILES'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$MOCK_TMPFILES_LOG"
+[ "${MOCK_TMPFILES_FAIL:-0}" != 1 ]
+TMPFILES
+cat > "$n1_bin/systemctl" <<'SYSTEMCTL'
+#!/usr/bin/env bash
+exit 0
+SYSTEMCTL
+chmod 755 "$n1_bin"/*
+
+if PATH="$n1_bin:$PATH" SUDO_USER=panel MOCK_INSTALL_LOG="$n1_root/install.log" \
+    MOCK_TMPFILES_LOG="$n1_root/tmpfiles.log" GR_ETC="$n1_root/etc" \
+    GR_VAR="$n1_root/var" GR_OPT="$n1_root/opt" SYSTEMD_DIR="$n1_root/systemd" \
+    GR_TMPFILES_DIR="$n1_root/tmpfiles" \
+    bash "$INSTALL_EXTRAS" > "$n1_root/extras.out" 2>&1 &&
+    grep -q 'd /run/grayrouter 0750 root panelgrp' "$n1_root/tmpfiles/grayrouter.conf" &&
+    grep -q 'f /run/grayrouter/mode.request 0660 root panelgrp' "$n1_root/tmpfiles/grayrouter.conf" &&
+    grep -q -- '--create ' "$n1_root/tmpfiles.log"; then
+  ok "N1 clean extras install renders and creates tmpfiles"
+else
+  bad "N1 clean extras install renders and creates tmpfiles"
+fi
+
+mkdir -p "$n1_root/no-user-etc"
+if PATH="$n1_bin:$PATH" SUDO_USER= MOCK_INSTALL_LOG="$n1_root/install.log" \
+    MOCK_TMPFILES_LOG="$n1_root/tmpfiles.log" GR_ETC="$n1_root/no-user-etc" \
+    GR_VAR="$n1_root/var" GR_OPT="$n1_root/opt" SYSTEMD_DIR="$n1_root/systemd" \
+    GR_TMPFILES_DIR="$n1_root/tmpfiles" bash "$INSTALL_EXTRAS" > "$n1_root/no-user.out" 2>&1; then
+  bad "N1 install rejects unknown panel account"
+else
+  if grep -q '现象：' "$n1_root/no-user.out" &&
+     grep -q '可能原因：' "$n1_root/no-user.out" &&
+     grep -q '怎么解决：' "$n1_root/no-user.out"; then
+    ok "N1 install rejects unknown panel account with three-part message"
+  else
+    bad "N1 install rejects unknown panel account with three-part message"
+  fi
+fi
+
+if PATH="$n1_bin:$PATH" SUDO_USER=panel MOCK_INSTALL_LOG="$n1_root/install.log" \
+    MOCK_TMPFILES_LOG="$n1_root/tmpfiles-fail.log" MOCK_TMPFILES_FAIL=1 \
+    GR_ETC="$n1_root/etc" GR_VAR="$n1_root/var" GR_OPT="$n1_root/opt" \
+    SYSTEMD_DIR="$n1_root/systemd" GR_TMPFILES_DIR="$n1_root/tmpfiles-fail" \
+    bash "$INSTALL_EXTRAS" > "$n1_root/tmpfiles-fail.out" 2>&1; then
+  bad "N1 tmpfiles failure aborts extras install"
+else
+  ok "N1 tmpfiles failure aborts extras install"
+fi
+
+printf 'GR_USER="panel"\n' > "$n1_root/watch-etc/ctl.conf"
+if PATH="$n1_bin:$PATH" SUDO_USER= MOCK_INSTALL_LOG="$n1_root/watch-install.log" \
+    GR_ETC="$n1_root/watch-etc" STATE="$n1_root/run" LOG="$n1_root/watch.log" \
+    GR_WATCH_TEST_INIT=1 bash "$INSTALL_WATCH" > "$n1_root/watch.out" 2>&1 &&
+    [ -f "$n1_root/run/mode.request" ] &&
+    [ ! -e "$n1_root/run/restart.request" ] &&
+    grep -q -- '-g panelgrp -m 750' "$n1_root/watch-install.log" &&
+    grep -q -- '-g panelgrp -m 660' "$n1_root/watch-install.log"; then
+  ok "N1 watcher creates only required mode request as 660"
+else
+  bad "N1 watcher creates only required mode request as 660"
+fi
+
+if PATH="$n1_bin:$PATH" SUDO_USER= MOCK_INSTALL_LOG="$n1_root/watch-fail-install.log" \
+    GR_ETC="$n1_root/no-user-etc" STATE="$n1_root/watch-fail-run" \
+    LOG="$n1_root/watch-fail.log" GR_WATCH_TEST_INIT=1 \
+    bash "$INSTALL_WATCH" > "$n1_root/watch-fail.out" 2>&1; then
+  bad "N1 watcher refuses insecure fallback without account"
+else
+  if grep -q '现象：' "$n1_root/watch-fail.out" &&
+     grep -q '可能原因：' "$n1_root/watch-fail.out" &&
+     grep -q '怎么解决：' "$n1_root/watch-fail.out"; then
+    ok "N1 watcher refuses insecure fallback with three-part message"
+  else
+    bad "N1 watcher refuses insecure fallback with three-part message"
+  fi
+fi
+rm -rf "$n1_root"
 
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2

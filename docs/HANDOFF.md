@@ -14,9 +14,9 @@
 | 线 | 角色 | 已完成 | 进行中 | 下一步 |
 |---|---|---|---|---|
 | 界面设计 | UI 设计 | 12 页浅色稿 + 1 张状态稿（总览·恢复上网：外网异常 + 三段确认第 1 步）；总览/设备/流量 3 页深色稿（下阶段）；00 参考笔记（含第 13 节入口调研）、令牌、信息架构、组件规范、新增数据需求、WPF 备注；入口调整（看门狗/内存优化 → 系统；总览只留只读摘要 +「去处理」）；总览「恢复上网」快捷动作；设备近 7 天按天流量：所有者 2026-11-28 后来改决定为「改脚本，做 7 天柱状」，05 与设备稿需按此改回（之前降级为 30 天合计的改动作废） | 无 | 按前端逐页迁移的反馈改稿；不主动新增页面 |
-| 前端 | 前端设计师 | 主题令牌和样式骨架；总览 View/ViewModel（M1 已改）；总览已接进 `MainWindow` 取代旧状态页（ContentControl + OverviewViewModel，15 秒定时器转 VM，恢复上网按 A 放健康条、默认取消，切软路由/回滚/加固/重启AP/一键诊断暂放页头）；R6 已修；状态页去掉 `Gray-Router` 字面值；已读 AGENTS/ARCHITECTURE/HANDOFF 并对齐自己那行 | 总览收尾：三段确认对话框、运行模式卡、实时速率图/最近事件/下钻；视觉对齐：总览**未目视**（无 GUI/真机，不能截图），待 v2 稿后对照并经 UI设计 复核 | 设备 → 网卡与分流 → 流量 → 校园网 → 诊断 → 其余；`TrayIcon.cs` 挪出 `Services/` |
-| 后端 | GPT代码 | 总览 Service；设备扫描与静态租约 Service；`Result<T>`；测试项目；ctl 加固 A1-A6；R1、R2、R3、R5 复核修复；M2 后端取消链路；通用化第 1 批备份账号、第 2 批看门狗连接名、第 3 批 WAN fail | 前端调用点仍需传入生命周期 CancellationToken | 通用化第 4 批校园网（`CampusLogin.cs`）、第 5 批安装默认；`grayrouter-traffic.py` summary 输出设备级按天数组（7 天柱状）；新增数据其余 8 项的 Service |
-| 审核 | 代码审核 | 基线审查；总览里程碑审查；ctl 加固复核（结论：不通过）；接手文档核对（6 处更正，见第 3 节） | 已暂停，无改动 | 复核 GPT代码第二轮：R1/R2/R3、M2 剩余、R5/R6/R8/R9 |
+| 前端 | 前端设计师 | 主题令牌/样式骨架；总览 View/ViewModel 并接进 `MainWindow`（恢复上网健康条、运行模式卡、生命周期令牌）；`ConfirmDangerDialog` 三段确认 + `DangerConfirm`(AskA/AskB) + 确认门；`NetworkGate` 全局入口 `RunAsync`（拿锁/被占即拒绝不排队/finally 必释放/`NetworkGateCore` 纯逻辑/`NetworkGateState` 供 F7）并接入 5 个调用点（恢复上网、校园网登录/注销、快照回滚、模式切换）；SnapshotDiff 回滚防重入；F8 建议改 F1–F4；F4 `WindowBackdrop`(DWM Mica+降级、日志如实)/`UiMotion`(减动效仅淡入淡出)；F3 清单核对与首批（注销 A/登录 B/清日志/改日志目录/快照回滚 A）；设备页 `DeviceViewModel` 扫描+列表+静态租约骨架；状态页去 `Gray-Router`；删除死代码 `OnClearLogFile` | 未完成/恢复点：① 剩余 A 类 handler 逐个升级三段确认并走 `RunAsync`（清单 `迁移清单.md §14`）；② S6 锁测试：`NetworkGateCore` 已纯化，需新建 net10.0-windows 测试项目补「并发只进一个/异常取消必释放」；③ F7 灵动岛（VM + 订阅 `NetworkGateState`，外观等 D1-r）；④ F9 依赖 B5+F7（接口待与 GPT 商定，见 §16）；⑤ 设备页动作命令等 B4 接口；⑥ 切页动画导航守卫等 F4/D3；⑦ 视觉对齐未目视。核心代码：`NetworkGate.cs`、`AsyncCommand.cs`、`ConfirmDangerDialog`、`DangerConfirm.cs`、`DeviceViewModel.cs`、`MainWindow.xaml.cs`、`SnapshotDiffWindow.cs` | 设备 → 网卡与分流 → 流量 → 校园网 → 诊断 → 其余；`TrayIcon.cs` 挪出 `Services/`。验证：Debug/Release build 0 错误（34 警告），dotnet test 7/7；真机/目视未做 |
+| 后端 | GPT代码 | 总览 Service；设备扫描与静态租约 Service；`Result<T>`；测试项目；ctl 加固 A1-A6；R1、R2、R3、R5 复核修复；M2 后端取消链路；通用化第 1-3 批；B1 N1 安装与看门狗权限修复 | 收尾停下；B2 CampusLogin 仅有未接线起步改动 | 恢复从 `Ubuntuflie/install-extras.sh` 的 tmpfiles 安装逻辑、`Ubuntuflie/bin/grayrouter-watch.sh` 的 660 自建测试结果开始；随后 R1-b、B2、B3、B4、B5。R1-b 推荐方案尚未实现；CampusLogin/CampusNetworkRules 尚未接线 |
+| 审核 | 代码审核 | 基线审查；总览里程碑审查；ctl 加固复核；接手文档核对；**2026-12-01** 复核 GPT代码第二轮：R1/R2/R3/R5 复核通过，M2 后端+前端已接，R6 已核销；追加复核前端总览收尾：C6 默认取消/回车不误触/失败三段式通过，后台继续不碰已释放控件（F1-F4 建议改，见 `plan/reviews/`）（细节见第 3 节） | 无 | R8（需真机）、R9；R1 残留（`ttl.nft`/`ua3f.yaml` 注入、env 设置不再恢复）；R2 新回归（`install.sh` 未装 tmpfiles，看门狗空转）；前端 F1（后台继续无完成反馈、_rescuing 提前复位）、F3（模式卡防重入） |
 | 协调 | 总指挥克劳德 | 调研成熟方案（nmcli 按设备找连接、mwan3 接口跟踪、captive portal 连通性检查、metacubexd/LuCI 界面）；拆分任务；记录所有者决定 | 无 | 按第 5 节决定派活 |
 
 ## 3. 未关闭的审核意见
@@ -25,13 +25,13 @@
 
 | 编号 | 内容 | 归属 | 状态 |
 |---|---|---|---|
-| R1 | `restore.sh` 仍复制包内整个 `etc-grayrouter/`，`wanfail.env`、`config.env` 被 root 读取执行 | 后端 | 已修复（2026-11-28） |
-| R2 | `grayrouter-watch.sh`、`install-devmgr.sh`、`Watchdog.cs` 把 ctl 请求文件权限改回 666，覆盖加固 | 后端 | 已修复（2026-11-28） |
-| R3 | 面板内嵌的 systemd 单元是旧版，缺 `StartLimitIntervalSec=0` | 后端 | 已修复（2026-11-28） |
-| R5 | `valid_iface_list` 未加引号，glob 展开后放行 | 后端 | 已修复（2026-11-28） |
-| R6 | `AsyncCommand` 静态订阅 `CommandManager.RequerySuggested` 未退订 | 前端 | 前端称已修（2026-11-28，去掉静态订阅）；代码审核称仍未关闭，待复核 |
-| M2 剩余 | `OverviewViewModel`、`MainWindow` 仍传 `CancellationToken.None`；`StatusGather` 的 catch 吞取消异常 | 后端/前端 | 后端已修复 `Proc`、`StatusGather` 的取消传播（2026-11-28）；前端调用点待接 |
-| C1、C2、C3、C6 | UI 线程跑 `CanReachInternetVia`、`OnResetRoutes` 直接 `netsh`；`async void` 无兜底；危险操作默认「是」 | 前端 | 迁到对应页时改 |
+| R1 | `restore.sh` 仍复制包内整个 `etc-grayrouter/`，`wanfail.env`、`config.env` 被 root 读取执行 | 后端 | 复核通过（2026-12-01）：root `source` 的 `*.env`/`config.env`/`cron.conf`/`limits.conf`/`ctl.conf` 已从包内剔除，shell 执行面关闭。残留：`ttl.nft`、`ua3f.yaml`、`devices.json`、`boot-mode` 仍随包恢复并被 root 读取；且合法备份里的 env 设置不再被恢复（现有文件保留、不覆盖），取舍待所有者定 |
+| R2 | `grayrouter-watch.sh`、`install-devmgr.sh`、`Watchdog.cs` 把 ctl 请求文件权限改回 666，覆盖加固 | 后端 | N1 已修复并验证（2026-12-02）：`install.sh`/`install-extras.sh` 安装 tmpfiles，tmpfiles 失败时退出；看门狗缺 `mode.request` 时按 root:面板主组 660 自建，不再硬要求未消费的 `restart.request`。验证脚本 69/69，`bash -n` 通过，`dotnet build` 0 错误，`dotnet test` 7/7；未做真机安装、未连软路由 |
+| R3 | 面板内嵌的 systemd 单元是旧版，缺 `StartLimitIntervalSec=0` | 后端 | 复核通过（2026-12-01）：`.service`/`.path`/tmpfiles 均改为嵌入资源，DLL 中可见 `StartLimitIntervalSec=0` |
+| R5 | `valid_iface_list` 未加引号，glob 展开后放行 | 后端 | 复核通过（2026-12-01）：改为 `read -r -a` + 引号循环，`wans ????`/`wans *`/`prio ????` 实测被拒 |
+| R6 | `AsyncCommand` 静态订阅 `CommandManager.RequerySuggested` 未退订 | 前端 | 已复核关闭（2026-12-01）：`AsyncCommand.cs` 已移除静态订阅 |
+| M2 剩余 | `OverviewViewModel`、`MainWindow` 仍传 `CancellationToken.None`；`StatusGather` 的 catch 吞取消异常 | 后端/前端 | 已复核关闭（2026-12-01）：`Proc`/`StatusGather` 透传 ct、取消时 Kill 并重抛；`OverviewViewModel` 用生命周期令牌建 linked token，`MainWindow` `Closed` 取消 |
+| C1、C2、C3、C6 | UI 线程跑 `CanReachInternetVia`、`OnResetRoutes` 直接 `netsh`；`async void` 无兜底；危险操作默认「是」 | 前端 | C6 已复核关闭（2026-12-01）；F3 建议（模式卡防重入、`RunModeAsync` 整段 try）已修：加 `_modeBusy` + 外层 try/catch；C1/C2/C3 仍待迁对应页 |
 | R8 | `configbackup` 导出包（`etc/grayrouter`、`manifest.json`）与 `restore.sh` 白名单（`./etc-grayrouter`）格式不匹配，导出后恢复很可能被拒 | 后端 | 待改，需真机 |
 | R9 | restore 的 `dnsmasq-shared.d` 里 `dhcp-script` 注入风险 | 后端 | 待改 |
 | 文档 | `ARCHITECTURE.md` 写「取消令牌一路传到 Proc 和 SSH」「总览 View/ViewModel 通过审核」，代码审核认为是目标未达成；`RouterCtl.cs` 的 `.service/.path` 同源也要核对 | 协调 | 待核对后改 |

@@ -1,7 +1,7 @@
 /* ===== v2 视觉覆盖（令牌 v1.1）：只改视觉，不改结构与功能 ===== */
 /* 图标：v1 只有 svg.i 设了 fill:none，i14/i20 被填成黑块 */
 svg.i,svg.i14,svg.i20,svg.i24{flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-body{background:#E4E7EC}
+body{background:var(--shell-bg)}
 .content{padding:24px 28px}
 /* 顶栏：降噪，状态三块合成一组 */
 .topbar{gap:12px}
@@ -37,7 +37,7 @@ body{background:#E4E7EC}
 .hcell{padding:0 18px;gap:12px}
 .hcell .ico{width:32px;height:32px;border-radius:8px;background:var(--ok-soft);color:var(--ok)!important}
 .hcell.warn{background:var(--warn-soft);box-shadow:inset 3px 0 0 var(--warn-fill)}
-.hcell.warn .ico{background:#FFE7C2}
+.hcell.warn .ico{background:var(--warn-soft-strong)}
 .hl{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hcell>div{min-width:0}
 .hv{font-size:14px}
@@ -88,7 +88,7 @@ body{background:#E4E7EC}
 .kline .v b{font-size:24px}
 section.card.chartcard{height:272px}
 .slot .bd{width:12px;border-radius:3px 3px 0 0}
-.slot .bu{width:6px;border-radius:3px 3px 0 0;background:#9DBFF7}
+.slot .bu{width:6px;border-radius:3px 3px 0 0;background:var(--chart-up-soft)}
 .slot.future .bd,.slot.future .bu{background:transparent}
 .tablecard{margin-top:16px}
 .tablecard .card-h{padding:14px 20px 8px}

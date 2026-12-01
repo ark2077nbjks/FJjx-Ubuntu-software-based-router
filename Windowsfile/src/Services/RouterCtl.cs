@@ -50,7 +50,7 @@ echo "      账号：$GR_USER（脚本从它的家目录找）"
 sed "s/@GR_GROUP@/$GR_GROUP/g" "$SRC/grayrouter-tmpfiles.conf" > /etc/tmpfiles.d/grayrouter.conf
 chown root:root /etc/tmpfiles.d/grayrouter.conf
 chmod 644 /etc/tmpfiles.d/grayrouter.conf
-systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/grayrouter.conf || { echo "创建运行时 IPC 失败"; exit 1; }
 touch /var/log/grayrouter-ctl.log; chmod 644 /var/log/grayrouter-ctl.log
 
 echo "[3/5] 重载 systemd"

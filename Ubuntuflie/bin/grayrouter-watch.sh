@@ -17,9 +17,48 @@ LOG="${LOG:-/var/log/grayrouter-watch.log}"
 OUT=$STATE/watch.json
 FAILS=$STATE/watch.fails
 
-if [ ! -d "$STATE" ] || [ ! -f "$STATE/mode.request" ] || [ ! -f "$STATE/restart.request" ]; then
-  echo "$(date '+%F %T') 看门狗请求目录或控制文件缺失。可能原因：systemd-tmpfiles 未创建运行时 IPC。怎么解决：重新安装遥控组件并检查 /etc/tmpfiles.d/grayrouter.conf。" >> "$LOG" 2>/dev/null || true
-  exit 1
+log() { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; logger -t grayrouter-watch "$*" 2>/dev/null; }
+
+panel_group() {
+  local conf="${GR_ETC:-/etc/grayrouter}/ctl.conf" user="" group=""
+  if [ -r "$conf" ]; then
+    user=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' "$conf" | head -1)
+  fi
+  [ -n "$user" ] || user="${SUDO_USER:-}"
+  if [ -z "$user" ] || ! getent passwd "$user" >/dev/null 2>&1; then
+    echo "现象：看门狗缺少 mode.request，无法确定面板账号。可能原因：ctl.conf 没有有效 GR_USER，且没有 SUDO_USER。怎么解决：先在 /etc/grayrouter/ctl.conf 配置 GR_USER，再重启看门狗。" >&2
+    return 1
+  fi
+  group=$(id -gn "$user" 2>/dev/null) || {
+    echo "现象：看门狗无法读取面板账号主组。可能原因：账号或 NSS 组查询失败。怎么解决：检查面板账号和主组后重启看门狗。" >&2
+    return 1
+  }
+  [[ "$group" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || {
+    echo "现象：看门狗读取到无效的面板主组名称。可能原因：系统账户数据库配置异常。怎么解决：修正主组名称后重启看门狗。" >&2
+    return 1
+  }
+  printf '%s\n' "$group"
+}
+
+if [ ! -d "$STATE" ] || [ ! -f "$STATE/mode.request" ]; then
+  GR_GROUP=$(panel_group) || {
+    echo "$(date '+%F %T') 看门狗无法安全创建 mode.request。可能原因：无法读取面板账号主组。怎么解决：检查 /etc/grayrouter/ctl.conf 和账号组配置。" >> "$LOG" 2>/dev/null || true
+    exit 1
+  }
+  if ! install -d -o root -g "$GR_GROUP" -m 750 "$STATE"; then
+    echo "$(date '+%F %T') 现象：看门狗无法创建状态目录。可能原因：/run 不可写。怎么解决：检查运行时文件系统权限后重试。" >> "$LOG" 2>/dev/null || true
+    exit 1
+  fi
+  if [ ! -f "$STATE/mode.request" ]; then
+    if ! install -o root -g "$GR_GROUP" -m 660 /dev/null "$STATE/mode.request"; then
+      echo "$(date '+%F %T') 现象：看门狗无法创建 mode.request。可能原因：状态目录不可写。怎么解决：检查 /run/grayrouter 权限后重试。" >> "$LOG" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+fi
+
+if [ "${GR_WATCH_TEST_INIT:-0}" = "1" ]; then
+  exit 0
 fi
 
 MODE="${MODE:-act}"
@@ -29,8 +68,6 @@ if [ -s "$MREQ" ]; then
   case "$_m" in act|observe) MODE="$_m" ;; esac
   : > "$MREQ"
 fi
-
-log() { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; logger -t grayrouter-watch "$*" 2>/dev/null; }
 
 # --- 角色 ---
 LAN=""; WAN=""

@@ -30,7 +30,7 @@ Windows 面板 NetPanel (WPF)  --SSH-->  Ubuntu 软路由
 
 | 页 | View | ViewModel | Service 接口 | 状态 |
 |---|---|---|---|---|
-| 总览 | `Views/OverviewView` | `ViewModels/OverviewViewModel` | `IOverviewService` | 已接进 `MainWindow` 取代旧状态页（2026-11-28）；三段确认对话框、运行模式卡、实时速率图/最近事件待补 |
+| 总览 | `Views/OverviewView` | `ViewModels/OverviewViewModel` | `IOverviewService` | 已接进 `MainWindow` 取代旧状态页（2026-11-28）；三段确认对话框、运行模式卡、M2 生命周期令牌已完成（2026-12-01）；实时速率图/最近事件待补 |
 | 设备 | 无 | 无 | `IDeviceService`（只抽了扫描和静态租约） | 设备操作（拉黑、解除等）未迁 |
 
 其余页（网卡与分流、流量、校园网、诊断、无线、测速、连接、日志、系统、关于）仍是旧写法：界面和业务都在 `MainWindow.xaml(.cs)`。逐页清单和行号见 `Windowsfile/src/迁移清单.md`。

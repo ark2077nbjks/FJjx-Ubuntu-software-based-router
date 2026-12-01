@@ -13,6 +13,7 @@ namespace NetPanel.ViewModels;
 public sealed class OverviewViewModel : ViewModelBase
 {
     private readonly IOverviewService _service;
+    private readonly CancellationToken _lifetimeToken;
 
     private bool _isLoading;
     public bool IsLoading
@@ -54,15 +55,20 @@ public sealed class OverviewViewModel : ViewModelBase
     private string _lastRefreshText = "—";
     public string LastRefreshText { get => _lastRefreshText; private set => SetProperty(ref _lastRefreshText, value); }
 
+    private string _modeText = "当前：—";
+    /// <summary>软路由当前模式文案（router/hotspot/未知）。快照里没这个字段，由 MainWindow 采完后填充。</summary>
+    public string ModeText { get => _modeText; set => SetProperty(ref _modeText, value); }
+
     public ObservableCollection<HealthItem> Health { get; } = new();
     public ObservableCollection<KpiItem> Kpis { get; } = new();
     public ObservableCollection<KeyValueItem> RemoteRows { get; } = new();
 
     public ICommand RefreshCommand { get; }
 
-    public OverviewViewModel(IOverviewService service)
+    public OverviewViewModel(IOverviewService service, CancellationToken lifetimeToken = default)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
+        _lifetimeToken = lifetimeToken;
         RefreshCommand = new AsyncCommand(RefreshAsync);
     }
 
@@ -80,7 +86,9 @@ public sealed class OverviewViewModel : ViewModelBase
         HasError = false;
         try
         {
-            var result = await _service.CollectAsync(CancellationToken.None);
+            // 传入页面/窗口生命周期令牌（M2 前端剩余）：窗口关闭等会取消正在进行的采集。
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeToken);
+            var result = await _service.CollectAsync(linked.Token);
             if (result.IsSuccess && result.Value is not null)
             {
                 Apply(result.Value);

@@ -11,7 +11,9 @@ public sealed class CampusCreds
 {
     public string Username { get; set; } = "";
     public string PasswordEnc { get; set; } = "";     // DPAPI 密文（Base64）
-    public string Interface { get; set; } = "eno1";
+    public string Interface { get; set; } = "";
+    /// <summary>可选校园网段，多个用逗号、空格或换行分隔，例如 10.0.0.0/8</summary>
+    public string CampusNetworks { get; set; } = "";
     public string UserType { get; set; } = "unicom";   // unicom / cmcc / telecom / 空（校园网）
 }
 
@@ -32,12 +34,19 @@ public static class CampusLogin
         return new CampusCreds();
     }
 
-    public static void SaveCreds(string user, string password, string iface, string userType = "unicom")
+    public static void SaveCreds(
+        string user,
+        string password,
+        string iface,
+        string userType = "unicom",
+        string? campusNetworks = null)
     {
+        var previous = LoadCreds();
         var c = new CampusCreds
         {
             Username = user.Trim(),
-            Interface = string.IsNullOrWhiteSpace(iface) ? "eno1" : iface,
+            Interface = iface.Trim(),
+            CampusNetworks = campusNetworks ?? previous.CampusNetworks,
             UserType = userType,
             PasswordEnc = string.IsNullOrEmpty(password) ? "" : Dpapi.Protect(password),
         };

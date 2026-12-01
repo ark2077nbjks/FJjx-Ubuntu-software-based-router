@@ -74,9 +74,6 @@
                                 VerticalAlignment="Center"
                                 Foreground="{StaticResource TextT3}"
                                 Text="数据目录已就绪" />
-                            <Button Content="切软路由" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnSwitchRouter" ToolTip="切到软路由模式（会断开本机，需先注销校园网）" />
-                            <Button Content="回滚热点" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnSwitchHotspot" ToolTip="回滚到热点模式（需先开好手机热点）" />
-                            <Button Content="加固伪装" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnHarden" ToolTip="加固伪装（不断网，会重启相关服务）" />
                             <Button Content="重启 AP" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnWatchRestart" ToolTip="让看门狗重启 AP 设备" />
                             <Button Content="一键诊断" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnDiagnose" ToolTip="打开网络诊断窗口（9 项逐条）" />
                         </StackPanel.Children>

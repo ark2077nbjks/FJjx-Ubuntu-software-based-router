@@ -4,31 +4,40 @@ namespace NetPanel.ViewModels;
 
 /// <summary>
 /// 异步命令：执行期间不允许重入（CanExecute 为 false，按钮自动禁用）。
-/// 兜底 catch 并把异常记到日志（不吞、不冒到 UI 线程），LastError 保留供调试。
-/// 业务异常由 ViewModel 内部转成三段式提示；这里只是最后防线（对应审查 M3）。
+/// <paramref name="networkOperation"/> 为 true 时额外参与全局网络操作锁（PLAN §2）：任何同类命令在跑时本命令不可用。
+/// 兜底 catch 记日志，不吞异常、不冒到 UI 线程；LastError 保留供调试。
 /// </summary>
 public sealed class AsyncCommand : ICommand
 {
     private readonly Func<Task> _execute;
     private readonly Func<bool>? _canExecute;
+    private readonly bool _networkOperation;
+    private readonly string _label;
     private bool _isRunning;
 
-    public AsyncCommand(Func<Task> execute, Func<bool>? canExecute = null)
+    public AsyncCommand(Func<Task> execute, Func<bool>? canExecute = null, bool networkOperation = false, string? label = null)
     {
         _execute = execute ?? throw new ArgumentNullException(nameof(execute));
         _canExecute = canExecute;
-        // 不订阅静态 CommandManager.RequerySuggested：那会长期持有命令实例造成泄漏（审核 R6）。
-        // 本命令的 CanExecute 只依赖内部 _isRunning，执行前后手动 RaiseCanExecuteChanged 即可；
-        // WPF 的按钮绑定本身会在 RequerySuggested 时回调 CanExecute，无需额外静态订阅。
+        _networkOperation = networkOperation;
+        _label = label ?? "网络操作";
+        // 不订阅静态 CommandManager.RequerySuggested（会长期持有命令实例造成泄漏，审核 R6）。
+        // CanExecute 依赖内部 _isRunning 与 NetworkGate.IsBusy；执行前后手动 RaiseCanExecuteChanged，
+        // 锁释放时 NetworkGate.Exit 会 InvalidateRequerySuggested 让按钮重新询问。
     }
 
     public event EventHandler? CanExecuteChanged;
 
-    public bool CanExecute(object? parameter) => !_isRunning && (_canExecute?.Invoke() ?? true);
+    public bool CanExecute(object? parameter)
+        => !_isRunning
+           && (!_networkOperation || !NetworkGate.IsBusy)
+           && (_canExecute?.Invoke() ?? true);
 
     public async void Execute(object? parameter)
     {
         if (!CanExecute(parameter)) return;
+        if (_networkOperation && !NetworkGate.TryEnter(_label)) return;
+
         _isRunning = true;
         RaiseCanExecuteChanged();
         try
@@ -38,12 +47,12 @@ public sealed class AsyncCommand : ICommand
         catch (Exception ex)
         {
             LastError = ex;
-            // 只记类型与消息，不含参数/密码；避免通用命令静默吞异常。
             NetPanel.Services.AppPaths.Log("[AsyncCommand] 未捕获异常: " + ex.GetType().Name + ": " + ex.Message);
         }
         finally
         {
             _isRunning = false;
+            if (_networkOperation) NetworkGate.Exit();
             RaiseCanExecuteChanged();
         }
     }

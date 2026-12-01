@@ -1,6 +1,6 @@
 # AGENTS.md
 
-给进入本仓库的 AI 代理和人。先读本文件，再读 `docs/ARCHITECTURE.md`（结构）和 `docs/HANDOFF.md`（当前进度、未决事项）。
+给进入本仓库的 AI 代理和人。先读本文件，再读 `docs/PLAN.md`（制作计划：任务、负责人、顺序、验收）、`docs/ARCHITECTURE.md`（结构）和 `docs/HANDOFF.md`（当前进度、未决事项）。
 
 ## 项目是什么
 

@@ -568,7 +568,7 @@ nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null | grep -q "$LAN_CON
 # ---- 附加单元（sqm / opt / audit / devices / lan2 / watch / traffic / usbnet@）----
 if [ -x "$HERE/install-extras.sh" ]; then
   echo
-  bash "$HERE/install-extras.sh" || warn "附加单元没装全（sqm/opt/audit 等），可单独重跑 install-extras.sh"
+  bash "$HERE/install-extras.sh" || die "附加单元或运行时 IPC 安装失败，已中止安装"
 fi
 
 # ---- rtw88 假在线修复：驱动参数 + 信标自愈 + 开机自启 ----

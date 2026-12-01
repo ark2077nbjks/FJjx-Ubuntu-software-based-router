@@ -11,7 +11,40 @@ GR_OPT=${GR_OPT:-/opt/grayrouter}
 GR_ETC=${GR_ETC:-/etc/grayrouter}
 GR_VAR=${GR_VAR:-/var/lib/grayrouter}
 SD=${SYSTEMD_DIR:-/etc/systemd/system}
+TMPFILES_DIR="${GR_TMPFILES_DIR:-/etc/tmpfiles.d}"
 mkdir -p "$GR_ETC" "$GR_VAR"
+
+echo "① 运行时 IPC（tmpfiles）"
+GR_USER=$(sed -nE 's/^GR_USER="?([A-Za-z_][A-Za-z0-9_.-]*)"?$/\1/p' \
+  "$GR_ETC/ctl.conf" 2>/dev/null | head -1)
+if [ -z "$GR_USER" ] || ! getent passwd "$GR_USER" >/dev/null 2>&1; then
+  GR_USER="${SUDO_USER:-}"
+fi
+if [ -z "$GR_USER" ] || ! getent passwd "$GR_USER" >/dev/null 2>&1; then
+  echo "现象：无法确定面板账号，未创建运行时 IPC。可能原因：ctl.conf 没有有效 GR_USER，且本次 sudo 没有 SUDO_USER。怎么解决：使用面板账号运行 sudo bash install.sh，或配置 $GR_ETC/ctl.conf 的 GR_USER。" >&2
+  exit 4
+fi
+GR_GROUP=$(id -gn "$GR_USER" 2>/dev/null) || {
+  echo "现象：无法读取面板账号主组。可能原因：账号不存在或 NSS 查询失败。怎么解决：检查 getent passwd $GR_USER 后重试安装。" >&2
+  exit 4
+}
+if ! [[ "$GR_GROUP" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]]; then
+  echo "现象：面板账号主组名称无效。可能原因：系统账户数据库返回了不支持的组名。怎么解决：修正账户组信息后重试安装。" >&2
+  exit 4
+fi
+TMPFILES_TEMPLATE="$HERE/bin/60-grayrouter.conf"
+if [ ! -f "$TMPFILES_TEMPLATE" ]; then
+  echo "现象：缺少 60-grayrouter.conf，无法创建运行时 IPC。可能原因：安装包不完整。怎么解决：重新解压完整安装包后重试。" >&2
+  exit 4
+fi
+install -d -m 755 "$TMPFILES_DIR" || exit 4
+sed "s/@GR_GROUP@/$GR_GROUP/g" "$TMPFILES_TEMPLATE" > "$TMPFILES_DIR/grayrouter.conf" || exit 4
+chown root:root "$TMPFILES_DIR/grayrouter.conf" || exit 4
+chmod 644 "$TMPFILES_DIR/grayrouter.conf" || exit 4
+systemd-tmpfiles --create "$TMPFILES_DIR/grayrouter.conf" || {
+  echo "现象：systemd-tmpfiles 创建运行时 IPC 失败。可能原因：tmpfiles 配置或 systemd 环境异常。怎么解决：检查 $TMPFILES_DIR/grayrouter.conf 后重试安装。" >&2
+  exit 5
+}
 
 echo "① 单元模板（@BIN@ → $GR_OPT/bin）"
 n=0
