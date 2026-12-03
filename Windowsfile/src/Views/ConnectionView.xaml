@@ -1,0 +1,118 @@
+<UserControl
+    x:Class="NetPanel.Views.ConnectionView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="Microsoft YaHei UI">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="0,0,0,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="连接" />
+                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="连接软路由并部署" />
+                </StackPanel>
+                <Button HorizontalAlignment="Right" Command="{Binding RefreshCommand}" Content="刷新状态" Style="{DynamicResource BtnSecondary}" />
+            </Grid>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="远端地址" />
+                            <TextBlock Margin="0,4,0,12" Foreground="{DynamicResource TextTertiary}" Text="地址可用逗号分隔，自动探测只检查本机已知候选。" />
+                            <TextBlock Foreground="{DynamicResource TextSecondary}" Text="地址" />
+                            <Grid Margin="0,4,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{Binding Hosts, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding DetectCommand}" Content="自动探测" Style="{DynamicResource BtnSecondary}" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="138" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,0">
+                                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="用户名" />
+                                    <TextBox Margin="0,4,0,0" Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="端口" />
+                                    <TextBox Margin="0,4,0,0" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="登录方式" />
+                                    <ComboBox Margin="0,4,0,0" ItemsSource="{Binding AuthenticationOptions}" SelectedItem="{Binding Authentication}" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                <Button Margin="0,0,8,0" Command="{Binding TestCommand}" Content="测试 SSH" Style="{DynamicResource BtnSecondary}" />
+                                <Button Command="{Binding OpenTerminalCommand}" Content="打开终端" Style="{DynamicResource BtnSecondary}" />
+                                <Border Margin="12,0,0,0" Padding="8,3" Background="{DynamicResource SuccessSoft}" CornerRadius="12">
+                                    <TextBlock Foreground="{DynamicResource SuccessText}" Text="{Binding AuthText}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
+                            <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="远程部署" />
+                            <TextBlock Margin="0,4,0,12" Foreground="{DynamicResource TextTertiary}" Text="选择部署包，上传和一键部署由现有部署流程执行。" />
+                            <TextBlock Foreground="{DynamicResource TextSecondary}" Text="部署包" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" IsReadOnly="True" Text="{Binding PackagePath}" />
+                                <Button Grid.Column="1" Margin="8,0,0,0" Click="OnChoosePackage" Content="选择" Style="{DynamicResource BtnSecondary}" />
+                            </Grid>
+                            <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsDryRun}" Content="演练模式" />
+                                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="不写文件、不改网络" />
+                            </StackPanel>
+                            <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                                <Button Margin="0,0,8,0" Command="{Binding UploadCommand}" Content="上传部署包" Style="{DynamicResource BtnSecondary}" />
+                                <Button Command="{Binding DeployCommand}" Content="一键部署" Style="{DynamicResource BtnPrimary}" />
+                            </StackPanel>
+                            <TextBlock Margin="0,12,0,4" FontWeight="SemiBold" Text="最近日志" />
+                            <ItemsControl ItemsSource="{Binding Logs}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondary}" Text="{Binding}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="密码与安全" />
+                            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="密码只在本机内存，不落盘、不进日志。" />
+                            <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="部署中途断线属正常，连上新热点再继续。" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

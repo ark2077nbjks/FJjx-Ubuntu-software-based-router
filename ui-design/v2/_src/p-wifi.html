@@ -1,0 +1,64 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>无线</h1></div>
+      <div class="sub">AP 射频与客户端</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+    </div>
+  </div>
+
+  <div class="subtabs" role="tablist">
+    <a class="on" role="tab" aria-selected="true" href="#">AP 设置</a>
+    <a role="tab" aria-selected="false" href="#">客户端</a>
+  </div>
+
+  <div class="tiles">
+    <div class="card tile"><div class="l">频段 <svg class="i14" viewBox="0 0 24 24"><use href="#ic-wifi"/></svg></div><div class="v">2.4G</div></div>
+    <div class="card tile"><div class="l">信道</div><div class="v">6</div></div>
+    <div class="card tile"><div class="l">带宽</div><div class="v">20<span>MHz</span></div></div>
+    <div class="card tile"><div class="l">发射功率</div><div class="v">20<span>dBm</span></div></div>
+    <div class="card tile"><div class="l">SSID</div><div class="v" style="font-family:var(--ui);font-size:15px">Gray-Router</div></div>
+    <div class="card tile"><div class="l">客户端</div><div class="v">12<span>台</span></div></div>
+  </div>
+
+  <div class="wgrid">
+    <section class="card ctbl">
+      <div class="card-h"><h2>已连接客户端</h2><div class="right"><span class="pill ok"><span class="dot ok"></span>12 在线</span></div></div>
+      <div class="card-b flush">
+        <table class="tbl">
+          <colgroup><col style="width:180px"><col style="width:150px"><col style="width:108px"><col style="width:108px"><col style="width:74px"></colgroup>
+          <thead><tr><th>设备</th><th>信号</th><th class="tright">下行速率</th><th class="tright">上行速率</th><th class="tright">空闲</th></tr></thead>
+          <tbody>
+            <tr><td><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-phone"/></svg><b style="color:var(--t1)">iPhone-13</b></span></td>
+              <td><div class="sigbar"><span class="track"><i style="width:74%"></i></span><span class="mono" style="font-size:12px">−58 dBm</span></div></td>
+              <td class="num">86.7 Mbps</td><td class="num">72.2 Mbps</td><td class="num">—</td></tr>
+            <tr><td><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-tv"/></svg><b style="color:var(--t1)">TV-Box</b></span></td>
+              <td><div class="sigbar"><span class="track"><i style="width:60%"></i></span><span class="mono" style="font-size:12px">−61 dBm</span></div></td>
+              <td class="num">144.4 Mbps</td><td class="num">130.0 Mbps</td><td class="num">3 s</td></tr>
+            <tr><td><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-phone"/></svg><b style="color:var(--t1)">android</b></span></td>
+              <td><div class="sigbar"><span class="track"><i style="width:46%"></i></span><span class="mono" style="font-size:12px">−64 dBm</span></div></td>
+              <td class="num">65.0 Mbps</td><td class="num">58.5 Mbps</td><td class="num">41 s</td></tr>
+            <tr><td><span style="display:inline-flex;align-items:center;gap:8px"><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-device"/></svg><b style="color:var(--t1)">未知设备</b></span></td>
+              <td><div class="sigbar"><span class="track warn"><i style="width:22%"></i></span><span class="mono" style="font-size:12px">−78 dBm</span></div></td>
+              <td class="num">6.5 Mbps</td><td class="num">6.0 Mbps</td><td class="num">12 min</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-height:0">
+      <section class="card switchcard">
+        <div class="card-h"><h2>切换频段与信道</h2><div class="right"><span class="pill ok" style="height:20px;font-size:11px">2.4G 运行中</span></div></div>
+        <div class="card-b" style="padding-top:2px">
+          <div class="chrow"><span class="k">频段</span><div class="seg" style="flex:1"><button class="on">2.4G</button><button>5G</button></div></div>
+          <div class="chrow"><span class="k">信道</span><div class="fldsel"><span class="mono">6</span><span style="font-size:11px;color:var(--t3);margin-left:8px">(1 / 6 / 11)</span><svg class="i14" viewBox="0 0 24 24"><use href="#ic-chevron"/></svg></div></div>
+          <div class="warnbox">切换会断开所有无线客户端约 30–60 秒；5G 起不来会在 150 秒内自动回滚。</div>
+          <div class="qbar" style="margin-top:12px"><button class="btn" data-lvl="A" data-title="切换频段与信道" data-impact="切换无线频段或信道，所有无线客户端断开" data-eta="约 30–60 秒">切换</button><button class="btn ghost">预演</button></div>
+          <div class="note">只列实测可用的信道</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>

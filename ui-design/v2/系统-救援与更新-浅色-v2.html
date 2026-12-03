@@ -1,0 +1,1169 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>NetPanel · 系统：救援与更新（浅色 v2）</title>
+<style>
+/* generated from tokens.json, do not edit. Source: ui-design/tokens.json v1.3.0; generator: v2/_src/gen-tokens.ps1 */
+:root {
+  --canvas:#F5F7FA;
+  --surface:#FFFFFF;
+  --subtle:#F2F4F7;
+  --chip:#EAECF0;
+  --selected:#E7F0FE;
+  --hover:rgba(22,32,46,0.06);
+  --press:rgba(22,32,46,0.10);
+  --hover-seg:rgba(16,24,40,0.06);
+  --line:#E4E7EC;
+  --line-strong:#D0D5DD;
+  --line-hover:#98A2B3;
+  --t1:#101828;
+  --t2:#475467;
+  --t3:#5D6B82;
+  --t-disabled:#8A94A6;
+  --on-accent:#FFFFFF;
+  --t-inverse:#FFFFFF;
+  --accent:#1F6FEB;
+  --accent-text:#0B5BC4;
+  --accent-soft:#E7F0FE;
+  --accent-hover:#1A5FD0;
+  --accent-press:#154FB0;
+  --ok:#067A52;
+  --ok-fill:#0E9F6E;
+  --ok-soft:#E6F6EF;
+  --ok-bright:#12B76A;
+  --warn:#8A4B00;
+  --warn-fill:#C77A10;
+  --warn-soft:#FFF4E5;
+  --warn-soft-strong:#FFE7C2;
+  --danger:#B3261E;
+  --danger-fill:#D93A3A;
+  --danger-solid:#B3261E;
+  --danger-soft:#FDECEA;
+  --danger-soft-press:#F9D7D3;
+  --danger-border:#F4B4AE;
+  --idle:#8A94A6;
+  --chart-down:#067A52;
+  --chart-up:#1F6FEB;
+  --chart-grid:#EEF0F3;
+  --chart-up-soft:#9DBFF7;
+  --stale:#667085;
+  --focus:#1F6FEB;
+  --nav-bg:#101828;
+  --nav-t:#C0C8D4;
+  --nav-t-dim:#8A94A6;
+  --nav-t-strong:#FFFFFF;
+  --nav-hover:rgba(255,255,255,0.08);
+  --nav-press:rgba(255,255,255,0.14);
+  --nav-active:#1F2A3C;
+  --nav-indicator:#6EA8FF;
+  --shell-bg:#E4E7EC;
+  --logo-from:#2D8CFF;
+  --logo-to:#1F6FEB;
+  --mask:rgba(15,20,27,0.32);
+  --glass-chrome:rgba(255,255,255,0.72);
+  --glass-line:rgba(16,24,40,0.08);
+  --glass-hi:rgba(255,255,255,0.65);
+  --glass-overlay:rgba(255,255,255,0.86);
+  --glass-nav:rgba(16,24,40,0.92);
+  --mica-from:#D9E2EE;
+  --mica-to:#EDE7F1;
+  --shadow-1:0 1px 2px rgba(16,24,40,0.05);
+  --shadow-2:0 8px 24px rgba(16,24,40,0.10);
+  --shadow-3:0 16px 48px rgba(16,32,64,0.16);
+  --shadow-seg:0 1px 2px rgba(16,32,64,0.08);
+  --shadow-knob:0 1px 2px rgba(16,32,64,0.2);
+  --shadow-card-hover:0 4px 12px rgba(16,24,40,0.08);
+  --ui:"Microsoft YaHei UI","Segoe UI",sans-serif;
+  --mono:Consolas,"Microsoft YaHei UI",monospace;
+  --r-xs:4px;
+  --r-sm:6px;
+  --r-md:8px;
+  --r-lg:12px;
+  --r-xl:16px;
+  --d-press:50ms;
+  --d-hover:100ms;
+  --d-state:150ms;
+  --d-enter:200ms;
+  --d-toast:250ms;
+  --ease:cubic-bezier(0.33,0,0.67,1);
+  --ease-out:cubic-bezier(0.33,0,0.1,1);
+  --glass-blur:24px;
+  --glass-sat:1.4;
+}
+/* dark: only tokens defined under color.dark / shadow.web.dark; others fall back to :root (light-only phase) */
+[data-theme="dark"] {
+  --canvas:#0F141B;
+  --surface:#161D26;
+  --subtle:#1C2530;
+  --chip:#23303F;
+  --selected:#1B2A3D;
+  --hover:rgba(232,238,247,0.08);
+  --press:rgba(232,238,247,0.14);
+  --line:#2A3644;
+  --line-strong:#3A4859;
+  --t1:#E8EEF7;
+  --t2:#A9B6C8;
+  --t3:#8492A6;
+  --t-disabled:#5C6A7A;
+  --on-accent:#FFFFFF;
+  --accent:#1F6FEB;
+  --accent-text:#7CB6FF;
+  --accent-soft:#1B2A3D;
+  --ok:#3DDC97;
+  --ok-fill:#34D399;
+  --ok-soft:#12301F;
+  --warn:#F0B04A;
+  --warn-fill:#F0B04A;
+  --warn-soft:#3A2E14;
+  --danger:#FF8A80;
+  --danger-fill:#FF6B6B;
+  --danger-solid:#B3261E;
+  --danger-soft:#3A1D1F;
+  --idle:#7D8B9F;
+  --chart-down:#34D399;
+  --chart-up:#4C9AFF;
+  --chart-grid:#22303E;
+  --shell-bg:#070A0E;
+  --mask:rgba(0,0,0,0.48);
+  --shadow-2:0 8px 24px rgba(0,0,0,0.55);
+  --shadow-3:0 16px 48px rgba(0,0,0,0.65);
+}
+
+/* ===== 基础与外壳 ===== */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--shell-bg);font-family:var(--ui);color:var(--t1);-webkit-font-smoothing:antialiased}
+.app{width:1280px;height:800px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--canvas)}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.i20{width:20px;height:20px}
+svg.i14{width:14px;height:14px}
+svg.i24{width:24px;height:24px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* 顶栏 */
+.topbar{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 16px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;width:192px;flex:none}
+.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--logo-from),var(--logo-to));display:flex;align-items:center;justify-content:center;color:var(--on-accent)}
+.brand b{font-size:15px;letter-spacing:.2px}
+.brand span{font-size:11px;color:var(--t3);margin-left:2px}
+.crumb{font-size:13px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.crumb b{font-weight:600;color:var(--t1)}
+.crumb .sep{color:var(--t3)}
+.searchbox{margin-left:auto;width:300px;height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--subtle);border:1px solid var(--line-strong);border-radius:var(--r-sm);color:var(--t3)}
+.searchbox span{font-size:13px}
+.searchbox kbd{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t3);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.pill{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:999px;font-size:12px;background:var(--chip);color:var(--t2)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pill.info{background:var(--accent-soft);color:var(--accent-text)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--idle);flex:none}
+.dot.ok{background:var(--ok-fill)}.dot.warn{background:var(--warn-fill)}.dot.bad{background:var(--danger-fill)}.dot.info{background:var(--accent)}
+.exit-ip{font-size:12px;color:var(--t3)}
+.iconbtn{width:32px;height:32px;border:0;background:transparent;border-radius:var(--r-sm);color:var(--t2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn:hover{background:var(--hover);color:var(--t1)}
+
+/* 主体 */
+.body{flex:1;min-height:0;display:flex}
+.sidenav{width:208px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.navgroup{font-size:11px;letter-spacing:.6px;color:var(--t3);padding:14px 10px 6px}
+.nav-item{position:relative;height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:var(--r-sm);font-size:14px;color:var(--t2);text-decoration:none}
+.nav-item svg{color:var(--t3)}
+.nav-item:hover{background:var(--hover);color:var(--t1)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.nav-item.active svg{color:var(--accent-text)}
+.nav-item.active::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.nav-item .count{margin-left:auto;font-size:11px;font-family:var(--mono);color:var(--t3)}
+.content{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;overflow:hidden}
+
+/* 页脚 */
+.statusbar{height:28px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-top:1px solid var(--line);background:var(--surface);font-size:12px;color:var(--t3)}
+.statusbar .grow{margin-left:auto}
+
+/* 页头 */
+.pagehead{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px;flex:none}
+.pagehead .title{display:flex;align-items:center;gap:10px}
+.pagehead h1{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.pagehead .sub{margin-top:4px;font-size:12px;color:var(--t3)}
+.pagehead .actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* 按钮 */
+.btn{height:32px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-md);border:1px solid var(--line-strong);background:var(--surface);color:var(--t1);font-family:var(--ui);font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--subtle)}
+.btn:active{background:var(--chip)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(.92)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--t2)}
+.btn.ghost:hover{background:var(--hover);color:var(--t1)}
+.btn.danger{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-accent)}
+.btn.danger:hover{filter:brightness(.92)}
+.btn.danger-ghost{background:transparent;border-color:transparent;color:var(--danger)}
+.btn.danger-ghost:hover{background:var(--danger-soft)}
+.btn[disabled]{background:var(--chip);border-color:var(--line);color:var(--t-disabled);cursor:default}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.lg{height:36px;padding:0 16px;font-size:14px}
+
+/* 卡片 */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
+.card-h h2{margin:0;font-size:16px;line-height:22px;font-weight:600}
+.card-h .hint{font-size:12px;color:var(--t3)}
+.card-h .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.card-b{padding:12px 16px 16px;flex:1;min-height:0}
+
+/* 分段控件 */
+.seg{display:inline-flex;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;gap:2px}
+.seg button{height:24px;padding:0 10px;border:0;background:transparent;border-radius:4px;font-family:var(--ui);font-size:12px;color:var(--t2);cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--t1);font-weight:600;box-shadow:var(--shadow-seg)}
+
+/* 表单 */
+.field{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm);font-size:13px;color:var(--t3)}
+.field input{border:0;outline:0;background:transparent;font-family:var(--ui);font-size:13px;color:var(--t1);width:100%}
+.field .mono{font-size:12px;color:var(--t1)}
+.switch{width:36px;height:20px;border-radius:999px;background:var(--chip);border:1px solid var(--line-strong);position:relative;flex:none}
+.switch::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--surface);top:2px;left:2px;box-shadow:var(--shadow-knob)}
+.switch.on{background:var(--accent);border-color:var(--accent)}
+.switch.on::after{left:auto;right:2px;background:var(--on-accent)}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.tbl th{height:40px;padding:0 12px;text-align:left;font-size:12px;font-weight:600;color:var(--t2);background:var(--subtle);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th:first-child{border-top-left-radius:var(--r-md)}
+.tbl th:last-child{border-top-right-radius:var(--r-md)}
+.tbl td{height:44px;padding:0 12px;font-size:13px;color:var(--t2);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl tr:hover td{background:var(--hover)}
+.tbl tr.sel td{background:var(--selected)}
+.tbl tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+.tbl .name{display:flex;align-items:center;gap:10px;color:var(--t1);font-weight:600}
+.tbl .name small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--t3);margin-top:1px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.tright{text-align:right}
+.acts{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+
+/* 进度与条 */
+.track{height:4px;border-radius:999px;background:var(--chip);overflow:hidden}
+.track>i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.track.warn>i{background:var(--warn-fill)}
+.inline-bar{display:flex;align-items:center;gap:8px}
+.inline-bar .track{width:64px;flex:none}
+.ring{width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--accent) 0 42%,var(--chip) 42% 100%);position:relative;flex:none}
+.ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--surface)}
+
+/* 空状态 */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--t3);font-size:13px;text-align:center;padding:24px}
+
+/* 抽屉 */
+.scrim{position:absolute;inset:0;background:var(--mask)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:400px;background:var(--surface);border-left:1px solid var(--line);border-radius:var(--r-lg) 0 0 var(--r-lg);box-shadow:var(--shadow-2);display:flex;flex-direction:column}
+/* 页内子页签（无线 / 诊断） */
+.subtabs{display:flex;align-items:center;gap:2px;flex:none;height:34px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.subtabs a{height:34px;display:flex;align-items:center;padding:0 12px;font-size:13px;color:var(--t2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs a.on{color:var(--accent-text);font-weight:600;border-bottom-color:var(--accent)}
+.subtabs a:hover{color:var(--t1)}
+/* 表单行（校园网 / 测速 / 连接共用） */
+.frow{margin-bottom:14px}
+.flabel{display:block;font-size:12px;color:var(--t2);margin-bottom:6px}
+.fld{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-sm)}
+.fld input{border:0;outline:0;background:transparent;font-family:var(--ui);font-size:14px;color:var(--t1);width:100%}
+.fhint{font-size:11px;line-height:16px;color:var(--t3);margin-top:6px}
+.qbar{display:flex;align-items:center;gap:8px}
+.numfield{width:96px;height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface)}
+.numfield b{font-family:var(--mono);font-size:13px;font-weight:600}
+.numfield span{font-size:11px;color:var(--t3);margin-left:auto}
+.note{font-size:11px;line-height:15px;color:var(--t3);margin-top:6px}
+/* ===== v2 视觉覆盖（令牌 v1.1）：只改视觉，不改结构与功能 ===== */
+/* 图标：v1 只有 svg.i 设了 fill:none，i14/i20 被填成黑块 */
+svg.i,svg.i14,svg.i20,svg.i24{flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+body{background:var(--shell-bg)}
+.content{padding:24px 28px}
+/* 顶栏：降噪，状态三块合成一组 */
+.topbar{gap:12px}
+.searchbox{width:280px;background:var(--surface);border-color:var(--line)}
+.pill{height:24px;font-weight:500}
+.exit-ip{font-family:var(--mono)}
+/* 侧栏 */
+.sidenav{padding:12px}
+.navgroup{font-size:11px;font-weight:600;letter-spacing:.4px;padding:16px 10px 6px}
+.nav-item{height:34px;font-size:13.5px}
+.nav-item.active{background:var(--subtle);color:var(--t1)}
+.nav-item.active svg{color:var(--accent)}
+.nav-item.active::before{left:-12px}
+/* 页头：去掉标题图标，标题 22/600 */
+.pagehead{align-items:center;margin-bottom:20px}
+.pagehead .title svg{display:none}
+.pagehead h1{font-size:22px;line-height:28px;letter-spacing:-.2px}
+.pagehead .sub{margin-top:2px;font-size:12.5px}
+/* 卡片：细边 + 极轻阴影，统一内边距 20 */
+.card{border-color:var(--line);box-shadow:var(--shadow-1)}
+.card-h{padding:16px 20px 0}
+.card-h h2{font-size:15px}
+.card-b{padding:12px 20px 18px}
+.btn{border-color:var(--line-strong);box-shadow:var(--shadow-1);font-weight:500}
+.btn.primary,.btn.ghost,.btn.danger-ghost{box-shadow:none}
+.seg{background:var(--chip);border:0}
+.seg button{height:26px}
+.tbl th{background:var(--surface);color:var(--t3);font-weight:500;height:40px}
+.tbl td{height:48px}
+.tbl tr:last-child td{border-bottom:0}
+/* ---- 总览 ---- */
+.health{height:72px;margin-bottom:16px}
+.hcell{padding:0 18px;gap:12px}
+.hcell .ico{width:32px;height:32px;border-radius:8px;background:var(--ok-soft);color:var(--ok)!important}
+.hcell.warn{background:var(--warn-soft);box-shadow:inset 3px 0 0 var(--warn-fill)}
+.hcell.warn .ico{background:var(--warn-soft-strong)}
+.hl{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcell>div{min-width:0}
+.hv{font-size:14px}
+.hsep{margin:16px 0}
+.kpis{gap:16px;margin-bottom:16px}
+.kpi{height:104px;padding:16px 20px}
+.kpi .top .lb{font-size:12.5px;color:var(--t3);font-weight:500}
+.kpi .val{margin-top:10px}
+.kpi .val b{font-size:28px;line-height:32px;letter-spacing:-.5px}
+.kpi .foot{right:20px;bottom:16px}
+.kpi .ring{right:20px;bottom:16px}
+.minibars i{border:0;background:var(--chip)}
+.minibars i.on{background:var(--accent)}
+.grid2{grid-template-columns:minmax(0,1fr) 340px}
+.chartcard .card-foot{padding:8px 20px 14px}
+.rtcol{gap:16px}
+.events .card-b{padding:6px 20px 12px}
+.ev{padding:9px 0;align-items:flex-start}
+.ev .when{padding-top:0}
+.ev .d{margin-top:5px}
+.ev .txt{line-height:18px}
+.mtcard{height:auto}
+.mtcard .card-h{padding:14px 20px 0!important}
+.mtcard .card-h h2{font-size:15px!important}
+.mtcard .card-b{padding:6px 12px 10px!important}
+.mrow{padding:7px 8px;gap:10px;border-radius:6px}
+.mrow+.mrow{border-top:0}
+.mrow>.t b{font-size:13px;line-height:18px}
+.mrow>.t span{font-size:12px;line-height:16px}
+.modecard{height:auto}
+.modecard .card-b{padding:4px 20px 16px}
+.modecard .hint{font-size:12px;line-height:18px;margin-top:4px}
+/* ---- 设备 ---- */
+.toolbar{gap:8px;margin-bottom:16px}
+.dev .av{background:var(--subtle);color:var(--t3)}
+.st{font-weight:500}
+.drawer{width:420px;border-radius:0;box-shadow:var(--shadow-3)}
+.drawer .dh{padding:18px 20px 16px}
+.drawer .dbody{padding:16px 20px 0;gap:16px}
+.dbox{background:var(--surface);border:1px solid var(--line);padding:10px 12px}
+.dbox .v{font-size:18px}
+.sect{font-size:13px}
+.drawer .dfoot{padding:12px 20px}
+/* ---- 流量 ---- */
+.klines{margin-bottom:16px}
+.kline{height:88px;padding:14px 20px}
+.kline .lb{color:var(--t3);font-weight:500}
+.kline .v b{font-size:24px}
+section.card.chartcard{height:272px}
+.slot .bd{width:12px;border-radius:3px 3px 0 0}
+.slot .bu{width:6px;border-radius:3px 3px 0 0;background:var(--chart-up-soft)}
+.slot.future .bd,.slot.future .bu{background:transparent}
+.tablecard{margin-top:16px}
+.tablecard .card-h{padding:14px 20px 8px}
+.tablecard .card-h h2{font-size:15px}
+.tablecard .tbl td,.tablecard .tbl th{padding:0 16px}
+/* 总览 第二轮：给右栏事件腾高度，健康条不截断 */
+.pagehead{margin-bottom:16px}
+.health{height:68px}
+.hcell{padding:0 14px;gap:10px}
+.hcell.warn{flex:1.15!important}
+.health .tail{padding:0 14px}
+.kpi{height:92px;padding:14px 18px}
+.kpi .val{margin-top:8px}
+.kpi .foot,.kpi .ring{bottom:14px;right:18px}
+.events{min-height:176px}
+.mtcard .card-h{padding:12px 20px 0!important}
+.mtcard .card-b{padding:4px 12px 8px!important}
+.mrow{padding:5px 8px}
+.mrow>.t{display:flex;align-items:baseline;gap:8px}
+.mrow>.t b,.mrow>.t span{display:inline}
+.mrow>.t span{margin-left:auto}
+.modecard .card-h{padding-top:14px}
+.modecard .card-b{padding:2px 20px 14px}
+.modecard .btns{margin-top:8px}
+/* 第三轮：迷你图移到右上替代装饰图标，避免压住数值；右栏收 14px */
+.kpi .top svg.i{display:none}
+.kpi .foot,.kpi .ring{top:14px;bottom:auto}
+.kpi .val{margin-top:22px}
+.events{min-height:160px}
+.ev{padding:7px 0}
+.hcell .ico{width:28px;height:28px}
+.hcell{padding:0 12px;gap:8px}
+.hl{font-size:11.5px}
+/* 第四轮：事件不截断；设备表恢复 v1 行高以露出表尾说明 */
+.ev{padding:5px 0}
+.events .card-h{padding-top:12px}
+.tablecard .tbl td{height:44px}
+.kline{height:84px}
+
+/* ===== v2 对比 + 交互态（令牌 v1.1 motion：来源 Fluent 2 tokens durations.ts / curves.ts） ===== */
+/* 对比：深色侧栏 + 白内容区；数据黑粗、标签灰细 */
+.sidenav{background:var(--nav-bg);border-right:0}
+.navgroup{color:var(--nav-t-dim)}
+.nav-item{color:var(--nav-t)}
+.nav-item svg{color:var(--nav-t-dim)}
+.nav-item:hover{background:var(--nav-hover);color:var(--nav-t-strong)}
+.nav-item.active{background:var(--nav-active);color:var(--nav-t-strong)}
+.nav-item.active svg{color:var(--nav-indicator)}
+.nav-item.active::before{background:var(--nav-indicator)}
+.nav-item .count{color:var(--nav-t-dim)}
+.kpi .val b,.kline .v b,.dbox .v{color:var(--t1);font-weight:700}
+.hv{font-weight:700}
+.btn.primary{font-weight:600}
+/* 通用过渡（WPF：VisualStateManager + Storyboard，见 06 第 9 节） */
+.btn,.iconbtn,.nav-item,.seg button,.tbl td,.card.click,.switch,.switch::after,.mrow,.field,.fld{transition:background-color var(--d-hover) var(--ease),border-color var(--d-hover) var(--ease),color var(--d-hover) var(--ease),box-shadow var(--d-hover) var(--ease),transform var(--d-press) var(--ease)}
+/* 四态：常态 / 悬停 / 按下 / 键盘焦点 / 禁用 */
+.btn:hover{background:var(--subtle);border-color:var(--line-hover)}
+.btn:active{background:var(--chip);transform:translateY(1px)}
+.btn.primary:hover{background:var(--accent-hover);filter:none}
+.btn.primary:active{background:var(--accent-press)}
+.btn.danger-ghost:active{background:var(--danger-soft-press)}
+.iconbtn:active,.mrow:active{background:var(--press)}
+.nav-item:active{background:var(--nav-press)}
+.seg button:hover:not(.on){background:var(--hover-seg);color:var(--t1)}
+.seg button:active{transform:translateY(1px)}
+:is(.btn,.iconbtn,.nav-item,.seg button,.mrow,.switch,.tbl tr,.card.click,a):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.nav-item:focus-visible{outline-color:var(--nav-indicator)}
+.btn:disabled,.btn.is-busy{pointer-events:none}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:active td{background:var(--press)}
+.card.click{cursor:pointer}
+.card.click:hover{border-color:var(--line-hover);box-shadow:var(--shadow-card-hover)}
+.card.click:active{transform:translateY(1px);box-shadow:var(--shadow-1)}
+.switch{cursor:pointer}.switch:hover{border-color:var(--line-hover)}
+/* 执行中：转圈 + 禁用 + 取消入口 */
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.btn.is-busy{opacity:.8}
+.busy-tip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t3)}
+.busy-tip a{color:var(--accent-text);cursor:pointer;text-decoration:underline}
+/* 更新中：保留旧数据，只加标记 */
+.is-updating .val b,.is-updating .v b{opacity:.55}
+.updbadge{font-size:11px;color:var(--accent-text);background:var(--accent-soft);border-radius:999px;padding:1px 8px;margin-left:6px}
+.stale{color:var(--stale)!important}
+.stalebadge{font-size:11px;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 8px;margin-left:6px}
+/* 骨架 */
+.skel{display:block;border-radius:4px;background:linear-gradient(90deg,var(--chip) 25%,var(--subtle) 50%,var(--chip) 75%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+/* Toast（右下，4 秒自动消失；失败不自动消失） */
+.toasts{position:fixed;right:24px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{width:340px;background:var(--t1);color:var(--t-inverse);border-radius:10px;padding:12px 14px;font-size:13px;box-shadow:var(--shadow-3);display:flex;gap:10px;animation:tin var(--d-toast) var(--ease-out)}
+.toast .ti{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.toast.ok .ti{background:var(--ok-bright)}.toast.bad{background:var(--surface);color:var(--t1);border:1px solid var(--danger-border);box-shadow:inset 3px 0 0 var(--danger),var(--shadow-3)}
+.toast.bad .ti{background:var(--danger);color:var(--on-accent)}
+.toast b{display:block;margin-bottom:2px}.toast p{margin:2px 0 0;font-size:12px;color:var(--t2);line-height:17px}
+.toast .acts{margin-top:8px;display:flex;gap:6px}
+.toast .x{margin-left:auto;cursor:pointer;opacity:.7}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+/* 确认框：默认焦点在取消 */
+.dlg-mask{position:fixed;inset:0;background:var(--mask);display:none;align-items:center;justify-content:center;z-index:60}
+.dlg-mask.on{display:flex}
+.dlg{width:420px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow-3);padding:20px;animation:tin var(--d-enter) var(--ease-out)}
+.dlg h3{margin:0 0 8px;font-size:16px}.dlg p{margin:0;font-size:13px;line-height:20px;color:var(--t2)}
+.dlg .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+/* 断开整页降级 */
+.offline-bar{display:none;align-items:center;gap:10px;background:var(--danger-soft);color:var(--danger);border-bottom:1px solid var(--danger-border);padding:0 28px;height:40px;font-size:13px;flex:none}
+body.offline .offline-bar{display:flex}
+body.offline .content .card:not(.keep){filter:grayscale(1);opacity:.6}
+body.offline .content .btn:not(.keep){pointer-events:none;opacity:.5}
+/* 演示面板 */
+.demo{position:fixed;left:12px;bottom:40px;z-index:40;background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;box-shadow:var(--shadow-2);padding:10px;font-size:12px;width:184px}
+.demo b{display:block;margin-bottom:6px;color:var(--t1)}
+.demo button{display:block;width:100%;text-align:left;margin-top:4px;height:26px;border:1px solid var(--line);background:var(--subtle);border-radius:6px;font-family:var(--ui);font-size:12px;cursor:pointer;color:var(--t2)}
+.demo button:hover{background:var(--chip);color:var(--t1)}
+.demo{left:auto;right:12px;bottom:36px;width:auto;max-height:30px;overflow:hidden;transition:max-height var(--d-enter) var(--ease-out)}
+.demo:hover,.demo:focus-within{max-height:260px;width:184px}
+.demo b{margin:0 0 6px;line-height:10px}
+
+/* ===== D1-r（2026-12-02 所有者 12-01 意见）：精简、统一按钮、交互动画、两端对齐、灵动岛 ===== */
+/* 规则来源：00-参考笔记 第 15、16 节；时长只用已有 motion 令牌 */
+
+/* 两端对齐：内容区左右 24；卡片内一律 20；卡片间 16 */
+.content{padding:24px}
+.pagehead{margin-bottom:16px}
+.card-h{padding:16px 20px 0}
+.card-b{padding:12px 20px 16px}
+.hcell:first-child{padding-left:20px}
+.health .tail{padding:0 20px 0 12px}
+.kpi{padding:14px 20px}
+.kpi .foot,.kpi .ring{right:20px}
+.mtcard .card-h,.modecard .card-h,.events .card-h,.tablecard .card-h{padding:16px 20px 0!important}
+.mtcard .card-b{padding:6px 12px 10px!important}
+.tablecard .card-h{padding-bottom:8px!important}
+.tbl th:first-child,.tbl td:first-child{padding-left:20px}
+.tbl th:last-child,.tbl td:last-child{padding-right:20px}
+.tablecard .tfoot{padding:0 20px}
+.trafficfoot{padding:4px 20px 12px}
+.chartcard .card-foot{padding:8px 20px 14px}
+.hr{display:inline-block;color:var(--warn);text-decoration:none;font-weight:600}
+.hr:hover{text-decoration:underline}
+a.more{font-size:12px;color:var(--accent-text);text-decoration:none}
+a.more:hover{text-decoration:underline}
+
+/* 精简：面包屑与页标题重复，去掉；页脚不再重复「软路由在线」 */
+.crumb{display:none}
+.topbar{position:relative}
+.pagehead .sub{font-size:12.5px;color:var(--t3)}
+
+/* 统一按钮：两档高 32 / 28，五种样式（主、次、幽灵、危险、图标），圆角一律 8 */
+.btn{height:32px;padding:0 12px;border-radius:var(--r-md);font-size:13px}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.lg{height:32px;padding:0 12px;font-size:13px}
+.modecard .btns .btn{height:28px;padding:0 10px;font-size:12px}
+.iconbtn{width:32px;height:32px;border-radius:var(--r-md)}
+.iconbtn.sm{width:28px;height:28px}
+.seg{border-radius:var(--r-md)}
+.seg button{border-radius:6px}
+
+/* 全局网络锁：有操作在跑时其他按钮不可点，提示写在 title 里 */
+body.op-busy .content .btn:not(.is-busy):not(.keep),body.op-busy .drawer .btn:not(.is-busy){opacity:.45;pointer-events:none}
+
+/* ---- 灵动岛：顶栏中央状态胶囊 ---- */
+.island{position:absolute;left:50%;top:13px;transform:translateX(-50%);height:30px;border-radius:999px;overflow:hidden;
+  background:var(--subtle);border:1px solid var(--line);color:var(--t2);font-size:12px;
+  transition:width var(--d-toast) var(--ease-out),background-color var(--d-state) var(--ease),border-color var(--d-state) var(--ease),color var(--d-state) var(--ease)}
+.island .iv{position:absolute;left:0;top:0;height:28px;display:flex;align-items:center;gap:8px;padding:0 14px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity var(--d-state) var(--ease)}
+.island .iv i{font-style:normal;color:var(--t3)}
+.island .iv b{font-weight:600;color:inherit}
+.island .idle b{color:var(--t1)}
+.island[data-state="idle"] .idle,.island[data-state="busy"] .busy,.island[data-state="done"] .done{position:relative;opacity:1;pointer-events:auto}
+.island[data-state="busy"]{background:var(--t1);border-color:var(--t1);color:var(--t-inverse)}
+.island .busy .spin{width:12px;height:12px}
+.island .ib-step{font-family:var(--mono);opacity:.7}
+.island .ib-track{width:72px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden}
+.island .ib-track i{display:block;height:100%;width:0;border-radius:999px;background:var(--t-inverse)}
+.island .ib-track.indet i{width:40%;animation:ib-indet 1.2s var(--ease) infinite}
+@keyframes ib-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.island .ib-cancel{color:var(--t-inverse);opacity:.85;text-decoration:underline;font-size:12px}
+.island[data-state="done"].ok{background:var(--ok-soft);border-color:var(--ok-soft);color:var(--ok)}
+.island[data-state="done"].bad{background:var(--danger-soft);border-color:var(--danger-border);color:var(--danger)}
+.island[data-state="done"].cancel{background:var(--chip);border-color:var(--line);color:var(--t2)}
+.island .ib-ico{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--on-accent);background:currentColor}
+.island .ib-ico::after{color:var(--on-accent)}
+.island.ok .ib-ico::after{content:"✓"}.island.bad .ib-ico::after{content:"!"}.island.cancel .ib-ico::after{content:"–"}
+.island.ok .ib-ico{background:var(--ok-fill)}.island.bad .ib-ico{background:var(--danger-fill)}.island.cancel .ib-ico{background:var(--idle)}
+
+/* ---- 交互动画 ---- */
+/* 页面进入：淡入 + 上移 8px，200ms */
+.content{animation:pg-in var(--d-enter) var(--ease-out)}
+@keyframes pg-in{from{opacity:0;transform:translateY(8px)}}
+/* 导航选中指示条：一根，滑到新位置（WPF：TranslateTransform.Y，150ms） */
+.sidenav{position:relative}
+.nav-item.active::before{display:none}
+.nav-ind{position:absolute;left:0;top:0;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--nav-indicator);
+  transition:transform var(--d-state) var(--ease-out);pointer-events:none}
+/* 分段控件：底块滑动（WPF：TranslateTransform.X + Width，150ms） */
+.seg{position:relative}
+.seg button{position:relative;z-index:1}
+.seg button.on{background:transparent;box-shadow:none}
+.seg-ind{position:absolute;top:2px;bottom:2px;left:0;border-radius:6px;background:var(--surface);box-shadow:var(--shadow-seg);
+  transition:transform var(--d-state) var(--ease-out),width var(--d-state) var(--ease-out)}
+/* 切换后内容淡入 */
+.swap-in{animation:swap-in var(--d-enter) var(--ease-out)}
+@keyframes swap-in{from{opacity:0;transform:translateY(4px)}}
+/* 灵动岛隐藏不支持 hover 的初始跳动 */
+.island.no-anim,.no-anim .nav-ind,.no-anim .seg-ind{transition:none!important}
+/* 减少动效：只留淡入淡出 */
+@media (prefers-reduced-motion:reduce){
+  .content,.swap-in{animation:none}
+  .nav-ind,.seg-ind,.island{transition:none}
+  .island .ib-track.indet i{animation:none;width:100%;opacity:.5}
+}
+/* 抽屉 7 天图例一行：左图例、右合计 */
+.drawer .fhint{display:flex;align-items:center;gap:4px}
+.drawer .fhint .grow{margin-left:auto}
+/* 取消入口统一放在灵动岛，按钮旁不再重复（Esc 仍可取消） */
+.busy-tip{display:none}
+
+/* ===== D3（2026-12-02）：液态玻璃（只在外壳层）、过程动画、确认分级 ===== */
+/* 依据：PLAN 第 1、3 节；令牌 v1.3 glass.* / shell.mica* / effect.glassBlur；WPF 做法见 06 第 15 节 */
+
+/* 窗口底：模拟 Win11 Mica（WPF 用 DWM DWMSBT_MAINWINDOW，不自绘） */
+.app{background:linear-gradient(135deg,var(--mica-from),var(--mica-to))}
+/* 内容区（数据、图表、正文）保持实色，不用玻璃 */
+.body>.content{background:var(--canvas)}
+/* 外壳层玻璃：半透明填充 + 1px 高光描边 + 轻阴影 */
+.topbar,.statusbar{background:var(--glass-chrome);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat))}
+.topbar{border-bottom:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}
+.statusbar{border-top:1px solid var(--glass-line)}
+.sidenav{background:var(--glass-nav);-webkit-backdrop-filter:blur(var(--glass-blur));backdrop-filter:blur(var(--glass-blur));box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
+.island{background:var(--glass-overlay);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),var(--shadow-1)}
+.drawer,.dlg,.dlg3,.toast.bad{background:var(--glass-overlay);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),var(--shadow-3)}
+.drawer{border-width:0 0 0 1px}
+.drawer .dbox{background:var(--surface)}
+/* 抽屉进入：从右滑入 + 遮罩淡入 */
+.drawer{animation:dr-in var(--d-toast) var(--ease-out)}
+.scrim{animation:fade-in var(--d-toast) var(--ease-out)}
+@keyframes dr-in{from{transform:translateX(24px);opacity:0}}
+@keyframes fade-in{from{opacity:0}}
+
+/* 过程动画：首次加载骨架 → 内容淡入 */
+.skel-cover{position:absolute;inset:0;background:var(--surface);border-radius:inherit;padding:16px 20px;display:flex;flex-direction:column;gap:10px;z-index:3;transition:opacity var(--d-enter) var(--ease)}
+.skel-cover.out{opacity:0;pointer-events:none}
+.card{position:relative}
+
+/* ---- 确认分级 ---- */
+/* A 类：三段确认对话框 */
+.dlg3-mask{position:fixed;inset:0;background:var(--mask);display:none;align-items:center;justify-content:center;z-index:70}
+.dlg3-mask.on{display:flex;animation:fade-in var(--d-enter) var(--ease-out)}
+.dlg3{width:480px;border-radius:var(--r-xl);padding:24px;animation:tin var(--d-enter) var(--ease-out)}
+.dlg3 .steps{display:flex;gap:6px;margin-bottom:14px}
+.dlg3 .steps i{width:24px;height:4px;border-radius:999px;background:var(--chip);transition:background-color var(--d-state) var(--ease)}
+.dlg3 .steps i.on{background:var(--danger-fill)}
+.dlg3 .lvl{font-size:11px;font-weight:600;color:var(--danger);background:var(--danger-soft);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+.dlg3 h3{margin:0 0 10px;font-size:18px;line-height:24px}
+.dlg3 ul{margin:0;padding:0 0 0 18px;font-size:13px;line-height:21px;color:var(--t2)}
+.dlg3 .eta{margin-top:10px;font-size:13px;color:var(--t1)}
+.dlg3 .eta b{color:var(--danger)}
+.dlg3 .ack{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px;color:var(--t1);cursor:pointer;user-select:none}
+.dlg3 .ack input{width:16px;height:16px;accent-color:var(--danger-solid)}
+.dlg3 .guard{margin-top:10px;font-size:12px;line-height:18px;color:var(--t2);background:var(--subtle);border-radius:var(--r-md);padding:8px 10px}
+.dlg3 .pane{display:none}.dlg3 .pane.on{display:block;animation:swap-in var(--d-enter) var(--ease-out)}
+.dlg3 .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.dlg3 .row .grow{margin-right:auto}
+.dlg3 .log{margin-top:10px;font-family:var(--mono);font-size:12px;line-height:18px;color:var(--t2);background:var(--subtle);border-radius:var(--r-md);padding:8px 10px;min-height:62px}
+.dlg3 .log div{animation:swap-in var(--d-state) var(--ease-out)}
+/* B 类单步确认：标级别 */
+.dlg h3 .lvl{font-size:11px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+@media (prefers-reduced-motion:reduce){.drawer,.scrim,.dlg3,.dlg3 .pane.on,.dlg3 .log div{animation:none}}
+/* 截图用：地址带 #confirm* 时关掉动画，直接看终态 */
+body.shot *,body.shot *::before,body.shot *::after{animation:none!important;transition:none!important}
+
+/* ===== D5（2026-12-02）：其余 9 页按 03 第 17 节对齐：卡片内 20、卡片间 16 ===== */
+.card-h.compact{padding:16px 20px 0}
+.card-b.flush{padding:8px 0 0}
+.card-b.flush .tbl th:first-child,.card-b.flush .tbl td:first-child{padding-left:20px}
+.card-b.flush .tbl th:last-child,.card-b.flush .tbl td:last-child{padding-right:20px}
+/* 网卡 */
+.rowA{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.rowC{grid-template-columns:1fr 1fr}
+.rowA .card-b:not(.flush),.rowC .card-b{padding-left:20px!important;padding-right:20px!important}
+/* 校园网 */
+.formpad{padding:16px 20px}
+.tipcard .card-b{padding:4px 20px 12px}
+/* 诊断 */
+.step{padding:0 20px}
+.concl .head{padding:16px 20px 0}
+.verdict{margin:12px 20px 0}
+.sec{padding:12px 20px 0}
+.cbtns{padding:16px 20px}
+/* 子页签：下划线指示条滑动（WPF 同分段，见 06 第 14 节） */
+.subtabs{position:relative}
+.subtabs a.on{border-bottom-color:transparent}
+.tab-ind{position:absolute;bottom:-1px;left:0;height:2px;border-radius:2px;background:var(--accent);transition:transform var(--d-state) var(--ease-out),width var(--d-state) var(--ease-out)}
+.no-anim .tab-ind{transition:none}
+.rowA{height:252px}
+.rowA .kv{margin:5px 0}
+.rowA .qbar{margin-top:8px}
+.rowA .tbl col:first-child{width:104px!important}
+/* 日志 / 系统 / 无线 */
+.logcard .logtbl th:first-child,.logcard .logtbl td:first-child{padding-left:20px}
+.logfoot{padding:0 20px}
+.tiles{gap:16px}
+.tile{padding:12px 20px}
+.ctbl .card-b.flush{padding-top:4px}
+.wgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.switchcard{height:auto}
+.sysgrid .card-b{padding-left:20px!important;padding-right:20px!important}
+.sysgrid .card-b.flush{padding-left:0!important;padding-right:0!important}
+.svc th:first-child,.svc td:first-child{padding-left:20px}
+.svc th:last-child,.svc td:last-child{padding-right:20px}
+.sysgrid{gap:16px}
+.guard{margin-bottom:16px}
+/* 系统：卡片按内容撑高，页面内部滚动（不再写死高度裁内容） */
+.h220,.h176,.h190,.h150,.h140{height:auto}
+.svc td{height:36px}
+.svc th{height:32px}
+.svc .btn{height:28px;padding:0 10px;font-size:12px}
+.sysgrid .card-b .qbar{margin-top:8px!important}
+.sysgrid{flex:none;min-height:auto}
+.sysgrid .card{min-height:auto;overflow:visible}
+.content:has(.sysgrid){overflow-y:auto}
+.loadwrap{height:96px}
+/* 连接 / 测速 / 关于 */
+.cgrid,.agrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.sgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.gaugecard,.setcard{height:auto}
+.agrid .card,.cgrid .card,.sgrid .card{overflow:visible}
+.h190,.h234,.h170{height:auto}
+.agrid .card-b,.cgrid .card-b,.sgrid .card-b{padding-left:20px!important;padding-right:20px!important}
+.resrow{padding-left:20px;padding-right:20px}
+.hrow{padding-left:0}
+.content:has(.agrid){overflow-y:auto}
+.kvrow .switch{display:block;width:36px;height:20px;flex:none}
+.kvrow>span:has(.switch){display:flex}
+.agrid .card-b{padding-bottom:14px!important}
+.kvrow{padding:7px 0}
+.agrid,.cgrid{flex:none;min-height:auto}
+.agrid .acol{min-height:auto}
+
+.content{overflow-y:auto}
+/* 系统页：救援卡片（S6）与更新卡片（M6）。卡片内统一缩进 20，卡片间 16，按钮两档 32/28 */
+.cardcol{display:flex;flex-direction:column;gap:16px;max-width:980px}
+.card-h.compact{padding:16px 20px 0}
+.card-b{padding:12px 20px 16px}
+.card-b.flush{padding:8px 0 0}
+.rescue .card-h .pill,.update .card-h .pill{height:22px;font-size:11.5px}
+/* 救援 */
+.rloc{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md);background:var(--subtle);border:1px solid var(--line)}
+.rloc>svg{color:var(--t2);flex:none}
+.rloc>div{flex:1;min-width:0}
+.rloc b{display:block;font-size:13px;font-weight:600;color:var(--t1);line-height:18px}
+.rloc span{display:block;font-size:12px;color:var(--t3);line-height:17px}
+.rsec{margin-top:12px}
+.rsh{font-size:12px;font-weight:600;color:var(--t3);padding-bottom:4px}
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rrow .rt{flex:1;min-width:0}
+.rrow b{display:block;font-size:13px;font-weight:500;color:var(--t1);line-height:18px}
+.rrow span{display:block;font-size:12px;color:var(--t3);line-height:17px}
+.rfoot{margin-top:4px;font-size:11.5px;color:var(--t3)}
+.rescue .btn.danger-ghost{border-color:var(--danger-border);color:var(--danger)}
+/* 更新 */
+.utbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.utbl th{height:32px;padding:0 12px;text-align:left;font-size:11.5px;font-weight:500;color:var(--t3);background:var(--surface);border-bottom:1px solid var(--line)}
+.utbl td{padding:10px 12px;font-size:12.5px;color:var(--t2);border-bottom:1px solid var(--line);vertical-align:middle}
+.utbl th:first-child,.utbl td:first-child{padding-left:20px}
+.utbl th:last-child,.utbl td:last-child{padding-right:20px}
+.utbl tr:last-child td{border-bottom:0}
+.utbl td b{display:block;font-size:13px;font-weight:500;color:var(--t1);line-height:18px}
+.utbl td>span:not(.pill){display:block;font-size:11.5px;color:var(--t3);line-height:16px}
+.utbl .mono{font-family:var(--mono);font-size:12px;color:var(--t1)}
+.utbl .acts{text-align:right;white-space:nowrap}
+.utbl .acts .btn+.btn{margin-left:6px}
+.utbl .dry td{border-bottom:0}
+.utbl .prev td{padding:0 20px 12px;border-bottom:1px solid var(--line)}
+.utbl .prev td .preview{margin:0}
+.preview{background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
+.preview .ph{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);margin-bottom:6px}
+.preview ul{list-style:none;margin:0;padding:0}
+.preview li{display:flex;gap:10px;font-size:12px;line-height:18px;color:var(--t2);padding:2px 0}
+.preview li b{flex:none;width:92px;font-weight:500;color:var(--t1)}
+.preview li .mono{font-family:var(--mono);font-size:11.5px;color:var(--t2)}
+.ufoot{padding:10px 20px 14px;font-size:11.5px;color:var(--t3);border-top:1px solid var(--line);margin-top:4px}
+/* 行高统一：操作列按钮不撑高行，边线连续 */
+.utbl tbody tr:not(.prev){height:52px}
+.utbl td{height:52px;padding-top:0;padding-bottom:0}
+.utbl .btn{vertical-align:middle}
+.utbl .prev td{height:auto;padding-top:0}
+
+</style>
+</head>
+<body data-theme="light">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ic-router" viewBox="0 0 24 24"><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 17h.01"/><path d="M10 17h.01"/><path d="M12 13V9a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="ic-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="ic-device" viewBox="0 0 24 24"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M7 20h6"/><path d="M10 16v4"/><rect x="17" y="12" width="5" height="9" rx="1"/></symbol>
+    <symbol id="ic-wifi" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+    <symbol id="ic-cable" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><rect x="5" y="9" width="14" height="6" rx="2"/><path d="M8 15v4"/><path d="M16 15v4"/></symbol>
+    <symbol id="ic-school" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5"/><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"/></symbol>
+    <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/></symbol>
+    <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="ic-stethoscope" viewBox="0 0 24 24"><path d="M4 3v7a5 5 0 0 0 10 0V3"/><path d="M9 3H4"/><path d="M9 3h5"/><path d="M14 10a6 6 0 0 0 6 6v1"/><circle cx="19" cy="19" r="2"/></symbol>
+    <symbol id="ic-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19"/></symbol>
+    <symbol id="ic-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M8 13h8"/><path d="M8 17h5"/></symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="m4.9 4.9 2.1 2.1"/><path d="m17 17 2.1 2.1"/><path d="m19.1 4.9-2.1 2.1"/><path d="m7 17-2.1 2.1"/></symbol>
+    <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="ic-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="ic-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+    <symbol id="ic-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="ic-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></symbol>
+    <symbol id="ic-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="ic-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M7 2v2"/><path d="M7 20v2"/><path d="M17 2v2"/><path d="M17 20v2"/></symbol>
+    <symbol id="ic-disk" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.2 11.6a2 2 0 0 0-.2.9V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-.2-.9L18.55 5.1A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.1z"/><path d="M22 12H2"/><path d="M6 16h.01"/></symbol>
+    <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="m10.29 3.86-8.47 14.14A2 2 0 0 0 3.53 21h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="ic-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-filter" viewBox="0 0 24 24"><path d="M2 6h20"/><path d="M6 12h12"/><path d="M10 18h4"/></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="m5 3 14 9-14 9z"/></symbol>
+    <symbol id="ic-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
+    <symbol id="ic-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="ic-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="ic-laptop" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="11" rx="2"/><path d="M2 18h20"/><path d="M7 21h10"/></symbol>
+    <symbol id="ic-tv" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+    <symbol id="ic-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></symbol>
+    <symbol id="ic-gamepad" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 11h4"/><path d="M8 9v4"/><path d="M15 12h.01"/><path d="M18 10h.01"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-router"/></svg></div>
+      <b>NetPanel</b><span>v1.51.12</span>
+    </div>
+    <div class="crumb"></div>
+    <div class="searchbox"><svg class="i" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span>搜索页面、设备、设置…</span><kbd>Ctrl K</kbd></div>
+    <div class="island" role="status" aria-live="polite" data-state="idle">
+      <div class="iv idle"><span class="dot ok"></span><b>软路由在线</b><i>·</i><span>AP 模式</span><i>·</i><span class="mono">203.0.113.7</span></div>
+      <div class="iv busy"><span class="spin"></span><b class="ib-what">正在执行</b><span class="ib-step"></span><span class="ib-track"><i></i></span><a class="ib-cancel" href="#">取消</a></div>
+      <div class="iv done"><span class="ib-ico"></span><b class="ib-res"></b></div>
+    </div>
+    <button class="iconbtn" title="刷新本页（F5）"><svg class="i" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg></button>
+    <button class="iconbtn" title="更多"><svg class="i" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
+  </header>
+  <div class="body">
+    <nav class="sidenav">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-dashboard"/></svg>总览</a>
+      <div class="navgroup">设备与网络</div>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-device"/></svg>设备<span class="count">8</span></a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-wifi"/></svg>无线</a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-cable"/></svg>网卡</a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-school"/></svg>校园网</a>
+      <div class="navgroup">流量与测速</div>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-chart"/></svg>流量</a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-gauge"/></svg>测速</a>
+      <div class="navgroup">工具</div>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-stethoscope"/></svg>诊断</a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-link"/></svg>连接</a>
+      <div class="navgroup">系统</div>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-file"/></svg>日志</a>
+      <a class="nav-item active" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-settings"/></svg>系统</a>
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24"><use href="#ic-info"/></svg>关于</a>
+    </nav>
+    <main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>系统</h1></div>
+      <div class="sub">救援、更新与备份</div>
+    </div>
+  </div>
+
+  <div class="cardcol">
+    <!-- S6 救援卡片：离线时整卡仍可见、可点 -->
+    <section class="card rescue" aria-labelledby="rs-h">
+      <div class="card-h compact">
+        <h2 id="rs-h">救援</h2>
+        <div class="right"><span class="pill ok">软路由在线</span></div>
+      </div>
+      <div class="card-b">
+        <div class="rloc">
+          <svg class="i14" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+          <div>
+            <b>救援工具在 release-test 文件夹，与 exe 同级</b>
+            <span>文件名保持中文原名：一键恢复网络.bat、恢复网络默认.ps1。断网时不用打开面板，直接双击。</span>
+          </div>
+          <button class="btn sm">打开所在文件夹</button>
+        </div>
+
+        <div class="rsec">
+          <div class="rsh">软路由侧（会先尝试连接，连不上会给出原因）</div>
+          <div class="rrow">
+            <div class="rt"><b>一键救网</b><span>把网络恢复到能上网的基础状态</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="一键救网" data-impact="会重置软路由网络设置，期间断网" data-eta="约 30–60 秒">救网</button>
+          </div>
+          <div class="rrow">
+            <div class="rt"><b>回到 2.4GHz</b><span>只留 2.4GHz 无线，适合设备连不上时</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="回到 2.4GHz" data-impact="无线会重启，已连的设备要重连" data-eta="约 20 秒">回到 2.4GHz</button>
+          </div>
+          <div class="rrow">
+            <div class="rt"><b>回滚脚本</b><span>退回上一版软路由脚本，不动设备表和设置</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="回滚软路由脚本" data-impact="软路由脚本退回上一版，服务会重启" data-eta="约 1 分钟">回滚脚本</button>
+          </div>
+        </div>
+        <div class="rfoot">三项都会断网，执行前先确认，并给 120 秒变更守卫。软路由离线时这张卡仍可点：会先尝试连接，连不上给出三段式原因。</div>
+      </div>
+    </section>
+
+    <!-- M6 更新卡片：三部分分开版本、分开更新、分开回退 -->
+    <section class="card update" aria-labelledby="up-h">
+      <div class="card-h compact">
+        <h2 id="up-h">更新</h2>
+        <div class="right"><button class="btn sm">检查</button></div>
+      </div>
+      <div class="card-b flush">
+        <table class="utbl">
+          <colgroup><col style="width:168px"><col style="width:200px"><col style="width:200px"><col></colgroup>
+          <thead><tr><th>部分</th><th>当前</th><th>可用</th><th class="acts">操作</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>面板程序</b><span>NetPanel 窗口</span></td>
+              <td class="mono">1.51.12</td>
+              <td><span class="pill warn">1.52.0</span></td>
+              <td class="acts">
+                <button class="btn sm" data-lvl="A" data-title="更新面板" data-impact="面板会重启；旧版文件夹保留，可切回" data-eta="约 10 秒">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="切回上一版面板" data-impact="面板切回 1.51.11 文件夹并重启" data-eta="约 10 秒">回退到 1.51.11</button>
+              </td>
+            </tr>
+            <tr class="dry">
+              <td><b>软路由脚本包</b><span>Ubuntuflie 脚本与服务</span></td>
+              <td class="mono">1.51.9</td>
+              <td><span class="pill warn">1.52.0</span></td>
+              <td class="acts">
+                <button class="btn sm">预演</button>
+                <button class="btn sm danger-ghost" data-lvl="A" data-title="更新软路由脚本包" data-impact="脚本与服务会重启；装完自动校验，不通过退回 1.51.9" data-eta="约 2 分钟">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="回退脚本包" data-impact="退回 1.51.9，服务会重启" data-eta="约 1 分钟">回退</button>
+              </td>
+            </tr>
+            <tr class="prev">
+              <td colspan="4">
+                <div class="preview">
+                  <div class="ph"><span class="pill ok">预演通过</span><span>未改动软路由；以下是更新时将要做的事</span></div>
+                  <ul>
+                    <li><b>覆盖 6 个文件</b><span class="mono">grayrouter-ctl.sh、grayrouter-watch.sh、install.sh 等</span></li>
+                    <li><b>新增 1 个</b><span class="mono">grayrouter-rollback.sh</span></li>
+                    <li><b>保留不动</b><span>config.env、devices.json、ctl.conf</span></li>
+                    <li><b>失败时</b><span>装完自动校验（--verify）；不通过自动退回 1.51.9</span></li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td><b>数据与设置</b><span>data 文件夹</span></td>
+              <td class="mono">schema 2</td>
+              <td><span class="pill warn">schema 3</span></td>
+              <td class="acts">
+                <button class="btn sm" data-lvl="A" data-title="升级数据" data-impact="先备份 data 为 data.bak-2026-12-03，再升级" data-eta="约 5 秒">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="还原数据" data-impact="用 data.bak-2026-12-03 还原，当前数据会被替换" data-eta="约 5 秒">还原备份</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="ufoot">三部分互不影响：更新一部分不会改动另外两部分。上一版和备份都保留。</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+  </div>
+  <footer class="statusbar">
+    <span>软路由已运行 12 天 3 小时</span><span class="grow">自动刷新 10:24:31</span>
+  </footer>
+</div>
+<script>
+window.V2PAGES=['总览','设备','流量','网卡','校园网','诊断','日志','系统','无线','连接','测速','关于'];
+// v2 交互演示：页面稿用，非产品代码。时长按 03「稳定性与反馈规范」，演示时把超时缩短到 3 秒 / 6 秒。
+(function(){
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const app=$('.app');
+const toasts=document.createElement('div');toasts.className='toasts';document.body.appendChild(toasts);
+function toast(kind,title,lines,acts){
+  const t=document.createElement('div');t.className='toast '+kind;t.setAttribute('role',kind==='bad'?'alert':'status');
+  t.innerHTML='<span class="ti">'+(kind==='ok'?'✓':'!')+'</span><div style="flex:1"><b>'+title+'</b>'+(lines||[]).map(l=>'<p>'+l+'</p>').join('')+(acts?'<div class="acts">'+acts+'</div>':'')+'</div><span class="x" title="关闭">✕</span>';
+  t.querySelector('.x').onclick=()=>t.remove();toasts.appendChild(t);
+  if(kind==='ok')setTimeout(()=>t.remove(),4000);
+}
+const fail=(what)=>toast('bad',what+'失败',['原因：软路由 192.0.2.10 在 30 秒内没有回应。','怎么办：确认软路由已开机、网线已接，再点重试；仍不行去「诊断」。'],'<button class="btn sm">重试</button><button class="btn sm ghost">去诊断</button>');
+// 执行中：禁用 + 转圈 + 取消；超时两段
+let cur=null;
+function run(btn,opt){
+  if(btn.classList.contains('is-busy'))return;
+  const html=btn.innerHTML,label=btn.textContent.trim();
+  document.dispatchEvent(new CustomEvent('op:start',{detail:{label:label,slow:!!opt.slow,ms:opt.ms||1400,cancel:()=>end('cancel')}}));
+  btn.classList.add('is-busy');btn.disabled=true;btn.setAttribute('aria-busy','true');
+  btn.innerHTML='<span class="spin"></span>'+label+'中…';
+  const tip=document.createElement('span');tip.className='busy-tip';tip.innerHTML='<a>取消</a><span>（Esc）</span>';btn.after(tip);
+  const end=(res)=>{clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);btn.classList.remove('is-busy');btn.disabled=false;btn.removeAttribute('aria-busy');btn.innerHTML=html;tip.remove();cur=null;document.dispatchEvent(new CustomEvent('op:end',{detail:{label:label,res:res}}));
+    if(res==='ok')toast('ok',label+'完成',[opt.ok||'已更新到 10:24:35']);
+    if(res==='fail')fail(label);
+    if(res==='cancel')toast('ok','已取消'+label,['未做任何改动。']);
+    $$('.is-updating').forEach(e=>e.classList.remove('is-updating'));$$('.updbadge').forEach(e=>e.remove());};
+  tip.querySelector('a').onclick=()=>end('cancel');
+  cur=()=>end('cancel');
+  const slow=opt.slow;
+  const t1=setTimeout(()=>{if(slow)tip.firstElementChild.nextElementSibling.textContent='仍在等待…可取消';},3000);
+  const t2=setTimeout(()=>{ if(slow) end('fail'); },6000);
+  const t3=setTimeout(()=>{ if(!slow) end(opt.fail?'fail':'ok'); },opt.ms||1400);
+  if(opt.keep){ $$('.kpi,.kline,.health').forEach(c=>{c.classList.add('is-updating')}); const h=$('.pagehead h1'); if(h&&!$('.updbadge'))h.insertAdjacentHTML('beforeend','<span class="updbadge">更新中</span>'); }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('.dlg-mask.on'))closeDlg();else if(cur)cur();}});
+// 危险操作二次确认，默认焦点在「取消」
+const mask=document.createElement('div');mask.className='dlg-mask';mask.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true"><h3></h3><p></p><div class="row"><button class="btn" data-x="no">取消</button><button class="btn danger" data-x="yes"></button></div></div>';document.body.appendChild(mask);
+let onYes=null;function closeDlg(){mask.classList.remove('on');}
+mask.querySelector('[data-x=no]').onclick=closeDlg;
+mask.querySelector('[data-x=yes]').onclick=()=>{closeDlg();onYes&&onYes();};
+mask.onclick=e=>{if(e.target===mask)closeDlg();};
+function confirmDanger(btn,title,body){
+  $('h3',mask).innerHTML='';$('h3',mask).append(title);$('h3',mask).insertAdjacentHTML('beforeend','<span class="lvl">影响部分设备</span>');$('p',mask).textContent=body;$('[data-x=yes]',mask).textContent=btn.textContent.trim();
+  onYes=()=>run(btn,{ms:1200,ok:'操作已执行，可在「日志」里查看。'});mask.classList.add('on');$('[data-x=no]',mask).focus();
+}
+const DANGER={'清空':['清空全部日志？','本机日志文件会被清空，不能恢复。导出过的文件不受影响。'],'注销':['注销校园网？','本机和共享热点的设备会断开外网，直到重新登录。'],'拉黑':['拉黑 iPhone-13？','它会立刻断网，直到你在「设备」里解除。'],'解除全部':['解除全部拉黑？','1 台设备会恢复上网。'],'清空历史':['清空全部流量历史？','近 30 天的记录会被删除，不能恢复。导出过的文件不受影响。']};
+const SLOW={'恢复上网':1,'一键诊断':0};
+$$('.btn').forEach(b=>{
+  const k=b.textContent.trim();
+  b.addEventListener('click',e=>{e.preventDefault();
+    if(DANGER[k])return confirmDanger(b,...DANGER[k]);
+    if(b.closest('.dlg,.toast,.demo'))return;
+    if(k==='恢复上网')return run(b,{slow:true});
+    run(b,{ms:k==='刷新'||k==='扫描'?1600:1200,keep:k==='刷新'||k==='扫描'});
+  });
+});
+// 选中态：分段、导航、表格行、开关
+$$('.seg').forEach(s=>$$('button',s).forEach(b=>b.onclick=()=>{$$('button',s).forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false')});b.classList.add('on');b.setAttribute('aria-pressed','true');}));
+$$('.nav-item').forEach(a=>a.addEventListener('click',e=>e.preventDefault()));
+$$('.tbl tbody tr').forEach(r=>{r.tabIndex=0;r.onclick=e=>{if(e.target.closest('.btn,.iconbtn'))return;$$('.tbl tbody tr').forEach(x=>x.classList.remove('sel'));r.classList.add('sel');};});
+$$('.switch').forEach(s=>{s.tabIndex=0;s.onclick=()=>{s.classList.toggle('on');s.setAttribute('aria-checked',s.classList.contains('on'));};s.onkeydown=e=>{if(e.key===' '){e.preventDefault();s.click();}};});
+$$('.kpi,.kline,.mrow').forEach(c=>{if(c.classList.contains('card'))c.classList.add('click');c.tabIndex=0;});
+// 断开整页降级条
+const off=document.createElement('div');off.className='offline-bar';off.setAttribute('role','alert');
+off.innerHTML='<b>软路由 192.0.2.10 未连接</b><span>· 下面是 10:24 的最后数据，已变灰，不能操作</span><span style="margin-left:auto"></span><button class="btn sm keep">重新连接</button><button class="btn sm keep">去诊断</button>';
+$('.body').before(off);
+// 演示面板
+const d=document.createElement('div');d.className='demo';
+d.innerHTML='<b>演示状态（页面稿用）</b><button data-d="upd">刷新中：保留旧数据</button><button data-d="skel">首次加载：骨架</button><button data-d="stale">数据过期：3 分钟前</button><button data-d="off">软路由断开</button><button data-d="fail">失败提示</button><button data-d="reset">恢复正常</button>';
+document.body.appendChild(d);if(!/[#?&]demo/.test(location.href))d.hidden=true;
+const vals=$$('.kpi .val,.kline .v,.hcell .hv');const saved=vals.map(v=>v.innerHTML);
+d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.d;if(!k)return;
+  if(k==='upd'){const b=$$('.btn').find(x=>['刷新','扫描'].includes(x.textContent.trim()));b&&b.click();}
+  if(k==='skel')vals.forEach(v=>v.innerHTML='<span class="skel" style="width:96px;height:22px"></span>');
+  if(k==='stale'){vals.forEach(v=>v.classList.add('stale'));const h=$('.pagehead h1');if(h&&!$('.stalebadge'))h.insertAdjacentHTML('beforeend','<span class="stalebadge">3 分钟前</span>');}
+  if(k==='off')document.body.classList.add('offline');
+  if(k==='fail')fail('刷新');
+  if(k==='reset'){document.body.classList.remove('offline');vals.forEach((v,i)=>{v.innerHTML=saved[i];v.classList.remove('stale')});$$('.stalebadge').forEach(x=>x.remove());}
+};
+})();
+
+// D1-r 交互演示：灵动岛、全局网络锁、导航与分段指示条滑动。页面稿用，非产品代码。
+(function(){
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---- 灵动岛 ----
+const isl=$('.island');
+function fit(){const v=$('.iv.'+isl.dataset.state,isl);isl.style.width=(v.scrollWidth+2)+'px';}
+function setState(st){isl.dataset.state=st;fit();}
+isl.classList.add('no-anim');fit();requestAnimationFrame(()=>requestAnimationFrame(()=>isl.classList.remove('no-anim')));
+let tick=null,back=null,cancelFn=null;
+document.addEventListener('op:start',e=>{
+  const d=e.detail;clearTimeout(back);clearInterval(tick);cancelFn=d.cancel;
+  $('.ib-what',isl).textContent='正在'+d.label;
+  const tr=$('.ib-track',isl),bar=$('i',tr);let s=0;$('.ib-step',isl).textContent='0 秒';
+  tick=setInterval(()=>{s++;$('.ib-step',isl).textContent=s+' 秒';},1000);
+  tr.classList.toggle('indet',d.slow);bar.style.transition='none';bar.style.width=d.slow?'':'0';
+  if(!d.slow){requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition='width '+d.ms+'ms linear';bar.style.width='100%';}));}
+  isl.classList.remove('ok','bad','cancel');setState('busy');
+  // 全局锁：其他按钮禁用，title 写明原因
+  document.body.classList.add('op-busy');
+  $$('.content .btn:not(.is-busy),.drawer .btn').forEach(b=>{if(b.dataset.t0===undefined)b.dataset.t0=b.title||'';b.title='正在执行：'+d.label;});
+});
+document.addEventListener('op:end',e=>{
+  const d=e.detail;clearInterval(tick);cancelFn=null;
+  document.body.classList.remove('op-busy');
+  $$('.btn[data-t0]').forEach(b=>{b.title=b.dataset.t0;delete b.dataset.t0;});
+  const map={ok:['ok',d.label+'完成'],fail:['bad',d.label+'失败'],cancel:['cancel','已取消'+d.label]};
+  const m=map[d.res]||map.ok;isl.classList.add(m[0]);$('.ib-res',isl).textContent=m[1];setState('done');
+  back=setTimeout(()=>{setState('idle');setTimeout(()=>isl.classList.remove('ok','bad','cancel'),250);},2000);
+});
+$('.ib-cancel',isl).onclick=e=>{e.preventDefault();cancelFn&&cancelFn();};
+// ---- 导航指示条 ----
+const nav=$('.sidenav'),ind=document.createElement('span');ind.className='nav-ind';nav.appendChild(ind);
+function placeNav(a){ind.style.transform='translateY('+(a.offsetTop+(a.offsetHeight-18)/2)+'px)';}
+nav.classList.add('no-anim');placeNav($('.nav-item.active'));requestAnimationFrame(()=>requestAnimationFrame(()=>nav.classList.remove('no-anim')));
+const PAGES={};(window.V2PAGES||['总览','设备','流量']).forEach(n=>PAGES[n]=1);
+$$('.nav-item').forEach(a=>{
+  const name=[...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+  if(!PAGES[name]){a.title='v2 稿待所有者确认方向后再出';return;}
+  a.addEventListener('click',e=>{e.preventDefault();if(a.classList.contains('active'))return;
+    $$('.nav-item').forEach(x=>x.classList.remove('active'));a.classList.add('active');placeNav(a);
+    setTimeout(()=>{location.href=encodeURI(name+'-浅色-v2.html');},reduce?0:160);});
+});
+// ---- 分段控件底块 ----
+$$('.seg').forEach(seg=>{
+  const k=document.createElement('span');k.className='seg-ind';seg.prepend(k);
+  const place=b=>{k.style.width=b.offsetWidth+'px';k.style.transform='translateX('+b.offsetLeft+'px)';};
+  seg.classList.add('no-anim');place($('button.on',seg)||$('button',seg));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>seg.classList.remove('no-anim')));
+  $$('button',seg).forEach(b=>b.addEventListener('click',()=>{place(b);
+    const card=seg.closest('.card'),body=card&&$('.chartwrap,.chartarea',card);
+    if(body){body.classList.remove('swap-in');void body.offsetWidth;body.classList.add('swap-in');}}));
+});
+})();
+// 截图用：地址带 #busy 时自动点「刷新」或「扫描」，看灵动岛展开态
+if(location.hash==='#busy'){const b=[...document.querySelectorAll('.btn')].find(x=>['刷新','扫描'].includes(x.textContent.trim()));b&&b.click();}
+
+// D3 交互演示：确认分级（A 三段 / B 单步 / C 不确认）、首次加载骨架。页面稿用，非产品代码。
+(function(){
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+// A 类：会断网或断连（PLAN 第 3 节）。按钮文字 → [做什么（列表）, 预计断网]
+const A={
+ '恢复上网':[['关闭自动切换，删除临时路由','重连当前出口','校园网重新认证'],'约 10–30 秒'],
+ '切到软路由':[['主力机先注销校园网','软路由接管上网，本机改走有线','120 秒内不确认自动回滚到热点'],'约 30 秒'],
+ '回滚到热点':[['关闭软路由 AP','有线口恢复自动连接，改回主力机热点'],'约 30–60 秒'],
+ '禁用':[['禁用这块本机网卡'],'本机立刻断网，直到重新启用'],
+ '一键分流':[['外网改走热点、内网走网线','写入路由与 DNS 规则'],'约 5 秒'],
+ '恢复路由':[['删除分流路由与 DNS 规则','恢复系统默认路由'],'约 5 秒'],
+ '重启 AP':[['重启软路由无线'],'无线设备断开约 20 秒'],
+ '切换':[['切换无线频段或信道'],'无线设备断开约 10 秒'],
+ '重启网络':[['重启软路由 NetworkManager'],'约 15 秒'],
+ '重启':[['重启软路由'],'约 60–90 秒'],
+ '关机':[['关闭软路由'],'直到手动开机'],
+ '还原':[['用备份覆盖当前配置','完成后重新生成加固与 UA3F'],'约 30 秒'],
+ '回滚':[['回到所选快照'],'约 30 秒'],
+};
+const lvlOf=b=>b.dataset.lvl||(A[b.textContent.trim()]?'A':'');
+// 三段确认对话框
+const m=document.createElement('div');m.className='dlg3-mask';
+m.innerHTML='<div class="dlg3" role="alertdialog" aria-modal="true" aria-labelledby="d3t">'+
+ '<div class="steps"><i></i><i></i><i></i></div>'+
+ '<div class="pane" data-p="1"><h3 id="d3t"><span class="t"></span><span class="lvl">会断网</span></h3><ul></ul><div class="eta">预计断网：<b></b></div>'+
+   '<div class="row"><button class="btn" data-x="no">取消</button><button class="btn" data-x="next">继续</button></div></div>'+
+ '<div class="pane" data-p="2"><h3><span class="t"></span></h3><label class="ack"><input type="checkbox">我知道这会断开网络</label>'+
+   '<div class="guard">变更守卫：执行后 120 秒内不点「保留」，自动回滚到执行前的状态。</div>'+
+   '<div class="row"><button class="btn ghost grow" data-x="back">上一步</button><button class="btn" data-x="no">取消</button><button class="btn danger" data-x="go" disabled></button></div></div>'+
+ '<div class="pane" data-p="3"><h3><span class="t"></span></h3><div class="log"></div>'+
+   '<div class="row"><button class="btn" data-x="close" disabled>请稍候…</button></div></div></div>';
+document.body.appendChild(m);
+let cur=null,step=1,timers=[];
+const clear=()=>{timers.forEach(clearTimeout);timers=[];};
+function show(n){step=n;$$('.pane',m).forEach(p=>p.classList.toggle('on',+p.dataset.p===n));
+  $$('.steps i',m).forEach((i,k)=>i.classList.toggle('on',k<n));
+  const f=n===1?$('[data-p="1"] [data-x=no]',m):n===2?$('.ack input',m):null;f&&f.focus();}
+function open(b){cur=b;const k=b.dataset.title||b.textContent.trim(),d=A[b.textContent.trim()]||[[b.dataset.impact||k],b.dataset.eta||'不确定'];
+  $$('.t',m).forEach(t=>t.textContent=k+'？');$('ul',m).innerHTML=d[0].map(x=>'<li>'+x+'</li>').join('');$('.eta b',m).textContent=d[1];
+  const ack=$('.ack input',m);ack.checked=false;const go=$('[data-x=go]',m);go.disabled=true;go.textContent='执行'+(b.dataset.title?b.textContent.trim():k);
+  m.classList.add('on');show(1);}
+function close(){clear();m.classList.remove('on');cur&&cur.focus();cur=null;}
+$('.ack input',m).onchange=e=>{$('[data-x=go]',m).disabled=!e.target.checked;};
+m.addEventListener('click',e=>{const x=e.target.dataset&&e.target.dataset.x;if(!x)return;
+  if(x==='no'||x==='close')close();
+  if(x==='next')show(2);
+  if(x==='back')show(1);
+  if(x==='go'){const b=cur,k=b.dataset.title||b.textContent.trim();show(3);const log=$('.log',m),c=$('[data-x=close]',m);log.innerHTML='';c.disabled=true;c.textContent='请稍候…';
+    (A[b.textContent.trim()]?A[b.textContent.trim()][0]:[b.dataset.impact||k]).concat(['完成，等待你确认保留']).forEach((t,i)=>timers.push(setTimeout(()=>{log.insertAdjacentHTML('beforeend','<div>'+(i+1)+'. '+t+'</div>');},400+i*500)));
+    timers.push(setTimeout(()=>{m.classList.remove('on');b._ok=1;b.click();b._ok=0;cur=null;},400+4*500));}
+});
+// Esc：第 1、2 步等于取消；执行中无效（防误触）
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&m.classList.contains('on')){e.stopImmediatePropagation();if(step<3)close();}},true);
+// 捕获阶段拦截 A 类按钮
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.btn');if(!b||b._ok||b.closest('.dlg3,.dlg,.toast,.demo'))return;
+  if(lvlOf(b)==='A'){e.preventDefault();e.stopImmediatePropagation();open(b);}},true);
+// 首次加载：卡片骨架 0.5 秒后淡出（WPF：IsLoading 绑定，见 06 第 15 节）
+if(!location.hash){$$('.content .card').slice(0,8).forEach(c=>{const s=document.createElement('div');s.className='skel-cover';
+  s.innerHTML='<span class="skel" style="width:40%;height:12px"></span><span class="skel" style="width:70%;height:20px"></span><span class="skel" style="width:55%;height:12px"></span>';c.appendChild(s);
+  setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.remove(),250);},500);});}
+})();
+// 截图用：#confirm 打开「回滚到热点」三段确认第 1 步，#confirm2 到第 2 步
+if(/^#confirm/.test(location.hash)){document.body.classList.add("shot");const b=[...document.querySelectorAll('.btn')].find(x=>x.textContent.trim()==='回滚到热点');if(b){b.click();if(location.hash==='#confirm2'){document.querySelector('.dlg3 [data-x=next]').click();const c=document.querySelector('.dlg3 .ack input');c.checked=true;c.dispatchEvent(new Event('change'));}}}
+
+// D5：子页签下划线滑动 + 下方内容淡入
+(function(){document.querySelectorAll('.subtabs').forEach(t=>{const k=document.createElement('span');k.className='tab-ind';t.appendChild(k);
+const place=a=>{k.style.width=a.offsetWidth+'px';k.style.transform='translateX('+a.offsetLeft+'px)';};t.classList.add('no-anim');place(t.querySelector('a.on')||t.querySelector('a'));requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.remove('no-anim')));
+t.querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();t.querySelectorAll('a').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-selected','false');});a.classList.add('on');a.setAttribute('aria-selected','true');place(a);const n=t.nextElementSibling;if(n){n.classList.remove('swap-in');void n.offsetWidth;n.classList.add('swap-in');}}));});})();
+
+</script>
+</body>
+</html>
+

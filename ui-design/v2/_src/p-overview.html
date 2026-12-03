@@ -2,11 +2,11 @@
   <div class="pagehead">
     <div>
       <div class="title"><svg class="i20" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-dashboard"/></svg><h1>总览</h1></div>
-      <div class="sub">网络健康、实时速率与远端摘要 · 每 15 秒刷新（图 2 秒）</div>
+      <div class="sub">网络健康与实时速率</div>
     </div>
     <div class="actions">
       <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-stethoscope"/></svg>一键诊断</button>
-      <button class="btn primary"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
     </div>
   </div>
 
@@ -16,7 +16,7 @@
       <div style="min-width:0">
         <div class="hl">存储 · 需要处理</div>
         <div class="hv">磁盘 86%，剩 412 MB</div>
-        <div class="hr">日志可能写满 · 去「系统」清理</div>
+        <a class="hr" href="#">去清理 ›</a>
       </div>
     </div>
     <div class="hsep"></div>
@@ -48,7 +48,6 @@
     </div>
     <div class="tail">
       <button class="btn sm" title="外网异常时的一键恢复：关自动切换、删临时路由、重连、校园网重新认证"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>恢复上网</button>
-      <div class="when">上次检查<br><span class="mono">10:24:31</span></div>
     </div>
   </section>
 
@@ -83,7 +82,6 @@
     <div class="card chartcard">
       <div class="card-h">
         <h2>实时速率</h2>
-        <span class="hint">本机全部网卡合计</span>
         <div class="right">
           <div class="legend"><span><i style="background:var(--chart-down)"></i>下行</span><span><i style="background:var(--chart-up)"></i>上行</span></div>
           <div class="seg"><button class="on">2 分钟</button><button>1 小时</button><button>24 小时</button></div>
@@ -112,10 +110,9 @@
         </svg>
       </div>
       <div class="card-foot">
-        <span>采样 2 秒 · 缺数据断线，不补零</span>
+        <span>峰值 ↓ 18.6 MB/s</span>
         <span class="grow"></span>
-        <span>2 分钟峰值 ↓ 18.6 MB/s</span>
-        <a href="#" style="color:var(--accent-text);text-decoration:none;font-size:12px">看流量页 ›</a>
+        <a class="more" href="#">看流量 ›</a>
       </div>
     </div>
 
@@ -130,7 +127,7 @@
       </div>
 
       <div class="card mtcard">
-        <div class="card-h" style="padding:10px 14px 0"><h2 style="font-size:14px">本机与守护</h2><div class="right"><span class="hint">只读摘要</span></div></div>
+        <div class="card-h" style="padding:10px 14px 0"><h2 style="font-size:14px">本机与守护</h2></div>
         <div class="card-b" style="padding:2px 14px 6px">
           <a class="mrow link" href="#" role="link">
             <span class="dot ok"></span>
@@ -147,11 +144,11 @@
       <div class="card modecard">
         <div class="card-h"><h2>运行模式</h2><div class="right"><span class="pill info"><span class="dot info"></span>软路由 AP</span></div></div>
         <div class="card-b" style="padding-top:2px">
-          <div class="hint">切模式会断网重连：切软路由前主力机先注销校园网，回滚前先开热点。变更 120 秒内不确认自动回滚。</div>
+          <div class="hint">切换会断网约 30 秒；120 秒内不确认自动回滚。</div>
           <div class="btns">
-            <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg>切到软路由</button>
-            <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>加固伪装</button>
-            <button class="btn danger-ghost"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>回滚到热点</button>
+            <button class="btn sm"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-cable"/></svg>切到软路由</button>
+            <button class="btn sm"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>加固伪装</button>
+            <button class="btn sm danger-ghost"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg>回滚到热点</button>
           </div>
         </div>
       </div>

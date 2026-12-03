@@ -1,4 +1,4 @@
-# Generate tokens.css from ..\..\tokens.json (PowerShell 5 compatible). Run before build-v2.ps1.
+﻿# Generate tokens.css from ..\..\tokens.json (PowerShell 5 compatible). Run before build-v2.ps1.
 # Name map keeps the CSS variable names pages already use. Edit the map, not tokens.css.
 $ErrorActionPreference = "Stop"
 $src = $PSScriptRoot
@@ -34,6 +34,8 @@ $colorMap = [ordered]@{
   "nav-bg"="nav.bg"; "nav-t"="nav.text"; "nav-t-dim"="nav.textDim"; "nav-t-strong"="nav.textStrong"; "nav-hover"="nav.hover"; "nav-press"="nav.press"; "nav-active"="nav.active"; "nav-indicator"="nav.indicator"
   "shell-bg"="shell.backdrop"; "logo-from"="brand.logoFrom"; "logo-to"="brand.logoTo"
   "mask"="overlay.mask"
+  "glass-chrome"="glass.chrome"; "glass-line"="glass.chromeBorder"; "glass-hi"="glass.highlight"; "glass-overlay"="glass.overlay"; "glass-nav"="glass.nav"
+  "mica-from"="shell.micaFrom"; "mica-to"="shell.micaTo"
 }
 # css var => path under shadow.web.<theme>
 $shadowMap = [ordered]@{ "shadow-1"="1"; "shadow-2"="2"; "shadow-3"="3"; "shadow-seg"="seg"; "shadow-knob"="knob"; "shadow-card-hover"="cardHover" }
@@ -43,6 +45,7 @@ $staticMap = [ordered]@{
   "r-xs"="radius.xs|px"; "r-sm"="radius.sm|px"; "r-md"="radius.md|px"; "r-lg"="radius.lg|px"; "r-xl"="radius.xl|px"
   "d-press"="motion.duration.press|word"; "d-hover"="motion.duration.hover|word"; "d-state"="motion.duration.state|word"; "d-enter"="motion.duration.enter|word"; "d-toast"="motion.duration.toast|word"
   "ease"="motion.easing.standard|word"; "ease-out"="motion.easing.enter|word"
+  "glass-blur"="effect.glassBlur|px"; "glass-sat"="effect.glassSaturate"
 }
 
 function Emit-Theme([string]$theme, [bool]$required) {

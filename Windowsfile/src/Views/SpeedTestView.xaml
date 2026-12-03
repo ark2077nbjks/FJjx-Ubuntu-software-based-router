@@ -1,0 +1,133 @@
+<UserControl
+    x:Class="NetPanel.Views.SpeedTestView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="Microsoft YaHei UI">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="测速" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="测下行与上行速度" />
+            </StackPanel>
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button Margin="0,0,8,0" Click="OnHistory" Content="历史" Style="{DynamicResource BtnSecondary}" />
+                <Button Click="OnExport" Content="导出本次结果" IsEnabled="{Binding HasResult}" Style="{DynamicResource BtnSecondary}" />
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.1*" />
+                <ColumnDefinition Width="1*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Margin="0,0,12,0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="104" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <DockPanel>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="测速结果" />
+                        <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource TextTertiary}" Text="{Binding PhaseText}" />
+                    </DockPanel>
+                    <Grid Grid.Row="1" MinHeight="240">
+                        <Canvas x:Name="GaugeCanvas" Width="220" Height="132" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path x:Name="GaugeTrack" Data="M 18,112 A 92,92 0 0 1 202,112" Stroke="{DynamicResource ChartGrid}" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <Path x:Name="GaugeValue" Data="M 18,112 A 92,92 0 0 1 202,112" Stroke="{DynamicResource AccentFill}" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Canvas>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,50,0,0">
+                            <TextBlock HorizontalAlignment="Center" FontSize="34" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding DownloadMbps, StringFormat=F1}" />
+                            <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="Mbps 下行" />
+                            <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding GaugeMaximum, StringFormat={}{0:0} Mbps}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Foreground="{DynamicResource TextTertiary}" Text="下行" /><TextBlock Margin="0,3,0,0" FontWeight="SemiBold" Text="{Binding DownloadText}" /></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Foreground="{DynamicResource TextTertiary}" Text="上行" /><TextBlock Margin="0,3,0,0" FontWeight="SemiBold" Text="{Binding UploadText}" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Foreground="{DynamicResource TextTertiary}" Text="延迟" /><TextBlock Margin="0,3,0,0" FontWeight="SemiBold" Text="{Binding LatencyText}" /></StackPanel>
+                    </Grid>
+                    <Canvas x:Name="ChartCanvas" Grid.Row="3" Margin="0,12,0,0" Height="96" />
+                    <StackPanel Grid.Row="4" Margin="30,4,0,0" Orientation="Horizontal">
+                        <TextBlock Margin="0,0,14,0" Foreground="{DynamicResource ChartDown}" Text="━ 下行" />
+                        <TextBlock Foreground="{DynamicResource ChartUp}" Text="━ 上行" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="测速设置" />
+                        <TextBlock Margin="0,10,0,4" Foreground="{DynamicResource TextSecondary}" Text="测速源" />
+                        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Name" />
+                        <TextBlock Margin="0,8,0,4" Foreground="{DynamicResource TextSecondary}" Text="自定义地址（可选）" />
+                        <TextBox Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Foreground="{DynamicResource TextSecondary}" Text="连接数" />
+                                <ComboBox Margin="0,4,0,0" ItemsSource="{Binding ConnectionOptions}" SelectedItem="{Binding Connections}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Foreground="{DynamicResource TextSecondary}" Text="时长" />
+                                <ComboBox Margin="0,4,0,0" ItemsSource="{Binding DurationOptions}" SelectedItem="{Binding DurationSeconds}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <Button Margin="0,0,8,0" Command="{Binding StartCommand}" Content="开始测速" Height="32" Style="{DynamicResource BtnPrimary}" />
+                            <Button Command="{Binding StopCommand}" Content="停止" Height="32" Style="{DynamicResource BtnSecondary}" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding ElapsedText}" />
+                        </StackPanel>
+                        <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextTertiary}" Text="失败自动换源，结果需手动导出" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding AverageText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="140" /></Grid.RowDefinitions>
+                        <DockPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="最近 3 次" />
+                            <Button DockPanel.Dock="Right" Click="OnHistory" Content="全部历史" Height="28" Padding="8,0" Style="{DynamicResource BtnSecondary}" />
+                        </DockPanel>
+                        <Grid Grid.Row="1" Margin="0,8,0,0">
+                            <ItemsControl ItemsSource="{Binding History}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,7,0,0">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="52" /><ColumnDefinition Width="*" /><ColumnDefinition Width="76" /><ColumnDefinition Width="76" /></Grid.ColumnDefinitions>
+                                            <TextBlock Foreground="{DynamicResource TextTertiary}" Text="{Binding Time}" />
+                                            <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" Text="{Binding Down}" />
+                                            <TextBlock Grid.Column="3" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" Text="{Binding Up}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="还没有历史记录" Visibility="{Binding IsHistoryEmpty, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
+                        <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" />
+                        <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

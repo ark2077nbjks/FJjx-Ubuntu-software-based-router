@@ -1,0 +1,22 @@
+/* 关于 */
+.agrid{display:grid;grid-template-columns:560px 1fr;gap:16px;flex:1;min-height:0}
+.acol{display:flex;flex-direction:column;gap:16px;min-height:0}
+.h190{height:190px}.h234{height:234px}.h150{height:150px}.h170{height:170px}
+.ver{display:flex;align-items:center;gap:12px}
+.ver .logo{width:48px;height:48px;border-radius:12px}
+.ver .nm b{display:block;font-size:18px;line-height:24px}
+.ver .nm span{display:block;font-family:var(--mono);font-size:11px;color:var(--t3);margin-top:2px}
+.ver .right{margin-left:auto;display:flex;gap:6px}
+.verhint{font-size:11px;color:var(--ok);margin-top:10px}
+.fr{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--t2)}
+.fr:last-child{border-bottom:0}
+.fr .nm{color:var(--t1);width:76px;flex:none}
+.fr .p{font-family:var(--mono);font-size:11px;color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .grow{margin-left:auto}
+.fr .btn{height:24px;padding:0 8px;font-size:11px}
+.kvrow{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;color:var(--t2)}
+.kvrow .k{width:88px;color:var(--t3);flex:none}
+.kvrow .v{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t1)}
+.lic{flex:1;min-height:0}
+.lic p{margin:0 0 6px;font-size:12px;line-height:18px;color:var(--t2)}
+.lic p:last-child{margin-bottom:0}

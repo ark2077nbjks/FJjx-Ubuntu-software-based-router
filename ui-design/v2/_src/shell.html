@@ -6,9 +6,11 @@
     </div>
     <div class="crumb">{{CRUMB}}</div>
     <div class="searchbox"><svg class="i" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span>搜索页面、设备、设置…</span><kbd>Ctrl K</kbd></div>
-    <span class="pill ok"><span class="dot ok"></span>在线 · 192.0.2.10</span>
-    <span class="pill">软路由 AP</span>
-    <span class="exit-ip">出口 203.0.113.7</span>
+    <div class="island" role="status" aria-live="polite" data-state="idle">
+      <div class="iv idle"><span class="dot ok"></span><b>软路由在线</b><i>·</i><span>AP 模式</span><i>·</i><span class="mono">203.0.113.7</span></div>
+      <div class="iv busy"><span class="spin"></span><b class="ib-what">正在执行</b><span class="ib-step"></span><span class="ib-track"><i></i></span><a class="ib-cancel" href="#">取消</a></div>
+      <div class="iv done"><span class="ib-ico"></span><b class="ib-res"></b></div>
+    </div>
     <button class="iconbtn" title="刷新本页（F5）"><svg class="i" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg></button>
     <button class="iconbtn" title="更多"><svg class="i" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
   </header>
@@ -34,6 +36,6 @@
     {{CONTENT}}
   </div>
   <footer class="statusbar">
-    <span class="dot ok"></span><span>软路由在线</span><span>·</span><span>运行 12 天 3 小时</span><span class="grow">自动刷新 10:24:31 · 窗口 1280×800 · 主题：{{THEME_LABEL}}</span>
+    <span>软路由已运行 12 天 3 小时</span><span class="grow">自动刷新 10:24:31</span>
   </footer>
 </div>

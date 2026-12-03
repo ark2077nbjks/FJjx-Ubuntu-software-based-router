@@ -3,8 +3,12 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+mkdir -p "$ROOT/tmp"
+TASK_TMP=$(mktemp -d "$ROOT/tmp/ctl-validate.XXXXXX")
+trap 'rm -rf "$TASK_TMP"' EXIT
 CTL="$ROOT/Ubuntuflie/bin/grayrouter-ctl.sh"
 CONFIG_BACKUP="$ROOT/Ubuntuflie/bin/grayrouter-configbackup.sh"
+RESTORE="$ROOT/Ubuntuflie/bin/grayrouter-restore.sh"
 WATCH="$ROOT/Ubuntuflie/bin/grayrouter-watch.sh"
 WATCHDOG="$ROOT/Windowsfile/src/Services/Watchdog.cs"
 WANFAIL="$ROOT/Ubuntuflie/bin/grayrouter-wanfail.sh"
@@ -90,6 +94,384 @@ else
 fi
 rm -rf "$restore_root"
 
+# R1-b/R8: run the real save, export and restore entry points in a temporary tree.
+r1b_root=$(mktemp -d "$TASK_TMP/r1b.XXXXXX")
+r1b_snapshot="$r1b_root/snapshot"
+r1b_live="$r1b_root/live"
+r1b_bin="$r1b_root/bin"
+mkdir -p "$r1b_snapshot/etc/grayrouter" \
+  "$r1b_snapshot/etc/NetworkManager/dnsmasq-shared.d" "$r1b_snapshot/root" \
+  "$r1b_live/etc/grayrouter" "$r1b_live/opt/grayrouter/bin" \
+  "$r1b_live/opt/grayrouter/etc" "$r1b_root/usr/local/bin" "$r1b_bin"
+real_bash=$(command -v bash)
+export REAL_BASH=$real_bash MOCK_EXTERNAL_LOG="$r1b_root/external.log"
+cp "$CONFIG_BACKUP" "$r1b_live/opt/grayrouter/bin/grayrouter-configbackup.sh"
+cp "$RESTORE" "$r1b_live/opt/grayrouter/bin/grayrouter-restore.sh"
+cp "$ROOT/Ubuntuflie/bin/grayrouter-backup-paths.sh" "$r1b_live/opt/grayrouter/bin/grayrouter-backup-paths.sh"
+chmod 755 "$r1b_live/opt/grayrouter/bin/grayrouter-configbackup.sh" \
+  "$r1b_live/opt/grayrouter/bin/grayrouter-restore.sh"
+MSYS=winsymlinks:lnk ln -s "$r1b_live/opt/grayrouter/bin/grayrouter-configbackup.sh" \
+  "$r1b_root/usr/local/bin/grayrouter-configbackup.sh"
+MSYS=winsymlinks:lnk ln -s "$r1b_live/opt/grayrouter/bin/grayrouter-restore.sh" \
+  "$r1b_root/usr/local/bin/grayrouter-restore.sh"
+if [ -L "$r1b_root/usr/local/bin/grayrouter-configbackup.sh" ] &&
+   [ -L "$r1b_root/usr/local/bin/grayrouter-restore.sh" ]; then
+  ok "R8 fake /usr/local/bin entries are symbolic links"
+else
+  bad "R8 fake /usr/local/bin entries are symbolic links"
+fi
+write_bash_stub() {
+  name=$1
+  body=$2
+  printf '#!%s\n%s\n' "$REAL_BASH" "$body" > "$r1b_bin/$name"
+  chmod 755 "$r1b_bin/$name"
+}
+write_bash_stub getent '
+if [ "$1" = passwd ]; then
+  printf "%s:x:1000:1000:Test:/root:/bin/bash\n" "$2"
+fi'
+write_bash_stub systemctl 'printf "systemctl %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"; exit 1'
+write_bash_stub nft 'printf "nft %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"; exit 0'
+write_bash_stub tc 'printf "tc %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"; exit 0'
+write_bash_stub ip 'printf "ip %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"; exit 0'
+write_bash_stub chown 'printf "chown %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"; exit 0'
+write_bash_stub bash '
+if [ "$1" = /usr/local/bin/grayrouter-sqm.sh ]; then
+  printf "bash %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"
+  exit 0
+fi
+printf "bash %s\n" "$*" >> "$MOCK_EXTERNAL_LOG"
+exec "$REAL_BASH" "$@"'
+cat > "$r1b_bin/jq" <<'JQ'
+#!/usr/bin/env python3
+import json
+import sys
+
+args = sys.argv[1:]
+bindings = {}
+for index, arg in enumerate(args[:-1]):
+    if arg == "--arg":
+        bindings[args[index + 1]] = args[index + 2]
+expression = next((arg for arg in args if arg.startswith("{") or arg.startswith(".")), "")
+source = next((arg for arg in reversed(args) if not arg.startswith("-") and arg != expression and not arg.startswith("{")), None)
+
+def load_source():
+    if source and source != expression:
+        with open(source, encoding="utf-8") as stream:
+            return json.load(stream)
+    return json.load(sys.stdin)
+
+if "-n" in args and "size:($s|tonumber)" in expression:
+    print(json.dumps({"path": bindings["p"], "sha256": bindings["h"], "size": int(bindings["s"]), "mode": bindings["m"]}))
+elif "-n" in args:
+    print(json.dumps({"path": bindings["p"], "missing": True}))
+elif "-s" in args:
+    with open(source, encoding="utf-8") as stream:
+        files = [json.loads(line) for line in stream if line.strip()]
+    value = {"schema": 1, "id": bindings["id"], "created": bindings["ts"], "host": bindings["host"], "version": bindings["ver"], "note": bindings["note"], "audit_commit": bindings["audit"], "files": files}
+    print(json.dumps(value))
+elif "select(.sha256)" in expression:
+    for item in load_source()["files"]:
+        if item.get("sha256"):
+            print(f"{item['sha256']}  {item['path']}")
+elif expression == ".files":
+    load_source()
+elif expression == ".files[]":
+    for item in load_source()["files"]:
+        print(json.dumps(item, separators=(",", ":")))
+elif expression in (".path", ".sha256 // empty", ".missing // false"):
+    value = load_source()
+    field = expression[1:].split()[0]
+    result = value.get(field, False if field == "missing" else "")
+    print(str(result).lower() if isinstance(result, bool) else result)
+else:
+    sys.exit(2)
+JQ
+chmod 755 "$r1b_bin/jq"
+cat > "$r1b_snapshot/etc/grayrouter/ctl.conf" <<'CFG'
+GR_USER="panel"
+CFG
+cat > "$r1b_snapshot/etc/grayrouter/config.env" <<'CFG'
+SNAPSHOT_CONFIG_SENTINEL=should-not-replace
+CFG
+echo hotspot > "$r1b_snapshot/etc/grayrouter/boot-mode"
+echo UNTRUSTED_TTL_SENTINEL > "$r1b_snapshot/etc/grayrouter/ttl.nft"
+cp "$ROOT/Ubuntuflie/etc/ua3f.yaml" "$r1b_snapshot/etc/grayrouter/ua3f.yaml"
+sed -i 's/^user-agent:.*/user-agent: "R1b Test Agent"/; s/^ipid: true$/ipid: false/' "$r1b_snapshot/etc/grayrouter/ua3f.yaml"
+echo '# UNTRUSTED_UA3F_SENTINEL' >> "$r1b_snapshot/etc/grayrouter/ua3f.yaml"
+cat > "$r1b_snapshot/etc/grayrouter/devices.json" <<'DEVICES'
+{"devices":{"aa:bb:cc:dd:ee:ff":{"name":"test-device","blocked":true,"added":1},"archive_marker":"UNTRUSTED_DEVICES_SENTINEL"}}
+DEVICES
+echo ordinary-setting=restored > "$r1b_snapshot/etc/grayrouter/user-data.conf"
+echo 'dhcp-host=aa:bb:cc:dd:ee:ff,192.168.50.20,test-device' > "$r1b_snapshot/etc/NetworkManager/dnsmasq-shared.d/leases.conf"
+cp "$ROOT/Ubuntuflie/etc/ua3f.yaml" "$r1b_live/opt/grayrouter/etc/ua3f.yaml"
+cp "$ROOT/Ubuntuflie/bin/grayrouter-harden.sh" "$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh"
+cp "$ROOT/Ubuntuflie/bin/grayrouter-unharden.sh" "$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh"
+echo LIVE_CONFIG_SENTINEL=keep > "$r1b_live/etc/grayrouter/config.env"
+echo CURRENT_TTL_SENTINEL > "$r1b_live/etc/grayrouter/ttl.nft"
+if GR_TEST_ROOT="$r1b_snapshot" TMPDIR="$TASK_TMP" MSYS2_ARG_CONV_EXCL=/etc/ PATH="$r1b_bin:$PATH" \
+    "$r1b_root/usr/local/bin/grayrouter-configbackup.sh" save 'R1-b R8 integration' > "$r1b_root/save.out" 2>&1; then
+  ok "R1-b configbackup save runs against a temporary root"
+else
+  bad "R1-b configbackup save runs against a temporary root"
+  cat "$r1b_root/save.out"
+fi
+r1b_id=$(basename "$(find "$r1b_snapshot/var/lib/grayrouter/backups" -name 'grayrouter-config-*.tar.gz' -print -quit 2>/dev/null)" .tar.gz)
+r1b_archive="$r1b_snapshot/var/lib/grayrouter/backups/$r1b_id.tar.gz"
+r1b_export=""
+if [ -n "$r1b_id" ] && tar -xOzf "$r1b_archive" manifest.json 2>/dev/null | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+paths = {entry["path"] for entry in data["files"] if "path" in entry}
+expected = {"/etc/grayrouter/user-data.conf", "/etc/NetworkManager/dnsmasq-shared.d/leases.conf"}
+raise SystemExit(0 if expected <= paths and all(not path.startswith(("E:/", "/e/")) for path in paths) else 1)
+'; then
+  ok "R1-b internal archive manifest uses stable source paths"
+else
+  bad "R1-b internal archive manifest uses stable source paths"
+  tar -xOzf "$r1b_archive" manifest.json 2>/dev/null | python3 -c 'import json,sys; print("\n".join(item.get("path","") for item in json.load(sys.stdin)["files"]))'
+fi
+if [ -n "$r1b_id" ] && GR_TEST_ROOT="$r1b_snapshot" TMPDIR="$TASK_TMP" MSYS2_ARG_CONV_EXCL=/etc/ PATH="$r1b_bin:$PATH" \
+    "$r1b_root/usr/local/bin/grayrouter-configbackup.sh" export "$r1b_id" panel > "$r1b_root/export.out" 2>&1; then
+  r1b_export=$(grep -E '/grayrouter-export-[^/[:space:]]+\.tar\.gz$' "$r1b_root/export.out" | tail -1)
+  r1b_snapshot_real=$(readlink -f -- "$r1b_snapshot")
+  r1b_export_real=$(readlink -f -- "$r1b_export" 2>/dev/null || true)
+  case "$r1b_export_real/" in
+    "$r1b_snapshot_real/"*) r1b_export_in_root=1 ;;
+    *) r1b_export_in_root=0 ;;
+  esac
+  if [ -n "$r1b_export" ] && [ -f "$r1b_export" ] && [ "$r1b_export_in_root" = 1 ] &&
+     tar -tzf "$r1b_export" > "$r1b_root/export-list.txt" 2>/dev/null &&
+     grep -q '^etc-grayrouter/' "$r1b_root/export-list.txt" &&
+     grep -q '^dnsmasq-shared.d/' "$r1b_root/export-list.txt" &&
+     grep -q '^meta/manifest.json$' "$r1b_root/export-list.txt" &&
+     grep -q '^intent.json$' "$r1b_root/export-list.txt" &&
+     ! grep -q '^etc/grayrouter/' "$r1b_root/export-list.txt" &&
+     ! grep -Eq '^etc-grayrouter/(ctl\.conf|config\.env|[^/]+\.env|cron\.conf|limits\.conf|ttl\.nft|ua3f\.yaml|devices\.json|boot-mode)$' "$r1b_root/export-list.txt"; then
+    ok "R8 export stays under the temporary root and uses restore roots"
+  else
+    bad "R8 export stays under the temporary root and uses restore roots"
+  fi
+else
+  bad "R8 actual export runs against a temporary root"
+  cat "$r1b_root/export.out"
+fi
+if [ -n "$r1b_id" ] && [ -f "$r1b_export" ]; then
+  r1b_external_stub_ok=0
+  if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_live" GR_RESTORE_TMPDIR="$TASK_TMP" \
+      GR_RESTORE_LOG="$r1b_root/restore.log" GR_BACKUP_BIN=none \
+      GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
+      GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
+      GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
+      MOCK_EXTERNAL_LOG="$MOCK_EXTERNAL_LOG" "$r1b_root/usr/local/bin/grayrouter-restore.sh" "$r1b_export" > "$r1b_root/restore.out" 2>&1 &&
+      grep -q hotspot "$r1b_live/etc/grayrouter/boot-mode" &&
+    grep -q 'user-agent: "R1b Test Agent"' "$r1b_live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^ipid: false$' "$r1b_live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^[[:space:]]*ipid: true$' "$r1b_live/etc/grayrouter/ua3f.yaml" &&
+      ! grep -q 'UNTRUSTED_UA3F_SENTINEL\|UNTRUSTED_TTL_SENTINEL' "$r1b_live/etc/grayrouter/ua3f.yaml" "$r1b_live/etc/grayrouter/ttl.nft" &&
+      grep -q LIVE_CONFIG_SENTINEL=keep "$r1b_live/etc/grayrouter/config.env" &&
+      grep -q ordinary-setting=restored "$r1b_live/etc/grayrouter/user-data.conf" &&
+      python3 - "$r1b_live/etc/grayrouter/devices.json" <<'PY'
+import json
+import sys
+
+devices = json.load(open(sys.argv[1], encoding="utf-8"))["devices"]
+assert devices["aa:bb:cc:dd:ee:ff"]["blocked"] is True
+assert "archive_marker" not in devices
+PY
+  then
+    ok "R1-b supported intent regenerates generated files in a temporary root"
+    if grep -q '^nft ' "$MOCK_EXTERNAL_LOG" && grep -q "$r1b_live/etc/grayrouter/ttl.nft" "$MOCK_EXTERNAL_LOG"; then
+      r1b_external_stub_ok=1
+    fi
+  else
+    bad "R1-b supported intent regenerates generated files in a temporary root"
+    cat "$r1b_root/restore.out"
+  fi
+else
+  bad "R1-b supported intent regenerates generated files in a temporary root"
+fi
+
+# Unknown intent versions must not affect intent-owned files or the other archive areas.
+if [ -n "$r1b_id" ] && [ -f "$r1b_export" ]; then
+  mkdir -p "$r1b_root/unknown"
+  tar -xzf "$r1b_export" -C "$r1b_root/unknown"
+  if [ ! -f "$r1b_root/unknown/intent.json" ]; then
+    bad "R1-b unknown intent version skips intent and restores other areas"
+  else
+  python3 - "$r1b_root/unknown/intent.json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+data["version"] = 999
+json.dump(data, open(path, "w", encoding="utf-8"))
+PY
+  tar -czf "$r1b_root/unknown.tar.gz" -C "$r1b_root/unknown" etc-grayrouter dnsmasq-shared.d connections meta intent.json
+  mkdir -p "$r1b_root/unknown-live/etc/grayrouter"
+  echo UNKNOWN_TTL_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/ttl.nft"
+  echo UNKNOWN_MODE_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/boot-mode"
+  echo UNKNOWN_UA3F_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/ua3f.yaml"
+  echo UNKNOWN_DEVICES_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/devices.json"
+  : > "$MOCK_EXTERNAL_LOG"
+  if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/unknown-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
+      GR_RESTORE_LOG="$r1b_root/unknown.log" GR_BACKUP_BIN= \
+      GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
+      GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
+      GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
+      MOCK_EXTERNAL_LOG="$MOCK_EXTERNAL_LOG" "$r1b_root/usr/local/bin/grayrouter-restore.sh" "$r1b_root/unknown.tar.gz" > "$r1b_root/unknown.out" 2>&1 &&
+      grep -q '999' "$r1b_root/unknown.out" &&
+      grep -q ordinary-setting=restored "$r1b_root/unknown-live/etc/grayrouter/user-data.conf" &&
+      grep -q UNKNOWN_TTL_MUST_REMAIN "$r1b_root/unknown-live/etc/grayrouter/ttl.nft" &&
+      grep -q UNKNOWN_MODE_MUST_REMAIN "$r1b_root/unknown-live/etc/grayrouter/boot-mode" &&
+      grep -q UNKNOWN_UA3F_MUST_REMAIN "$r1b_root/unknown-live/etc/grayrouter/ua3f.yaml" &&
+      grep -q UNKNOWN_DEVICES_MUST_REMAIN "$r1b_root/unknown-live/etc/grayrouter/devices.json" &&
+      ! grep -q '^nft ' "$MOCK_EXTERNAL_LOG"; then
+    ok "R1-b unknown intent version skips intent and restores other areas"
+  else
+    bad "R1-b unknown intent version skips intent and restores other areas"
+    cat "$r1b_root/unknown.out"
+  fi
+  fi
+else
+  bad "R1-b unknown intent version skips intent and restores other areas"
+fi
+
+# Invalid intent fields are reported and skipped individually while valid fields restore.
+mkdir -p "$r1b_root/fields"
+tar -xzf "$r1b_export" -C "$r1b_root/fields"
+python3 - "$r1b_root/fields/intent.json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+data["harden"] = "true"
+data["ua3f"]["user-agent"] = "line1\nline2"
+data["ua3f"]["ipid"] = "false"
+data["ua3f"]["l3-rewrite"]["ipid"] = False
+data["ua3f"]["l3-rewrite"]["unexpected-nested-field"] = "skip-marker"
+data["ua3f"]["unexpected-setting"] = "skip-marker"
+data["devices"] = [
+    {"mac": "not-a-mac", "name": "bad-mac", "blocked": True},
+    {"mac": "aa:bb:cc:dd:ee:01", "name": "bad-type", "blocked": "true"},
+    {"mac": "aa:bb:cc:dd:ee:02", "name": "extra-field", "blocked": True, "unexpected-device-field": "skip-marker"},
+    {"mac": "aa:bb:cc:dd:ee:04", "name": "valid-device", "blocked": True},
+]
+data["unexpected-setting"] = "skip-marker"
+json.dump(data, open(path, "w", encoding="utf-8"))
+PY
+tar -czf "$r1b_root/fields.tar.gz" -C "$r1b_root/fields" etc-grayrouter dnsmasq-shared.d connections meta intent.json
+mkdir -p "$r1b_root/fields-live/etc/grayrouter"
+echo LIVE_TTL_MUST_REMAIN > "$r1b_root/fields-live/etc/grayrouter/ttl.nft"
+echo router > "$r1b_root/fields-live/etc/grayrouter/boot-mode"
+printf '%s\n' '{"devices":{"aa:bb:cc:dd:ee:03":{"blocked":false}}}' > "$r1b_root/fields-live/etc/grayrouter/devices.json"
+: > "$MOCK_EXTERNAL_LOG"
+if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/fields-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
+    GR_RESTORE_LOG="$r1b_root/fields.log" GR_BACKUP_BIN= \
+    GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
+    GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
+    GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
+    MOCK_EXTERNAL_LOG="$MOCK_EXTERNAL_LOG" "$r1b_root/usr/local/bin/grayrouter-restore.sh" "$r1b_root/fields.tar.gz" > "$r1b_root/fields.out" 2>&1 &&
+    grep -q hotspot "$r1b_root/fields-live/etc/grayrouter/boot-mode" &&
+    grep -q 'user-agent: "Mozilla/5.0' "$r1b_root/fields-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^ipid: true$' "$r1b_root/fields-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^[[:space:]]*ipid: false$' "$r1b_root/fields-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q LIVE_TTL_MUST_REMAIN "$r1b_root/fields-live/etc/grayrouter/ttl.nft" &&
+    grep -q 'user-agent' "$r1b_root/fields.out" &&
+    grep -q 'unexpected-setting' "$r1b_root/fields.out" &&
+    grep -q 'unexpected-nested-field' "$r1b_root/fields.out" &&
+    grep -q 'unexpected-device-field' "$r1b_root/fields.out" &&
+    ! grep -q '^nft ' "$MOCK_EXTERNAL_LOG" &&
+    python3 - "$r1b_root/fields-live/etc/grayrouter/devices.json" <<'PY'
+import json
+import sys
+
+devices = json.load(open(sys.argv[1], encoding="utf-8"))["devices"]
+assert set(devices) == {"aa:bb:cc:dd:ee:04"}
+assert devices["aa:bb:cc:dd:ee:04"] == {"name": "valid-device", "blocked": True}
+PY
+then
+  ok "R1-b intent whitelist skips invalid fields and restores valid fields"
+else
+  bad "R1-b intent whitelist skips invalid fields and restores valid fields"
+  cat "$r1b_root/fields.out"
+fi
+
+# If every UA3F setting is invalid, keep the live trusted configuration.
+mkdir -p "$r1b_root/no-valid-ua3f"
+tar -xzf "$r1b_export" -C "$r1b_root/no-valid-ua3f"
+python3 - "$r1b_root/no-valid-ua3f/intent.json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+data = json.load(open(path, encoding="utf-8"))
+data["ua3f"]["user-agent"] = "line1\nline2"
+data["ua3f"]["ipid"] = "true"
+data["ua3f"]["l3-rewrite"]["ipid"] = "false"
+json.dump(data, open(path, "w", encoding="utf-8"))
+PY
+tar -czf "$r1b_root/no-valid-ua3f.tar.gz" -C "$r1b_root/no-valid-ua3f" etc-grayrouter dnsmasq-shared.d connections meta intent.json
+mkdir -p "$r1b_root/no-valid-ua3f-live/etc/grayrouter"
+echo LIVE_UA3F_MUST_REMAIN > "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml"
+cp "$r1b_live/opt/grayrouter/etc/ua3f.yaml" "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml"
+if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/no-valid-ua3f-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
+    GR_RESTORE_LOG="$r1b_root/no-valid-ua3f.log" GR_BACKUP_BIN= \
+    GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
+    GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
+    GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
+    MOCK_EXTERNAL_LOG="$MOCK_EXTERNAL_LOG" "$r1b_root/usr/local/bin/grayrouter-restore.sh" "$r1b_root/no-valid-ua3f.tar.gz" > "$r1b_root/no-valid-ua3f.out" 2>&1 &&
+    grep -q 'user-agent: "Mozilla/5.0' "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^ipid: true$' "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^[[:space:]]*ipid: true$' "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml"; then
+  ok "R1-b all-invalid UA3F intent preserves the current configuration"
+else
+  bad "R1-b all-invalid UA3F intent preserves the current configuration"
+  cat "$r1b_root/no-valid-ua3f.out"
+fi
+
+# Legacy packages preserve their existing generated state and report the required message.
+mkdir -p "$r1b_root/legacy/etc-grayrouter" "$r1b_root/legacy/dnsmasq-shared.d" \
+  "$r1b_root/legacy/connections" "$r1b_root/legacy/meta" \
+  "$r1b_root/legacy-live/etc/grayrouter"
+for name in ttl.nft ua3f.yaml devices.json boot-mode; do
+  echo UNTRUSTED_LEGACY_SENTINEL > "$r1b_root/legacy/etc-grayrouter/$name"
+done
+echo ARCHIVE_CONFIG_SENTINEL=must-not-replace > "$r1b_root/legacy/etc-grayrouter/config.env"
+echo legacy-setting=restored > "$r1b_root/legacy/etc-grayrouter/legacy.conf"
+echo LIVE_CONFIG_SENTINEL=keep > "$r1b_root/legacy-live/etc/grayrouter/config.env"
+echo LIVE_TTL_SENTINEL=keep > "$r1b_root/legacy-live/etc/grayrouter/ttl.nft"
+echo LIVE_UA3F_SENTINEL=keep > "$r1b_root/legacy-live/etc/grayrouter/ua3f.yaml"
+echo router > "$r1b_root/legacy-live/etc/grayrouter/boot-mode"
+echo '{"devices":{"aa:bb:cc:dd:ee:ff":{"blocked":false}}}' > "$r1b_root/legacy-live/etc/grayrouter/devices.json"
+tar -czf "$r1b_root/legacy.tar.gz" -C "$r1b_root/legacy" etc-grayrouter dnsmasq-shared.d connections meta
+if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/legacy-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
+    GR_RESTORE_LOG="$r1b_root/legacy.log" GR_BACKUP_BIN= \
+    GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
+    GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
+    GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
+    MOCK_EXTERNAL_LOG="$MOCK_EXTERNAL_LOG" "$r1b_root/usr/local/bin/grayrouter-restore.sh" "$r1b_root/legacy.tar.gz" > "$r1b_root/legacy.out" 2>&1 &&
+    grep -q '旧备份，加固和 UA3F 需手动重设' "$r1b_root/legacy.out" &&
+    grep -q legacy-setting=restored "$r1b_root/legacy-live/etc/grayrouter/legacy.conf" &&
+    grep -q LIVE_CONFIG_SENTINEL=keep "$r1b_root/legacy-live/etc/grayrouter/config.env" &&
+    grep -q LIVE_TTL_SENTINEL=keep "$r1b_root/legacy-live/etc/grayrouter/ttl.nft" &&
+    grep -q LIVE_UA3F_SENTINEL=keep "$r1b_root/legacy-live/etc/grayrouter/ua3f.yaml" &&
+    grep -q '^router$' "$r1b_root/legacy-live/etc/grayrouter/boot-mode" &&
+    ! grep -q UNTRUSTED_LEGACY_SENTINEL "$r1b_root/legacy-live/etc/grayrouter"/*; then
+  ok "R1-b legacy package skips generated areas and root-sourced settings"
+else
+  bad "R1-b legacy package skips generated areas and root-sourced settings"
+  cat "$r1b_root/legacy.out"
+fi
+if [ "${r1b_external_stub_ok:-0}" = 1 ] && ! grep -qE '(^|[[:space:]])/usr/local/bin|(^|[[:space:]])/var/lib' "$r1b_root/restore.log"; then
+  ok "R1-b/R8 external commands run through PATH stubs with temporary paths"
+else
+  bad "R1-b/R8 use temporary paths and PATH stubs for external side effects"
+fi
+rm -rf "$r1b_root"
+
 # A4: wanfail values reject shell syntax and accept typed values.
 expect_reject "A4 injection value" "r1 wanfail-set staticip 1.1.1.1;id"
 expect_accept "A4 IPv4 value" "r1 wanfail-set staticip 192.168.42.100"
@@ -123,37 +505,69 @@ expect_absent "A generic ctl no fixed backup account" "$CTL" 'zy-star'
 expect_contains "A generic backup whitelist uses detected home" "$CONFIG_BACKUP" 'PANEL_HOME/config\.yaml'
 
 generic_root=$(mktemp -d)
+generic_outside_home="$generic_root.outside-home"
 generic_bin="$generic_root/bin"
 mkdir -p "$generic_bin" "$generic_root/etc/grayrouter" "$generic_root/home/panel" \
-  "$generic_root/var/lib/grayrouter/backups"
+  "$generic_root/var/lib/grayrouter/backups" "$generic_outside_home"
 printf 'GR_USER="panel"\n' > "$generic_root/etc/grayrouter/ctl.conf"
 printf 'config\n' > "$generic_root/home/panel/config.yaml"
 generic_id="grayrouter-config-20261128-010203"
-printf 'backup\n' > "$generic_root/var/lib/grayrouter/backups/$generic_id.tar.gz"
+mkdir -p "$generic_root/archive"
+printf '{"files":[]}\n' > "$generic_root/archive/manifest.json"
+tar -czf "$generic_root/var/lib/grayrouter/backups/$generic_id.tar.gz" -C "$generic_root/archive" manifest.json
 cat > "$generic_bin/getent" <<'GETENT'
 #!/usr/bin/env bash
 if [ "${1:-}" = passwd ] && [ "${2:-}" = panel ]; then
-  printf 'panel:x:1000:1000::/home/panel:/bin/bash\n'
+  printf 'panel:x:1000:1000::%s:/bin/bash\n' "${MOCK_GETENT_HOME:-/home/panel}"
   exit 0
 fi
 exit 2
 GETENT
 chmod 755 "$generic_bin/getent"
-if PATH="$generic_bin:$PATH" GR_TEST_ROOT="$generic_root" SUDO_USER= \
+cat > "$generic_bin/jq" <<'JQ'
+#!/usr/bin/env python3
+import json
+import sys
+
+args = sys.argv[1:]
+source = next((arg for arg in args if arg.endswith(".json")), None)
+if source:
+    with open(source, encoding="utf-8") as stream:
+        data = json.load(stream)
+else:
+    data = json.load(sys.stdin)
+if ".files[]" in args:
+    for item in data.get("files", []):
+        print(json.dumps(item, separators=(",", ":")))
+elif ".files" in args:
+    print(json.dumps(data.get("files", [])))
+JQ
+chmod 755 "$generic_bin/jq"
+if PATH="$generic_bin:$PATH" GR_TEST_ROOT="$generic_root" TMPDIR="$TASK_TMP" MSYS2_ARG_CONV_EXCL=/etc/ SUDO_USER= \
     bash "$CONFIG_BACKUP" export "$generic_id" >/dev/null 2>&1 &&
     [ -f "$generic_root/home/panel/grayrouter-export-$generic_id.tar.gz" ]; then
   ok "A detected account export destination"
 else
   bad "A detected account export destination"
 fi
+if PATH="$generic_bin:$PATH" GR_TEST_ROOT="$generic_root" TMPDIR="$TASK_TMP" \
+    MSYS2_ARG_CONV_EXCL=/etc/ SUDO_USER= MOCK_GETENT_HOME="/../$(basename "$generic_outside_home")" \
+    bash "$CONFIG_BACKUP" export "$generic_id" panel > "$TASK_TMP/generic-outside-export.out" 2>&1; then
+  bad "A fake-root export rejects a home directory outside the temporary root"
+elif grep -q '导出目录超出临时根目录' "$TASK_TMP/generic-outside-export.out"; then
+  ok "A fake-root export rejects an existing home directory outside the temporary root"
+else
+  bad "A fake-root export rejects an existing home directory outside the temporary root"
+fi
 rm -f "$generic_root/etc/grayrouter/ctl.conf"
-if PATH="$generic_bin:$PATH" GR_TEST_ROOT="$generic_root" SUDO_USER= \
+if PATH="$generic_bin:$PATH" GR_TEST_ROOT="$generic_root" TMPDIR="$TASK_TMP" MSYS2_ARG_CONV_EXCL=/etc/ SUDO_USER= \
     bash "$CONFIG_BACKUP" export "$generic_id" >/dev/null 2>&1; then
   bad "A missing account is rejected"
 else
   ok "A missing account is rejected"
 fi
 rm -rf "$generic_root"
+rm -rf "$generic_outside_home"
 
 # 通用化 B：看门狗按接口反查活动连接，失败时不猜连接名。
 expect_absent "B watcher no fixed connection" "$WATCH" 'Gray-Router'
@@ -207,6 +621,7 @@ rm -rf "$wanfail_root"
 # N1: the clean installer installs tmpfiles before enabling the watcher and fails hard if it fails.
 expect_contains "N1 install-extras installs tmpfiles" "$INSTALL_EXTRAS" 'systemd-tmpfiles --create'
 expect_contains "N1 install.sh propagates extras failure" "$INSTALL_MAIN" 'install-extras\.sh.*die'
+expect_contains "N1 install.sh checks extras file presence" "$INSTALL_MAIN" '\[ -f "\$HERE/install-extras\.sh" \]'
 expect_contains "N1 tmpfiles group comes from GR_USER" "$INSTALL_EXTRAS" 'id -gn "\$GR_USER"'
 expect_contains "N1 tmpfiles fallback uses SUDO_USER" "$INSTALL_EXTRAS" 'SUDO_USER'
 expect_contains "N1 watcher creates mode request at 660" "$INSTALL_WATCH" 'install .* -m 660'
@@ -218,6 +633,36 @@ n1_root=$(mktemp -d)
 n1_bin="$n1_root/mock-bin"
 mkdir -p "$n1_bin" "$n1_root/etc" "$n1_root/var" "$n1_root/opt" "$n1_root/systemd" \
   "$n1_root/tmpfiles" "$n1_root/run" "$n1_root/watch-etc"
+
+install_extras_guard="$n1_root/install-extras-guard.sh"
+if sed -n '/^if \[ -[fx] "\$HERE\/install-extras\.sh" \]; then$/,/^fi$/p' "$INSTALL_MAIN" > "$install_extras_guard" &&
+   [ -s "$install_extras_guard" ]; then
+  mkdir -p "$n1_root/deploy"
+  cat > "$n1_root/deploy/install-extras.sh" <<'EXTRAS'
+#!/usr/bin/env bash
+printf 'called\n' > "$MOCK_INSTALL_EXTRAS_MARKER"
+EXTRAS
+  chmod 644 "$n1_root/deploy/install-extras.sh"
+  # Git Bash treats .sh files as executable, so model the deployed POSIX 0644 check.
+  if [ -f "$n1_root/deploy/install-extras.sh" ] &&
+     HERE="$n1_root/deploy" MOCK_INSTALL_EXTRAS_MARKER="$n1_root/extras-invoked" \
+       bash -c '
+         function [ {
+           if [[ "${1:-}" == -x ]]; then return 1; fi
+           builtin [ "$@"
+         }
+         die() { exit 1; }
+         source "$1"
+       ' _ "$install_extras_guard" &&
+     grep -qx 'called' "$n1_root/extras-invoked"; then
+    ok "N1 install.sh invokes present non-executable extras"
+  else
+    bad "N1 install.sh invokes present non-executable extras"
+  fi
+else
+  bad "N1 install.sh invokes present non-executable extras"
+fi
+
 printf 'GR_USER="panel"\n' > "$n1_root/etc/ctl.conf"
 cat > "$n1_bin/getent" <<'GETENT'
 #!/usr/bin/env bash

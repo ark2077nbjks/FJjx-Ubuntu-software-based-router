@@ -1,0 +1,48 @@
+.content{overflow-y:auto}
+/* 系统页：救援卡片（S6）与更新卡片（M6）。卡片内统一缩进 20，卡片间 16，按钮两档 32/28 */
+.cardcol{display:flex;flex-direction:column;gap:16px;max-width:980px}
+.card-h.compact{padding:16px 20px 0}
+.card-b{padding:12px 20px 16px}
+.card-b.flush{padding:8px 0 0}
+.rescue .card-h .pill,.update .card-h .pill{height:22px;font-size:11.5px}
+/* 救援 */
+.rloc{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md);background:var(--subtle);border:1px solid var(--line)}
+.rloc>svg{color:var(--t2);flex:none}
+.rloc>div{flex:1;min-width:0}
+.rloc b{display:block;font-size:13px;font-weight:600;color:var(--t1);line-height:18px}
+.rloc span{display:block;font-size:12px;color:var(--t3);line-height:17px}
+.rsec{margin-top:12px}
+.rsh{font-size:12px;font-weight:600;color:var(--t3);padding-bottom:4px}
+.rrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rrow .rt{flex:1;min-width:0}
+.rrow b{display:block;font-size:13px;font-weight:500;color:var(--t1);line-height:18px}
+.rrow span{display:block;font-size:12px;color:var(--t3);line-height:17px}
+.rfoot{margin-top:4px;font-size:11.5px;color:var(--t3)}
+.rescue .btn.danger-ghost{border-color:var(--danger-border);color:var(--danger)}
+/* 更新 */
+.utbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.utbl th{height:32px;padding:0 12px;text-align:left;font-size:11.5px;font-weight:500;color:var(--t3);background:var(--surface);border-bottom:1px solid var(--line)}
+.utbl td{padding:10px 12px;font-size:12.5px;color:var(--t2);border-bottom:1px solid var(--line);vertical-align:middle}
+.utbl th:first-child,.utbl td:first-child{padding-left:20px}
+.utbl th:last-child,.utbl td:last-child{padding-right:20px}
+.utbl tr:last-child td{border-bottom:0}
+.utbl td b{display:block;font-size:13px;font-weight:500;color:var(--t1);line-height:18px}
+.utbl td>span:not(.pill){display:block;font-size:11.5px;color:var(--t3);line-height:16px}
+.utbl .mono{font-family:var(--mono);font-size:12px;color:var(--t1)}
+.utbl .acts{text-align:right;white-space:nowrap}
+.utbl .acts .btn+.btn{margin-left:6px}
+.utbl .dry td{border-bottom:0}
+.utbl .prev td{padding:0 20px 12px;border-bottom:1px solid var(--line)}
+.utbl .prev td .preview{margin:0}
+.preview{background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px}
+.preview .ph{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);margin-bottom:6px}
+.preview ul{list-style:none;margin:0;padding:0}
+.preview li{display:flex;gap:10px;font-size:12px;line-height:18px;color:var(--t2);padding:2px 0}
+.preview li b{flex:none;width:92px;font-weight:500;color:var(--t1)}
+.preview li .mono{font-family:var(--mono);font-size:11.5px;color:var(--t2)}
+.ufoot{padding:10px 20px 14px;font-size:11.5px;color:var(--t3);border-top:1px solid var(--line);margin-top:4px}
+/* 行高统一：操作列按钮不撑高行，边线连续 */
+.utbl tbody tr:not(.prev){height:52px}
+.utbl td{height:52px;padding-top:0;padding-bottom:0}
+.utbl .btn{vertical-align:middle}
+.utbl .prev td{height:auto;padding-top:0}

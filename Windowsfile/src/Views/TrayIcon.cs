@@ -1,9 +1,10 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using NetPanel.Services;
 using Application = System.Windows.Application;
 
-namespace NetPanel.Services;
+namespace NetPanel.Views;
 
 /// <summary>
 /// 托盘常驻：窗口关掉后程序继续在后台跑，采样不停。

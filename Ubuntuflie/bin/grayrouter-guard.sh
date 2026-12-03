@@ -11,8 +11,23 @@ set -uo pipefail
 RUN=/run/grayrouter
 STATE=$RUN/guard.state
 LOG=/var/log/grayrouter-guard.log
+ETC=/etc/grayrouter
+WAN_CONF=$ETC/wanfail.env
+WAN_STATE=$RUN/wanfail.state
+ROLE_CONF=$ETC/roles.env
+BAND_CONF=$ETC/band.env
+WIFI_CON=Gray-Router
+umask 077
 mkdir -p "$RUN"
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+save_file() {
+  if [ -f "$1" ]; then cp -p "$1" "$2"
+  else : > "$2.absent"; fi
+}
+restore_file() {
+  if [ -f "$1.absent" ]; then rm -f "$2"
+  else cp -p "$1" "$2"; fi
+}
 
 mode_cmd() {
   case "$1" in
@@ -32,22 +47,68 @@ pick() {
 }
 
 arm() {
-  local sec="${1:-120}" undo_mode="${2:-}"
-  [ -n "$(mode_cmd "$undo_mode")" ] || { echo '{"ok":false,"msg":"undo 模式不合法"}'; exit 0; }
+  local sec="${1:-120}" kind="${2:-}" undo="" id snapshot current
+  case "$kind" in
+    router|hotspot) undo="$(pick "$(mode_cmd "$kind")")" ;;
+    wan|roles|band)
+      [ "$sec" = 120 ] || { echo '{"ok":false,"msg":"变更守卫时长固定为 120 秒"}'; exit 0; } ;;
+    *) echo '{"ok":false,"msg":"撤销类型不合法"}'; exit 0 ;;
+  esac
   case "$sec" in ''|*[!0-9]*) echo '{"ok":false,"msg":"秒数不合法"}'; exit 0 ;; esac
   [ "$sec" -ge 30 ] && [ "$sec" -le 900 ] || { echo '{"ok":false,"msg":"秒数需在 30-900"}'; exit 0; }
 
-  local id; id="$(date +%s)$$"
-  local undo; undo="$(pick "$(mode_cmd "$undo_mode")")"
-  [ -n "$undo" ] || { echo '{"ok":false,"msg":"找不到回滚脚本"}'; exit 0; }
+  if [ -f "$STATE" ]; then
+    current="$(sed -n 's/^id=//p' "$STATE")"
+    if [ -f "$RUN/guard-$current.ok" ]; then
+      systemctl stop "grayrouter-guard-$current.timer" >/dev/null 2>&1 || true
+      rm -f "$STATE" "$RUN/guard-$current.ok"
+      rm -rf "$RUN/guard-$current"
+    else
+      echo '{"ok":false,"msg":"已有待确认的变更守卫"}'; exit 0
+    fi
+  fi
 
-  printf 'id=%s\ndeadline=%s\nundo=%s\nmode=%s\n' "$id" "$(( $(date +%s) + sec ))" "$undo" "$undo_mode" > "$STATE"
-  rm -f "$RUN"/guard-*.ok
+  if { [ "$kind" = router ] || [ "$kind" = hotspot ]; } && [ -z "$undo" ]; then
+    echo '{"ok":false,"msg":"找不到回滚脚本"}'; exit 0
+  fi
+
+  id="$(date +%s)$$"
+  snapshot="$RUN/guard-$id"
+  if ! mkdir -m 700 "$snapshot" 2>/dev/null; then
+    echo '{"ok":false,"msg":"无法创建守卫状态"}'; exit 0
+  fi
+
+  case "$kind" in
+    wan)
+      save_file "$WAN_CONF" "$snapshot/wanfail.env" && save_file "$WAN_STATE" "$snapshot/wanfail.state" || {
+        rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法保存 WAN 配置"}'; exit 0; }
+      if ! ip -4 route show default > "$snapshot/default.routes"; then
+        rm -rf "$snapshot"
+        echo '{"ok":false,"msg":"无法保存默认路由"}'; exit 0
+      fi ;;
+    roles)
+      save_file "$ROLE_CONF" "$snapshot/roles.env" || {
+        rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法保存网口角色"}'; exit 0; } ;;
+    band)
+      local band channel
+      band="$(nmcli -g 802-11-wireless.band connection show "$WIFI_CON" 2>/dev/null)"
+      channel="$(nmcli -g 802-11-wireless.channel connection show "$WIFI_CON" 2>/dev/null)"
+      case "$band" in a|bg) ;; *) rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法读取当前无线频段"}'; exit 0 ;; esac
+      case "$channel" in ''|*[!0-9]*) rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法读取当前无线信道"}'; exit 0 ;; esac
+      printf '%s\n' "$band" > "$snapshot/band"
+      printf '%s\n' "$channel" > "$snapshot/channel"
+      save_file "$BAND_CONF" "$snapshot/band.env" || {
+        rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法保存频段配置"}'; exit 0; } ;;
+  esac
+
+  printf 'id=%s\ndeadline=%s\nkind=%s\nmode=%s\nundo=%s\nsnapshot=%s\n' \
+      "$id" "$(( $(date +%s) + sec ))" "$kind" "$kind" "$undo" "$snapshot" > "$STATE.tmp"
+  mv -f "$STATE.tmp" "$STATE"
   systemd-run --on-active="$sec" --unit="grayrouter-guard-$id" --collect \
       /usr/local/bin/grayrouter-guard.sh fire "$id" >/dev/null 2>&1 \
-      || { echo '{"ok":false,"msg":"排程失败"}'; exit 0; }
-  log "布防 id=$id ${sec}s，未确认则回滚到 $undo_mode（$undo）"
-  echo "{\"ok\":true,\"id\":\"$id\",\"seconds\":$sec,\"undo\":\"$undo_mode\"}"
+      || { rm -f "$STATE"; rm -rf "$snapshot"; echo '{"ok":false,"msg":"排程失败"}'; exit 0; }
+  log "布防 id=$id ${sec}s，类型=$kind"
+  echo "{\"ok\":true,\"id\":\"$id\",\"seconds\":$sec,\"undo\":\"$kind\"}"
 }
 
 confirm() {
@@ -59,16 +120,48 @@ confirm() {
 }
 
 fire() {
-  local id="${1:-}"
+  local id="${1:-}" kind undo snapshot route
   [ -f "$STATE" ] || exit 0
   local cur; cur="$(sed -n 's/^id=//p' "$STATE")"
   [ "$cur" = "$id" ] || { log "旧守卫 $id 已作废（当前 $cur）"; exit 0; }
-  if [ -f "$RUN/guard-$id.ok" ]; then log "守卫 $id 已确认，不动作"; rm -f "$STATE" "$RUN/guard-$id.ok"; exit 0; fi
+  snapshot="$(sed -n 's/^snapshot=//p' "$STATE")"
+  if [ -f "$RUN/guard-$id.ok" ]; then
+    log "守卫 $id 已确认，不动作"
+    rm -f "$STATE" "$RUN/guard-$id.ok"
+    rm -rf "$snapshot"
+    exit 0
+  fi
+  kind="$(sed -n 's/^kind=//p' "$STATE")"
   local undo; undo="$(sed -n 's/^undo=//p' "$STATE")"
-  log "守卫 $id 超时未确认 → 执行回滚 $undo"
+  log "守卫 $id 超时未确认 → 执行回滚 $kind"
   rm -f "$STATE"
-  [ -n "$undo" ] && bash "$undo" >> "$LOG" 2>&1
-  log "回滚结束 exit=$?"
+  case "$kind" in
+    router|hotspot) [ -n "$undo" ] && bash "$undo" >> "$LOG" 2>&1; code=$? ;;
+    roles)
+      restore_file "$snapshot/roles.env" "$ROLE_CONF"; code=$? ;;
+    wan)
+      restore_file "$snapshot/wanfail.env" "$WAN_CONF"; code=$?
+      restore_file "$snapshot/wanfail.state" "$WAN_STATE" || code=1
+      ip -4 route flush default >> "$LOG" 2>&1
+      while IFS= read -r route; do
+        local -a route_args
+        read -r -a route_args <<< "$route"
+        [ "${#route_args[@]}" -gt 0 ] && ip -4 route add "${route_args[@]}" >> "$LOG" 2>&1 || code=1
+      done < "$snapshot/default.routes" ;;
+    band)
+      local band channel
+      band="$(cat "$snapshot/band")"; channel="$(cat "$snapshot/channel")"
+      if nmcli connection modify "$WIFI_CON" 802-11-wireless.band "$band" 802-11-wireless.channel "$channel" >> "$LOG" 2>&1; then
+        nmcli connection down "$WIFI_CON" >> "$LOG" 2>&1 || true
+        nmcli connection up "$WIFI_CON" >> "$LOG" 2>&1
+        code=$?
+      else code=$?; fi
+      restore_file "$snapshot/band.env" "$BAND_CONF" || code=1 ;;
+    *) log "守卫 $id 撤销类型无效"; code=1 ;;
+  esac
+  rm -f "$RUN/guard-$id.ok"
+  rm -rf "$snapshot"
+  log "回滚结束 exit=${code:-0}"
 }
 
 case "${1:-status}" in

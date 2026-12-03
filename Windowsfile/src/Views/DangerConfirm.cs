@@ -1,4 +1,5 @@
 using System.Windows;
+using NetPanel.ViewModels;
 
 namespace NetPanel.Views;
 
@@ -33,5 +34,17 @@ public static class DangerConfirm
         };
         if (owner is not null) dlg.Owner = owner;
         return dlg.ShowDialog() == true;
+    }
+
+    /// <summary>
+    /// A 类统一入口：先三段确认，再进全局网络锁执行（被占即拒绝、不排队，finally 必释放）。
+    /// 返回 null 表示用户在确认阶段取消；返回值 Ran=false 表示锁被占用，调用方只提示、不再执行。
+    /// </summary>
+    public static async Task<NetworkGateOutcome?> RunAAsync(
+        Window? owner, string title, string impact, string forecast,
+        string confirmText, Func<CancellationToken, Task<(bool Ok, string Detail)>> action)
+    {
+        if (!AskA(owner, title, impact, forecast, confirmText)) return null;
+        return await NetworkGate.RunAsync(title, action);
     }
 }

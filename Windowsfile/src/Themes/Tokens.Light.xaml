@@ -10,7 +10,18 @@
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- v1.3 · 液态玻璃键。值逐项来自 ui-design/tokens.json，仅供窗口外壳使用。 -->
+    <SolidColorBrush x:Key="color.light.glass.chrome" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="color.light.glass.chromeBorder" Color="#14101828" />
+    <SolidColorBrush x:Key="color.light.glass.highlight" Color="#A6FFFFFF" />
+    <SolidColorBrush x:Key="color.light.glass.overlay" Color="#DBFFFFFF" />
+    <SolidColorBrush x:Key="color.light.glass.nav" Color="#EB101828" />
+    <SolidColorBrush x:Key="color.light.shell.micaFrom" Color="#FFD9E2EE" />
+    <SolidColorBrush x:Key="color.light.shell.micaTo" Color="#FFEDE7F1" />
+    <sys:Double x:Key="effect.glassBlur">24</sys:Double>
 
     <!-- 背景 -->
     <SolidColorBrush x:Key="BgCanvas" Color="#F6F8FC" />

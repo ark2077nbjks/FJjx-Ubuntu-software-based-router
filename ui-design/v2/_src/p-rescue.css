@@ -1,0 +1,21 @@
+/* 总览 · 恢复上网（异常态 + 三段确认第 1 步） */
+.app{position:relative}
+.hcell.bad{background:var(--danger-soft)}
+.hcell.bad .ico{background:transparent;color:var(--danger)}
+.hcell.bad .hr{color:var(--danger)}
+.health .tail .btn.danger{flex:none}
+.scrim{z-index:9}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--shadow-3);z-index:10;display:flex;flex-direction:column}
+.dlg-h{padding:18px 20px 0}
+.dlg-h h2{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.dlg-b{padding:10px 20px 4px}
+.steps3{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.steps3 i{width:7px;height:7px;border-radius:50%;background:var(--chip)}
+.steps3 i:first-child{background:var(--accent)}
+.steps3 span{font-size:11px;color:var(--t3);margin-left:6px}
+.dlg .lead{margin:0 0 8px;font-size:14px;line-height:20px;color:var(--t1)}
+.dlg .acts{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:20px;color:var(--t2)}
+.dlg .acts li{margin:2px 0}
+.dlg .warnbox{margin:6px 0 12px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12px;line-height:17px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 18px}
+.dlg-foot .btn.cancel{outline:2px solid var(--accent);outline-offset:2px}

@@ -30,10 +30,11 @@ Windows 面板 NetPanel (WPF)  --SSH-->  Ubuntu 软路由
 
 | 页 | View | ViewModel | Service 接口 | 状态 |
 |---|---|---|---|---|
-| 总览 | `Views/OverviewView` | `ViewModels/OverviewViewModel` | `IOverviewService` | 已接进 `MainWindow` 取代旧状态页（2026-11-28）；三段确认对话框、运行模式卡、M2 生命周期令牌已完成（2026-12-01）；实时速率图/最近事件待补 |
-| 设备 | 无 | 无 | `IDeviceService`（只抽了扫描和静态租约） | 设备操作（拉黑、解除等）未迁 |
+| 总览 | `Views/OverviewView` | `ViewModels/OverviewViewModel` | `IOverviewService` | 已接进 `MainWindow` 取代旧状态页（2026-11-28）；三段确认对话框、运行模式卡、M2 生命周期令牌已完成（2026-12-01）；F7 灵动岛已绑定 `NetworkGate.State`，含耗时、结果、取消；实时速率图/最近事件待补；v2 视觉未目视（2026-12-02） |
+| 设备 | `Views/DeviceView` | `ViewModels/DeviceViewModel` | `IDeviceService`（扫描和静态租约） | 已接入扫描、设备列表、在线计数和静态租约；扫描任务后台运行并支持停止/生命周期取消；B4 动作 `ActionsReady=false` 占位（2026-12-02）；v2 视觉未目视 |
+| 日志 | `Views/LogView` | `ViewModels/LogViewModel` | `ILogService` | `LogHost` 只挂载 `LogView`；归档/删除确认与导出使用 ViewModel 命令，异常显示三段式错误；旧日志控件和 code-behind 事件已移除（2026-12-02）；v2 视觉未目视 |
 
-其余页（网卡与分流、流量、校园网、诊断、无线、测速、连接、日志、系统、关于）仍是旧写法：界面和业务都在 `MainWindow.xaml(.cs)`。逐页清单和行号见 `Windowsfile/src/迁移清单.md`。
+其余页（网卡与分流、流量、校园网、诊断、系统、无线、连接、测速、关于）仍是旧写法：界面和业务都在 `MainWindow.xaml(.cs)`。逐页清单和行号见 `Windowsfile/src/迁移清单.md`。
 
 ## 3. 公共约定
 

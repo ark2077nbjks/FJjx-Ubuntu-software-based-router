@@ -1,0 +1,54 @@
+/* ===== D3（2026-12-02）：液态玻璃（只在外壳层）、过程动画、确认分级 ===== */
+/* 依据：PLAN 第 1、3 节；令牌 v1.3 glass.* / shell.mica* / effect.glassBlur；WPF 做法见 06 第 15 节 */
+
+/* 窗口底：模拟 Win11 Mica（WPF 用 DWM DWMSBT_MAINWINDOW，不自绘） */
+.app{background:linear-gradient(135deg,var(--mica-from),var(--mica-to))}
+/* 内容区（数据、图表、正文）保持实色，不用玻璃 */
+.body>.content{background:var(--canvas)}
+/* 外壳层玻璃：半透明填充 + 1px 高光描边 + 轻阴影 */
+.topbar,.statusbar{background:var(--glass-chrome);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat))}
+.topbar{border-bottom:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}
+.statusbar{border-top:1px solid var(--glass-line)}
+.sidenav{background:var(--glass-nav);-webkit-backdrop-filter:blur(var(--glass-blur));backdrop-filter:blur(var(--glass-blur));box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
+.island{background:var(--glass-overlay);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),var(--shadow-1)}
+.drawer,.dlg,.dlg3,.toast.bad{background:var(--glass-overlay);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),var(--shadow-3)}
+.drawer{border-width:0 0 0 1px}
+.drawer .dbox{background:var(--surface)}
+/* 抽屉进入：从右滑入 + 遮罩淡入 */
+.drawer{animation:dr-in var(--d-toast) var(--ease-out)}
+.scrim{animation:fade-in var(--d-toast) var(--ease-out)}
+@keyframes dr-in{from{transform:translateX(24px);opacity:0}}
+@keyframes fade-in{from{opacity:0}}
+
+/* 过程动画：首次加载骨架 → 内容淡入 */
+.skel-cover{position:absolute;inset:0;background:var(--surface);border-radius:inherit;padding:16px 20px;display:flex;flex-direction:column;gap:10px;z-index:3;transition:opacity var(--d-enter) var(--ease)}
+.skel-cover.out{opacity:0;pointer-events:none}
+.card{position:relative}
+
+/* ---- 确认分级 ---- */
+/* A 类：三段确认对话框 */
+.dlg3-mask{position:fixed;inset:0;background:var(--mask);display:none;align-items:center;justify-content:center;z-index:70}
+.dlg3-mask.on{display:flex;animation:fade-in var(--d-enter) var(--ease-out)}
+.dlg3{width:480px;border-radius:var(--r-xl);padding:24px;animation:tin var(--d-enter) var(--ease-out)}
+.dlg3 .steps{display:flex;gap:6px;margin-bottom:14px}
+.dlg3 .steps i{width:24px;height:4px;border-radius:999px;background:var(--chip);transition:background-color var(--d-state) var(--ease)}
+.dlg3 .steps i.on{background:var(--danger-fill)}
+.dlg3 .lvl{font-size:11px;font-weight:600;color:var(--danger);background:var(--danger-soft);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+.dlg3 h3{margin:0 0 10px;font-size:18px;line-height:24px}
+.dlg3 ul{margin:0;padding:0 0 0 18px;font-size:13px;line-height:21px;color:var(--t2)}
+.dlg3 .eta{margin-top:10px;font-size:13px;color:var(--t1)}
+.dlg3 .eta b{color:var(--danger)}
+.dlg3 .ack{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px;color:var(--t1);cursor:pointer;user-select:none}
+.dlg3 .ack input{width:16px;height:16px;accent-color:var(--danger-solid)}
+.dlg3 .guard{margin-top:10px;font-size:12px;line-height:18px;color:var(--t2);background:var(--subtle);border-radius:var(--r-md);padding:8px 10px}
+.dlg3 .pane{display:none}.dlg3 .pane.on{display:block;animation:swap-in var(--d-enter) var(--ease-out)}
+.dlg3 .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.dlg3 .row .grow{margin-right:auto}
+.dlg3 .log{margin-top:10px;font-family:var(--mono);font-size:12px;line-height:18px;color:var(--t2);background:var(--subtle);border-radius:var(--r-md);padding:8px 10px;min-height:62px}
+.dlg3 .log div{animation:swap-in var(--d-state) var(--ease-out)}
+/* B 类单步确认：标级别 */
+.dlg h3 .lvl{font-size:11px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+@media (prefers-reduced-motion:reduce){.drawer,.scrim,.dlg3,.dlg3 .pane.on,.dlg3 .log div{animation:none}}
+/* 截图用：地址带 #confirm* 时关掉动画，直接看终态 */
+body.shot *,body.shot *::before,body.shot *::after{animation:none!important;transition:none!important}

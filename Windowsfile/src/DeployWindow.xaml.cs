@@ -55,6 +55,14 @@ public partial class DeployWindow : Window
         var bad = o.Validate();
         if (bad != "") { Log("× " + bad); return; }
 
+        if (!o.DryRun)
+        {
+            // A 类：一键部署会改远端网络配置，走三段确认（默认「取消」）。
+            if (!NetPanel.Views.DangerConfirm.AskA(this, "一键部署",
+                    $"将向 {o.User}@{o.Host} 上传安装包并部署，过程中会改网络配置、可能重启远端服务。",
+                    "部署期间远端可能短暂断网", "我知道这会改动远端网络")) return;
+        }
+
         _running = true;
         BtnStart.IsEnabled = false;
         BtnClose.IsEnabled = false;
@@ -65,8 +73,27 @@ public partial class DeployWindow : Window
 
         try
         {
-            var dep = new SshDeploy(Log, Step);
-            var res = await Task.Run(() => dep.RunAsync(o, _cts.Token));
+            // M1：部署期间占全局网络锁，避免主窗口还能同时改网。
+            // 关闭/取消时 _cts 取消，传入的 ct 由 NetworkGate 传入，两者任一取消都能中断远端部署。
+            DeployResult? res = null;
+            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("一键部署", async ct =>
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
+                var dep = new SshDeploy(Log, Step);
+                res = await Task.Run(() => dep.RunAsync(o, linked.Token), linked.Token);
+                return (res.Ok, res.Message);
+            });
+
+            if (!outcome.Ran)
+            {
+                Log("× " + outcome.Detail);   // 锁被其他网络操作占用
+                return;
+            }
+            if (res is null)
+            {
+                Log("× " + outcome.Detail);   // 已取消或执行异常，没有部署结果
+                return;
+            }
 
             Log("");
             if (res.Checks.Count > 0)

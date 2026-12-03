@@ -1,4 +1,4 @@
-/* generated from tokens.json, do not edit. Source: ui-design/tokens.json v1.2.0; generator: v2/_src/gen-tokens.ps1 */
+/* generated from tokens.json, do not edit. Source: ui-design/tokens.json v1.3.0; generator: v2/_src/gen-tokens.ps1 */
 :root {
   --canvas:#F5F7FA;
   --surface:#FFFFFF;
@@ -55,6 +55,13 @@
   --logo-from:#2D8CFF;
   --logo-to:#1F6FEB;
   --mask:rgba(15,20,27,0.32);
+  --glass-chrome:rgba(255,255,255,0.72);
+  --glass-line:rgba(16,24,40,0.08);
+  --glass-hi:rgba(255,255,255,0.65);
+  --glass-overlay:rgba(255,255,255,0.86);
+  --glass-nav:rgba(16,24,40,0.92);
+  --mica-from:#D9E2EE;
+  --mica-to:#EDE7F1;
   --shadow-1:0 1px 2px rgba(16,24,40,0.05);
   --shadow-2:0 8px 24px rgba(16,24,40,0.10);
   --shadow-3:0 16px 48px rgba(16,32,64,0.16);
@@ -75,6 +82,8 @@
   --d-toast:250ms;
   --ease:cubic-bezier(0.33,0,0.67,1);
   --ease-out:cubic-bezier(0.33,0,0.1,1);
+  --glass-blur:24px;
+  --glass-sat:1.4;
 }
 /* dark: only tokens defined under color.dark / shadow.web.dark; others fall back to :root (light-only phase) */
 [data-theme="dark"] {

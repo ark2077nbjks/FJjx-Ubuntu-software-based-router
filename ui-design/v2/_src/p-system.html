@@ -1,0 +1,110 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>系统</h1></div>
+      <div class="sub">服务、电源、更新与调优</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+    </div>
+  </div>
+
+  <div class="guard"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+    <span>变更守卫：刚切到「软路由 AP」，<b class="mono">96</b> 秒内不确认会自动回滚。</span>
+    <span class="grow"></span>
+    <button class="btn sm primary">保留更改</button>
+    <button class="btn sm ghost" data-lvl="A" data-title="回滚到更改前" data-impact="撤销刚才的模式切换" data-eta="约 30 秒">立即回滚</button>
+  </div>
+
+  <div class="sysgrid">
+    <section class="card h220">
+      <div class="card-h compact"><h2>服务</h2><div class="right"><span class="pill ok" style="height:20px;font-size:11px">6 运行中</span></div></div>
+      <div class="card-b flush" style="padding-top:4px">
+        <table class="svc">
+          <colgroup><col style="width:196px"><col style="width:100px"><col></colgroup>
+          <thead><tr><th>服务</th><th>状态</th><th class="acts">操作</th></tr></thead>
+          <tbody>
+            <tr><td class="nm">grayrouter-ctl</td><td><span class="st"><span class="dot ok"></span>运行中</span></td><td class="acts"><button class="btn sm" data-lvl="A" data-title="重启服务" data-impact="重启这个软路由服务" data-eta="约 5–10 秒">重启</button></td></tr>
+            <tr><td class="nm">grayrouter-devices</td><td><span class="st"><span class="dot ok"></span>运行中</span></td><td class="acts"><button class="btn sm" data-lvl="A" data-title="重启服务" data-impact="重启这个软路由服务" data-eta="约 5–10 秒">重启</button></td></tr>
+            <tr><td class="nm">grayrouter-watch</td><td><span class="st"><span class="dot ok"></span>运行中</span></td><td class="acts"><button class="btn sm" data-lvl="A" data-title="重启服务" data-impact="重启这个软路由服务" data-eta="约 5–10 秒">重启</button></td></tr>
+            <tr><td class="nm">ssh</td><td><span class="st"><span class="dot ok"></span>运行中</span></td><td class="acts"><button class="btn sm" data-lvl="A" data-title="重启服务" data-impact="重启这个软路由服务" data-eta="约 5–10 秒">重启</button></td></tr>
+            <tr><td class="nm">NetworkManager</td><td><span class="st"><span class="dot ok"></span>运行中</span></td><td class="acts"><button class="btn sm" data-lvl="A" data-title="重启服务" data-impact="重启这个软路由服务" data-eta="约 5–10 秒">重启</button></td></tr>
+            <tr><td class="nm">docker</td><td><span class="st"><span class="dot"></span>未安装</span></td><td class="acts"><span style="font-size:11px;color:var(--t3)">—</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card h220">
+      <div class="card-h compact"><h2>电源与网络</h2></div>
+      <div class="card-b" style="padding:2px 14px 8px">
+        <div class="prow"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg><div><b style="color:var(--t1);font-size:12px">重启网络</b><div style="font-size:11px;color:var(--t3)">约 10 秒</div></div><span class="grow"></span><button class="btn sm danger-ghost" data-lvl="A" data-title="重启网络" data-impact="重启软路由 NetworkManager" data-eta="约 10 秒">重启</button></div>
+        <div class="prow"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg><div><b style="color:var(--t1);font-size:12px">重启设备</b><div style="font-size:11px;color:var(--t3)">约 40–60 秒</div></div><span class="grow"></span><button class="btn sm danger-ghost">重启</button></div>
+        <div class="prow"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-power"/></svg><div><b style="color:var(--t1);font-size:12px">关机</b><div style="font-size:11px;color:var(--t3)">需到机器前开机</div></div><span class="grow"></span><button class="btn sm danger-ghost">关机</button></div>
+      </div>
+    </section>
+
+    <section class="card h176">
+      <div class="card-h compact"><h2>远端守护</h2><div class="right"><span class="pill ok" style="height:20px;font-size:11px">已安装</span></div></div>
+      <div class="card-b" style="padding:2px 14px 8px">
+        <div class="prow"><span class="dot ok"></span><div><b>看门狗运行中</b><span class="sub">每分钟检查 AP 是否假在线</span></div><span class="grow"></span><span class="mono" style="font-size:11px;color:var(--t3)">上次 08:12</span></div>
+        <div class="prow"><div><b>自动执行</b><span class="sub">关闭时只记录，不重启</span></div><span class="grow"></span><span class="switch on" role="switch" aria-checked="true"></span></div>
+        <div class="prow"><div><b>上次动作</b><span class="sub">08:12 自动重启 AP · 成功（3 次内恢复）</span></div></div>
+        <div class="qbar" style="margin-top:4px"><button class="btn sm">重装</button><button class="btn sm ghost">立即检查一次</button></div>
+      </div>
+    </section>
+
+    <section class="card h176">
+      <div class="card-h compact"><h2>本机资源</h2></div>
+      <div class="card-b" style="padding:2px 14px 8px">
+        <div class="prow"><div><b>内存</b><span class="sub">可用 3.2 GB / 16 GB</span></div><span class="grow"></span><div class="track" style="width:88px"><i style="width:80%"></i></div></div>
+        <div class="prow"><div><b>本机网卡</b><span class="sub">以太网 2.5 Gbps · WLAN 867 Mbps</span></div><span class="grow"></span><a href="#" style="font-size:12px;color:var(--accent-text);text-decoration:none">去网卡页 ›</a></div>
+        <div class="qbar" style="margin-top:4px"><button class="btn sm">优化内存</button><span class="fhint" style="margin-left:auto">不杀进程</span></div>
+      </div>
+    </section>
+    <section class="card h150">
+      <div class="card-h compact"><h2>系统更新</h2><div class="right"><button class="btn sm">检查</button></div></div>
+      <div class="card-b" style="padding:2px 14px 8px">
+        <div class="updrow"><span class="pill warn" style="height:20px;font-size:11px">3 项可更新</span><span>其中含内核 <span class="ver">6.8.0-45 → 6.8.0-51</span></span></div>
+        <div class="updrow"><span style="color:var(--t3);font-size:11px">只检查，不自动安装</span></div>
+        <div class="updrow"><button class="btn sm">查看列表</button><button class="btn sm ghost">复制命令</button></div>
+      </div>
+    </section>
+
+    <section class="card h150">
+      <div class="card-h compact"><h2>系统调优</h2><div class="right"><span class="pill ok" style="height:20px;font-size:11px">已应用</span></div></div>
+      <div class="card-b" style="padding:2px 14px 6px">
+        <div class="tune"><span class="k">BBR 拥塞控制</span><span class="switch on" role="switch" aria-checked="true"></span><span class="v">bbr</span></div>
+        <div class="tune"><span class="k">队列</span><span class="switch on" role="switch" aria-checked="true"></span><span class="v">fq</span></div>
+        <div class="tune"><span class="k">DNS 缓存</span><span class="switch on" role="switch" aria-checked="true"></span><span class="v">dnsmasq</span></div>
+        <div class="tune"><span class="k">日志限额</span><span class="switch on" role="switch" aria-checked="true"></span><span class="v">50 MB</span></div>
+        <div class="qbar" style="margin-top:6px"><button class="btn sm">重新应用</button><button class="btn sm ghost">撤销</button></div>
+      </div>
+    </section>
+
+    <section class="card h140">
+      <div class="card-h compact"><h2>实时负载</h2></div>
+      <div class="card-b" style="padding:4px 14px 6px">
+        <div class="loadwrap">
+          <svg viewBox="0 0 460 96" preserveAspectRatio="none" role="img" aria-label="CPU 与内存最近 3 分钟负载">
+            <g style="stroke:var(--chart-grid);stroke-width:1"><line x1="0" y1="24" x2="460" y2="24"/><line x1="0" y1="48" x2="460" y2="48"/><line x1="0" y1="72" x2="460" y2="72"/></g>
+            <polyline style="fill:none;stroke:var(--chart-up);stroke-width:1.6" points="0,60 40,58 80,62 120,52 160,57 200,49 240,55 280,47 320,52 360,44 400,50 440,46 460,48"/>
+            <polyline style="fill:none;stroke:var(--chart-down);stroke-width:1.6" points="0,52 40,50 80,53 120,49 160,51 200,47 240,50 280,46 320,48 360,45 400,47 440,44 460,46"/>
+          </svg>
+        </div>
+        <div class="loadlbl"><span>CPU <b class="mono">18%</b> · 4 核</span><span>内存 <b class="mono">42%</b> · 1.2/2.9 GB</span><span style="margin-left:auto">最近 3 分钟</span></div>
+      </div>
+    </section>
+
+    <section class="card h140">
+      <div class="card-h compact"><h2>进程 Top 5</h2><span class="hint">按 CPU</span></div>
+      <div class="card-b plist" style="padding:2px 14px 6px">
+        <div class="prow"><span class="nm">ua3f</span><span class="num">4.2%</span><span class="num">38 MB</span></div>
+        <div class="prow"><span class="nm">hostapd</span><span class="num">2.1%</span><span class="num">12 MB</span></div>
+        <div class="prow"><span class="nm">dnsmasq</span><span class="num">0.8%</span><span class="num">9 MB</span></div>
+        <div class="prow"><span class="nm">NetworkManager</span><span class="num">0.5%</span><span class="num">21 MB</span></div>
+        <div class="prow"><span class="nm">sshd</span><span class="num">0.2%</span><span class="num">6 MB</span></div>
+      </div>
+    </section>
+  </div>
+</main>

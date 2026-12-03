@@ -229,7 +229,10 @@ ok "LAN  : $LAN_IF（$LAN_TYPE）"
 step "4/7 填参数"
 WIFI_SSID=""; WIFI_PASS=""; UP_SSID=""; UP_PASS=""
 if [ "$LAN_TYPE" = "wifi-ap" ]; then
-  WIFI_SSID=${T_SSID:-$(ask "给这个热点起个名字(SSID)" "Gray-Router")}
+  WIFI_MAC=$(cat "/sys/class/net/$LAN_IF/address" 2>/dev/null | tr -d ':' | tr '[:lower:]' '[:upper:]')
+  WIFI_SUFFIX=${WIFI_MAC: -4}
+  [ -n "$WIFI_SUFFIX" ] || die "无法读取热点网卡 MAC 地址"
+  WIFI_SSID=${T_SSID:-$(ask "给这个热点起个名字(SSID)" "GrayRouter-$WIFI_SUFFIX")}
   WIFI_PASS=${T_PASS:-}
   [ "$DRY" = 1 ] && [ -z "$WIFI_PASS" ] && WIFI_PASS="dryrun-placeholder"
   if [ ${#WIFI_PASS} -lt 8 ] && [ "$DRY" = 0 ]; then
@@ -252,15 +255,52 @@ if [ "$TOPO" = "C" ]; then
   fi
 fi
 
-DEF_LANIP="192.168.50.1"
-# 冲突检测：能 ping 通就说明这个段已被占用
-if ping -c1 -W1 "$DEF_LANIP" >/dev/null 2>&1; then
-  warn "$DEF_LANIP 已被别的设备占用，改用 192.168.60.1"
-  DEF_LANIP="192.168.60.1"
+# 候选网段取自 RFC 1918 私有地址范围；只接受与本机地址和非默认路由不重叠的段。
+LAN_CANDIDATES=("10.42.0.0/24" "192.168.50.0/24" "172.20.0.0/24")
+ipv4_range() {
+  local cidr=$1 address=${1%%/*} prefix=${1#*/} a b c d value size start
+  IFS=. read -r a b c d <<< "$address"
+  value=$(( (10#$a << 24) | (10#$b << 16) | (10#$c << 8) | 10#$d ))
+  size=$(( 1 << (32 - prefix) ))
+  start=$(( value / size * size ))
+  printf '%s %s\n' "$start" "$(( start + size - 1 ))"
+}
+lan_subnet_conflicts() {
+  local candidate_start candidate_end existing existing_start existing_end
+  read -r candidate_start candidate_end < <(ipv4_range "$1")
+  for existing in $(
+    {
+      ip -4 -o addr show 2>/dev/null | awk '{print $4}'
+      ip -4 route show table all 2>/dev/null | awk '$1 != "default" && $1 ~ /^[0-9]+\./ {print $1}'
+    } | sort -u
+  ); do
+    read -r existing_start existing_end < <(ipv4_range "$existing")
+    if (( candidate_start <= existing_end && existing_start <= candidate_end )); then
+      return 0
+    fi
+  done
+  return 1
+}
+DEF_LANIP=""
+for candidate in "${LAN_CANDIDATES[@]}"; do
+  if ! lan_subnet_conflicts "$candidate"; then
+    DEF_LANIP="${candidate%0/24}1"
+    break
+  fi
+done
+if [ -n "$T_LANIP" ]; then
+  LANIP=$T_LANIP
+elif [ -z "$DEF_LANIP" ]; then
+  if [ "$GR_NONINT" = 1 ]; then
+    die "所有候选 LAN 网段均与本机网络冲突，请用 --lan-ip 指定未冲突的 LAN 网关地址"
+  fi
+  LANIP=$(ask "候选网段均与本机网络冲突，请输入 LAN 网关地址" "")
+  [ -n "$LANIP" ] || die "必须填写 LAN 网关地址"
+elif [ "$GR_NONINT" = 1 ]; then
+  LANIP=$DEF_LANIP
+else
+  LANIP=$(ask "LAN 网关地址" "$DEF_LANIP")
 fi
-if [ -n "$T_LANIP" ]; then LANIP=$T_LANIP
-elif [ "$GR_NONINT" = 1 ]; then LANIP=$DEF_LANIP
-else LANIP=$(ask "LAN 网关地址" "$DEF_LANIP"); fi
 
 echo
 info "加固选项：$T_HARDEN（none=不改 TTL；ttl=统一 TTL 为 128）"
@@ -347,6 +387,12 @@ for f in "$HERE"/bin/*.sh; do
   [ -e "$f" ] || continue
   install -m 755 "$f" "$GR_OPT/bin/$(basename "$f")"
 done
+if [ ! -d "$GR_OPT/etc" ]; then
+  mkdir -p "$GR_OPT/etc"
+  track_dir "$GR_OPT/etc"
+fi
+install -m 644 "$HERE/etc/ua3f.yaml" "$GR_OPT/etc/ua3f.yaml"
+track_created "$GR_OPT/etc/ua3f.yaml"
 track_created "$GR_OPT/bin"
 # 兼容层：历史脚本/单元里硬编码了 /usr/local/bin，建符号链接让两种布局都可用
 for f in "$HERE"/bin/*.sh "$HERE"/bin/*.py; do
@@ -566,7 +612,7 @@ nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null | grep -q "$LAN_CON
   && ok "LAN 连接处于活动状态" || { bad "LAN 连接没起来"; FAIL=1; }
 
 # ---- 附加单元（sqm / opt / audit / devices / lan2 / watch / traffic / usbnet@）----
-if [ -x "$HERE/install-extras.sh" ]; then
+if [ -f "$HERE/install-extras.sh" ]; then
   echo
   bash "$HERE/install-extras.sh" || die "附加单元或运行时 IPC 安装失败，已中止安装"
 fi

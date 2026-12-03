@@ -15,10 +15,11 @@ let cur=null;
 function run(btn,opt){
   if(btn.classList.contains('is-busy'))return;
   const html=btn.innerHTML,label=btn.textContent.trim();
+  document.dispatchEvent(new CustomEvent('op:start',{detail:{label:label,slow:!!opt.slow,ms:opt.ms||1400,cancel:()=>end('cancel')}}));
   btn.classList.add('is-busy');btn.disabled=true;btn.setAttribute('aria-busy','true');
   btn.innerHTML='<span class="spin"></span>'+label+'中…';
   const tip=document.createElement('span');tip.className='busy-tip';tip.innerHTML='<a>取消</a><span>（Esc）</span>';btn.after(tip);
-  const end=(res)=>{clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);btn.classList.remove('is-busy');btn.disabled=false;btn.removeAttribute('aria-busy');btn.innerHTML=html;tip.remove();cur=null;
+  const end=(res)=>{clearTimeout(t1);clearTimeout(t2);clearTimeout(t3);btn.classList.remove('is-busy');btn.disabled=false;btn.removeAttribute('aria-busy');btn.innerHTML=html;tip.remove();cur=null;document.dispatchEvent(new CustomEvent('op:end',{detail:{label:label,res:res}}));
     if(res==='ok')toast('ok',label+'完成',[opt.ok||'已更新到 10:24:35']);
     if(res==='fail')fail(label);
     if(res==='cancel')toast('ok','已取消'+label,['未做任何改动。']);
@@ -39,10 +40,10 @@ mask.querySelector('[data-x=no]').onclick=closeDlg;
 mask.querySelector('[data-x=yes]').onclick=()=>{closeDlg();onYes&&onYes();};
 mask.onclick=e=>{if(e.target===mask)closeDlg();};
 function confirmDanger(btn,title,body){
-  $('h3',mask).textContent=title;$('p',mask).textContent=body;$('[data-x=yes]',mask).textContent=btn.textContent.trim();
+  $('h3',mask).innerHTML='';$('h3',mask).append(title);$('h3',mask).insertAdjacentHTML('beforeend','<span class="lvl">影响部分设备</span>');$('p',mask).textContent=body;$('[data-x=yes]',mask).textContent=btn.textContent.trim();
   onYes=()=>run(btn,{ms:1200,ok:'操作已执行，可在「日志」里查看。'});mask.classList.add('on');$('[data-x=no]',mask).focus();
 }
-const DANGER={'拉黑':['拉黑 iPhone-13？','它会立刻断网，直到你在「设备」里解除。'],'解除全部':['解除全部拉黑？','1 台设备会恢复上网。'],'清空历史':['清空全部流量历史？','近 30 天的记录会被删除，不能恢复。导出过的文件不受影响。'],'回滚到热点':['回滚到热点模式？','软路由会断网约 30 秒；请先确认主力机热点已打开。']};
+const DANGER={'清空':['清空全部日志？','本机日志文件会被清空，不能恢复。导出过的文件不受影响。'],'注销':['注销校园网？','本机和共享热点的设备会断开外网，直到重新登录。'],'拉黑':['拉黑 iPhone-13？','它会立刻断网，直到你在「设备」里解除。'],'解除全部':['解除全部拉黑？','1 台设备会恢复上网。'],'清空历史':['清空全部流量历史？','近 30 天的记录会被删除，不能恢复。导出过的文件不受影响。']};
 const SLOW={'恢复上网':1,'一键诊断':0};
 $$('.btn').forEach(b=>{
   const k=b.textContent.trim();
@@ -66,7 +67,7 @@ $('.body').before(off);
 // 演示面板
 const d=document.createElement('div');d.className='demo';
 d.innerHTML='<b>演示状态（页面稿用）</b><button data-d="upd">刷新中：保留旧数据</button><button data-d="skel">首次加载：骨架</button><button data-d="stale">数据过期：3 分钟前</button><button data-d="off">软路由断开</button><button data-d="fail">失败提示</button><button data-d="reset">恢复正常</button>';
-document.body.appendChild(d);
+document.body.appendChild(d);if(!/[#?&]demo/.test(location.href))d.hidden=true;
 const vals=$$('.kpi .val,.kline .v,.hcell .hv');const saved=vals.map(v=>v.innerHTML);
 d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.d;if(!k)return;
   if(k==='upd'){const b=$$('.btn').find(x=>['刷新','扫描'].includes(x.textContent.trim()));b&&b.click();}

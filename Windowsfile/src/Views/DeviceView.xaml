@@ -1,0 +1,147 @@
+<UserControl
+    x:Class="NetPanel.Views.DeviceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{DynamicResource BgCanvas}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="DeviceState" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextT2}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="在线">
+                    <Setter Property="Foreground" Value="{DynamicResource StatusOkText}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="设备" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextT2}" Text="扫描本机网段并查看发现的设备" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Foreground="{DynamicResource TextT2}" Text="已发现设备" />
+                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding DeviceCount}" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Foreground="{DynamicResource TextT2}" Text="在线设备" />
+                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkText}" Text="{Binding OnlineCount}" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+                <StackPanel>
+                    <TextBlock Foreground="{DynamicResource TextT2}" Text="固定租约" />
+                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding PinCount}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Margin="0,0,0,12" Padding="12,8" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="本机网段" />
+                <TextBox Grid.Column="1" Height="32" Padding="8,4" VerticalContentAlignment="Center" Text="{Binding ScanCidr, UpdateSourceTrigger=PropertyChanged}" ToolTip="可输入多个网段，以逗号分隔" />
+                <Button Grid.Column="2" Margin="8,0,0,0" Padding="14,0" Height="32" Command="{Binding ScanCommand}" Content="扫描" Cursor="Hand" Style="{StaticResource BtnPrimary}" />
+                <Button Grid.Column="3" Margin="6,0,0,0" Padding="12,0" Height="28" Command="{Binding StopScanCommand}" Content="停止" Cursor="Hand" Style="{StaticResource BtnSecondary}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+                <StackPanel Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource StatusWarnText}" Text="数据可能已过期" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Margin="0,0,0,12" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource StatusErrorText}" Text="{Binding ErrorReason}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorPossibleCause}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorSolution}" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="4">
+            <DataGrid
+                x:Name="DeviceGrid"
+                AutoGenerateColumns="False"
+                CanUserAddRows="False"
+                EnableRowVirtualization="True"
+                HeadersVisibility="Column"
+                IsReadOnly="True"
+                ItemsSource="{Binding Devices}"
+                RowHeight="44"
+                ScrollViewer.CanContentScroll="True"
+                ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                SelectionUnit="FullRow"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                VirtualizingPanel.IsVirtualizing="True"
+                VirtualizingPanel.VirtualizationMode="Recycling">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="设备" Width="1.3*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource TextT3}" Text="{Binding Mac}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Binding="{Binding Ip}" Header="IP 地址" Width="1*" />
+                    <DataGridTextColumn Binding="{Binding Conn}" Header="连接" Width="1.15*" />
+                    <DataGridTextColumn Binding="{Binding State}" ElementStyle="{StaticResource DeviceState}" Header="状态" Width="0.7*" />
+                    <DataGridTextColumn Binding="{Binding Rate}" Header="实时速率" Width="1*" />
+                    <DataGridTextColumn Binding="{Binding Traffic}" Header="累计流量" Width="1*" />
+                    <DataGridTextColumn Binding="{Binding Rtt}" Header="延迟" Width="0.55*" />
+                    <DataGridTemplateColumn Header="操作" Width="0.65*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button
+                                    Height="28"
+                                    Padding="8,0"
+                                    Content="操作"
+                                    IsEnabled="{Binding DataContext.ActionsReady, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    ToolTip="设备动作等待 B4 接口就绪" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="尚无设备数据" />
+                <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="检测到本机网段后扫描，或手动填写网段" />
+            </StackPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="5" Margin="0,10,0,0">
+            <TextBlock Foreground="{DynamicResource TextT2}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
+            <Button DockPanel.Dock="Right" Margin="12,0,0,0" Padding="10,0" Height="28" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />
+        </DockPanel>
+    </Grid>
+</UserControl>

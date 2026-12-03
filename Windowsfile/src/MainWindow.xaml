@@ -5,10 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:n="clr-namespace:NetPanel;assembly=NetPanel"
     xmlns:ctrl="clr-namespace:NetPanel.Controls"
+    xmlns:views="clr-namespace:NetPanel.Views"
     Title="网络面板 NetPanel"
     Width="1200"
     Height="830"
-    MinWidth="1120"
+    MinWidth="1000"
     MinHeight="640"
     Background="#FFF5F7FB"
     FontFamily="Microsoft YaHei UI"
@@ -24,7 +25,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.Children>
-            <Grid Row="0">
+            <Grid Row="0" Background="{DynamicResource color.light.glass.chrome}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -56,8 +57,13 @@
                             </Border>
                         </StackPanel.Children>
                     </StackPanel>
-                    <StackPanel
+                    <ContentControl
+                        x:Name="NetworkIslandHost"
                         Grid.Column="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                    <StackPanel
+                        Grid.Column="2"
                         Margin="16,0,0,0"
                         VerticalAlignment="Center"
                         Orientation="Horizontal">
@@ -78,6 +84,11 @@
                             <Button Content="一键诊断" Style="{StaticResource BtnSecondary}" Height="28" Padding="12,0" Margin="8,0,0,0" Cursor="Hand" Click="OnDiagnose" ToolTip="打开网络诊断窗口（9 项逐条）" />
                         </StackPanel.Children>
                     </StackPanel>
+                    <Border
+                        Height="1"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource color.light.glass.highlight}"
+                        IsHitTestVisible="False" />
                 </Grid.Children>
             </Grid>
             <TabControl
@@ -89,7 +100,7 @@
                 Style="{StaticResource NavTabControl}"
                 TabStripPlacement="Left">
                 <TabControl.Items>
-<TabItem AutomationProperties.Name="状态">
+<TabItem AutomationProperties.Name="总览">
                         <TabItem.Header>
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel.Children>
@@ -99,7 +110,7 @@
                                         Margin="0,0,6,0"
                                         VerticalAlignment="Center"
                                         Source="/icons/ui_layout-dashboard_32_dark.png" />
-                                    <TextBlock Style="{StaticResource NavText}" Text="状态" />
+                                    <TextBlock Style="{StaticResource NavText}" Text="总览" />
                                 </StackPanel.Children>
                             </StackPanel>
                         </TabItem.Header>
@@ -109,234 +120,14 @@
                     </TabItem>
 <TabItem Style="{StaticResource NavGroupLabel}" Header="网络" />
 <TabItem AutomationProperties.Name="校园网">
-                        <TabItem.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <StackPanel.Children>
-                                    <Image
-                                        Width="20"
-                                        Height="20"
-                                        Margin="0,0,6,0"
-                                        VerticalAlignment="Center"
-                                        Source="/icons/ui_school_32_dark.png" />
-                                    <TextBlock Style="{StaticResource NavText}" Text="校园网" />
-                                </StackPanel.Children>
-                            </StackPanel>
-                        </TabItem.Header>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <Grid.Children>
-                                <DockPanel
-                                    Grid.Row="0"
-                                    Margin="0,0,0,10"
-                                    LastChildFill="False">
-                                    <DockPanel.Children>
-                                        <Button Style="{StaticResource BtnSecondary}"
-                                            x:Name="BtnCampusStatus"
-                                            Height="30"
-                                            Padding="14,0"
-                                            VerticalAlignment="Center"
-                                            AutomationProperties.Name="查校园网状态"
-                                            Click="OnCampusStatus"
-                                            Cursor="Hand"
-                                            DockPanel.Dock="Right">
-                                            <StackPanel Orientation="Horizontal">
-                                                <StackPanel.Children>
-                                                    <Image
-                                                        Width="15"
-                                                        Height="15"
-                                                        Margin="0,0,6,0"
-                                                        VerticalAlignment="Center"
-                                                        Source="/icons/ui_signal_24_dark.png" />
-                                                    <TextBlock VerticalAlignment="Center" Text="查状态" />
-                                                </StackPanel.Children>
-                                            </StackPanel>
-                                        </Button>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Image Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                   Source="/icons/ui_school_24_blue.png" />
-                                            <TextBlock VerticalAlignment="Center"
-                                            Style="{StaticResource PageTitle}"
-                                            Text="校园网登录" />
-                                        </StackPanel>
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            DockPanel.Dock="Left"
-                                            FontSize="12"
-                                            Foreground="{StaticResource TextT3}"
-                                            Text="srun 认证 · 由 minipc 执行" />
-                                    </DockPanel.Children>
-                                </DockPanel>
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="1"
-                                    Margin="0,0,0,10"
-                                    Padding="16,14,16,14">
-                                    <Border.Child>
-                                        <StackPanel>
-                                            <StackPanel.Children>
-                                                <StackPanel Margin="0,0,0,10" Orientation="Horizontal">
-                                                    <StackPanel.Children>
-                                                        <TextBlock
-                                                            Width="56"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="12.5"
-                                                            Foreground="{StaticResource TextT2}"
-                                                            Text="账号" />
-                                                        <TextBox
-                                                            x:Name="TxtCampusUser"
-                                                            Width="260"
-                                                            Height="32"
-                                                            Padding="8,0"
-                                                            VerticalContentAlignment="Center"
-                                                            AutomationProperties.Name="校园网账号"
-                                                            ToolTip="校园网账号（学号或手机号）" />
-                                                        <TextBlock
-                                                            Width="56"
-                                                            Margin="24,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="12.5"
-                                                            Foreground="{StaticResource TextT2}"
-                                                            Text="密码" />
-                                                        <PasswordBox
-                                                            x:Name="PwdCampus"
-                                                            Width="220"
-                                                            Height="32"
-                                                            Padding="8,0"
-                                                            VerticalContentAlignment="Center"
-                                                            AutomationProperties.Name="校园网密码" />
-                                                        <TextBlock
-                                                            Width="56"
-                                                            Margin="24,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="12.5"
-                                                            Foreground="{StaticResource TextT2}"
-                                                            Text="运营商" />
-                                                        <ComboBox
-                                                            x:Name="CmbCampusIsp"
-                                                            Width="110"
-                                                            Height="32"
-                                                            VerticalContentAlignment="Center"
-                                                            AutomationProperties.Name="校园网运营商"
-                                                            ToolTip="联通/移动/电信取决于你办的是哪家的校园宽带，选错门户会拒绝登录">
-                                                            <ComboBox.Items>
-                                                                <ComboBoxItem>中国联通</ComboBoxItem>
-                                                                <ComboBoxItem>中国移动</ComboBoxItem>
-                                                                <ComboBoxItem>中国电信</ComboBoxItem>
-                                                                <ComboBoxItem>校园网</ComboBoxItem>
-                                                                <ComboBoxItem>自定义</ComboBoxItem>
-                                                            </ComboBox.Items>
-                                                        </ComboBox>
-                                                        <TextBox
-                                                            x:Name="TxtCampusIspCustom"
-                                                            Width="88"
-                                                            Height="32"
-                                                            Margin="8,0,0,0"
-                                                            Padding="8,0"
-                                                            VerticalContentAlignment="Center"
-                                                            AutomationProperties.Name="自定义运营商域名"
-                                                            ToolTip="填 srun 的域名，例如 unicom / cmcc / telecom；留空等于校园网"
-                                                            Visibility="Collapsed" />
-                                                        <TextBlock
-                                                            Width="44"
-                                                            Margin="24,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="12.5"
-                                                            Foreground="{StaticResource TextT2}"
-                                                            Text="网卡" />
-                                                        <ComboBox
-                                                            x:Name="CmbCampusIf"
-                                                            Width="100"
-                                                            Height="32"
-                                                            VerticalContentAlignment="Center"
-                                                            AutomationProperties.Name="校园网网卡">
-                                                            <ComboBox.Items>
-                                                                <ComboBoxItem>eno1</ComboBoxItem>
-                                                                <ComboBoxItem>wlp2s0</ComboBoxItem>
-                                                            </ComboBox.Items>
-                                                        </ComboBox>
-                                                    </StackPanel.Children>
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <StackPanel.Children>
-                                                        <Button Style="{StaticResource BtnPrimary}"
-                                                            x:Name="BtnCampusLogin"
-                                                            Width="100"
-                                                            Height="30"
-                                                            AutomationProperties.Name="校园网登录"
-                                                            Click="OnCampusLogin"
-                                                            Cursor="Hand">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <StackPanel.Children>
-                                                                    <Image
-                                                                        Width="15"
-                                                                        Height="15"
-                                                                        Margin="0,0,6,0"
-                                                                        VerticalAlignment="Center"
-                                                                        Source="/icons/ui_cable_24_dark.png" />
-                                                                    <TextBlock
-                                                                        VerticalAlignment="Center"
-                                                                        Foreground="#FFFFFFFF"
-                                                                        Text="登录" />
-                                                                </StackPanel.Children>
-                                                            </StackPanel>
-                                                        </Button>
-                                                        <Button Style="{StaticResource BtnSecondary}"
-                                                            x:Name="BtnCampusLogout"
-                                                            Width="100"
-                                                            Height="30"
-                                                            Margin="8,0,0,0"
-                                                            AutomationProperties.Name="校园网注销"
-                                                            Click="OnCampusLogout"
-                                                            Cursor="Hand">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <StackPanel.Children>
-                                                                    <Image
-                                                                        Width="15"
-                                                                        Height="15"
-                                                                        Margin="0,0,6,0"
-                                                                        VerticalAlignment="Center"
-                                                                        Source="/icons/ui_power_24_dark.png" />
-                                                                    <TextBlock VerticalAlignment="Center" Text="注销" />
-                                                                </StackPanel.Children>
-                                                            </StackPanel>
-                                                        </Button>
-                                                        <TextBlock
-                                                            x:Name="TxtCampusHint"
-                                                            MaxWidth="620"
-                                                            Margin="16,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="12"
-                                                            Foreground="#FF8A94A3"
-                                                            Text="密码只在本机用 Windows DPAPI 加密保存；点登录时写到 minipc 的 Config.yaml 再执行 bitsrun"
-                                                            TextWrapping="Wrap" />
-                                                    </StackPanel.Children>
-                                                </StackPanel>
-                                            </StackPanel.Children>
-                                        </StackPanel>
-                                    </Border.Child>
-                                </Border>
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="2">
-                                    <Border.Child>
-                                        <TextBox
-                                            x:Name="TxtCampusLog"
-                                            Padding="14,12,14,12"
-                                            BorderThickness="0"
-                                            FontFamily="Consolas"
-                                            FontSize="12"
-                                            IsReadOnly="True"
-                                            VerticalScrollBarVisibility="Auto">
-                                            点「登录」或「查状态」看结果。 注销会真的断网：注销后 minipc 的校园网会话结束，接在它下面的设备也会一起断。
-                                        </TextBox>
-                                    </Border.Child>
-                                </Border>
-                            </Grid.Children>
-                        </Grid>
-                    </TabItem>
+    <TabItem.Header>
+        <StackPanel Orientation="Horizontal">
+            <Image Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center" Source="/icons/ui_school_32_dark.png" />
+            <TextBlock Style="{StaticResource NavText}" Text="校园网" />
+        </StackPanel>
+    </TabItem.Header>
+    <ContentControl x:Name="CampusHost" />
+</TabItem>
 <TabItem AutomationProperties.Name="设备">
                         <TabItem.Header>
                             <StackPanel Orientation="Horizontal">
@@ -658,6 +449,10 @@
                                         </Grid>
                                     </Border.Child>
                                 </Border>
+                                <ContentControl
+                                    x:Name="DeviceHost"
+                                    Grid.RowSpan="3"
+                                    Panel.ZIndex="1" />
                             </Grid.Children>
                         </Grid>
                     </TabItem>
@@ -1322,23 +1117,22 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <Grid.Children>
-                                <StackPanel
-                                    Grid.Row="0"
-                                    Margin="0,0,0,14"
-                                    Orientation="Horizontal">
-                                    <StackPanel.Children>
+                                <Grid Grid.Row="0" Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal">
                                         <Border Style="{StaticResource PageHeaderIcon}">
                                             <Image Width="26" Height="26" Source="/icons/ui_route_24_white.png" />
                                         </Border>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock FontSize="24" FontWeight="Bold" Foreground="#FF1E2A3B" Text="网络接口" />
-                                            <TextBlock FontSize="13" Foreground="#FF8A99B8" Margin="0,4,0,0"
-                                                       Text="线路 / 故障转移 / 智能队列 / 分流" />
+                                            <TextBlock FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Text="网卡" />
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"
+                                                       Text="线路、分流与本机网卡" />
                                         </StackPanel>
                                         <TextBlock
                                             x:Name="TxtWanFailInfo"
@@ -1347,12 +1141,24 @@
                                             FontSize="12"
                                             Foreground="{StaticResource TextT3}"
                                             Text="" />
-                                    </StackPanel.Children>
-                                </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource BtnSecondary}" Height="32" Padding="12,0"
+                                                AutomationProperties.Name="刷新网卡与线路" Click="OnRefreshRoutes" Content="刷新" />
+                                        <Button x:Name="BtnHeaderResetRoute" Style="{StaticResource BtnGhost}" Height="32"
+                                                Margin="8,0,0,0" Padding="12,0" AutomationProperties.Name="恢复系统路由"
+                                                Click="OnResetRoutes" Content="恢复路由" />
+                                    </StackPanel>
+                                </Grid>
 
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="1"
-                                    Margin="0,0,0,10"
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.7*" />
+                                        <ColumnDefinition Width="1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource CardBorder}"
+                                    Grid.Column="0"
+                                    Margin="0,0,8,10"
                                     Padding="12,10,12,10">
                                     <Border.Child>
                                         <StackPanel>
@@ -1389,10 +1195,9 @@
                                         </StackPanel>
                                     </Border.Child>
                                 </Border>
-
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="2"
-                                    Margin="0,0,0,10"
+                                    <Border Style="{StaticResource CardBorder}"
+                                    Grid.Column="1"
+                                    Margin="8,0,0,10"
                                     Padding="12,10,12,10">
                                     <Border.Child>
                                         <StackPanel>
@@ -1454,10 +1259,16 @@
                                         </StackPanel>
                                     </Border.Child>
                                 </Border>
+                                </Grid>
 
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="3"
-                                    Margin="0,0,0,10"
+                                <Grid Grid.Row="3" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource CardBorder}"
+                                    Grid.Column="0"
+                                    Margin="0,0,8,0"
                                     Padding="12,10,12,10">
                                     <Border.Child>
                                         <StackPanel>
@@ -1492,31 +1303,27 @@
                                                 <TextBlock VerticalAlignment="Center" Margin="4,0,16,0" FontSize="12" Foreground="{StaticResource TextT3}" Text="Mbit" />
                                                 <Button Style="{StaticResource BtnSecondary}" x:Name="BtnSqmApply" Height="30" Padding="12,0" Click="OnSqmApply"  ToolTip="按上面的数值启用整形（立即生效，不掉线）"><StackPanel Orientation="Horizontal"><Image Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Source="/icons/ui_check_24_dark.png" /><TextBlock VerticalAlignment="Center" Text="应用" /></StackPanel></Button>
                                                 <Button Style="{StaticResource BtnSecondary}" x:Name="BtnSqmClear" Height="30" Margin="8,0,0,0" Padding="12,0" Click="OnSqmClear"  ToolTip="恢复系统默认排队，立即生效"><StackPanel Orientation="Horizontal"><Image Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Source="/icons/ui_x_24_dark.png" /><TextBlock VerticalAlignment="Center" Text="关闭" /></StackPanel></Button>
-                                                <Button Style="{StaticResource BtnSecondary}" x:Name="BtnSqmMeasure" Height="30" Margin="8,0,0,0" Padding="12,0" Click="OnSqmMeasure" Content="测一下带宽" ToolTip="跑 10 秒测速并自动填好上下行（约 100MB 流量）" />
+                                                <Button Style="{StaticResource BtnSecondary}" x:Name="BtnSqmMeasure" Height="30" Margin="8,0,0,0" Padding="12,0" Click="OnSqmMeasure" Content="测带宽" ToolTip="跑 10 秒测速并自动填好上下行（约 100MB 流量）" />
                                             </WrapPanel>
                                         </StackPanel>
                                     </Border.Child>
                                 </Border>
 
+                                    <views:LocalAdaptersView x:Name="LocalAdaptersHost" Grid.Column="1" Margin="8,0,0,0" />
+                                </Grid>
+
                                 <!-- 多网卡路由：外网/内网分流 -->
                                 <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="4"
+                                    Grid.Row="2"
                                     Margin="0,0,0,10"
                                     Padding="12,10,12,10">
                                     <Border.Child>
                                         <StackPanel>
                                             <WrapPanel Margin="0,0,0,6">
-                                                <Border Style="{StaticResource CardAccent}" /><TextBlock VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Text="多网卡路由" />
+                                                <Border Style="{StaticResource CardAccent}" /><TextBlock VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Text="多网卡路由（分流）" />
                                                 <TextBlock x:Name="TxtMultiRouteInfo" Margin="12,0,0,0" VerticalAlignment="Center"
                                                            FontSize="11.5" Foreground="{StaticResource TextT3}"
-                                                           Text="外网走热点、内网走网线，含 DNS 防泄漏" />
-                                                <Button Style="{StaticResource BtnSecondary}" Height="30" Margin="12,0,0,0" Padding="12,0"
-                                                        Click="OnRefreshRoutes" Cursor="Hand">
-                                                    <WrapPanel>
-                                                        <Image Width="14" Height="14" Margin="0,0,6,0" Source="/icons/ui_refresh-cw_24_dark.png" />
-                                                        <TextBlock Text="刷新" />
-                                                    </WrapPanel>
-                                                </Button>
+                                                           Text="" />
                                             </WrapPanel>
 
                                             <Grid Margin="0,0,0,4">
@@ -1557,40 +1364,6 @@
                                     </Border.Child>
                                 </Border>
 
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="5"
-                                    Padding="12,10,12,10">
-                                    <Border.Child>
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="*" />
-                                            </Grid.RowDefinitions>
-                                            <Grid.Children>
-                                                <StackPanel Grid.Row="0" Margin="0,0,0,6" Orientation="Horizontal">
-                                                    <TextBlock VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Text="本机网卡" />
-                                                    <Button Style="{StaticResource BtnSecondary}"
-                                                        Height="30"
-                                                        Margin="12,0,0,0"
-                                                        Padding="12,0"
-                                                        Click="OnRefreshNics"
-                                                        Cursor="Hand">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <StackPanel.Children>
-                                                                <Image Width="14" Height="14" Margin="0,0,6,0" Source="/icons/ui_refresh-cw_24_dark.png" />
-                                                                <TextBlock Text="刷新列表" />
-                                                            </StackPanel.Children>
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <TextBlock x:Name="TxtNicNotice" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextT3}" Text="所有操作都会先弹确认框" />
-                                                </StackPanel>
-                                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                                    <StackPanel x:Name="PanelNics" />
-                                                </ScrollViewer>
-                                            </Grid.Children>
-                                        </Grid>
-                                    </Border.Child>
-                                </Border>
                             </Grid.Children>
                         </Grid>
                     </TabItem>
@@ -2794,197 +2567,7 @@
                                 </StackPanel.Children>
                             </StackPanel>
                         </TabItem.Header>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <Grid.Children>
-                                <Grid Margin="0,0,0,10" Row="0">
-                                    <Grid.Children>
-                                        <StackPanel Orientation="Horizontal">
-                                            <StackPanel.Children>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Image Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                           Source="/icons/ui_scroll-text_24_blue.png" />
-                                                    <TextBlock Style="{StaticResource PageTitle}" Text="运行日志" />
-                                                </StackPanel>
-                                                <TextBlock
-                                                    x:Name="TxtLogInfo"
-                                                    Margin="12,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    FontSize="12"
-                                                    Foreground="{StaticResource TextT3}" />
-                                            </StackPanel.Children>
-                                        </StackPanel>
-                                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                                            <StackPanel.Children>
-                                                <Button Style="{StaticResource BtnPrimary}"
-                                                    x:Name="BtnLogRefresh"
-                                                    Height="30"
-                                                    Padding="14,0"
-                                                    AutomationProperties.Name="刷新日志"
-                                                    Click="OnRefreshLog"
-                                                    Cursor="Hand">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <StackPanel.Children>
-                                                            <Image
-                                                                Width="15"
-                                                                Height="15"
-                                                                Margin="0,0,6,0"
-                                                                VerticalAlignment="Center"
-                                                                Source="/icons/ui_refresh-cw_24_white.png" />
-                                                            <TextBlock
-                                                                VerticalAlignment="Center"
-                                                                Foreground="#FFFFFFFF"
-                                                                Text="刷新" />
-                                                        </StackPanel.Children>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button Style="{StaticResource BtnSecondary}"
-                                                    x:Name="BtnLogClear"
-                                                    Height="30"
-                                                    Margin="8,0,0,0"
-                                                    Padding="14,0"
-                                                    Click="OnClearLog"
-                                                    Cursor="Hand"
-                                                    AutomationProperties.Name="清空日志（归档）"
-                                                    ToolTip="把当前日志滚成 app.log.1（最多保留 5 份，旧的自动丢弃）">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <StackPanel.Children>
-                                                            <Image
-                                                                Width="15"
-                                                                Height="15"
-                                                                Margin="0,0,6,0"
-                                                                VerticalAlignment="Center"
-                                                                Source="/icons/b_back.png" />
-                                                            <TextBlock VerticalAlignment="Center" Text="清空日志" />
-                                                        </StackPanel.Children>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button Style="{StaticResource BtnSecondary}"
-                                                    x:Name="BtnLogExport"
-                                                    Height="30"
-                                                    Margin="8,0,0,0"
-                                                    Padding="14,0"
-                                                    AutomationProperties.Name="导出日志"
-                                                    Click="OnExportLog"
-                                                    Cursor="Hand"
-                                                    ToolTip="把当前日志和保留的历史日志导出成一个文件">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <StackPanel.Children>
-                                                            <Image
-                                                                Width="15"
-                                                                Height="15"
-                                                                Margin="0,0,6,0"
-                                                                VerticalAlignment="Center"
-                                                                Source="/icons/ui_download_24_dark.png" />
-                                                            <TextBlock VerticalAlignment="Center" Text="导出日志" />
-                                                        </StackPanel.Children>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button Style="{StaticResource BtnSecondary}"
-                                                    x:Name="BtnLogDelete"
-                                                    Height="30"
-                                                    Margin="8,0,0,0"
-                                                    Padding="14,0"
-                                                    AutomationProperties.Name="删除全部日志"
-                                                    Click="OnDeleteAllLogs"
-                                                    Cursor="Hand"
-                                                    ToolTip="把所有日志文件彻底删掉，不可恢复">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <StackPanel.Children>
-                                                            <Image
-                                                                Width="15"
-                                                                Height="15"
-                                                                Margin="0,0,6,0"
-                                                                VerticalAlignment="Center"
-                                                                Source="/icons/ui_trash-2_24_dark.png" />
-                                                            <TextBlock VerticalAlignment="Center" Foreground="#FFD93025" Text="删除全部" />
-                                                        </StackPanel.Children>
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button Style="{StaticResource BtnSecondary}"
-                                                    x:Name="BtnLogOpen"
-                                                    Height="30"
-                                                    Margin="8,0,0,0"
-                                                    Padding="14,0"
-                                                    Click="OnOpenLogDir"
-                                                    Cursor="Hand"
-                                                    ToolTip="在资源管理器里打开日志所在目录">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <StackPanel.Children>
-                                                            <Image
-                                                                Width="15"
-                                                                Height="15"
-                                                                Margin="0,0,6,0"
-                                                                VerticalAlignment="Center"
-                                                                Source="/icons/ui_scroll-text_24_dark.png" />
-                                                            <TextBlock VerticalAlignment="Center" Text="打开目录" />
-                                                        </StackPanel.Children>
-                                                    </StackPanel>
-                                                </Button>
-                                            </StackPanel.Children>
-                                        </StackPanel>
-                                    </Grid.Children>
-                                </Grid>
-                                <Border Style="{StaticResource CardBorder}"
-                                    Grid.Row="1">
-                                    <Border.Child>
-                                        <ListBox x:Name="LstLog"
-                                                 Background="Transparent"
-                                                 BorderThickness="0"
-                                                 Padding="0"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                                 ScrollViewer.CanContentScroll="True"
-                                                 VirtualizingPanel.IsVirtualizing="True"
-                                                 VirtualizingPanel.VirtualizationMode="Recycling">
-                                            <ListBox.ItemContainerStyle>
-                                                <Style TargetType="{x:Type ListBoxItem}">
-                                                    <Setter Property="Padding" Value="0" />
-                                                    <Setter Property="Margin" Value="0" />
-                                                    <Setter Property="Background" Value="Transparent" />
-                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                                                                <ContentPresenter />
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Style>
-                                            </ListBox.ItemContainerStyle>
-                                                <ListBox.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border BorderBrush="#FFF0F4FA" BorderThickness="0,0,0,1" Padding="6,7">
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="148" />
-                                                                    <ColumnDefinition Width="74" />
-                                                                    <ColumnDefinition Width="*" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Grid.Column="0" Text="{Binding Time}" FontSize="11.5"
-                                                                           FontFamily="Consolas" Foreground="#FF8A99B8"
-                                                                           VerticalAlignment="Center" />
-                                                                <Border Grid.Column="1" HorizontalAlignment="Left" Padding="7,1"
-                                                                        CornerRadius="4" Background="{Binding BadgeBg}" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding Level}" FontSize="10.5" FontWeight="SemiBold"
-                                                                               Foreground="{Binding BadgeFg}" />
-                                                                </Border>
-                                                                <TextBlock Grid.Column="2" Text="{Binding Msg}" FontSize="12"
-                                                                           Foreground="{StaticResource TextT1}"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           VerticalAlignment="Center" />
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </Border.Child>
-                                </Border>
-                            </Grid.Children>
-                        </Grid>
+                        <ContentControl x:Name="LogHost" />
                     </TabItem>
 <TabItem AutomationProperties.Name="系统">
                         <TabItem.Header>

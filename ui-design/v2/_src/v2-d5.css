@@ -1,0 +1,67 @@
+/* ===== D5（2026-12-02）：其余 9 页按 03 第 17 节对齐：卡片内 20、卡片间 16 ===== */
+.card-h.compact{padding:16px 20px 0}
+.card-b.flush{padding:8px 0 0}
+.card-b.flush .tbl th:first-child,.card-b.flush .tbl td:first-child{padding-left:20px}
+.card-b.flush .tbl th:last-child,.card-b.flush .tbl td:last-child{padding-right:20px}
+/* 网卡 */
+.rowA{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.rowC{grid-template-columns:1fr 1fr}
+.rowA .card-b:not(.flush),.rowC .card-b{padding-left:20px!important;padding-right:20px!important}
+/* 校园网 */
+.formpad{padding:16px 20px}
+.tipcard .card-b{padding:4px 20px 12px}
+/* 诊断 */
+.step{padding:0 20px}
+.concl .head{padding:16px 20px 0}
+.verdict{margin:12px 20px 0}
+.sec{padding:12px 20px 0}
+.cbtns{padding:16px 20px}
+/* 子页签：下划线指示条滑动（WPF 同分段，见 06 第 14 节） */
+.subtabs{position:relative}
+.subtabs a.on{border-bottom-color:transparent}
+.tab-ind{position:absolute;bottom:-1px;left:0;height:2px;border-radius:2px;background:var(--accent);transition:transform var(--d-state) var(--ease-out),width var(--d-state) var(--ease-out)}
+.no-anim .tab-ind{transition:none}
+.rowA{height:252px}
+.rowA .kv{margin:5px 0}
+.rowA .qbar{margin-top:8px}
+.rowA .tbl col:first-child{width:104px!important}
+/* 日志 / 系统 / 无线 */
+.logcard .logtbl th:first-child,.logcard .logtbl td:first-child{padding-left:20px}
+.logfoot{padding:0 20px}
+.tiles{gap:16px}
+.tile{padding:12px 20px}
+.ctbl .card-b.flush{padding-top:4px}
+.wgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.switchcard{height:auto}
+.sysgrid .card-b{padding-left:20px!important;padding-right:20px!important}
+.sysgrid .card-b.flush{padding-left:0!important;padding-right:0!important}
+.svc th:first-child,.svc td:first-child{padding-left:20px}
+.svc th:last-child,.svc td:last-child{padding-right:20px}
+.sysgrid{gap:16px}
+.guard{margin-bottom:16px}
+/* 系统：卡片按内容撑高，页面内部滚动（不再写死高度裁内容） */
+.h220,.h176,.h190,.h150,.h140{height:auto}
+.svc td{height:36px}
+.svc th{height:32px}
+.svc .btn{height:28px;padding:0 10px;font-size:12px}
+.sysgrid .card-b .qbar{margin-top:8px!important}
+.sysgrid{flex:none;min-height:auto}
+.sysgrid .card{min-height:auto;overflow:visible}
+.content:has(.sysgrid){overflow-y:auto}
+.loadwrap{height:96px}
+/* 连接 / 测速 / 关于 */
+.cgrid,.agrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.sgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.gaugecard,.setcard{height:auto}
+.agrid .card,.cgrid .card,.sgrid .card{overflow:visible}
+.h190,.h234,.h170{height:auto}
+.agrid .card-b,.cgrid .card-b,.sgrid .card-b{padding-left:20px!important;padding-right:20px!important}
+.resrow{padding-left:20px;padding-right:20px}
+.hrow{padding-left:0}
+.content:has(.agrid){overflow-y:auto}
+.kvrow .switch{display:block;width:36px;height:20px;flex:none}
+.kvrow>span:has(.switch){display:flex}
+.agrid .card-b{padding-bottom:14px!important}
+.kvrow{padding:7px 0}
+.agrid,.cgrid{flex:none;min-height:auto}
+.agrid .acol{min-height:auto}

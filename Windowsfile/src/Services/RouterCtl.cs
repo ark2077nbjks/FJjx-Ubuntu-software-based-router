@@ -2,6 +2,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace NetPanel.Services;
@@ -141,12 +144,16 @@ echo "   日志：/var/log/grayrouter-ctl.log"
     }
 
     /// <summary>同一条通道同一时刻只能有一个请求：远端只会执行「最新一条」，并发会互相顶掉。</summary>
-    public static async Task<(bool Ok, string Detail)> RunAsync(RemoteConfig cfg, string cmd, Action<string>? progress = null)
+    public static async Task<(bool Ok, string Detail)> RunAsync(
+        RemoteConfig cfg,
+        string cmd,
+        Action<string>? progress = null,
+        CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync(cancellationToken);
         try
         {
-            var r = await RunCoreAsync(cfg, cmd, progress);
+            var r = await RunCoreAsync(cfg, cmd, progress, cancellationToken);
             if (r.Ok) Fails = 0;
             else Fails = Math.Min(Fails + 1, 6);
             return r;
@@ -154,10 +161,49 @@ echo "   日志：/var/log/grayrouter-ctl.log"
         finally { _gate.Release(); }
     }
 
+    public static Task<(bool Ok, string Detail)> RunDeviceAsync(
+        RemoteConfig cfg,
+        string cmd,
+        Action<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAllowedDeviceCommand(cmd))
+            return Task.FromResult<(bool, string)>((false, "设备命令参数无效"));
+        return RunAsync(cfg, cmd, progress, cancellationToken);
+    }
+
+    private static bool IsAllowedDeviceCommand(string cmd)
+    {
+        var parts = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return false;
+
+        return parts[0] switch
+        {
+            "dev-block" or "dev-unblock" => parts.Length == 2 && Regex.IsMatch(parts[1], @"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"),
+            "dev-unblock-all" or "dev-list" or "lease-list" => parts.Length == 1,
+            "lease-set" => parts.Length == 3 && Regex.IsMatch(parts[1], @"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$") &&
+                IPAddress.TryParse(parts[2], out var leaseIp) && leaseIp.AddressFamily == AddressFamily.InterNetwork,
+            "lease-del" => parts.Length == 2 && Regex.IsMatch(parts[1], @"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"),
+            "limit-set" => parts.Length == 4 && IPAddress.TryParse(parts[1], out var limitIp) &&
+                limitIp.AddressFamily == AddressFamily.InterNetwork && IsLimit(parts[2]) && IsLimit(parts[3]),
+            "limit-del" => parts.Length == 2 && IPAddress.TryParse(parts[1], out var deleteIp) &&
+                deleteIp.AddressFamily == AddressFamily.InterNetwork,
+            _ => false,
+        };
+    }
+
+    private static bool IsLimit(string value) =>
+        Regex.IsMatch(value, @"^[0-9]{1,6}$") &&
+        int.TryParse(value, out var limit) && (limit == 0 || limit is >= 64 and <= 999999);
+
     private static string NewId()
         => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString() + (_seq++ % 1000).ToString("D3");
 
-    private static async Task<(bool Ok, string Detail)> RunCoreAsync(RemoteConfig cfg, string cmd, Action<string>? progress = null)
+    private static async Task<(bool Ok, string Detail)> RunCoreAsync(
+        RemoteConfig cfg,
+        string cmd,
+        Action<string>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (!cfg.IsConfigured) return (false, "还没配置远端地址");
 
@@ -165,7 +211,8 @@ echo "   日志：/var/log/grayrouter-ctl.log"
         var writeFor = new Func<string, string>(wid =>
             "echo '" + wid + " " + cmd + "' > /run/grayrouter/request 2>/dev/null && echo CTL_OK");
         var (rc, o, e) = await Remote.RunAsync("ssh.exe",
-            Remote.BaseArgs(cfg, true) + cfg.Target + " \"" + writeFor(id) + "\"");
+            Remote.BaseArgs(cfg, true) + cfg.Target + " \"" + writeFor(id) + "\"",
+            cancellationToken: cancellationToken);
         var txt = (o + e).Trim();
         if (rc != 0 || !txt.Contains("CTL_OK"))
             return (false, "远端没接受命令——遥控助手可能还没装（先点「安装遥控」）");
@@ -180,16 +227,18 @@ echo "   日志：/var/log/grayrouter-ctl.log"
             {
                 retries++;
                 id = NewId();
-                await Remote.RunAsync("ssh.exe", Remote.BaseArgs(cfg, true) + cfg.Target + " \"" + writeFor(id) + "\"");
+                await Remote.RunAsync("ssh.exe", Remote.BaseArgs(cfg, true) + cfg.Target + " \"" + writeFor(id) + "\"",
+                    cancellationToken: cancellationToken);
             }
             // 快起步：前 12 次 0.4 秒一探，之后 1 秒，再往后 3 秒；短命令（读状态/列租约）不再干等 3 秒
             var waitMs = i < 12 ? 400 : i < 30 ? 1000 : 3000;
-            await Task.Delay(waitMs);
+            await Task.Delay(waitMs, cancellationToken);
             var elapsed = (i < 12 ? (i + 1) * 0.4 : i < 30 ? 4.8 + (i - 11) * 1.0 : 4.8 + 18 + (i - 29) * 3.0);
             progress?.Invoke(i < 5 ? "正在执行…" : "还在跑（" + (int)elapsed + " 秒）…");
 
             var (rc2, out2, _) = await Remote.RunAsync("ssh.exe",
-                Remote.BaseArgs(cfg, true) + cfg.Target + " \"cat /run/grayrouter/res/" + id + ".json 2>/dev/null || cat /run/grayrouter/result.json 2>/dev/null\"");
+                Remote.BaseArgs(cfg, true) + cfg.Target + " \"cat /run/grayrouter/res/" + id + ".json 2>/dev/null || cat /run/grayrouter/result.json 2>/dev/null\"",
+                cancellationToken: cancellationToken);
             if (rc2 != 0 || string.IsNullOrWhiteSpace(out2))
             {
                 // 切模式/切频段时远端会断开几十秒，连不上是正常的；但别死等到 4 分钟

@@ -159,3 +159,27 @@
 | 演示面板 | 页面稿专用 | 不实现 |
 
 减少动效：`SystemParameters.ClientAreaAnimation` 为 false 时所有 Duration 置 0，转圈改静态「…」。
+
+## 14. D1-r 动画与灵动岛的 WPF 做法（2026-12-02）
+
+| 效果 | WPF 做法 |
+|---|---|
+| 导航指示条滑动 | 指示条是导航 `ListBox` 外层 `Grid` 里的一个独立 `Border`（3×18，圆角 0,3,3,0），不放在每个 `ListBoxItem` 模板里。`SelectionChanged` 时取新项 `TransformToAncestor` 的 Y，用 `DoubleAnimation` 改 `TranslateTransform.Y`，`Duration=0:0:0.15`，`EasingFunction=CubicEase EaseOut`。参考 WinUI NavigationView 的做法；wpfui 只做透明度切换，不够 |
+| 分段底块滑动 | 分段控件自定义模板：`Grid` 里放底块 `Border` 和 `ItemsPresenter`（`RadioButton` 组）；选中变化时动画改底块的 `TranslateTransform.X` 和 `Width`，150ms 同上。图表区同时跑 200ms 的 `Opacity 0→1` + `TranslateTransform.Y 4→0` |
+| 切页淡入 | 内容区 `ContentControl` 换页后跑 `Opacity 0→1` + `TranslateTransform.Y 8→0`，200ms；动画进行中忽略再次导航（PLAN 第 2 节第 4 条） |
+| 灵动岛 | 顶栏中间一个 `Border`（`CornerRadius=15`，高 30），里面用 `Grid` 叠三层（平时 / 执行中 / 结束），用 `Opacity` 动画切换。宽度：外层 `Width` 从当前 `ActualWidth` 动画到新内容 `DesiredSize.Width`（先 `Measure`），250ms。绑定 `NetworkGate` 的当前操作：`IsBusy`、`OperationName`、`Elapsed`、`Progress?`（`null` 时进度条用来回滑动的 `Storyboard`）、`CancelCommand`。结束后 `DispatcherTimer` 2 秒收回。由前端 F7 实现，UI 设计出样式 |
+| 全局锁下的按钮 | 会改网络的命令 `CanExecute` 绑 `!NetworkGate.IsBusy`；`ToolTipService.ShowOnDisabled=True`，提示「正在执行：{OperationName}」 |
+| 减少动效 | `SystemParameters.ClientAreaAnimation=false` 时以上 `Duration` 置 0；灵动岛进度条不来回滑，改为 50% 透明的满条 |
+
+## 15. D3 液态玻璃、过程动画、确认分级的 WPF 做法（2026-12-02）
+
+| 效果 | WPF 做法 | 不做 |
+|---|---|---|
+| 窗口底 Mica | `DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE=38, DWMSBT_MAINWINDOW=2)`（Win11 22H2+）；窗口 `Background=Transparent`，并用 `DwmExtendFrameIntoClientArea` 把边距设成 -1。前端已有 `Views/WindowBackdrop`。Win10 / 失败 / 系统关透明（注册表 `EnableTransparency=0`）→ 窗口底改实色 `shell.backdrop` | `AllowsTransparency=True`（整窗软件渲染） |
+| 顶栏、页脚、侧栏玻璃 | 在 Mica 上叠半透明 `SolidColorBrush`（`glass.chrome` / `glass.nav`）即可，Mica 本身已经模糊了桌面；描边 `Border BorderThickness=0,0,0,1`，高光用一个 1px 高的 `Border` 放在顶部 | 自绘 `BlurEffect` |
+| 抽屉、对话框、灵动岛 | 它们压在实色内容区上，Mica 透不过来：用 `glass.overlay`（白 86%）实色近似 + `DropShadowEffect`（只加在外框 `Border` 上，不加在含文字的容器上，避免文字发虚）。稿里的 `backdrop-filter` 模糊在 WPF 里不做 | 着色器模糊 |
+| 首次加载骨架 | 每张卡片里放一个 `SkeletonPanel`（3 个 `Border` + 平移的 `LinearGradientBrush`），`Visibility` 绑 `IsFirstLoad`；数据到后 `Opacity` 1→0 200ms 再 Collapsed | — |
+| 抽屉进入 | `TranslateTransform.X` 24→0 + `Opacity` 0→1，250ms，`CubicEase EaseOut`；遮罩 `Opacity` 0→0.32 | — |
+| 三段确认 | `Views/ConfirmDangerDialog` 一个窗口三个面板（`Grid` 里 3 个 `StackPanel` 切 `Visibility`）。第 ② 步「执行」的 `IsEnabled` 绑勾选框 `IsChecked`；第 ① 步 `FocusManager.FocusedElement` 指向「取消」；`IsCancel` 只在 ①② 生效，第 ③ 步关闭按钮禁用直到结束 | — |
+| B 类单步 | 同一个对话框类的单步模式，标题旁黄色胶囊 | — |
+| 降级 | `SystemParameters.ClientAreaAnimation=false` → 时长置 0；透明效果关 → 全部玻璃换实色 | — |

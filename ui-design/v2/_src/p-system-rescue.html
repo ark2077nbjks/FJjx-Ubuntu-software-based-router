@@ -1,0 +1,103 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>系统</h1></div>
+      <div class="sub">救援、更新与备份</div>
+    </div>
+  </div>
+
+  <div class="cardcol">
+    <!-- S6 救援卡片：离线时整卡仍可见、可点 -->
+    <section class="card rescue" aria-labelledby="rs-h">
+      <div class="card-h compact">
+        <h2 id="rs-h">救援</h2>
+        <div class="right"><span class="pill ok">软路由在线</span></div>
+      </div>
+      <div class="card-b">
+        <div class="rloc">
+          <svg class="i14" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+          <div>
+            <b>救援工具在 release-test 文件夹，与 exe 同级</b>
+            <span>文件名保持中文原名：一键恢复网络.bat、恢复网络默认.ps1。断网时不用打开面板，直接双击。</span>
+          </div>
+          <button class="btn sm">打开所在文件夹</button>
+        </div>
+
+        <div class="rsec">
+          <div class="rsh">软路由侧（会先尝试连接，连不上会给出原因）</div>
+          <div class="rrow">
+            <div class="rt"><b>一键救网</b><span>把网络恢复到能上网的基础状态</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="一键救网" data-impact="会重置软路由网络设置，期间断网" data-eta="约 30–60 秒">救网</button>
+          </div>
+          <div class="rrow">
+            <div class="rt"><b>回到 2.4GHz</b><span>只留 2.4GHz 无线，适合设备连不上时</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="回到 2.4GHz" data-impact="无线会重启，已连的设备要重连" data-eta="约 20 秒">回到 2.4GHz</button>
+          </div>
+          <div class="rrow">
+            <div class="rt"><b>回滚脚本</b><span>退回上一版软路由脚本，不动设备表和设置</span></div>
+            <button class="btn sm danger-ghost" data-lvl="A" data-title="回滚软路由脚本" data-impact="软路由脚本退回上一版，服务会重启" data-eta="约 1 分钟">回滚脚本</button>
+          </div>
+        </div>
+        <div class="rfoot">三项都会断网，执行前先确认，并给 120 秒变更守卫。软路由离线时这张卡仍可点：会先尝试连接，连不上给出三段式原因。</div>
+      </div>
+    </section>
+
+    <!-- M6 更新卡片：三部分分开版本、分开更新、分开回退 -->
+    <section class="card update" aria-labelledby="up-h">
+      <div class="card-h compact">
+        <h2 id="up-h">更新</h2>
+        <div class="right"><button class="btn sm">检查</button></div>
+      </div>
+      <div class="card-b flush">
+        <table class="utbl">
+          <colgroup><col style="width:168px"><col style="width:200px"><col style="width:200px"><col></colgroup>
+          <thead><tr><th>部分</th><th>当前</th><th>可用</th><th class="acts">操作</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>面板程序</b><span>NetPanel 窗口</span></td>
+              <td class="mono">1.51.12</td>
+              <td><span class="pill warn">1.52.0</span></td>
+              <td class="acts">
+                <button class="btn sm" data-lvl="A" data-title="更新面板" data-impact="面板会重启；旧版文件夹保留，可切回" data-eta="约 10 秒">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="切回上一版面板" data-impact="面板切回 1.51.11 文件夹并重启" data-eta="约 10 秒">回退到 1.51.11</button>
+              </td>
+            </tr>
+            <tr class="dry">
+              <td><b>软路由脚本包</b><span>Ubuntuflie 脚本与服务</span></td>
+              <td class="mono">1.51.9</td>
+              <td><span class="pill warn">1.52.0</span></td>
+              <td class="acts">
+                <button class="btn sm">预演</button>
+                <button class="btn sm danger-ghost" data-lvl="A" data-title="更新软路由脚本包" data-impact="脚本与服务会重启；装完自动校验，不通过退回 1.51.9" data-eta="约 2 分钟">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="回退脚本包" data-impact="退回 1.51.9，服务会重启" data-eta="约 1 分钟">回退</button>
+              </td>
+            </tr>
+            <tr class="prev">
+              <td colspan="4">
+                <div class="preview">
+                  <div class="ph"><span class="pill ok">预演通过</span><span>未改动软路由；以下是更新时将要做的事</span></div>
+                  <ul>
+                    <li><b>覆盖 6 个文件</b><span class="mono">grayrouter-ctl.sh、grayrouter-watch.sh、install.sh 等</span></li>
+                    <li><b>新增 1 个</b><span class="mono">grayrouter-rollback.sh</span></li>
+                    <li><b>保留不动</b><span>config.env、devices.json、ctl.conf</span></li>
+                    <li><b>失败时</b><span>装完自动校验（--verify）；不通过自动退回 1.51.9</span></li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td><b>数据与设置</b><span>data 文件夹</span></td>
+              <td class="mono">schema 2</td>
+              <td><span class="pill warn">schema 3</span></td>
+              <td class="acts">
+                <button class="btn sm" data-lvl="A" data-title="升级数据" data-impact="先备份 data 为 data.bak-2026-12-03，再升级" data-eta="约 5 秒">更新</button>
+                <button class="btn sm ghost" data-lvl="A" data-title="还原数据" data-impact="用 data.bak-2026-12-03 还原，当前数据会被替换" data-eta="约 5 秒">还原备份</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="ufoot">三部分互不影响：更新一部分不会改动另外两部分。上一版和备份都保留。</div>
+      </div>
+    </section>
+  </div>
+</main>

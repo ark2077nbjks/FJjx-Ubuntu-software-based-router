@@ -26,6 +26,9 @@ umask 077
 
 # GR_TEST_ROOT 仅用于本地演练（把 / 换成假树），生产不设
 ROOT=${GR_TEST_ROOT:-}
+SCRIPT_PATH=$(readlink -f -- "${BASH_SOURCE[0]}")
+SCRIPT_DIR=$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)
+. "$SCRIPT_DIR/grayrouter-backup-paths.sh"
 STAGE=""
 WORK=""
 MAINT=""
@@ -96,6 +99,7 @@ need_root() { [ -n "${ROOT:-}" ] && return 0; [ "$(id -u)" -eq 0 ] || die "需�
 # 成员是否落在白名单内（$1 为带前导 / 的路径）
 in_whitelist() {
   local p="$1" pat
+  [ "$p" = "/intent.json" ] && return 0
   for pat in "${ITEMS[@]}"; do
     # shellcheck disable=SC2254
     case "$p" in
@@ -114,8 +118,8 @@ collect_files() {
       if [ -d "${ROOT}${f}" ]; then
         while IFS= read -r sub; do
           [ -n "$sub" ] || continue
-          printf '%s\n' "${sub#"$ROOT"}"
-        done < <(find "${ROOT}${f}" -type f 2>/dev/null)
+          printf '%s/%s\n' "${f%/}" "${sub#./}"
+        done < <(cd "${ROOT}${f}" && find . -type f 2>/dev/null)
       else
         printf '%s\n' "$f"
       fi
@@ -127,6 +131,97 @@ pkg_path() { printf '%s/%s.tar.gz' "$BK_DIR" "$1"; }
 man_path() { printf '%s/%s.manifest.json' "$BK_DIR" "$1"; }
 sha_path() { printf '%s/%s.tar.gz.sha256' "$BK_DIR" "$1"; }
 
+trusted_ua3f_template() {
+  if [ -n "${GR_UA3F_TEMPLATE:-}" ]; then
+    printf '%s\n' "$GR_UA3F_TEMPLATE"
+  elif [ -f "$SCRIPT_DIR/../etc/ua3f.yaml" ]; then
+    printf '%s\n' "$SCRIPT_DIR/../etc/ua3f.yaml"
+  else
+    printf '%s\n' /opt/grayrouter/etc/ua3f.yaml
+  fi
+}
+
+build_intent() {
+  local etc_dir="$ROOT/etc/grayrouter" template
+  template=$(trusted_ua3f_template)
+  python3 - "$etc_dir" "$template" "$1" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+etc_dir, template_path, output_path = map(Path, sys.argv[1:])
+agent_pattern = re.compile(r'^user-agent:\s*("(?:\\.|[^"])*")\s*$', re.M)
+top_ipid_pattern = re.compile(r'^ipid:\s*(true|false)\s*$', re.M)
+nested_ipid_pattern = re.compile(r'^\s+ipid:\s*(true|false)\s*$', re.M)
+template = Path(template_path).read_text(encoding="utf-8")
+agents = agent_pattern.findall(template)
+top_ipids = top_ipid_pattern.findall(template)
+nested_ipids = nested_ipid_pattern.findall(template)
+if len(agents) != 1 or len(top_ipids) != 1 or len(nested_ipids) != 1:
+    raise SystemExit("可信 UA3F 模板字段缺口：需要 user-agent、顶层 ipid 和 l3-rewrite.ipid")
+default_agent = json.loads(agents[0])
+default_ipid = top_ipids[0] == "true"
+default_nested_ipid = nested_ipids[0] == "true"
+
+def valid_agent(value):
+    return isinstance(value, str) and value and value.isascii() and all(32 <= ord(char) <= 126 for char in value)
+
+current_agent = default_agent
+current_ipid = default_ipid
+current_nested_ipid = default_nested_ipid
+current_config = etc_dir / "ua3f.yaml"
+if current_config.is_file():
+    current_text = current_config.read_text(encoding="utf-8")
+    current_agents = agent_pattern.findall(current_text)
+    current_ipids = top_ipid_pattern.findall(current_text)
+    current_nested_ipids = nested_ipid_pattern.findall(current_text)
+    if len(current_agents) == 1:
+        candidate = json.loads(current_agents[0])
+        if valid_agent(candidate):
+            current_agent = candidate
+    if len(current_ipids) == 1:
+        current_ipid = current_ipids[0] == "true"
+    if len(current_nested_ipids) == 1:
+        current_nested_ipid = current_nested_ipids[0] == "true"
+
+boot_mode_path = etc_dir / "boot-mode"
+boot_mode = boot_mode_path.read_text(encoding="utf-8").strip() if boot_mode_path.is_file() else None
+if boot_mode not in ("router", "hotspot"):
+    boot_mode = None
+
+devices = []
+devices_path = etc_dir / "devices.json"
+if devices_path.is_file():
+    try:
+        source = json.loads(devices_path.read_text(encoding="utf-8"))
+        source_devices = source.get("devices") if isinstance(source, dict) else None
+        if isinstance(source_devices, dict):
+            for mac, record in source_devices.items():
+                if not re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", mac) or not isinstance(record, dict) or type(record.get("blocked")) is not bool:
+                    continue
+                name = record.get("name", "")
+                if not isinstance(name, str):
+                    continue
+                devices.append({"mac": mac.lower(), "name": name, "blocked": record["blocked"]})
+    except (OSError, json.JSONDecodeError):
+        pass
+
+intent = {
+    "version": 1,
+    "harden": (etc_dir / "ttl.nft").is_file(),
+    "boot_mode": boot_mode,
+    "ua3f": {
+        "user-agent": current_agent,
+        "ipid": current_ipid,
+        "l3-rewrite": {"ipid": current_nested_ipid},
+    },
+    "devices": devices,
+}
+Path(output_path).write_text(json.dumps(intent, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
+PY
+}
+
 # ---------- save ----------
 do_save() {
   local note="${1:-手动备份}" id tarf man files_txt tmptar
@@ -136,6 +231,7 @@ do_save() {
 
   STAGE=$(mktemp -d "${TMPDIR:-/tmp}/grbk.XXXXXX") || die "无法创建临时目录"
   TMP_DIRS+=("$STAGE")
+  build_intent "$STAGE/intent.json" || die "生成恢复意图失败"
 
   local files=()
   while IFS= read -r l; do [ -n "$l" ] && files+=("$l"); done < <(collect_files)
@@ -187,7 +283,7 @@ do_save() {
   tmptar="$STAGE/pkg.tar"
   tar -cf "$tmptar" -C "${ROOT:-/}" --files-from="$STAGE/files.txt" 2>/dev/null \
     || die "打包配置失败"
-  tar -rf "$tmptar" -C "$STAGE" manifest.json 2>/dev/null \
+  tar -rf "$tmptar" -C "$STAGE" manifest.json intent.json 2>/dev/null \
     || die "清单入包失败"
   gzip -c "$tmptar" > "$tarf" || die "压缩失败"
   chmod 600 "$tarf" "$man" 2>/dev/null || true
@@ -424,7 +520,7 @@ do_restore() {
 # ---------- export ----------
 # 把指定备份复制到登录用户家目录，供面板 scp 下载（包本体 600 root，普通用户直接下不了）
 do_export() {
-  local id="${1:-}" who="${2:-}" tarf home dst
+  local id="${1:-}" who="${2:-}" tarf home dst export_stage export_root source root root_real home_real
   need_root "$@"
   [ -n "$id" ] || die "用法：$0 export <id> [用户]"
   tarf=$(pkg_path "$id")
@@ -432,9 +528,68 @@ do_export() {
   [ -n "$who" ] || who="$PANEL_USER"
   home=$(getent passwd "$who" 2>/dev/null | cut -d: -f6)
   [ -n "$home" ] || die "用户不存在：$who"
-  [ -z "$ROOT" ] || home="$ROOT$home"
+  if [ -n "$ROOT" ]; then
+    root_real=$(cd -- "$ROOT" && pwd -P) || die "临时根目录不存在：$ROOT"
+    case "$home" in
+      /*) home="$ROOT$home" ;;
+      *) die "用户家目录无效：$home" ;;
+    esac
+    home_real=$(cd -- "$home" && pwd -P) || die "导出目录不存在：$home"
+    case "$home_real/" in
+      "$root_real/"*) home=$home_real ;;
+      *) die "导出目录超出临时根目录：$home" ;;
+    esac
+  fi
   dst="$home/grayrouter-export-$id.tar.gz"
-  cp -f "$tarf" "$dst" || die "复制失败：$dst"
+  do_verify "$tarf" || die "备份校验失败，拒绝导出"
+  export_stage=$(mktemp -d "${TMPDIR:-/tmp}/grex.XXXXXX") || die "无法创建导出临时目录"
+  TMP_DIRS+=("$export_stage")
+  tar -xzf "$tarf" -C "$export_stage" --no-same-owner 2>/dev/null || die "读取备份失败"
+  export_root="$export_stage/package"
+  mkdir -p "$export_root/meta" "$export_root/connections" || die "无法创建导出目录"
+  while IFS=$'\t' read -r source root; do
+    [ -n "$source" ] || continue
+    mkdir -p "$export_root/$root" || die "无法创建导出目录：$root"
+    if [ -d "$export_stage/$source" ]; then
+      cp -a "$export_stage/$source/." "$export_root/$root/" || die "导出目录复制失败：$root"
+    fi
+  done < <(grayrouter_backup_source_mappings)
+  if [ -d "$export_root/etc-grayrouter" ]; then
+    find "$export_root/etc-grayrouter" -mindepth 1 \
+      \( -name 'ctl.conf' -o -name 'config.env' -o -name '*.env' \
+         -o -name 'cron.conf' -o -name 'limits.conf' -o -name 'ttl.nft' \
+         -o -name 'ua3f.yaml' -o -name 'devices.json' -o -name 'boot-mode' \) \
+      -exec rm -rf -- {} +
+  fi
+  [ ! -f "$export_stage/intent.json" ] || cp -a "$export_stage/intent.json" "$export_root/intent.json" || die "恢复意图复制失败"
+  python3 - "$export_root" "$export_root/meta/manifest.json" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root, manifest_path = map(Path, sys.argv[1:])
+files = []
+for path in sorted(root.rglob("*")):
+    if not path.is_file() or path == manifest_path:
+        continue
+    data = path.read_bytes()
+    files.append({
+        "path": path.relative_to(root).as_posix(),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "mode": format(path.stat().st_mode & 0o777, "o"),
+    })
+manifest_path.write_text(json.dumps({"schema": 1, "files": files}, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
+PY
+  [ "$?" -eq 0 ] || die "生成导出清单失败"
+  local roots=()
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    roots+=("$root")
+  done < <(grayrouter_backup_restore_roots)
+  [ ! -f "$export_root/intent.json" ] || roots+=("intent.json")
+  tar -czf "$dst" -C "$export_root" "${roots[@]}" || die "导出包生成失败：$dst"
   chown "$who:$who" "$dst" 2>/dev/null || true
   chmod 600 "$dst" 2>/dev/null || true
   say "$dst"

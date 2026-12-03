@@ -1,0 +1,56 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>诊断</h1></div>
+      <div class="sub">逐层查出断在哪里</div>
+    </div>
+    <div class="actions">
+      <button class="btn">复制结果</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>重新诊断</button>
+    </div>
+  </div>
+
+  <div class="subtabs" role="tablist">
+    <a class="on" role="tab" aria-selected="true" href="#">网络诊断</a>
+    <a role="tab" aria-selected="false" href="#">站点连通</a>
+    <a role="tab" aria-selected="false" href="#">代理与出口</a>
+    <a role="tab" aria-selected="false" href="#">游戏延迟</a>
+  </div>
+
+  <div class="dgrid">
+    <section class="card">
+      <div class="card-h"><h2>逐项检查</h2><span class="hint">10:24 · 2.4 秒</span><div class="right"><span class="pill warn"><span class="dot warn"></span>第 6 层中断</span></div></div>
+      <div class="card-b flush steps">
+        <div class="step ok"><span class="idx">1</span><span class="nm">本机地址</span><span class="res">192.0.2.2 · 网关可达</span><span class="ms">4 ms</span></div>
+        <div class="step ok"><span class="idx">2</span><span class="nm">默认网关</span><span class="res">192.0.2.254</span><span class="ms">2 ms</span></div>
+        <div class="step ok"><span class="idx">3</span><span class="nm">DNS 解析</span><span class="res">www.baidu.com → 有效地址</span><span class="ms">18 ms</span></div>
+        <div class="step ok"><span class="idx">4</span><span class="nm">204 可达</span><span class="res">gstatic.com/generate_204</span><span class="ms">62 ms</span></div>
+        <div class="step ok"><span class="idx">5</span><span class="nm">出口 IP</span><span class="res">203.0.113.7</span><span class="ms">74 ms</span></div>
+        <div class="step warn"><span class="idx">6</span><span class="nm">强制门户</span><span class="res">检测到登录页（srun）</span><span class="ms">91 ms</span></div>
+        <div class="step skip"><span class="idx">7</span><span class="nm">软路由</span><span class="res">未执行 · 停在第 6 层</span><span class="ms">—</span></div>
+        <div class="step skip"><span class="idx">8</span><span class="nm">远端出口</span><span class="res">未执行</span><span class="ms">—</span></div>
+        <div class="step skip"><span class="idx">9</span><span class="nm">延迟基准</span><span class="res">未执行</span><span class="ms">—</span></div>
+      </div>
+    </section>
+
+    <section class="card concl">
+      <div class="head"><svg class="i20" viewBox="0 0 24 24" style="color:var(--warn)"><use href="#ic-alert"/></svg><h2>诊断结论</h2><span class="pill warn" style="margin-left:auto"><span class="dot warn"></span>警告</span></div>
+      <div class="verdict">能打开网页，但校园网认证很可能已经掉线：第 6 层被强制门户拦下，后续检查不再执行。</div>
+      <div class="sec">
+        <h3>现象</h3>
+        <p>访问 HTTP 会被跳转到认证页；HTTPS 站点可能仍能打开（已缓存的会话）。</p>
+      </div>
+      <div class="sec">
+        <h3>可能原因</h3>
+        <p>认证会话到期、运营商侧踢下线，或换设备登录导致本机被顶掉。</p>
+      </div>
+      <div class="sec">
+        <h3>怎么解决</h3>
+        <p>到「校园网」页点一次「登录」；若报 user_type 错，换一个运营商再试。登录后回到这里重新诊断即可。</p>
+      </div>
+      <div class="cbtns">
+        <button class="btn primary">去校园网登录</button>
+      </div>
+    </section>
+  </div>
+</main>

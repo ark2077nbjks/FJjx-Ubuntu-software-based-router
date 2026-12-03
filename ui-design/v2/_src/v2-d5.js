@@ -1,0 +1,4 @@
+// D5：子页签下划线滑动 + 下方内容淡入
+(function(){document.querySelectorAll('.subtabs').forEach(t=>{const k=document.createElement('span');k.className='tab-ind';t.appendChild(k);
+const place=a=>{k.style.width=a.offsetWidth+'px';k.style.transform='translateX('+a.offsetLeft+'px)';};t.classList.add('no-anim');place(t.querySelector('a.on')||t.querySelector('a'));requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.remove('no-anim')));
+t.querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();t.querySelectorAll('a').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-selected','false');});a.classList.add('on');a.setAttribute('aria-selected','true');place(a);const n=t.nextElementSibling;if(n){n.classList.remove('swap-in');void n.offsetWidth;n.classList.add('swap-in');}}));});})();

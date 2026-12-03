@@ -70,15 +70,30 @@ if [ -s "$MREQ" ]; then
 fi
 
 # --- 角色 ---
-LAN=""; WAN=""
-if [ -x /usr/local/bin/grayrouter-roles.sh ]; then
+GR_ETC="${GR_ETC:-/etc/grayrouter}"
+CFG="$GR_ETC/config.env"
+if [ -r "$CFG" ]; then
+  [ -n "${LAN_IF:-}" ] || LAN_IF=$(sed -nE 's/^LAN_IF="?([^"#]+)"?$/\1/p' "$CFG" | head -1)
+  [ -n "${WAN_IF:-}" ] || WAN_IF=$(sed -nE 's/^WAN_IF="?([^"#]+)"?$/\1/p' "$CFG" | head -1)
+  [ -n "${LAN_IP:-}" ] || LAN_IP=$(sed -nE 's/^LAN_IP="?([^"#]+)"?$/\1/p' "$CFG" | head -1)
+fi
+LAN="${LAN_IF:-}"; WAN="${WAN_IF:-}"
+if [ -z "$LAN" ] && [ -x /usr/local/bin/grayrouter-roles.sh ]; then
   _r=$(/usr/local/bin/grayrouter-roles.sh get 2>/dev/null)
   LAN=$(echo "$_r" | sed -n 's/^LAN_IF=//p')
   WAN=$(echo "$_r" | sed -n 's/^WAN_IF=//p')
 fi
-[ -z "$LAN" ] && LAN=$(ip -4 -o addr show 2>/dev/null | awk '$4 ~ /^192\.168\.50\./ {print $2; exit}')
-[ -z "$LAN" ] && LAN=wlp2s0
-EXPECT_IP="${EXPECT_IP:-192.168.50.1}"
+if [ -z "$LAN" ]; then
+  echo "现象：看门狗无法确定 LAN 网卡。可能原因：config.env 未设置 LAN_IF，且自动角色检测未找到 LAN 网卡。怎么解决：修正 /etc/grayrouter/config.env 或运行 grayrouter-roles.sh set 设置 LAN 网卡。" >&2
+  log "现象：看门狗无法确定 LAN 网卡。可能原因：config.env 未设置 LAN_IF，且自动角色检测未找到 LAN 网卡。怎么解决：修正 /etc/grayrouter/config.env 或运行 grayrouter-roles.sh set 设置 LAN 网卡。"
+  exit 1
+fi
+EXPECT_IP="${EXPECT_IP:-${LAN_IP:-}}"
+if [ -z "$EXPECT_IP" ]; then
+  echo "现象：看门狗无法确定 LAN 地址。可能原因：config.env 未设置 LAN_IP。怎么解决：在 /etc/grayrouter/config.env 填写 LAN_IP 后重启看门狗。" >&2
+  log "现象：看门狗无法确定 LAN 地址。可能原因：config.env 未设置 LAN_IP。怎么解决：在 /etc/grayrouter/config.env 填写 LAN_IP 后重启看门狗。"
+  exit 1
+fi
 
 detect_ap_connection() {
   local iface="${LAN:-}" name="" route_dev="" conf="${GR_ETC:-/etc/grayrouter}/config.env"

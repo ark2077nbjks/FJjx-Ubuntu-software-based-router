@@ -1,0 +1,42 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>日志</h1></div>
+      <div class="sub">本机与远端命令的结果</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>打开目录</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-download"/></svg>导出</button>
+    </div>
+  </div>
+
+  <div class="logbar">
+    <div class="seg"><button class="on">全部</button><button>错误</button><button>警告</button><button>信息</button></div>
+    <div class="field" style="width:240px"><svg class="i" viewBox="0 0 24 24"><use href="#ic-search"/></svg><input placeholder="搜索消息、来源…" aria-label="搜索日志"></div>
+    <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2);margin-left:8px"><span class="switch on" role="switch" aria-checked="true"></span>跟随尾部</span>
+    <div class="grow"></div>
+    <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>刷新</button>
+    <button class="btn danger-ghost">清空</button>
+  </div>
+
+  <section class="card logcard">
+    <table class="logtbl">
+      <colgroup><col style="width:136px"><col style="width:74px"><col style="width:112px"><col></colgroup>
+      <thead><tr><th>时间</th><th>级别</th><th>来源</th><th>消息</th></tr></thead>
+      <tbody>
+        <tr><td>10:24:31</td><td><span class="badge info">信息</span></td><td>状态</td><td class="msg">刷新完成：本机 4 网卡 · 远端在线 · 用时 0.9 秒</td></tr>
+        <tr><td>10:23:58</td><td><span class="badge warn">警告</span></td><td>远端</td><td class="msg">磁盘使用率 86%，剩余 412 MB</td></tr>
+        <tr><td>10:22:08</td><td><span class="badge info">信息</span></td><td>设备</td><td class="msg">扫描完成：11 台，新增 1 台 192.0.2.88</td></tr>
+        <tr><td>10:18:02</td><td><span class="badge ok">成功</span></td><td>校园网</td><td class="msg">认证成功 · 中国联通 · 3.2 秒</td></tr>
+        <tr><td>10:02:14</td><td><span class="badge err">错误</span></td><td>测速</td><td class="msg">测速源「南京大学」连接超时，已自动换源</td></tr>
+        <tr><td>09:58:05</td><td><span class="badge info">信息</span></td><td>部署</td><td class="msg">演练完成：拓扑 A · 未写入任何文件</td></tr>
+        <tr><td>09:58:02</td><td><span class="badge info">信息</span></td><td>连接</td><td class="msg">SSH 已连通 192.0.2.10（密钥登录）</td></tr>
+        <tr><td>08:12:40</td><td><span class="badge warn">警告</span></td><td>看门狗</td><td class="msg">AP 假在线（3 分钟零流量），已自动重启 AP</td></tr>
+        <tr><td>08:12:37</td><td><span class="badge info">信息</span></td><td>看门狗</td><td class="msg">开始检查：AP 有 IP、1 台设备、3 分钟零流量</td></tr>
+        <tr><td>08:06:12</td><td><span class="badge ok">成功</span></td><td>校园网</td><td class="msg">认证成功 · 中国联通 · 3.2 秒</td></tr>
+        <tr><td>07:55:01</td><td><span class="badge warn">警告</span></td><td>远端</td><td class="msg">分区 / 使用率 86%，建议清理日志</td></tr>
+      </tbody>
+    </table>
+    <div class="logfoot"><span>共 2,418 行</span></div>
+  </section>
+</main>

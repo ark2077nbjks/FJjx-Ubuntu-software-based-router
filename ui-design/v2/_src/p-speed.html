@@ -1,0 +1,64 @@
+<main class="content">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>测速</h1></div>
+      <div class="sub">测下行与上行速度</div>
+    </div>
+    <div class="actions">
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-download"/></svg>导出</button>
+      <button class="btn"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>历史</button>
+    </div>
+  </div>
+
+  <div class="sgrid">
+    <section class="card gaugecard">
+      <div class="card-h"><h2>测速结果</h2><span class="hint">10:21 · 18 秒</span><div class="right"><span class="pill ok"><span class="dot ok"></span>完成</span></div></div>
+      <div class="gauge">
+        <svg viewBox="0 0 260 170" role="img" aria-label="下行 92.4 Mbps，满量程 200">
+          <path d="M30 130 A100 100 0 0 1 230 130" style="fill:none;stroke:var(--chip);stroke-width:12;stroke-linecap:round"/>
+          <path d="M30 130 A100 100 0 0 1 230 130" style="fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round;stroke-dasharray:145 314"/>
+          <line x1="130" y1="130" x2="120" y2="51" style="stroke:var(--t1);stroke-width:2;stroke-linecap:round"/>
+          <circle cx="130" cy="130" r="4" style="fill:var(--t1)"/>
+          <text x="30" y="150" style="fill:var(--t3);font-size:10px;font-family:Consolas">0</text>
+          <text x="222" y="150" style="fill:var(--t3);font-size:10px;font-family:Consolas">200</text>
+        </svg>
+        <div class="big">92.4</div>
+        <div class="u">Mbps · 下行</div>
+      </div>
+      <div class="resrow"><span class="k">下行</span><b style="color:var(--accent-text)">92.4 Mbps</b><span style="margin-left:8px;color:var(--t3)">11.6 MB/s</span></div>
+      <div class="resrow"><span class="k">上行</span><b>41.2 Mbps</b><span style="margin-left:8px;color:var(--t3)">5.2 MB/s</span></div>
+      <div class="resrow"><span class="k">服务器</span><span class="src">清华 TUNA · 延迟 18 ms</span></div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-height:0">
+      <section class="card setcard">
+        <div class="card-h"><h2>测速设置</h2></div>
+        <div class="card-b" style="padding-top:2px">
+          <div class="frow" style="margin-bottom:12px">
+            <label class="flabel">测速源</label>
+            <div class="fld"><span style="flex:1">清华大学 TUNA</span><svg class="i14" viewBox="0 0 24 24" style="color:var(--t3)"><use href="#ic-chevron"/></svg></div>
+          </div>
+          <div class="frow" style="margin-bottom:12px">
+            <label class="flabel">自定义地址（可选）</label>
+            <div class="fld"><input class="mono" placeholder="speed.example.com/100MB.bin" aria-label="自定义测速地址"></div>
+          </div>
+          <div class="frow" style="margin-bottom:8px">
+            <label class="flabel">连接数</label>
+            <div class="seg"><button>1</button><button class="on">4</button><button>8</button></div>
+          </div>
+          <div class="qbar" style="margin-top:10px"><button class="btn primary" style="flex:1"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-play"/></svg>开始测速</button><button class="btn" disabled>停止</button></div>
+          <div class="sethint">失败自动换源，结果需手动导出</div>
+        </div>
+      </section>
+
+      <section class="card histcard">
+        <div class="card-h"><h2>最近 3 次</h2><div class="right"><button class="btn ghost sm">全部历史</button></div></div>
+        <div class="card-b" style="padding-top:2px">
+          <div class="hrow"><span class="t">10:21</span><span>清华 TUNA</span><span class="grow"></span><b>92.4</b><span class="mono" style="font-size:11px">/ 41.2</span></div>
+          <div class="hrow"><span class="t">昨天 22:10</span><span>腾讯云</span><span class="grow"></span><b>88.1</b><span class="mono" style="font-size:11px">/ 39.8</span></div>
+          <div class="hrow"><span class="t">昨天 08:02</span><span>阿里云</span><span class="grow"></span><b>90.6</b><span class="mono" style="font-size:11px">/ 40.5</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>

@@ -1,0 +1,150 @@
+<UserControl
+    x:Class="NetPanel.Views.AboutView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="Microsoft YaHei UI">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="0,0,0,8">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="关于" />
+                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="版本与本机设置" />
+                </StackPanel>
+                <Button HorizontalAlignment="Right" Command="{Binding CheckUpdateCommand}" Content="检查更新" Style="{DynamicResource BtnSecondary}" />
+            </Grid>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="NetPanel" />
+                                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding CurrentVersion}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Command="{Binding DownloadUpdateCommand}" Content="下载并重启" Style="{DynamicResource BtnPrimary}" />
+                            </Grid>
+                            <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding UpdateStatus}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Foreground="{DynamicResource TextTertiary}" Text="最新版本" />
+                                <TextBlock Grid.Column="1" Margin="8,0,0,0" Foreground="{DynamicResource TextTertiary}" Text="{Binding LatestVersion}" />
+                            </Grid>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="项目地址" />
+                                <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="GitHub 项目" />
+                                <Button Grid.Column="2" Click="OnOpenProject" Content="打开" Style="{StaticResource SmallButton}" />
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="更新说明" />
+                                <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="查看 GitHub Release" />
+                                <Button Grid.Column="2" Click="OnOpenReleaseNotes" Content="查看" Style="{StaticResource SmallButton}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="常用文件" />
+                            <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Files}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,5,0,0">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="78" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding Title}" />
+                                            <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                            <Button Grid.Column="2" Click="OnOpenItem" Content="打开" Style="{StaticResource SmallButton}" Tag="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="运行环境" />
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="72" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Foreground="{DynamicResource TextTertiary}" Text="系统" />
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="{Binding SystemText}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="72" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Foreground="{DynamicResource TextTertiary}" Text=".NET" />
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="{Binding RuntimeText}" />
+                            </Grid>
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="72" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Foreground="{DynamicResource TextTertiary}" Text="权限" />
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="{Binding PrivilegeText}" />
+                            </Grid>
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="72" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Foreground="{DynamicResource TextTertiary}" Text="实例" />
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="单实例锁 · 已启用" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="日志保存位置" />
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Margin="0,0,6,0" Click="OnChangeLogDirectory" Content="更改" Style="{StaticResource SmallButton}" />
+                                    <Button Click="OnRestoreLogDirectory" Content="恢复默认" Style="{StaticResource SmallButton}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Margin="0,9,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding LogDirectory}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LogDirectory}" />
+                            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextTertiary}" Text="更改位置会移动文件，不保留原文件。" />
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="托盘与提醒" />
+                            <CheckBox Margin="0,10,0,0" IsChecked="{Binding CloseToTray}" Content="关闭窗口时缩到托盘" />
+                            <CheckBox Margin="0,8,0,0" IsChecked="{Binding NotifyOffline}" Content="断网提醒（60 秒一次心跳）" />
+                            <CheckBox Margin="0,8,0,0" IsChecked="{Binding StartWithWindows}" Content="开机自启面板" />
+                            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextTertiary}" Text="退出后流量采样停止。" />
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="0,12,0,0" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="许可与致谢" />
+                            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="自用分享，随便改；出问题自己担，别拿去卖。" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource TextSecondary}" Text="图标来自 Lucide（ISC，部分源自 Feather 的为 MIT），保留原始许可。" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource TextSecondary}" Text="没有遥测、不上传数据；只有主动触发的测速、ping 与命令才会联网。" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+            <Border Grid.Row="2" Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
+                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" />
+                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

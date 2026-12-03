@@ -4,6 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:NetPanel">
     <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Tokens.Light.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <Style x:Key="{x:Type TextBlock}" TargetType="{x:Type TextBlock}">
             <Setter Property="TextElement.Foreground" Value="#FF1E2A3B" />
         </Style>
@@ -650,7 +654,7 @@
             <Setter Property="TextElement.Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
         </Style>
         <Style x:Key="NavTab" TargetType="{x:Type TabItem}">
-            <Setter Property="TextElement.Foreground" Value="#FF64738B" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextOnAccent}" />
             <Setter Property="FrameworkElement.Height" Value="30" />
             <Setter Property="FrameworkElement.Margin" Value="8,0,8,0" />
             <Setter Property="Control.Template">
@@ -709,8 +713,8 @@
                             <Grid.Children>
                                 <Border
                                     Padding="0"
-                                    Background="#FFFDFDFE"
-                                    BorderBrush="#FFE9EFF7"
+                                    Background="{DynamicResource color.light.glass.nav}"
+                                    BorderBrush="{DynamicResource color.light.glass.chromeBorder}"
                                     BorderThickness="1"
                                     CornerRadius="16">
                                     <Border.Child>
@@ -758,7 +762,7 @@
                                     Margin="10,0,0,0"
                                     Padding="16"
                                     Background="#FFFFFFFF"
-                                    BorderBrush="#FFE9EFF7"
+                                    BorderBrush="{StaticResource LineHair}"
                                     BorderThickness="1"
                                     CornerRadius="8">
                                     <Border.Child>
@@ -776,5 +780,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -231,6 +231,20 @@ svg.i24{width:24px;height:24px}
 .drawer .dfoot{flex:none;border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:6px}
 .drawer .dfoot .btn{height:30px;padding:0 10px;font-size:12px}
 .drawer .dfoot .grow{margin-left:auto}
+
+/* 设备详情·最近 7 天流量（堆叠迷你柱：下行绿在下、上行蓝在上；今天半透明=统计中） */
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:76px;padding:0 2px;border-bottom:1px solid var(--chart-grid)}
+.wk-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+.wk-bar{height:56px;width:18px;display:flex;flex-direction:column;justify-content:flex-end}
+.wk-bar i{display:block;width:100%}
+.wk-bar .u{background:var(--chart-up);border-radius:3px 3px 0 0}
+.wk-bar .d{background:var(--chart-down)}
+.wk-col span{font-size:11px;line-height:16px;color:var(--t3)}
+.wk-col.today .wk-bar{opacity:.45}
+.wk-col.today span{color:var(--t1);font-weight:600}
+.lg{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.lg.d{background:var(--chart-down)}.lg.u{background:var(--chart-up);margin-left:6px}
+
 </style>
 </head>
 <body data-theme="light">
@@ -466,12 +480,9 @@ svg.i24{width:24px;height:24px}
       </div>
 
       <div>
-        <div class="sect">流量合计 <span>来自软路由每小时记录</span></div>
-        <div class="dgrid">
-          <div class="dbox"><div class="l">近 30 天下行</div><div class="v">32.6<span>GB</span></div></div>
-          <div class="dbox"><div class="l">近 30 天上行</div><div class="v">4.8<span>GB</span></div></div>
-        </div>
-        <div class="fhint" style="margin-top:6px">今天 ↓ 1.2 GB / ↑ 0.1 GB · 不做按天曲线</div>
+        <div class="sect">最近 7 天流量 <span>来自软路由每小时记录</span></div>
+        <div class="wk"><div class="wk-col" title="周四 ↓ 1.6 GB / ↑ 0.2 GB"><div class="wk-bar"><i class="u" style="height:3px"></i><i class="d" style="height:23px"></i></div><span>周四</span></div><div class="wk-col" title="周五 ↓ 2.1 GB / ↑ 0.3 GB"><div class="wk-bar"><i class="u" style="height:4px"></i><i class="d" style="height:30px"></i></div><span>周五</span></div><div class="wk-col" title="周六 ↓ 3.4 GB / ↑ 0.5 GB"><div class="wk-bar"><i class="u" style="height:7px"></i><i class="d" style="height:49px"></i></div><span>周六</span></div><div class="wk-col" title="周日 ↓ 2.8 GB / ↑ 0.4 GB"><div class="wk-bar"><i class="u" style="height:6px"></i><i class="d" style="height:40px"></i></div><span>周日</span></div><div class="wk-col" title="周一 ↓ 1.9 GB / ↑ 0.2 GB"><div class="wk-bar"><i class="u" style="height:3px"></i><i class="d" style="height:27px"></i></div><span>周一</span></div><div class="wk-col" title="周二 ↓ 2.3 GB / ↑ 0.3 GB"><div class="wk-bar"><i class="u" style="height:4px"></i><i class="d" style="height:33px"></i></div><span>周二</span></div><div class="wk-col today" title="今天 ↓ 1.2 GB / ↑ 0.1 GB（统计中）"><div class="wk-bar"><i class="u" style="height:1px"></i><i class="d" style="height:17px"></i></div><span>今天</span></div></div>
+        <div class="fhint" style="margin-top:6px"><i class="lg d"></i>下行 <i class="lg u"></i>上行 · 7 天合计 ↓ 15.3 GB / ↑ 2.0 GB · 今天统计中</div>
       </div>
     </div>
     <div class="dfoot">

@@ -1,0 +1,27 @@
+/* 诊断 */
+.subtabs{display:flex;align-items:center;gap:2px;flex:none;height:34px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.subtabs a{height:34px;display:flex;align-items:center;padding:0 12px;font-size:13px;color:var(--t2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs a.on{color:var(--accent-text);font-weight:600;border-bottom-color:var(--accent)}
+.subtabs a:hover{color:var(--t1)}
+.dgrid{display:grid;grid-template-columns:620px 1fr;gap:16px;flex:1;min-height:0}
+.steps{padding:4px 0 0}
+.step{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px}
+.step:last-child{border-bottom:0}
+.step .idx{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;background:var(--subtle);color:var(--t3);flex:none}
+.step.ok .idx{background:var(--ok-soft);color:var(--ok)}
+.step.warn .idx{background:var(--warn-soft);color:var(--warn)}
+.step.skip{color:var(--t3)}
+.step.skip .idx{background:transparent;border:1px dashed var(--line-strong)}
+.step .nm{color:var(--t1);font-weight:600;width:132px;flex:none}
+.step.skip .nm{color:var(--t3);font-weight:400}
+.step .res{color:var(--t2);font-family:var(--mono);font-size:12px}
+.step .ms{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.step.warn .nm{color:var(--warn)}
+.concl{flex:1;min-height:0}
+.concl .head{display:flex;align-items:center;gap:8px;padding:14px 16px 0}
+.concl .head h2{font-size:16px;margin:0}
+.verdict{margin:10px 16px 0;padding:10px 12px;background:var(--warn-soft);border-radius:var(--r-md);font-size:13px;line-height:19px;color:var(--warn)}
+.sec{padding:10px 16px 0}
+.sec h3{margin:0 0 4px;font-size:12px;color:var(--t3);font-weight:600;letter-spacing:.2px}
+.sec p{margin:0;font-size:12px;line-height:18px;color:var(--t2)}
+.cbtns{display:flex;gap:8px;padding:14px 16px 16px;margin-top:auto}

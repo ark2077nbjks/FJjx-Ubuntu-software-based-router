@@ -1,0 +1,87 @@
+<div class="stage">
+  <div class="stagecap">状态 A · 必填校验（点「下一步」后）</div>
+  <div class="wz-win">
+    <header class="wz-top">
+      <div class="brand"><div class="logo"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-router"/></svg></div><b>NetPanel</b><span>首次设置</span></div>
+      <span class="wz-count">第 1 步 / 共 3 步</span>
+    </header>
+    <div class="wz-body">
+      <aside class="wz-steps">
+        <div class="wz-st done"><span class="no"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-check"/></svg></span><div><b>连接软路由</b><span>地址与登录名</span></div></div>
+        <div class="wz-st cur"><span class="no">2</span><div><b>校园网账号</b><span>用户名与密码</span></div></div>
+        <div class="wz-st"><span class="no">3</span><div><b>完成</b><span>测试并保存</span></div></div>
+        <p class="wz-note">数据只存在本机的 <span class="mono">data</span> 文件夹。密码加密保存，不显示，也不写进日志。</p>
+      </aside>
+      <section class="wz-main">
+        <div class="wz-h"><h1>连接软路由</h1><p class="sub">填写软路由的地址和登录名，下一步会测试连接。</p></div>
+
+        <div class="wz-form">
+          <label class="wz-field err">
+            <span class="lb">软路由地址<em>*</em></span>
+            <span class="fld err"><input value="" placeholder="例如 192.0.2.10" aria-invalid="true" aria-describedby="e-addr"></span>
+            <span class="fe" id="e-addr"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>请填写软路由地址，例如 192.0.2.10</span>
+          </label>
+          <label class="wz-field">
+            <span class="lb">登录名<em>*</em></span>
+            <span class="fld"><input value="example-admin" aria-label="登录名"></span>
+            <span class="fhint">用于登录软路由，和路由器上的账号一致。</span>
+          </label>
+        </div>
+
+        <div class="wz-foot">
+          <button class="btn ghost">上一步</button>
+          <span class="grow"></span>
+          
+          <button class="btn primary">下一步</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="stagecap">状态 B · 第 2 步，连接测试失败（三段式）</div>
+  <div class="wz-win">
+    <header class="wz-top">
+      <div class="brand"><div class="logo"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-router"/></svg></div><b>NetPanel</b><span>首次设置</span></div>
+      <span class="wz-count">第 2 步 / 共 3 步</span>
+    </header>
+    <div class="wz-body">
+      <aside class="wz-steps">
+        <div class="wz-st done"><span class="no"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-check"/></svg></span><div><b>连接软路由</b><span>192.0.2.10</span></div></div>
+        <div class="wz-st cur"><span class="no">2</span><div><b>校园网账号</b><span>用户名与密码</span></div></div>
+        <div class="wz-st"><span class="no">3</span><div><b>完成</b><span>测试并保存</span></div></div>
+        <p class="wz-note">数据只存在本机的 <span class="mono">data</span> 文件夹。密码加密保存，不显示，也不写进日志。</p>
+      </aside>
+      <section class="wz-main">
+        <div class="wz-h"><h1>校园网账号</h1><p class="sub">填写校园网登录用的用户名和密码。密码会加密保存在本机。</p></div>
+
+        <div class="errbox" role="alert">
+          <div class="eh"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>连接软路由失败</div>
+          <dl>
+            <dt>原因</dt><dd>192.0.2.10 在 30 秒内没有回应。</dd>
+            <dt>怎么办</dt><dd>确认软路由已开机、网线已接好，再点「重试」；仍不行，去「诊断」查看。</dd>
+          </dl>
+          <div class="ea"><button class="btn sm primary">重试</button><button class="btn sm ghost">去诊断</button></div>
+        </div>
+
+        <div class="wz-form">
+          <label class="wz-field">
+            <span class="lb">校园网用户名<em>*</em></span>
+            <span class="fld"><input value="example-student" aria-label="校园网用户名"></span>
+          </label>
+          <label class="wz-field">
+            <span class="lb">校园网密码<em>*</em></span>
+            <span class="fld"><input type="password" value="" placeholder="输入密码" aria-label="校园网密码" autocomplete="new-password"></span>
+            <span class="fhint">输入时不显示字符。忘了密码可在校园网页面重新设置。</span>
+          </label>
+        </div>
+
+        <div class="wz-foot">
+          <button class="btn ghost">上一步</button>
+          <span class="grow"></span>
+          
+          <button class="btn primary">测试并下一步</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

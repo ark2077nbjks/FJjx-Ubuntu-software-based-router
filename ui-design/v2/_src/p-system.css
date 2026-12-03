@@ -1,0 +1,32 @@
+/* 系统 */
+.content{overflow-y:auto}
+.guard{display:flex;align-items:center;gap:10px;background:var(--warn-soft);border-radius:var(--r-md);padding:8px 12px;font-size:12px;color:var(--warn);margin-bottom:12px;flex:none}
+.guard .mono{font-family:var(--mono)}
+.guard .grow{margin-left:auto}
+.sysgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;flex:1;min-height:0;align-content:start}
+.sysgrid .card{flex:none}
+.h220{height:220px}.h176{height:176px}.h190{height:190px}.h150{height:150px}.h140{height:140px}
+.svc{width:100%;border-collapse:collapse;table-layout:fixed}
+.svc th{height:28px;padding:0 12px;text-align:left;font-size:11px;font-weight:600;color:var(--t2);background:var(--subtle);border-bottom:1px solid var(--line)}
+.svc td{height:26px;padding:0 12px;font-size:11.5px;color:var(--t2);border-bottom:1px solid var(--line)}
+.svc tr:last-child td{border-bottom:0}
+.svc .nm{font-family:var(--mono);color:var(--t1)}
+.svc .acts{text-align:right}
+.svc .btn{height:20px;padding:0 6px;font-size:11px}
+.prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--t2)}
+.prow:last-child{border-bottom:0}
+.prow .grow{margin-left:auto}
+.updrow{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;color:var(--t2)}
+.updrow .ver{font-family:var(--mono);font-size:11px;color:var(--t3)}
+.tune{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;color:var(--t2)}
+.tune .k{width:96px;flex:none;color:var(--t3)}
+.tune .v{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t1)}
+.loadwrap{position:relative;padding:2px 0 0;height:96px}
+.loadwrap svg{width:100%;height:100%;display:block}
+.loadlbl{display:flex;gap:16px;font-size:11px;color:var(--t3);margin-top:2px}
+.loadlbl .mono{color:var(--t1)}
+.plist .prow .nm{width:118px;flex:none;font-family:var(--mono);font-size:11px;color:var(--t1)}
+.plist .prow .num{margin-left:auto;font-family:var(--mono);font-size:11px}
+.prow b{display:block;font-size:12px;color:var(--t1);line-height:16px}
+.prow .sub{display:block;font-size:11px;color:var(--t3);line-height:14px}
+.prow .track{flex:none}

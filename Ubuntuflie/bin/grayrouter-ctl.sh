@@ -41,6 +41,11 @@ valid_ipv4() {
   done
 }
 
+valid_kbit() {
+  [[ "${1:-}" =~ ^[0-9]{1,6}$ ]] || return 1
+  [ "$1" = "0" ] || [ "$1" -ge 64 ]
+}
+
 valid_iface_list() {
   [ -n "${1:-}" ] || return 1
   local item
@@ -72,12 +77,21 @@ valid_wanfail_set() {
 }
 
 validate_request() {
-  local raw=${1:-} rid cmd rest ip kb extra a b
+  local raw=${1:-} rid cmd rest ip kb down up extra a b
   rid=$(printf '%s' "$raw" | awk '{print $1}')
   cmd=$(printf '%s' "$raw" | awk '{print $2}')
   rest=$(printf '%s' "$raw" | cut -d' ' -f3- | tr -d '\r')
   [[ "$rid" =~ ^[A-Za-z0-9_-]{1,40}$ ]] || return 2
   case "$cmd" in
+    dev-block|dev-unblock)
+      [[ "$rest" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] ;;
+    dev-unblock-all|dev-list|lease-list|limit-list|limit-clear) [ -z "$rest" ] ;;
+    lease-set)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        [[ "$a" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] && valid_ipv4 "$b" ;;
+    lease-del)
+      [[ "$rest" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] ;;
     restore-file) valid_restore_path "$rest" ;;
     wanfail-set) valid_wanfail_set "$rest" ;;
     wanfail-switch) [ -z "$rest" ] || [ "$rest" = auto ] || [ "$rest" = primary ] || valid_iface "$rest" ;;
@@ -86,8 +100,11 @@ validate_request() {
       read -r a b extra <<< "$rest"
       [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] && valid_iface "$a" && valid_iface "$b" ;;
     limit-set)
-      read -r ip kb extra <<< "$rest"
-      [ -n "$ip" ] && [ -n "$kb" ] && [ -z "${extra:-}" ] && valid_ipv4 "$ip" && [[ "$kb" =~ ^[0-9]{1,6}$ ]] ;;
+      read -r ip down up extra <<< "$rest"
+      [ -n "$ip" ] && [ -n "$down" ] && [ -z "${extra:-}" ] || return 1
+      [ -n "${up:-}" ] || up=0
+      valid_ipv4 "$ip" && valid_kbit "$down" && valid_kbit "$up" ;;
+    limit-del) valid_ipv4 "$rest" ;;
     drift-check) [ -z "$rest" ] || valid_name "$rest" ;;
     *) return 0 ;;
   esac
@@ -128,7 +145,7 @@ fi
 if [ -s "$REQ.proc" ]; then
   precmd=$(tr -d "\r\n" < "$REQ.proc" 2>/dev/null | awk '{print $2}')
   case "${precmd:-}" in
-    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|sys-restart|sys-power|mode-router|mode-hotspot|roles-set)
+    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|sys-restart|sys-power|mode-router|mode-hotspot|roles-set|wifi-5g|wifi-2g|wanfail-set|wanfail-switch)
       echo "$(date '+%F %T') WARN: 残留高危命令 $precmd，不自动重放" >> "$LOG"
       rm -f "$REQ.proc" ;;
     *)
@@ -137,7 +154,7 @@ if [ -s "$REQ.proc" ]; then
 fi
 
 while :; do
-  ARGS=""; DEVCAP=0; SCRIPT=""
+  ARGS=""; DEVCAP=0; SCRIPT=""; guard_type=""; guard_id=""; guard_notice=""
   [ -s "$REQ" ] || { sleep 0.2; [ -s "$REQ" ] || break; }
   mv "$REQ" "$REQ.proc" 2>/dev/null || break
   # mv 走后立刻重建 request；目录 750、面板账号组可写权限由 tmpfiles 预建，
@@ -280,7 +297,7 @@ case "$cmd" in
   cron-off)      SCRIPT=/usr/local/bin/grayrouter-cron.sh; ARGS="off"; DEVCAP=1 ;;
   dhcp-leases)   SCRIPT=/usr/local/bin/grayrouter-dhcpleases.sh; ARGS=""; DEVCAP=1 ;;
   limit-list)    SCRIPT=/usr/local/bin/grayrouter-limit.sh; ARGS="list"; DEVCAP=1 ;;
-  limit-set)     SCRIPT=/usr/local/bin/grayrouter-limit.sh; ARGS="set $rest"; DEVCAP=1 ;;
+  limit-set)     SCRIPT=/usr/local/bin/grayrouter-limit.sh; read -r ip down up <<< "$rest"; ARGS="set $ip $down ${up:-0}"; DEVCAP=1 ;;
   limit-del)     SCRIPT=/usr/local/bin/grayrouter-limit.sh; ARGS="del $rest"; DEVCAP=1 ;;
   limit-clear)   SCRIPT=/usr/local/bin/grayrouter-limit.sh; ARGS="clear"; DEVCAP=1 ;;
   traffic-now)   SCRIPT=/usr/local/bin/grayrouter-traffic.sh; ARGS="now ${arg:-30}"; DEVCAP=1 ;;
@@ -294,7 +311,7 @@ case "$cmd" in
   opt-apply)     SCRIPT=/usr/local/bin/grayrouter-opt.sh; ARGS="apply"; DEVCAP=1 ;;
   opt-rollback)  SCRIPT=/usr/local/bin/grayrouter-opt.sh; ARGS="rollback"; DEVCAP=1 ;;
   guard-arm)     SCRIPT=/usr/local/bin/grayrouter-guard.sh; ARGS="arm ${rest}"; DEVCAP=1
-                 printf '%s' "$rest" | grep -qE '^[0-9]{2,3} (router|hotspot)$' || {
+                 printf '%s' "$rest" | grep -qE '^[0-9]{2,3} (router|hotspot|wan|roles|band)$' || {
                    write_res "error" 66 "守卫参数不合法：$rest"; continue; } ;;
   guard-ok)      SCRIPT=/usr/local/bin/grayrouter-guard.sh; ARGS="confirm"; DEVCAP=1 ;;
   sys-restart)   SCRIPT=/usr/local/bin/grayrouter-sys.sh; ARGS="restart ${rest}"; DEVCAP=1 ;;
@@ -315,10 +332,46 @@ case "$cmd" in
     ;;
 esac
 
+case "$cmd" in
+  mode-router)   guard_type=hotspot ;;
+  mode-hotspot)  guard_type=router ;;
+  roles-set)     guard_type=roles ;;
+  wifi-5g|wifi-2g) guard_type=band ;;
+  wanfail-switch) guard_type=wan ;;
+  wanfail-set)
+    case "${rest%% *}" in
+      enable|disable|prefer|wans|prio|staticip|staticgw) guard_type=wan ;;
+    esac ;;
+esac
+
 if [ ! -f "$SCRIPT" ]; then
   write_res "error" 66 "找不到脚本：$SCRIPT"
   log "找不到 $SCRIPT"
   continue
+fi
+
+if [ -n "$guard_type" ]; then
+  guard_ready=0
+  if { [ "$cmd" = mode-router ] || [ "$cmd" = mode-hotspot ]; } && [ -f /run/grayrouter/guard.state ]; then
+    existing_kind=$(sed -n 's/^kind=//p' /run/grayrouter/guard.state)
+    existing_undo=$(sed -n 's/^undo=//p' /run/grayrouter/guard.state)
+    existing_id=$(sed -n 's/^id=//p' /run/grayrouter/guard.state)
+    if [ "$existing_kind" = "$guard_type" ] && [ -n "$existing_undo" ] && [ ! -f "/run/grayrouter/guard-$existing_id.ok" ]; then
+      guard_ready=1
+      guard_id=$existing_id
+    fi
+  fi
+  if [ "$guard_ready" -eq 0 ]; then
+    guard_out=$(bash /usr/local/bin/grayrouter-guard.sh arm 120 "$guard_type" 2>&1)
+    guard_id=$(printf '%s' "$guard_out" | sed -n 's/.*"id":"\([A-Za-z0-9_-]*\)".*/\1/p')
+    if [ -z "$guard_id" ]; then
+      write_res "error" 75 "无法为 $cmd 布防：$guard_out"
+      log "守卫布防失败 cmd=$cmd：$guard_out"
+      continue
+    fi
+  fi
+  guard_notice="守卫已布防 id=$guard_id seconds=120，待确认保留。"
+  log "守卫已布防 id=$guard_id cmd=$cmd"
 fi
 
 write_res "running" 0 "开始执行 $cmd ${ARGS:-}"
@@ -335,6 +388,8 @@ else
   code=$?
   tailmsg=$(tail -n 4 "$LOG" | tr '\n' ' ' | cut -c1-300)
 fi
+
+[ -n "$guard_notice" ] && tailmsg="$guard_notice $tailmsg"
 
 if [ "$code" -eq 0 ]; then
   write_res "done" 0 "$tailmsg"

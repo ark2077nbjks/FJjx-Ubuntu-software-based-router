@@ -1,0 +1,21 @@
+/* 连接 */
+.cgrid{display:grid;grid-template-columns:560px 1fr;gap:16px;flex:1;min-height:0}
+.addrcard{flex:none;height:404px}
+.probe{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.pstep{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);padding:5px 0}
+.pstep .idx{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:var(--subtle);color:var(--t3);font-family:var(--mono);font-size:10px}
+.pstep.ok .idx{background:var(--ok-soft);color:var(--ok)}
+.pstep.run .idx{background:var(--accent-soft);color:var(--accent-text)}
+.pstep .ms{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.pbar{height:4px;border-radius:999px;background:var(--chip);overflow:hidden;margin:8px 0 2px}
+.pbar>i{display:block;height:100%;width:56%;border-radius:999px;background:var(--accent)}
+.depcard{flex:none;height:332px}
+.pkg{display:flex;align-items:center;gap:10px;padding:10px;border:1px dashed var(--line-strong);border-radius:var(--r-md);background:var(--subtle)}
+.pkg .t b{display:block;font-size:12px;color:var(--t1)}
+.pkg .t span{font-size:11px;color:var(--t3);font-family:var(--mono)}
+.pkg .grow{margin-left:auto}
+.seccard{flex:1;min-height:0}
+.seccard .row{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:18px;color:var(--t2);padding:4px 0}
+.seccard .row svg{color:var(--ok);margin-top:2px;flex:none}
+.deplog{padding:0 14px 10px}
+.deplog pre{margin:0;padding:8px 10px;background:var(--subtle);border-radius:var(--r-sm);font-family:var(--mono);font-size:11px;line-height:16px;color:var(--t2);white-space:pre-wrap}

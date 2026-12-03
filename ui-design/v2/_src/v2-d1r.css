@@ -1,0 +1,100 @@
+/* ===== D1-r（2026-12-02 所有者 12-01 意见）：精简、统一按钮、交互动画、两端对齐、灵动岛 ===== */
+/* 规则来源：00-参考笔记 第 15、16 节；时长只用已有 motion 令牌 */
+
+/* 两端对齐：内容区左右 24；卡片内一律 20；卡片间 16 */
+.content{padding:24px}
+.pagehead{margin-bottom:16px}
+.card-h{padding:16px 20px 0}
+.card-b{padding:12px 20px 16px}
+.hcell:first-child{padding-left:20px}
+.health .tail{padding:0 20px 0 12px}
+.kpi{padding:14px 20px}
+.kpi .foot,.kpi .ring{right:20px}
+.mtcard .card-h,.modecard .card-h,.events .card-h,.tablecard .card-h{padding:16px 20px 0!important}
+.mtcard .card-b{padding:6px 12px 10px!important}
+.tablecard .card-h{padding-bottom:8px!important}
+.tbl th:first-child,.tbl td:first-child{padding-left:20px}
+.tbl th:last-child,.tbl td:last-child{padding-right:20px}
+.tablecard .tfoot{padding:0 20px}
+.trafficfoot{padding:4px 20px 12px}
+.chartcard .card-foot{padding:8px 20px 14px}
+.hr{display:inline-block;color:var(--warn);text-decoration:none;font-weight:600}
+.hr:hover{text-decoration:underline}
+a.more{font-size:12px;color:var(--accent-text);text-decoration:none}
+a.more:hover{text-decoration:underline}
+
+/* 精简：面包屑与页标题重复，去掉；页脚不再重复「软路由在线」 */
+.crumb{display:none}
+.topbar{position:relative}
+.pagehead .sub{font-size:12.5px;color:var(--t3)}
+
+/* 统一按钮：两档高 32 / 28，五种样式（主、次、幽灵、危险、图标），圆角一律 8 */
+.btn{height:32px;padding:0 12px;border-radius:var(--r-md);font-size:13px}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.lg{height:32px;padding:0 12px;font-size:13px}
+.modecard .btns .btn{height:28px;padding:0 10px;font-size:12px}
+.iconbtn{width:32px;height:32px;border-radius:var(--r-md)}
+.iconbtn.sm{width:28px;height:28px}
+.seg{border-radius:var(--r-md)}
+.seg button{border-radius:6px}
+
+/* 全局网络锁：有操作在跑时其他按钮不可点，提示写在 title 里 */
+body.op-busy .content .btn:not(.is-busy):not(.keep),body.op-busy .drawer .btn:not(.is-busy){opacity:.45;pointer-events:none}
+
+/* ---- 灵动岛：顶栏中央状态胶囊 ---- */
+.island{position:absolute;left:50%;top:13px;transform:translateX(-50%);height:30px;border-radius:999px;overflow:hidden;
+  background:var(--subtle);border:1px solid var(--line);color:var(--t2);font-size:12px;
+  transition:width var(--d-toast) var(--ease-out),background-color var(--d-state) var(--ease),border-color var(--d-state) var(--ease),color var(--d-state) var(--ease)}
+.island .iv{position:absolute;left:0;top:0;height:28px;display:flex;align-items:center;gap:8px;padding:0 14px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity var(--d-state) var(--ease)}
+.island .iv i{font-style:normal;color:var(--t3)}
+.island .iv b{font-weight:600;color:inherit}
+.island .idle b{color:var(--t1)}
+.island[data-state="idle"] .idle,.island[data-state="busy"] .busy,.island[data-state="done"] .done{position:relative;opacity:1;pointer-events:auto}
+.island[data-state="busy"]{background:var(--t1);border-color:var(--t1);color:var(--t-inverse)}
+.island .busy .spin{width:12px;height:12px}
+.island .ib-step{font-family:var(--mono);opacity:.7}
+.island .ib-track{width:72px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden}
+.island .ib-track i{display:block;height:100%;width:0;border-radius:999px;background:var(--t-inverse)}
+.island .ib-track.indet i{width:40%;animation:ib-indet 1.2s var(--ease) infinite}
+@keyframes ib-indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.island .ib-cancel{color:var(--t-inverse);opacity:.85;text-decoration:underline;font-size:12px}
+.island[data-state="done"].ok{background:var(--ok-soft);border-color:var(--ok-soft);color:var(--ok)}
+.island[data-state="done"].bad{background:var(--danger-soft);border-color:var(--danger-border);color:var(--danger)}
+.island[data-state="done"].cancel{background:var(--chip);border-color:var(--line);color:var(--t2)}
+.island .ib-ico{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--on-accent);background:currentColor}
+.island .ib-ico::after{color:var(--on-accent)}
+.island.ok .ib-ico::after{content:"✓"}.island.bad .ib-ico::after{content:"!"}.island.cancel .ib-ico::after{content:"–"}
+.island.ok .ib-ico{background:var(--ok-fill)}.island.bad .ib-ico{background:var(--danger-fill)}.island.cancel .ib-ico{background:var(--idle)}
+
+/* ---- 交互动画 ---- */
+/* 页面进入：淡入 + 上移 8px，200ms */
+.content{animation:pg-in var(--d-enter) var(--ease-out)}
+@keyframes pg-in{from{opacity:0;transform:translateY(8px)}}
+/* 导航选中指示条：一根，滑到新位置（WPF：TranslateTransform.Y，150ms） */
+.sidenav{position:relative}
+.nav-item.active::before{display:none}
+.nav-ind{position:absolute;left:0;top:0;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--nav-indicator);
+  transition:transform var(--d-state) var(--ease-out);pointer-events:none}
+/* 分段控件：底块滑动（WPF：TranslateTransform.X + Width，150ms） */
+.seg{position:relative}
+.seg button{position:relative;z-index:1}
+.seg button.on{background:transparent;box-shadow:none}
+.seg-ind{position:absolute;top:2px;bottom:2px;left:0;border-radius:6px;background:var(--surface);box-shadow:var(--shadow-seg);
+  transition:transform var(--d-state) var(--ease-out),width var(--d-state) var(--ease-out)}
+/* 切换后内容淡入 */
+.swap-in{animation:swap-in var(--d-enter) var(--ease-out)}
+@keyframes swap-in{from{opacity:0;transform:translateY(4px)}}
+/* 灵动岛隐藏不支持 hover 的初始跳动 */
+.island.no-anim,.no-anim .nav-ind,.no-anim .seg-ind{transition:none!important}
+/* 减少动效：只留淡入淡出 */
+@media (prefers-reduced-motion:reduce){
+  .content,.swap-in{animation:none}
+  .nav-ind,.seg-ind,.island{transition:none}
+  .island .ib-track.indet i{animation:none;width:100%;opacity:.5}
+}
+/* 抽屉 7 天图例一行：左图例、右合计 */
+.drawer .fhint{display:flex;align-items:center;gap:4px}
+.drawer .fhint .grow{margin-left:auto}
+/* 取消入口统一放在灵动岛，按钮旁不再重复（Esc 仍可取消） */
+.busy-tip{display:none}

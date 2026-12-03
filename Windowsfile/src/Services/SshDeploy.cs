@@ -16,9 +16,9 @@ public sealed class DeployOptions
     public string SshPassword = "";
     public string SudoPassword = "";
     public string Topology = "A";
-    public string Ssid = "Gray-Router";
+    public string Ssid = "";
     public string WifiPass = "";
-    public string LanIp = "192.168.50.1";
+    public string LanIp = "";
     public string Harden = "none";
     public bool DryRun;
     public string RemoteDir = "/tmp/grayrouter-deploy";
@@ -102,7 +102,7 @@ public sealed class SshDeploy
     {
         var res = new DeployResult();
         var bad = o.Validate();
-        if (bad != "") { res.Message = bad; return res; }
+        if (bad != "" && bad != "没填热点名") { res.Message = bad; return res; }
 
         _step?.Invoke(1, 7, "连接远端");
         SshClient? cli = null;
@@ -124,6 +124,29 @@ public sealed class SshDeploy
 
         try
         {
+            if (string.IsNullOrWhiteSpace(o.Ssid) || string.IsNullOrWhiteSpace(o.LanIp))
+            {
+                var config = await ExecAsync(cli, "awk -F= '$1 == \"SSID\" || $1 == \"LAN_IP\" { print $1 \"=\" substr($0, index($0, \"=\") + 1) }' /etc/grayrouter/config.env");
+                if (config.code == 0)
+                {
+                    foreach (var line in config.output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var separator = line.IndexOf('=');
+                        if (separator < 0) continue;
+                        var key = line[..separator];
+                        var value = line[(separator + 1)..].TrimEnd('\r');
+                        if (key == "SSID" && string.IsNullOrWhiteSpace(o.Ssid)) o.Ssid = value;
+                        if (key == "LAN_IP" && string.IsNullOrWhiteSpace(o.LanIp)) o.LanIp = value;
+                    }
+                }
+            }
+            bad = o.Validate();
+            if (bad != "")
+            {
+                res.Message = bad;
+                return res;
+            }
+
             // ---- 2. 上传内置部署包
             _step?.Invoke(2, 7, "上传部署包");
             var pkgLen = await UploadAsync(cli, o, ct);

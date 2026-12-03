@@ -21,3 +21,8 @@ _release/
 Windowsfile/NetPanel.exe
 Ubuntuflie/GrayRouter-*.zip
 Windowsfile/publish*/
+
+# 运行数据：含校园网加密凭据、远端连接、日志、设备表，绝不进仓库
+data/
+**/data/
+release-test/

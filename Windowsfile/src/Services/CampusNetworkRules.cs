@@ -6,11 +6,41 @@ namespace NetPanel.Services;
 
 public static class CampusNetworkRules
 {
+    public const string DefaultProbeUrl = "http://connect.rom.miui.com/generate_204";
+
     private static readonly Regex InterfacePattern =
         new("^[A-Za-z0-9_.-]{1,64}$", RegexOptions.CultureInvariant);
 
     public static bool IsValidInterfaceName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && InterfacePattern.IsMatch(name);
+
+    public static string? ParseDefaultRouteInterface(string? routeOutput, string? preferredInterface = null)
+    {
+        if (string.IsNullOrWhiteSpace(routeOutput)) return null;
+
+        var interfaces = Regex.Matches(routeOutput,
+                @"(?m)^default(?:[ \t]+\S+)*?[ \t]+dev[ \t]+(?<name>[A-Za-z0-9_.-]{1,64})(?=[ \t]|$)")
+            .Cast<Match>()
+            .Select(match => match.Groups["name"].Value)
+            .Where(IsValidInterfaceName)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (IsValidInterfaceName(preferredInterface)
+            && interfaces.Contains(preferredInterface, StringComparer.Ordinal))
+            return preferredInterface;
+
+        return interfaces.FirstOrDefault();
+    }
+
+    public static (int StatusCode, string RedirectUrl) ParseProbeOutput(string? output)
+    {
+        if (string.IsNullOrWhiteSpace(output)) return (0, "");
+
+        var lines = output.Trim().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0 || !int.TryParse(lines[0], out var statusCode)) return (0, "");
+        return (statusCode, lines.Length > 1 ? lines[1].Trim() : "");
+    }
 
     public static IReadOnlyList<string> ParseNetworks(string? text)
     {
@@ -76,4 +106,18 @@ public static class CampusNetworkRules
             return false;
         return prefixLength is >= 0 and <= 32;
     }
+
+    public static bool IsValidNetworkList(string? text) =>
+        string.IsNullOrWhiteSpace(text) || text
+            .Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .All(IsSupportedNetwork);
+
+    public static bool IsValidProbeUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && !value.Contains('\'')
+        && !value.Contains('"')
+        && !value.Any(char.IsControl)
+        && Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https"
+        && string.IsNullOrEmpty(uri.UserInfo);
 }

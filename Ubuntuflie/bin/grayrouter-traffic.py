@@ -238,6 +238,8 @@ def summary(days=30):
     online_macs |= {m for ip, m in ip2mac.items() if ip.startswith("192.168.") and m}
     today = datetime.date.today()
     start = today - datetime.timedelta(days=days - 1)
+    week_start = today - datetime.timedelta(days=6)
+    scan_start = min(start, week_start)
 
     agg = {}
     csv_ip2mac = {}
@@ -247,7 +249,7 @@ def summary(days=30):
             day = datetime.datetime.strptime(os.path.basename(path)[:8], "%Y%m%d").date()
         except Exception:
             continue
-        if day < start: continue
+        if day < scan_start: continue
         try:
             body = open(path, encoding="utf-8", errors="replace").read().splitlines()
         except Exception:
@@ -275,7 +277,18 @@ def summary(days=30):
                         hours[hh][1] += up
                 except Exception:
                     pass
-            a = agg.setdefault(key, {"d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": ""})
+            a = agg.setdefault(key, {
+                "d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": "", "has_span": False,
+                "days7": [{"date": (week_start + datetime.timedelta(days=i)).isoformat(), "down": 0, "up": 0}
+                          for i in range(7)],
+            })
+            if week_start <= day <= today:
+                daily = a["days7"][(day - week_start).days]
+                daily["down"] += dn
+                daily["up"] += up
+            if day < start:
+                continue
+            a["has_span"] = True
             a["d"] += dn; a["u"] += up; a["last"] = p[0]
             if p[3]: a["name"] = p[3]
             if p[2]: a["ip"] = p[2]
@@ -287,9 +300,17 @@ def summary(days=30):
         if not m2:
             continue
         src_a = agg.pop(key)
-        dst = agg.setdefault(m2.lower(), {"d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": ""})
+        dst = agg.setdefault(m2.lower(), {
+            "d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": "", "has_span": False,
+            "days7": [{"date": (week_start + datetime.timedelta(days=i)).isoformat(), "down": 0, "up": 0}
+                      for i in range(7)],
+        })
         for f in ("d", "u", "td", "tu"):
             dst[f] += src_a[f]
+        for i in range(7):
+            dst["days7"][i]["down"] += src_a["days7"][i]["down"]
+            dst["days7"][i]["up"] += src_a["days7"][i]["up"]
+        dst["has_span"] = dst["has_span"] or src_a["has_span"]
         if src_a["last"] > dst["last"]:
             dst["last"] = src_a["last"]
         if not dst["name"] and src_a["name"]:
@@ -299,6 +320,8 @@ def summary(days=30):
 
     out = []
     for key, a in agg.items():
+        if not a["has_span"]:
+            continue
         mac = "" if key.startswith("ip:") else key
         ip = a["ip"] or (key[3:] if key.startswith("ip:") else "")
         cur = counts.get(ip, {})
@@ -309,6 +332,7 @@ def summary(days=30):
             "online": 1 if (mac and mac in online_macs) or (ip in counts) else 0,
             "today_down": a["td"], "today_up": a["tu"],
             "span_down": a["d"], "span_up": a["u"],
+            "days7": a["days7"],
             "last": a["last"],
             "session_down": cur.get("down", 0),
             "session_up": cur.get("up", 0),

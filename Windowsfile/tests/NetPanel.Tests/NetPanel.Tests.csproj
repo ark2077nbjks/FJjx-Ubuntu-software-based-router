@@ -16,7 +16,21 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\Models\Result.cs" Link="Models\Result.cs" />
+    <Compile Include="..\..\src\ViewModels\NetworkGateCore.cs" Link="ViewModels\NetworkGateCore.cs" />
+    <Compile Include="..\..\src\ViewModels\NetworkGateState.cs" Link="ViewModels\NetworkGateState.cs" />
+    <Compile Include="..\..\src\ViewModels\NetworkGateIslandViewModel.cs" Link="ViewModels\NetworkGateIslandViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\ViewModelBase.cs" Link="ViewModels\ViewModelBase.cs" />
+    <Compile Include="..\..\src\ViewModels\AsyncCommand.cs" Link="ViewModels\AsyncCommand.cs" />
+    <Compile Include="..\..\src\ViewModels\LogViewModel.cs" Link="ViewModels\LogViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\LocalAdaptersViewModel.cs" Link="ViewModels\LocalAdaptersViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\CampusViewModel.cs" Link="ViewModels\CampusViewModel.cs" />
+    <Compile Include="..\..\src\Services\CampusNetworkRules.cs" Link="Services\CampusNetworkRules.cs" />
     <Compile Include="..\..\src\Services\DeviceAddressRules.cs" Link="Services\DeviceAddressRules.cs" />
+    <Compile Include="..\..\src\Services\ILogService.cs" Link="Services\ILogService.cs" />
+    <Compile Include="..\..\src\Services\ILocalAdapterService.cs" Link="Services\ILocalAdapterService.cs" />
+    <Compile Include="..\..\src\Services\ICampusService.cs" Link="Services\ICampusService.cs" />
+    <Compile Include="..\..\src\Models\LogEntry.cs" Link="Models\LogEntry.cs" />
+    <Compile Include="..\..\src\Models\LocalAdapterInfo.cs" Link="Models\LocalAdapterInfo.cs" />
     <Compile Include="..\..\src\Services\IOverviewService.cs" Link="Services\IOverviewService.cs" />
     <Compile Include="..\..\src\Services\OverviewService.cs" Link="Services\OverviewService.cs" />
   </ItemGroup>

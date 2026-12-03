@@ -13,6 +13,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using NetPanel.Services;
 using NetPanel.Controls;
+using NetPanel.Views;
 using Microsoft.Win32;
 using System.IO.Compression;
 
@@ -21,9 +22,6 @@ namespace NetPanel;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(15) };
-    // 网卡热插拔轮询（8 秒一次，只查名字，很轻）
-    // 网卡页改成纯手动：不再 8 秒轮询，进页查一次 + 点「刷新」才查
-    private readonly DispatcherTimer _nicPoll = new() { Interval = TimeSpan.FromSeconds(8) };
     // 线路表自动刷新（10 秒；只在网卡页跑，离页停）
     private readonly DispatcherTimer _wanPoll = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly DispatcherTimer _sqmStatPoll = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -36,7 +34,6 @@ public partial class MainWindow : Window
     private bool _devRateBusy;
     private DateTime _rateLogAt = DateTime.MinValue;
     private bool _wanLoading;
-    private HashSet<string>? _knownNics;
 
     // ---- 托盘常驻 ----
     private AppSettings _cfg = AppSettings.Load();
@@ -44,11 +41,16 @@ public partial class MainWindow : Window
     private bool _reallyExit;
     private bool? _lastMiniOnline;
     private DateTime? _offlineSince;   // 远端从什么时刻开始不可达（用于算离线时长）
-    private bool _nicPolling;
     private bool _busy;
     private readonly IOverviewService _overviewService = new OverviewService();
     private readonly IDeviceService _deviceService = new DeviceService();
+    private readonly ILogService _logService = new LogService();
     private readonly NetPanel.ViewModels.OverviewViewModel _overviewVm;
+    private readonly NetPanel.ViewModels.NetworkGateIslandViewModel _islandVm;
+    private readonly NetPanel.ViewModels.DeviceViewModel _deviceVm;
+    private readonly NetPanel.ViewModels.LocalAdaptersViewModel _localAdaptersVm;
+    private readonly NetPanel.ViewModels.CampusViewModel _campusVm;
+    private readonly NetPanel.ViewModels.LogViewModel _logVm;
     private readonly CancellationTokenSource _lifeCts = new();
 
     // ---- 流量（每 15 秒读一次网卡计数器，只在本机内存里算，不发包）----
@@ -92,6 +94,30 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         _overviewVm = new NetPanel.ViewModels.OverviewViewModel(_overviewService, _lifeCts.Token);
+        _deviceVm = new NetPanel.ViewModels.DeviceViewModel(_deviceService, RemoteConfig.Load, _lifeCts.Token);
+        _localAdaptersVm = new NetPanel.ViewModels.LocalAdaptersViewModel(
+            new LocalAdapterService(),
+            _lifeCts.Token,
+            ConfirmLocalAdapterToggleAsync,
+            (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken));
+        LocalAdaptersHost.DataContext = _localAdaptersVm;
+        _logVm = new NetPanel.ViewModels.LogViewModel(
+            _logService,
+            _lifeCts.Token,
+            ExportLogFromViewAsync,
+            OpenLogDirectoryFromViewAsync,
+            ConfirmLogActionAsync);
+        _islandVm = new NetPanel.ViewModels.NetworkGateIslandViewModel(
+            NetPanel.ViewModels.NetworkGate.State,
+            () => !_overviewVm.IsOnline && (_overviewVm.HasError || _overviewVm.StatusText == "尚未采集")
+                ? "连接状态未知"
+                : _overviewVm.IsOnline
+                    ? "软路由在线 · " + _overviewVm.ModeText.Replace("当前：", "")
+                    : "软路由离线",
+            () => _overviewVm.IsOnline,
+            () => NetPanel.ViewModels.NetworkGate.CancelCurrentAsync());
+        NetworkIslandHost.Content = new NetPanel.Views.NetworkGateIslandView(_islandVm);
+        LogHost.Content = new NetPanel.Views.LogView(_logVm);
         var overviewView = new NetPanel.Views.OverviewView(_overviewVm);
         overviewView.RescueRequested += (_, _) => OnRescue(overviewView, new RoutedEventArgs());
         overviewView.ModeRouterRequested += (_, _) => OnSwitchRouter(overviewView, new RoutedEventArgs());
@@ -100,7 +126,7 @@ public partial class MainWindow : Window
         OverviewHost.Content = overviewView;
         _spark = new SparkChart();
         HostSpark.Child = _spark;
-        Closed += (_, _) => { _lifeCts.Cancel(); StopSysStream(); };
+        Closed += (_, _) => { _lifeCts.Cancel(); _islandVm.Dispose(); StopSysStream(); };
         SourceInitialized += (_, _) =>
         {
             var mica = NetPanel.Views.WindowBackdrop.TryApplyMica(this);
@@ -119,8 +145,7 @@ public partial class MainWindow : Window
             TxtFoot.ToolTip = $"数据目录：{AppPaths.DataDir}";
             await RefreshAsync();
             await LoadSavedWifiAsync();
-            LoadLog();
-            if (CurrentPage == "状态") _timer.Start();
+            if (CurrentPage == "总览") _timer.Start();
 
             if (App.DeployWin != null)   // --deploywin=主机：直接开部署窗口（截图/自测）
             {
@@ -135,7 +160,6 @@ public partial class MainWindow : Window
         _sqmStatPoll.Tick += async (_, _) => await TickSqmStatAsync();
         _devTick.Tick += async (_, _) => { _devTick.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(3), 60); await PollDevRateAsync(); };
 
-        _nicPoll.Tick += async (_, _) => await PollAdaptersAsync();   // 已停用（网卡页改手动），保留以免空引用
         InitSpeedTab();
         Deactivated += (_, _) => PauseRemoteTicks();       // 失焦：全部远端轮询停（Chrome/Grafana 同一套做法）
         StateChanged += (_, _) =>
@@ -145,14 +169,18 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             ResumeTicksForPage();
-            if (CurrentPage == "设备") _devTick.Start();
-            if (CurrentPage == "状态" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
+            if (CurrentPage == "总览" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
                 _ = WatchNicsAsync();
             if (CurrentPage == "设备") _ = RefreshScanCidrAsync(false);   // 换网回来顺手校正
         };
         InitGameTab();
         InitOtherTab();
-        LoadCampusUi();
+        _campusVm = new NetPanel.ViewModels.CampusViewModel(
+            new CampusService(),
+            _lifeCts.Token,
+            () => Task.FromResult(NetPanel.Views.DangerConfirm.AskB(this, "校园网注销", "注销会影响共享设备的外网连接。")),
+            (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken));
+        CampusHost.Content = new NetPanel.Views.CampusView(_campusVm);
         InitSites();
         InitProxyTab();
         InitApTab();
@@ -166,7 +194,7 @@ public partial class MainWindow : Window
                 "ap" or "wifi" or "无线频段" => "无线",
                 "网址检测" or "代理检测" or "游戏延迟" or "diag" => "诊断",
                 "other" => "关于",
-                "status" => "状态",
+                "status" => "总览",
                 "log" or "logs" => "日志",
                 "nic" => "网卡",
                 "device" => "设备",
@@ -334,8 +362,7 @@ public partial class MainWindow : Window
             {
                 _devAutoStamp = now;
                 AppPaths.Log("[设备] 自动扫描（180 秒节拍）");
-                await RefreshDevStateAsync();          // 先拉黑名单/流量（轻）
-                await ScanDevicesAsync(false, true);   // 再快速扫一遍（温和，不发大包）
+                await _deviceVm.RefreshAsync();
             }
             else if (page == "连接" && (now - _connAutoStamp).TotalSeconds >= 180)
             {
@@ -349,7 +376,7 @@ public partial class MainWindow : Window
             else if (page == "日志" && (now - _logAutoStamp).TotalSeconds >= 600)
             {
                 _logAutoStamp = now;
-                LoadLog();
+                _ = _logVm.RefreshAsync();
             }
         }
         catch (Exception ex) { AppPaths.Log("[自动刷新] " + ex.Message); }
@@ -712,12 +739,18 @@ public partial class MainWindow : Window
     private async void OnSvcRestart(object sender, RoutedEventArgs e)
     {
         if ((sender as Button)?.Tag is not string unit || string.IsNullOrWhiteSpace(unit)) return;
-        var r = MessageBox.Show($"重启 {unit}？\n\n只会重启这一个单元，不会重启设备。", "重启服务",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-        if (r != MessageBoxResult.Yes) return;
         var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-restart " + unit, m => AppPaths.Log("[系统] " + m));
-        AppPaths.Log($"[系统] 重启 {unit} → {(ok ? "成功" : "失败：" + detail)}");
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "重启服务",
+            $"重启 {unit}：\n\n只会重启这一个单元，不会重启设备；如果它管的是网络/热点，相关设备可能短暂断连。",
+            "可能短暂断连（估计约 30 秒内）", "我知道这会重启该服务",
+            async ct =>
+            {
+                var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-restart " + unit, m => AppPaths.Log("[系统] " + m));
+                return (ok, detail);
+            });
+        if (outcome is null) return;
+        if (!outcome.Value.Ran) { MessageBox.Show(outcome.Value.Detail, "重启服务", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        AppPaths.Log($"[系统] 重启 {unit} → {(outcome.Value.Ok ? "成功" : "失败：" + outcome.Value.Detail)}");
         await RefreshSysAsync();
     }
 
@@ -732,12 +765,17 @@ public partial class MainWindow : Window
             _ => ("", ""),
         };
         if (title.Length == 0) return;
-        var r = MessageBox.Show($"{title}？\n\n{body}\n\n确定继续？", title,
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (r != MessageBoxResult.Yes) return;
         var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-power " + act, m => AppPaths.Log("[系统] " + m));
-        MessageBox.Show(ok ? "已下发，稍等几秒。" : "失败：" + detail, "系统", MessageBoxButton.OK, MessageBoxImage.Information);
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, title,
+            body, "断电/断网时长见上方说明（估计 1 分钟内）", "我知道这会断开网络",
+            async ct =>
+            {
+                var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-power " + act, m => AppPaths.Log("[系统] " + m));
+                return (ok, detail);
+            });
+        if (outcome is null) return;
+        if (!outcome.Value.Ran) { MessageBox.Show(outcome.Value.Detail, "系统", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        MessageBox.Show(outcome.Value.Ok ? "已下发，稍等几秒。" : "失败：" + outcome.Value.Detail, "系统", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     // ---------------- 兜底恢复 ----------------
@@ -774,8 +812,16 @@ public partial class MainWindow : Window
                 return;
             }
             AppPaths.Log($"[恢复] 结果：{(outcome.Ok ? "成功" : "失败")} · {outcome.Detail}");
-            if (outcome.Ok) await RefreshAsync(true);
-            else MessageBox.Show("恢复没完全成功：\n" + outcome.Detail, "恢复上网", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (outcome.Ok)
+            {
+                await RefreshAsync(true);
+                TxtHint.Text = "恢复完成";
+            }
+            else
+            {
+                MessageBox.Show("恢复没完全成功：\n" + outcome.Detail, "恢复上网", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtHint.Text = "恢复未完成（详见日志）";
+            }
         }
         finally { _rescuing = false; }
     }
@@ -786,17 +832,20 @@ public partial class MainWindow : Window
     {
         var cfg = RemoteConfig.Load();
         if (!cfg.IsConfigured) { MessageBox.Show("先在「连接」页填好远端地址。", "重启 AP"); return; }
-        var btn = sender as Button;
-        if (btn != null) btn.IsEnabled = false;
-        try
-        {
-            var (ok, detail) = await Watchdog.RestartApAsync(cfg);
-            AppPaths.Log("[看门狗] 重启 AP 请求：" + detail);
-            MessageBox.Show(detail, "重启 AP", MessageBoxButton.OK,
-                ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-        }
-        catch (Exception ex) { MessageBox.Show("发不出去：" + ex.Message, "重启 AP", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { if (btn != null) btn.IsEnabled = true; }
+        // A 类：重启 AP 会断 WiFi，走三段确认 + 全局网络锁。
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "重启 AP",
+            "重启软路由的共享连接（AP），连着的设备会断 WiFi 约 15–25 秒，之后自动重连。",
+            "可能断网约 30 秒（估计）", "我知道这会断开 WiFi",
+            async ct =>
+            {
+                var (ok, detail) = await Watchdog.RestartApAsync(cfg);
+                AppPaths.Log("[看门狗] 重启 AP 请求：" + detail);
+                return (ok, detail);
+            });
+        if (outcome is null) return;
+        if (!outcome.Value.Ran) { MessageBox.Show(outcome.Value.Detail, "重启 AP", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        MessageBox.Show(outcome.Value.Detail, "重启 AP", MessageBoxButton.OK,
+            outcome.Value.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
     private async void OnSwitchRouter(object sender, RoutedEventArgs e) =>
@@ -817,11 +866,11 @@ public partial class MainWindow : Window
     private async void OnHarden(object sender, RoutedEventArgs e) =>
         await RunModeAsync("harden", "加固伪装",
             "加固伪装会改：主机名随机化 / 关 mDNS / TTL 规则等。\n\n" +
-            "不会断网，但相关服务会重启一下。\n\n继续吗？");
+            "不会断网，但相关服务会重启一下。\n\n继续吗？", dangerous: false);
 
     private bool _modeBusy;   // 模式切换防连点（审核 F3）
 
-    private async Task RunModeAsync(string cmd, string title, string ask)
+    private async Task RunModeAsync(string cmd, string title, string ask, bool dangerous = true)
     {
         if (_modeBusy) return;   // 连点只执行一次
         _modeBusy = true;
@@ -850,8 +899,17 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (MessageBox.Show(ask, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (dangerous)
+            {
+                // A 类：切模式会短暂断连，用三段确认（默认「取消」）。
+                if (!NetPanel.Views.DangerConfirm.AskA(this, title, ask,
+                        "切模式会短暂掉线，本机可能要先改连软路由热点（估计 1–2 分钟）")) return;
+            }
+            else if (!NetPanel.Views.DangerConfirm.AskB(this, title, ask))
+            {
+                // B 类：不断网、影响面小，单步确认、默认「取消」。
                 return;
+            }
 
             TxtHint.Text = "正在执行…";
             var undoMode = cmd == "mode-router" ? "hotspot" : "router";
@@ -990,8 +1048,18 @@ public partial class MainWindow : Window
             dn.Click += OnWanMove;
             var sw = new Button { Content = "设为出口", Height = 24, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(6, 0, 0, 0), Tag = r.Iface, ToolTip = "先探活，通才切；切后 3 秒复验，失败自动回滚", IsEnabled = r.Up && !_wanFailBusy };
             sw.Click += OnWanRowSwitch;
+            var disable = new Button
+            {
+                Content = "禁用",
+                Width = 48,
+                Height = 24,
+                Padding = new Thickness(4, 0, 4, 0),
+                Margin = new Thickness(6, 0, 0, 0),
+                IsEnabled = false,
+                ToolTip = "单接口禁用接口未接入，等待后端提供接口和回滚能力",
+            };
 
-            line.Children.Add(up); line.Children.Add(dn); line.Children.Add(sw);
+            line.Children.Add(up); line.Children.Add(dn); line.Children.Add(sw); line.Children.Add(disable);
             PanelWanRows.Children.Add(line);
         }
     }
@@ -1001,22 +1069,34 @@ public partial class MainWindow : Window
         if (sender is not Button b || b.Tag is not string iface || _wanFailBusy) return;
         var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
         _wanFailBusy = true; TxtWanFailInfo.Text = "正在切到 " + iface + "…";
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "wanfail-switch " + iface);
-        var msg = (ok ? "√ " : "× ") + detail.Trim();
-        if (ok)
+        try
         {
-            var cidr = _wanCidr.TryGetValue(iface, out var cv) ? cv : "";
-            if (cidr.StartsWith("10.149."))
-            {
-                TxtWanFailInfo.Text = msg + "  正在认证校园网…";
-                var (aok, ad) = await RouterCtl.RunAsync(cfg, "auth-now");
-                msg += aok ? "  认证：" + ad.Trim().Replace("\n", " ") : "  认证失败：" + ad.Trim();
-            }
+            var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "切换出口",
+                $"把 {iface} 设为出口：先探活，通才切；切后 3 秒复验，失败自动回滚。\n" +
+                "如果它是校园网口，还会自动认证一次。",
+                "切换瞬间可能断网约几秒", "我知道这会切换出口",
+                async ct =>
+                {
+                    var (ok, detail) = await RouterCtl.RunAsync(cfg, "wanfail-switch " + iface);
+                    if (ok)
+                    {
+                        var cidr = _wanCidr.TryGetValue(iface, out var cv) ? cv : "";
+                        if (cidr.StartsWith("10.149."))
+                        {
+                            TxtWanFailInfo.Text = "√ " + detail.Trim() + "  正在认证校园网…";
+                            var (aok, ad) = await RouterCtl.RunAsync(cfg, "auth-now");
+                            detail += aok ? "  认证：" + ad.Trim().Replace("\n", " ") : "  认证失败：" + ad.Trim();
+                        }
+                    }
+                    return (ok, detail);
+                });
+            if (outcome is null) { TxtWanFailInfo.Text = "已取消"; return; }
+            if (!outcome.Value.Ran) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail; return; }
+            TxtWanFailInfo.Text = (outcome.Value.Ok ? "√ " : "× ") + outcome.Value.Detail.Trim();
+            AppPaths.Log("[多WAN] 切到 " + iface + " → " + (outcome.Value.Ok ? "成功" : outcome.Value.Detail));
+            await LoadWanFailAsync();
         }
-        _wanFailBusy = false;
-        TxtWanFailInfo.Text = msg;
-        AppPaths.Log("[多WAN] 切到 " + iface + " → " + (ok ? "成功" : detail));
-        await LoadWanFailAsync();
+        finally { _wanFailBusy = false; }
     }
 
     private async void OnWanMove(object sender, RoutedEventArgs e)
@@ -1027,12 +1107,22 @@ public partial class MainWindow : Window
         int i = _wanOrder.IndexOf(parts[0]);
         int j = i + (parts[1] == "up" ? -1 : 1);
         if (i < 0 || j < 0 || j >= _wanOrder.Count) return;
-        (_wanOrder[i], _wanOrder[j]) = (_wanOrder[j], _wanOrder[i]);
 
+        var order = new List<string>(_wanOrder);
+        (order[i], order[j]) = (order[j], order[i]);
         var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var (ok, d) = await RouterCtl.RunAsync(cfg, "wanfail-set prio " + string.Join(" ", _wanOrder));
-        AppPaths.Log("[多WAN] 优先级 → " + string.Join(" ", _wanOrder) + " · " + ok);
-        if (!ok) { TxtWanFailInfo.Text = "× " + d.Trim(); return; }
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "调整 WAN 优先级",
+            "新的优先级：" + string.Join(" > ", order) + "\n\n优先级决定自动切换时先走哪条线路。",
+            "通常不断网；若触发切换可能短暂掉线", "我知道这会调整自动切换顺序",
+            async ct =>
+            {
+                var (ok, d) = await RouterCtl.RunAsync(cfg, "wanfail-set prio " + string.Join(" ", order));
+                return (ok, d);
+            });
+        if (outcome is null) return;
+        if (!outcome.Value.Ran) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail; return; }
+        AppPaths.Log("[多WAN] 优先级 → " + string.Join(" ", order) + " · " + outcome.Value.Ok);
+        if (!outcome.Value.Ok) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail.Trim(); return; }
         await LoadWanFailAsync();
     }
 
@@ -1059,12 +1149,24 @@ public partial class MainWindow : Window
         var cfg = RemoteConfig.Load();
         if (!cfg.IsConfigured) { TxtWanFailInfo.Text = "软路由没连上"; return; }
         BtnUsbNow.IsEnabled = false; TxtWanFailInfo.Text = "正在激活 USB 网卡…";
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "usbnet-now", m => AppPaths.Log("[多WAN] " + m));
-        BtnUsbNow.IsEnabled = true;
-        AppPaths.Log("[多WAN] 立即激活 USB：\n" + detail);
-        MessageBox.Show(detail, ok ? "激活结果" : "激活失败", MessageBoxButton.OK,
-                        ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-        await LoadWanFailAsync();
+        try
+        {
+            var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "立即激活 USB 网卡",
+                "立即把 USB 网卡拉起并尝试作为上行，可能触发一次多 WAN 切换。",
+                "可能短暂断网（估计 30 秒内）", "我知道这会改动网络",
+                async ct =>
+                {
+                    var (ok, detail) = await RouterCtl.RunAsync(cfg, "usbnet-now", m => AppPaths.Log("[多WAN] " + m));
+                    return (ok, detail);
+                });
+            if (outcome is null) { TxtWanFailInfo.Text = "已取消"; return; }
+            if (!outcome.Value.Ran) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail; return; }
+            AppPaths.Log("[多WAN] 立即激活 USB：\n" + outcome.Value.Detail);
+            MessageBox.Show(outcome.Value.Detail, outcome.Value.Ok ? "激活结果" : "激活失败", MessageBoxButton.OK,
+                            outcome.Value.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            await LoadWanFailAsync();
+        }
+        finally { BtnUsbNow.IsEnabled = true; }
     }
 
     private async void OnStaticSave(object sender, RoutedEventArgs e)
@@ -1088,11 +1190,27 @@ public partial class MainWindow : Window
         var cfg = RemoteConfig.Load();
         if (!cfg.IsConfigured) { TxtWanFailInfo.Text = "软路由没连上"; return; }
         _wanFailBusy = true; BtnWanFailToggle.IsEnabled = false;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, _wanFailEnabled ? "wanfail-set disable" : "wanfail-set enable");
-        BtnWanFailToggle.IsEnabled = true; _wanFailBusy = false;
-        if (!ok) { TxtWanFailInfo.Text = "× " + detail.Trim(); return; }
-        AppPaths.Log("[多WAN] " + (_wanFailEnabled ? "关闭" : "开启") + "自动切换");
-        await LoadWanFailAsync();
+        try
+        {
+            var nowOff = _wanFailEnabled;
+            var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this,
+                nowOff ? "关闭自动切换" : "开启自动切换",
+                nowOff
+                    ? "关闭后，主线路断了不会自动切到备用线路。"
+                    : "开启后，主线路断了会自动切到备用线路，切换瞬间可能短暂断网。",
+                "开启时切换瞬间可能短暂断线（估计 10 秒内）", "我知道这会调整自动切换",
+                async ct =>
+                {
+                    var (ok, detail) = await RouterCtl.RunAsync(cfg, nowOff ? "wanfail-set disable" : "wanfail-set enable");
+                    return (ok, detail);
+                });
+            if (outcome is null) return;
+            if (!outcome.Value.Ran) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail; return; }
+            if (!outcome.Value.Ok) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail.Trim(); return; }
+            AppPaths.Log("[多WAN] " + (nowOff ? "关闭" : "开启") + "自动切换");
+            await LoadWanFailAsync();
+        }
+        finally { BtnWanFailToggle.IsEnabled = true; _wanFailBusy = false; }
     }
 
     private async void OnRestoreSystem(object sender, RoutedEventArgs e)
@@ -1101,12 +1219,24 @@ public partial class MainWindow : Window
         var cfg = RemoteConfig.Load();
         if (!cfg.IsConfigured) return;
         _wanFailBusy = true; BtnRestoreSystem.IsEnabled = false;
-        await RouterCtl.RunAsync(cfg, "wanfail-set prefer auto");
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "wanfail-switch auto");
-        BtnRestoreSystem.IsEnabled = true; _wanFailBusy = false;
-        TxtWanFailInfo.Text = ok ? "√ 已交回系统路由" : "× " + detail.Trim();
-        AppPaths.Log("[多WAN] 恢复系统路由");
-        await LoadWanFailAsync();
+        try
+        {
+            var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "恢复系统路由",
+                "删掉面板加的多 WAN 路由，交回系统默认路由（prefer auto + switch auto）。",
+                "切换瞬间可能短暂断网", "我知道这会改动路由",
+                async ct =>
+                {
+                    await RouterCtl.RunAsync(cfg, "wanfail-set prefer auto");
+                    var (ok, detail) = await RouterCtl.RunAsync(cfg, "wanfail-switch auto");
+                    return (ok, detail);
+                });
+            if (outcome is null) return;
+            if (!outcome.Value.Ran) { TxtWanFailInfo.Text = "× " + outcome.Value.Detail; return; }
+            TxtWanFailInfo.Text = outcome.Value.Ok ? "√ 已交回系统路由" : "× " + outcome.Value.Detail.Trim();
+            AppPaths.Log("[多WAN] 恢复系统路由");
+            await LoadWanFailAsync();
+        }
+        finally { BtnRestoreSystem.IsEnabled = true; _wanFailBusy = false; }
     }
 
     private static void SelectRole(ComboBox cb, string iface)
@@ -1127,24 +1257,42 @@ public partial class MainWindow : Window
         { TxtRoleInfo.Text = "先选好两个网口"; return; }
 
         BtnRoleSave.IsEnabled = false;
-        TxtRoleInfo.Text = "保存中…";
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, $"roles-set {wan} {lan}");
-        BtnRoleSave.IsEnabled = true;
-        TxtRoleInfo.Text = ok ? "√ " + detail.Trim() : "× " + detail;
-        AppPaths.Log($"[网口] 手动指定 WAN={wan} LAN={lan} → {(ok ? "成功" : detail)}");
-        if (ok) await LoadRolesAsync();
+        try
+        {
+            var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "保存 WAN/LAN 角色",
+                $"手动指定 WAN={wan}，LAN={lan}。角色配反会导致上不了网，需要再改回来。",
+                "保存后可能要重连才生效，期间可能短暂断网", "我知道这会改动网络角色",
+                async ct =>
+                {
+                    var (ok, detail) = await RouterCtl.RunAsync(cfg, $"roles-set {wan} {lan}");
+                    return (ok, detail);
+                });
+            if (outcome is null) { TxtRoleInfo.Text = "已取消"; return; }
+            if (!outcome.Value.Ran) { TxtRoleInfo.Text = "× " + outcome.Value.Detail; return; }
+            TxtRoleInfo.Text = outcome.Value.Ok ? "√ " + outcome.Value.Detail.Trim() : "× " + outcome.Value.Detail;
+            AppPaths.Log($"[网口] 手动指定 WAN={wan} LAN={lan} → {(outcome.Value.Ok ? "成功" : outcome.Value.Detail)}");
+            if (outcome.Value.Ok) await LoadRolesAsync();
+        }
+        finally { BtnRoleSave.IsEnabled = true; }
     }
 
     private async void OnRoleAuto(object sender, RoutedEventArgs e)
     {
         var cfg = RemoteConfig.Load();
         if (!cfg.IsConfigured) { TxtRoleInfo.Text = "软路由没连上"; return; }
-        BtnRoleAuto.IsEnabled = false;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "roles-set auto");
-        BtnRoleAuto.IsEnabled = true;
-        TxtRoleInfo.Text = ok ? "√ 已恢复自动" : "× " + detail;
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "恢复自动识别网口",
+            "交回自动探测：按插线/网关情况重新判定 WAN 与 LAN，判定期间可能短暂断网。",
+            "判定/应用期间可能短暂断网", "我知道这会改动网络角色",
+            async ct =>
+            {
+                var (ok, detail) = await RouterCtl.RunAsync(cfg, "roles-set auto");
+                return (ok, detail);
+            });
+        if (outcome is null) { TxtRoleInfo.Text = "已取消"; return; }
+        if (!outcome.Value.Ran) { TxtRoleInfo.Text = "× " + outcome.Value.Detail; return; }
+        TxtRoleInfo.Text = outcome.Value.Ok ? "√ 已恢复自动" : "× " + outcome.Value.Detail;
         AppPaths.Log("[网口] 恢复自动探测");
-        if (ok) await LoadRolesAsync();
+        if (outcome.Value.Ok) await LoadRolesAsync();
     }
 
     /// <summary>
@@ -1701,6 +1849,7 @@ public partial class MainWindow : Window
 
     private async void InitDeviceTab()
     {
+        DeviceHost.Content = new NetPanel.Views.DeviceView(_deviceVm);
         DgDevices.SizeChanged += (_, e) => ApplyDeviceColumns(e.NewSize.Width);
         if (!_cidrHooked)
         {
@@ -1714,14 +1863,18 @@ public partial class MainWindow : Window
     private async Task RefreshScanCidrAsync(bool force)
     {
         if (_cidrUserEdited && !force) return;
-        var cidr = await LanScan.GuessLocalCidrAsync();
-        if (string.IsNullOrWhiteSpace(cidr)) cidr = "192.168.1.0/24";
-        if (cidr == _lastCidr && !force) return;
+        var cidr = await Task.Run(LanScan.GuessLocalCidrAsync);
+        if (cidr == _lastCidr && !force)
+        {
+            _deviceVm.SetDetectedScanCidr(cidr);
+            return;
+        }
         _lastCidr = cidr;
         _settingCidr = true;
         TxtScanCidr.Text = cidr;
         _settingCidr = false;
         _cidrUserEdited = false;
+        _deviceVm.SetDetectedScanCidr(cidr);
     }
 
     private async void OnScanDevices(object sender, RoutedEventArgs e)
@@ -2317,10 +2470,10 @@ public partial class MainWindow : Window
     private void ResumeTicksForPage()
     {
         var page = CurrentPage;
-        if (page == "状态") { _timer.Interval = TimeSpan.FromSeconds(15); _timer.Start(); _ = RefreshAsync(); }
+        if (page == "总览") { _timer.Interval = TimeSpan.FromSeconds(15); _timer.Start(); _ = RefreshAsync(); }
                 if (page == "流量") _ = LoadUsageAsync(true);
 if (page == "网卡") { _wanPoll.Interval = TimeSpan.FromSeconds(10); _wanPoll.Start(); }
-        if (page == "设备") { _devTick.Interval = TimeSpan.FromSeconds(3); _devTick.Start(); _ = PrimeDevRateAsync(); UpdateDevEmpty(); }
+        if (page == "设备") _ = RefreshScanCidrAsync(false);
         if (page == "无线" && WifiTabs.SelectedIndex == 0) _apTick.Start();
         if (page == "诊断" && DiagTabs.SelectedIndex == 1) { _proxyLocalTick.Start(); _proxyRemoteTick.Start(); }
         _pageTick.Start();
@@ -2465,11 +2618,11 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         var page = CurrentPage;
 
         // 状态页：切进来顺手查一次远端网口（一次 ssh，不常驻）
-        if (page == "状态" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
+        if (page == "总览" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
             _ = WatchNicsAsync();
 
         // 代理检测页：进来开始实时刷新，离开就停（省资源）
-        if (page == "状态") { _timer.Interval = TimeSpan.FromSeconds(15); _timer.Start(); }
+        if (page == "总览") { _timer.Interval = TimeSpan.FromSeconds(15); _timer.Start(); }
         else _timer.Stop();
 
         // 诊断页 · 代理与出口 子页签：可见才起实时刷新
@@ -2487,33 +2640,22 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         if (page == "设备")
         {
             _devRatePrev.Clear();
-            _devTick.Start();
-            _ = PrimeDevRateAsync();          // 立刻采两次，进页面就有速率，不用等 3 秒
             _ = RefreshScanCidrAsync(false);
-            UpdateDevEmpty();                 // 列表为空时立刻给出空状态，不留白板
+            _deviceVm.LoadPinsCommand.Execute(null);
         }
         else { _devTick.Stop(); _devRatePrev.Clear(); }
 
         // 网卡页：只在看得见时做热插拔轮询（8 秒一次本地查询），切走立刻停
-        _nicPoll.Stop();                       // 网卡页：只进页查一次，手动刷新
         _wanPoll.Stop();
         _sqmStatPoll.Stop();
         SqmChart?.Reset();                     // 离页清空曲线，回来重新采样
         if (page == "网卡")
         {
-            _ = PollAdaptersAsync(); _ = LoadRolesAsync(); _ = LoadWanFailAsync(); _ = LoadSqmAsync();
+            _ = _localAdaptersVm.RefreshAsync(); _ = LoadRolesAsync(); _ = LoadWanFailAsync(); _ = LoadSqmAsync();
             _ = RefreshRoutesAsync();
             _wanPoll.Start();
             _sqmUpPrev = -1; _sqmDownPrev = -1; _sqmPrevAt = DateTime.MinValue;
             _sqmStatPoll.Start();
-        }
-
-        // 校园网页：第一次进来，账号空着就从 minipc 的 Config.yaml 读一份（只读，不动配置）
-        if (page == "校园网" && TxtCampusUser.Text.Trim().Length == 0 && !_campusPrefilled)
-        {
-            _campusPrefilled = true;
-            _ = PrefillCampusUserAsync();
-            _ = RefreshCampusIfacesAsync();
         }
 
         if (page == "关于") RefreshOtherRuntime();
@@ -2721,7 +2863,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             {
                 _deployBusy = false;
                 BtnDeploy.IsEnabled = true;
-                ConnLog("部署窗口已关闭；要核对结果到「状态」页点刷新");
+                ConnLog("部署窗口已关闭；要核对结果到「总览」页点刷新");
             };
             w.Show();
             ConnLog("已打开一键部署窗口（密码在那里面输，只在本机内存）");
@@ -2878,12 +3020,11 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
         var (is5, ch) = ApTarget();
         var target = is5 ? $"5 GHz / 信道 {ch}" : $"2.4 GHz / 信道 {ch}";
-        var ask = MessageBox.Show(
-            $"切换到 {target}？\n\n" +
-            "过程：先上 150 秒死手保险 → 改参数 → 重启 AP。WiFi 会断 15~25 秒，本面板也会短暂失去连接。\n" +
-            "5 GHz 起不来时，远端会自动回滚到备份的原设置。",
-            "无线", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-        if (ask != MessageBoxResult.OK) return;
+        if (!NetPanel.Views.DangerConfirm.AskA(this, "无线",
+                $"切换到 {target}？\n\n" +
+                "过程：先上 150 秒死手保险 → 改参数 → 重启 AP。WiFi 会断 15~25 秒，本面板也会短暂失去连接。\n" +
+                "5 GHz 起不来时，远端会自动回滚到备份的原设置。",
+                "可能断网 15–25 秒（估计）", "我知道这会断开 WiFi")) return;
 
         _apSwitchBusy = true;
         BtnApApply.IsEnabled = false;
@@ -2905,11 +3046,16 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             }
 
             TxtApProgress.Text = "正在切换…";
-            var (ok, detail) = is5
-                ? await RouterCtl.Set5GAsync(cfg, ch, m => TxtApProgress.Text = m)
-                : await RouterCtl.Set2GAsync(cfg, ch, m => TxtApProgress.Text = m);
+            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("切换无线频段", async ct =>
+            {
+                var (ok, detail) = is5
+                    ? await RouterCtl.Set5GAsync(cfg, ch, m => TxtApProgress.Text = m)
+                    : await RouterCtl.Set2GAsync(cfg, ch, m => TxtApProgress.Text = m);
+                return (ok, detail);
+            });
+            if (!outcome.Ran) { TxtApProgress.Text = "× " + outcome.Detail; return; }
 
-            TxtApProgress.Text = (ok ? "✅ " : "❌ ") + detail;
+            TxtApProgress.Text = (outcome.Ok ? "✅ " : "❌ ") + outcome.Detail;
             await Task.Delay(4000);
 
             CmbApBand.Items.Clear();
@@ -3152,170 +3298,39 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
 
 
-    private static Brush HexBrush(string hex) => (Brush)new BrushConverter().ConvertFrom(hex)!;
-    private static readonly Brush _logInfoBg = HexBrush("#FFE6F1FF");
-    private static readonly Brush _logInfoFg = HexBrush("#FF2D6FD8");
-    private static readonly Brush _logWarnBg = HexBrush("#FFFFF4E0");
-    private static readonly Brush _logWarnFg = HexBrush("#FFB26A00");
-    private static readonly Brush _logErrBg = HexBrush("#FFFFE9E9");
-    private static readonly Brush _logErrFg = HexBrush("#FFC62828");
-
-    private void LoadLog()
+    private async Task<bool> ConfirmLogActionAsync(string action)
     {
-        try
-        {
-            var f = AppPaths.LogFile;
-            if (!File.Exists(f)) { LstLog.ItemsSource = null; TxtLogInfo.Text = "（还没有日志）"; return; }
-
-            var fi = new FileInfo(f);
-            const long maxBytes = 300 * 1024;      // 只读最后 300KB，大文件也不卡
-            string text;
-            using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-            {
-                long skip = Math.Max(0, fi.Length - maxBytes);
-                fs.Seek(skip, SeekOrigin.Begin);
-                using var sr = new StreamReader(fs, Encoding.UTF8);
-                text = sr.ReadToEnd();
-            }
-
-            var raw = text.Replace("\r\n", "\n").Split('\n');
-            // 只渲染最近 300 行：页面内容被套在导航模板的 ScrollViewer 里，
-            // ListBox 拿不到有限高度，虚拟化会失效，行数一多就卡死（实测 3840 行 → 345MB / 无响应）
-            const int MaxRows = 300;
-            int skipped = 0;
-            if (raw.Length > MaxRows)
-            {
-                skipped = raw.Length - MaxRows;
-                raw = raw.Skip(skipped).ToArray();
-            }
-            var rows = new List<LogRow>();
-            foreach (var ln in raw)
-            {
-                var s2 = ln.TrimEnd();
-                if (s2.Length == 0) continue;
-                string t = "", m = s2;
-                // 标准行格式：yyyy-MM-dd HH:mm:ss  消息
-                if (s2.Length > 19 && s2[4] == '-' && s2[7] == '-' && s2[13] == ':')
-                {
-                    t = s2.Substring(0, 19);
-                    m = s2.Substring(19).Trim();
-                }
-                // 日志文件不带级别字段，展示层按关键字推断（不改写入逻辑）
-                var low = m.ToLowerInvariant();
-                string lv = "INFO";
-                if (low.Contains("失败") || low.Contains("错误") || low.Contains("异常") || low.Contains("error") || low.Contains("fail") || low.Contains("拒绝") || low.Contains("异常"))
-                    lv = "ERROR";
-                else if (low.Contains("警告") || low.Contains("超时") || low.Contains("warn") || low.Contains("不稳定") || low.Contains("跳过") || low.Contains("未配置"))
-                    lv = "WARN";
-                rows.Add(new LogRow
-                {
-                    Time = t,
-                    Msg = m,
-                    Level = lv,
-                    BadgeBg = lv == "ERROR" ? _logErrBg : lv == "WARN" ? _logWarnBg : _logInfoBg,
-                    BadgeFg = lv == "ERROR" ? _logErrFg : lv == "WARN" ? _logWarnFg : _logInfoFg
-                });
-            }
-            rows.Reverse();                        // 最新的排在上面
-            LstLog.ItemsSource = rows;
-
-            int rolls = 0;
-            for (int k = 1; k < AppPaths.MaxLogFiles; k++)
-                if (File.Exists(AppPaths.RolledLogFile(k))) rolls++;
-            TxtLogInfo.Text = skipped > 0
-                ? $"{AppPaths.Human(fi.Length)} · 最近 {rows.Count} 行（省略 {skipped} 行）· 历史 {rolls} 份"
-                : $"{AppPaths.Human(fi.Length)} · {rows.Count} 行 · 历史 {rolls} 份";
-            if (rows.Count > 0) LstLog.ScrollIntoView(rows[0]);
-        }
-        catch (Exception ex)
-        {
-            LstLog.ItemsSource = new List<LogRow>
-            {
-                new LogRow { Time = "", Msg = "读取日志失败：" + ex.Message, Level = "ERROR", BadgeBg = _logErrBg, BadgeFg = _logErrFg }
-            };
-        }
+        var message = action == "删除全部日志"
+            ? $"把 app.log 和历史日志全部删掉？当前文件 {AppPaths.Human(AppPaths.CurrentLogSize)}，删除后不可恢复。"
+            : $"归档当前日志？旧内容会保留在历史日志中（最多 {AppPaths.MaxLogFiles} 份）。";
+        return await Dispatcher.InvokeAsync(() =>
+            DangerConfirm.AskB(this, action, message));
     }
 
-    private void OnRefreshLog(object sender, RoutedEventArgs e)
+    private async Task ExportLogFromViewAsync()
     {
-        LoadLog();
-        TxtFoot.Text = "√ 日志已刷新";
-    }
-
-    private void OnClearLog(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var size = AppPaths.CurrentLogSize;
-            if (size <= 0) { TxtFoot.Text = "没有日志可清"; return; }
-            if (!NetPanel.Views.DangerConfirm.AskB(this, "清空日志",
-                    $"清空当前日志？当前 {AppPaths.Human(size)}。旧内容会变成 app.log.1 保留（最多 {AppPaths.MaxLogFiles} 份，更旧的自动丢弃）。")) return;
-
-            AppPaths.RotateNow();
-            AppPaths.Log("日志已手动清空（旧内容在 app.log.1）");
-            LoadLog();
-            TxtFoot.Text = "√ 日志已清空，旧内容在 app.log.1";
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("清空日志失败: " + ex.Message);
-            MessageBox.Show("清空失败：\n" + ex.Message, "清空日志", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private void OnExportLog(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.SaveFileDialog
+        var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "导出日志",
             Filter = "日志文件 (*.log)|*.log|文本文件 (*.txt)|*.txt",
             FileName = $"NetPanel-日志-{DateTime.Now:yyyyMMdd-HHmmss}.log",
             DefaultExt = ".log",
         };
-        if (!string.IsNullOrWhiteSpace(_cfg.LastExportDir) && System.IO.Directory.Exists(_cfg.LastExportDir))
-            dlg.InitialDirectory = _cfg.LastExportDir;
-        if (dlg.ShowDialog() != true) return;
+        if (!string.IsNullOrWhiteSpace(_cfg.LastExportDir) && Directory.Exists(_cfg.LastExportDir))
+            dialog.InitialDirectory = _cfg.LastExportDir;
+        if (dialog.ShowDialog() != true) return;
 
-        try
-        {
-            // UTF-8 带 BOM：记事本打开中文不乱码
-            File.WriteAllText(dlg.FileName, AppPaths.BuildExportText(), new UTF8Encoding(true));
-            _cfg.LastExportDir = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
-            _cfg.Save();
-            AppPaths.Log("日志已导出: " + dlg.FileName);
-            TxtFoot.Text = "√ 日志已导出到 " + dlg.FileName;
-            MessageBox.Show("已导出到：\n" + dlg.FileName, "导出日志", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("导出日志失败: " + ex.Message);
-            MessageBox.Show("导出失败：\n" + ex.Message, "导出日志", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        var text = await _logService.BuildExportTextAsync(_lifeCts.Token);
+        await File.WriteAllTextAsync(dialog.FileName, text, new UTF8Encoding(true), _lifeCts.Token);
+        _cfg.LastExportDir = System.IO.Path.GetDirectoryName(dialog.FileName) ?? "";
+        _cfg.Save();
+        TxtFoot.Text = "日志已导出";
     }
 
-    private void OnDeleteAllLogs(object sender, RoutedEventArgs e)
+    private Task OpenLogDirectoryFromViewAsync()
     {
-        var size = AppPaths.CurrentLogSize;
-        int rolls = 0;
-        for (int k = 1; k < AppPaths.MaxLogFiles; k++)
-            if (File.Exists(AppPaths.RolledLogFile(k))) rolls++;
-
-        if (MessageBox.Show(
-                $"把 app.log 和 {rolls} 份历史日志全部删掉？\n\n当前文件 {AppPaths.Human(size)}，删除后不可恢复。",
-                "删除全部日志", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
-
-        var (ok, n) = AppPaths.DeleteAllLogs();
-        AppPaths.Log("已删除全部日志（" + n + " 个文件）");
-        LoadLog();
-        TxtFoot.Text = ok ? $"√ 已删除 {n} 个日志文件" : "× 部分文件删除失败（可能被占用）";
-    }
-
-    private void OnOpenLogDir(object sender, RoutedEventArgs e)
-    {
-        try { System.Diagnostics.Process.Start("explorer.exe", AppPaths.DataDir); }
-        catch (Exception ex) { AppPaths.Log("打开目录失败: " + ex.Message); }
+        OpenPath(AppPaths.LogDir, true);
+        return Task.CompletedTask;
     }
 
     // ---------------- 一键网络诊断 ----------------
@@ -3574,11 +3589,10 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             return;
         }
 
-        var warn = MessageBox.Show(
-            $"将用这个包覆盖软路由的配置：\n{file}\n\n" +
-            "远端会先把当前配置备份一份，再覆盖并自检；出问题可以用那份备份恢复。\n\n继续？",
-            "恢复配置", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (warn != MessageBoxResult.Yes) return;
+        if (!NetPanel.Views.DangerConfirm.AskA(this, "恢复配置",
+                $"将用这个包覆盖软路由的配置：\n{file}\n\n" +
+                "远端会先把当前配置备份一份，再覆盖并自检；出问题可以用那份备份恢复。",
+                "通常不断网；个别设置在下次重连后才完全生效", "我知道这会改动网络配置")) return;
 
         var remoteName = "grayrouter-restore-upload.tar.gz";
         try
@@ -3601,7 +3615,17 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
                 return;
             }
 
-            var (ok, detail) = await RouterCtl.RunAsync(cfg, "restore-file " + path);
+            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("恢复配置", async ct =>
+            {
+                var (rok, rdetail) = await RouterCtl.RunAsync(cfg, "restore-file " + path);
+                return (rok, rdetail);
+            });
+            if (!outcome.Ran)
+            {
+                MessageBox.Show(outcome.Detail, "恢复配置", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var (ok, detail) = (outcome.Ok, outcome.Detail);
             AppPaths.Log($"[恢复] {path} → {(ok ? "成功" : "失败")}");
             MessageBox.Show((ok ? "恢复完成：\n\n" : "恢复失败：\n\n") + detail, "恢复配置",
                 MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
@@ -3654,205 +3678,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         catch (Exception ex) { MessageBox.Show("打不开浏览器：" + ex.Message, "其他", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    // ---------------- 校园网登录 / 注销 ----------------
-    private void LoadCampusUi()
-    {
-        try
-        {
-            var c = CampusLogin.LoadCreds();
-            TxtCampusUser.Text = c.Username;
-            CmbCampusIsp.SelectionChanged += (_, _) =>
-                TxtCampusIspCustom.Visibility = CmbCampusIsp.SelectedIndex == 4 ? Visibility.Visible : Visibility.Collapsed;
-            CmbCampusIsp.SelectedIndex = c.UserType switch
-            {
-                "unicom" => 0, "cmcc" => 1, "telecom" => 2,
-                "" => 3,
-                _ => 4,
-            };
-            if (CmbCampusIsp.SelectedIndex == 4) TxtCampusIspCustom.Text = c.UserType;
-            TxtCampusIspCustom.Visibility = CmbCampusIsp.SelectedIndex == 4 ? Visibility.Visible : Visibility.Collapsed;
-            var pw = CampusLogin.UnprotectPassword(c);
-            if (!string.IsNullOrEmpty(pw))
-            {
-                PwdCampus.Password = pw;
-                TxtCampusHint.Text = "已记住账号（密码本机加密保存），直接点登录";
-            }
-        }
-        catch { }
-    }
-
-    private DateTime _cifStamp = DateTime.MinValue;
-
-    /// <summary>校园网网卡下拉：优先用远端探测到的 WAN 口，其次本机物理网卡（5 分钟缓存）</summary>
-    private async Task RefreshCampusIfacesAsync(bool force = false)
-    {
-        if (!force && CmbCampusIf.Items.Count > 0 && (DateTime.Now - _cifStamp).TotalSeconds < 300) return;
-
-        var names = new List<string>();
-        var wan = "";
-        try
-        {
-            var cfg = RemoteConfig.Load();
-            if (cfg.IsConfigured)
-            {
-                var cmd = "ip -o -4 route show default 2>/dev/null | awk '{print \"WAN=\" $5; exit}'; "
-                        + "ip -o link show up 2>/dev/null | sed -n 's/^[0-9]*: \\([^:@]*\\).*/IF=\\1/p' | grep -vE '^(IF=(lo|docker|veth|br-|virbr|tun|tap|wg|ifb|vxlan))'";
-                var args = Remote.BaseArgs(cfg, true) + cfg.Target + " \"" + cmd + "\"";
-                var run = await Remote.RunAsync("ssh.exe", args, 8);
-                foreach (var raw in (run.Out ?? "").Split('\n'))
-                {
-                    var t = raw.Trim();
-                    if (t.StartsWith("WAN=")) wan = t.Substring(4).Trim();
-                    else if (t.StartsWith("IF="))
-                    {
-                        var n = t.Substring(3).Trim();
-                        if (n.Length > 0 && n != "lo" && !names.Contains(n)) names.Add(n);
-                    }
-                }
-            }
-        }
-        catch { }
-
-        try
-        {
-            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-            {
-                var ty = ni.NetworkInterfaceType;
-                if (ty == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
-                    || ty == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211)
-                {
-                    var n = ni.Name;
-                    if (!names.Any(x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) names.Add(n);
-                }
-            }
-        }
-        catch { }
-
-        if (names.Count == 0) return;
-
-        var saved = "";
-        try { saved = CampusLogin.LoadCreds().Interface ?? ""; } catch { }
-        var want = names.Contains(saved) ? saved
-                 : (!string.IsNullOrWhiteSpace(wan) && names.Contains(wan) ? wan
-                 : (names.Contains("eno1") ? "eno1" : names[0]));
-
-        CmbCampusIf.Items.Clear();
-        foreach (var n in names) CmbCampusIf.Items.Add(new ComboBoxItem { Content = n });
-        foreach (ComboBoxItem it in CmbCampusIf.Items)
-            if ((string)it.Content == want) { CmbCampusIf.SelectedItem = it; break; }
-
-        _cifStamp = DateTime.Now;
-        AppPaths.Log($"[校园网] 网卡候选 {string.Join("/", names)}，默认 {want}（远端 WAN={wan}）");
-    }
-
-    private bool _campusPrefilled;
-
-    /// <summary>账号空着时从远端 Config.yaml 读账号（不含密码），省得手打</summary>
-    private async Task PrefillCampusUserAsync()
-    {
-        try
-        {
-            var rc = RemoteConfig.Load();
-            if (!rc.IsConfigured) return;
-            var yaml = await CampusLogin.ReadRemoteConfigAsync(rc);
-            var m = System.Text.RegularExpressions.Regex.Match(yaml, "username\\s*:\\s*\"?([0-9A-Za-z_]+)");
-            if (m.Success && TxtCampusUser.Text.Trim().Length == 0)
-            {
-                TxtCampusUser.Text = m.Groups[1].Value;
-                TxtCampusHint.Text = "账号已从 minipc 读出来，补密码就能登录（密码只存本机，加密）";
-            }
-        }
-        catch { }
-    }
-
-    private string CampusIface => (CmbCampusIf.SelectedItem as ComboBoxItem)?.Content as string ?? "eno1";
-
-    /// <summary>运营商 → srun 的 user_type（空 = 校园网/校内认证）</summary>
-    private string CampusUserType => CmbCampusIsp.SelectedIndex switch
-    {
-        0 => "unicom",
-        1 => "cmcc",
-        2 => "telecom",
-        3 => "",
-        _ => TxtCampusIspCustom.Text.Trim().ToLowerInvariant(),
-    };
-
-    private string CampusIspName => CmbCampusIsp.SelectedIndex == 4
-        ? (CampusUserType == "" ? "校园网" : CampusUserType)
-        : (CmbCampusIsp.SelectedItem as ComboBoxItem)?.Content as string ?? "中国联通";
-
-    private async void OnCampusLogin(object sender, RoutedEventArgs e)
-    {
-        var user = TxtCampusUser.Text.Trim();
-        var pwd = PwdCampus.Password;
-        if (pwd.Length == 0)   // 密码框空着就用本机存的那份
-            pwd = CampusLogin.UnprotectPassword(CampusLogin.LoadCreds());
-        if (user.Length == 0) { TxtCampusLog.Text = "× 先填账号。"; return; }
-        if (pwd.Length == 0) { TxtCampusLog.Text = "× 先填密码（第一次登录必须填一次）。"; return; }
-
-        // B 类：单步确认（同一账号一台设备，登录可能把另一台挤下线）
-        if (!NetPanel.Views.DangerConfirm.AskB(this, "校园网登录",
-                "同一账号一台设备：在这台软路由上登录，可能把另一台正在用的设备挤下线。")) return;
-
-        BtnCampusLogin.IsEnabled = false;
-        BtnCampusLogout.IsEnabled = false;
-        TxtCampusLog.Text = "正在预检网卡…（不是校园网会直接跳过，不改配置）";
-        try
-        {
-            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("校园网登录", async ct =>
-            {
-                var (ok, msg) = await CampusLogin.LoginAsync(user, pwd, CampusIface, CampusUserType);
-                CampusLogin.SaveCreds(user, pwd, CampusIface, CampusUserType);
-                return (ok, msg);
-            });
-            if (!outcome.Ran) { TxtCampusLog.Text = "× " + outcome.Detail; return; }
-            var ok2 = outcome.Ok;
-            TxtCampusLog.Text = $"{DateTime.Now:HH:mm:ss}  {(ok2 ? "√" : "×")} {outcome.Detail}\n\n网卡 {CampusIface} · 账号 {user}\n"
-                              + $"运营商 {CampusIspName} · 网卡 {CampusIface}\n"
-                              + (ok2 ? "已在线。状态页「校园网出口」会自动更新。" : "没成功的话看上面那行报错原文；运营商选错也会被拒。");
-            AppPaths.Log($"[校园网] 登录 {(ok2 ? "成功" : "失败")} user={user} isp={CampusUserType} iface={CampusIface} msg={outcome.Detail}");
-            if (ok2) TxtCampusHint.Text = "已登录，密码已在本机加密保存";
-        }
-        finally { BtnCampusLogin.IsEnabled = true; BtnCampusLogout.IsEnabled = true; }
-    }
-
-    private async void OnCampusLogout(object sender, RoutedEventArgs e)
-    {
-        // A 类：注销后软路由出口断网，下游全部掉线 → 三段确认
-        if (!NetPanel.Views.DangerConfirm.AskA(this, "校园网注销",
-                "注销会真的断网：minipc 的校园网会话被结束，接在它下面的设备（包括这台笔记本）都会掉线，要重新上网得再点一次「登录」。",
-                "立即断开，重新登录前一直离线")) return;
-
-        BtnCampusLogin.IsEnabled = false;
-        BtnCampusLogout.IsEnabled = false;
-        TxtCampusLog.Text = "正在调门户注销接口…（注销成功后网络会断）";
-        try
-        {
-            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("校园网注销", async ct =>
-            {
-                var (ok, msg) = await CampusLogin.LogoutAsync(TxtCampusUser.Text.Trim());
-                return (ok, msg);
-            });
-            if (!outcome.Ran) { TxtCampusLog.Text = "× " + outcome.Detail; return; }
-            TxtCampusLog.Text = $"{DateTime.Now:HH:mm:ss}  {(outcome.Ok ? "√" : "×")} {outcome.Detail}";
-            AppPaths.Log($"[校园网] 注销 {(outcome.Ok ? "成功" : "失败")} msg={outcome.Detail}");
-        }
-        finally { BtnCampusLogin.IsEnabled = true; BtnCampusLogout.IsEnabled = true; }
-    }
-
-    private async void OnCampusStatus(object sender, RoutedEventArgs e)
-    {
-        BtnCampusStatus.IsEnabled = false;
-        TxtCampusLog.Text = "正在查（只读，不断网）…";
-        try
-        {
-            var txt = await CampusLogin.StatusAsync();
-            TxtCampusLog.Text = $"{DateTime.Now:HH:mm:ss}  {txt}";
-        }
-        catch (Exception ex) { TxtCampusLog.Text = "× 异常：" + ex.Message; }
-        finally { BtnCampusStatus.IsEnabled = true; }
-    }
-
     /// <summary>静默探测：只在切回状态页/窗口重新激活时用一次 ssh 比对，不常驻轮询</summary>
     private async Task WatchNicsAsync()
     {
@@ -3888,7 +3713,22 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         finally { _probingNic = false; }
     }
 
-    private async void OnRefreshNics(object sender, RoutedEventArgs e) => await RefreshNicsAsync();
+    private Task<bool> ConfirmLocalAdapterToggleAsync(
+        LocalAdapterInfo adapter, bool enable, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var title = enable ? "启用网卡" : "禁用网卡";
+        if (enable)
+            return Task.FromResult(NetPanel.Views.DangerConfirm.AskB(
+                this, title, $"启用本机网卡「{adapter.Name}」，Windows 将重新检测此网络接口。"));
+
+        return Task.FromResult(NetPanel.Views.DangerConfirm.AskA(
+            this,
+            title,
+            $"禁用本机网卡「{adapter.Name}」。如果当前网络连接经过此网卡，本机网络和远端管理连接会中断。",
+            "可能立即断开网络。请准备其他网络通道，或确保能重新启用此网卡。",
+            "我知道这会断开网络"));
+    }
 
     // ---------------- 多网卡路由（外网/内网分流） ----------------
 
@@ -4671,6 +4511,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         {
             BtnApplySplit.IsEnabled = !busy && _routeNics.Count >= 2;
             BtnResetRoute.IsEnabled = !busy && _routeNics.Count >= 1;
+            BtnHeaderResetRoute.IsEnabled = !busy;
         }
         catch { }
     }
@@ -4719,6 +4560,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             var canSplit = _routeNics.Count >= 2;
             BtnApplySplit.IsEnabled = canSplit;
             BtnResetRoute.IsEnabled = _routeNics.Count >= 1;
+            BtnHeaderResetRoute.IsEnabled = System.Threading.Volatile.Read(ref _netBusy) == 0;
 
             TxtMultiRouteInfo.Text = _routeNics.Count == 0
                 ? "读不到网卡（可能需要管理员权限）"
@@ -4838,7 +4680,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             // ⚠️ 分流前检查：上一轮如果没恢复干净（状态文件还在），
             // 这次采集到的「原始状态」会是「半分流态」，一旦覆盖掉 json，
             // 以后点恢复也只能恢复到半分流态，原始基线永久丢失。
-            if (System.IO.File.Exists(RouteDivFile))
+            if (await Task.Run(() => System.IO.File.Exists(RouteDivFile)))
             {
                 var r = MessageBox.Show(
                     "检测到上次分流的记录还没清除 —— 说明上一轮可能没恢复干净。\n\n"
@@ -4859,9 +4701,11 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
             // 选反检测：内网卡也有网关（软路由），所以「有网关」不足以证明它是外网卡。
             // 真正判据是「能不能出公网」——绑定源 IP 实测一次。
-            if (!CanReachInternetVia(outNic))
+            var canReachInternet = await Task.Run(() => CanReachInternetVia(outNic));
+            if (!canReachInternet)
             {
-                var alt = _routeNics.FirstOrDefault(x => x.Name != outNic.Name && CanReachInternetVia(x));
+                var candidates = _routeNics.Where(x => x.Name != outNic.Name).ToArray();
+                var alt = await Task.Run(() => candidates.FirstOrDefault(CanReachInternetVia));
                 var hint = alt != null ? $"（{alt.Name} 能出公网，试试把它选成外网）" : "";
                 Toast($"{outNic.Name} 出不了公网——它连的是内网，不是外网{hint}", false);
                 return;
@@ -4874,15 +4718,14 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             var netPrefix = inNic.Prefix;         // 真实网段，如 192.168.60.0/24
             var netAddr = netPrefix.Split('/')[0];
 
-            var ret = MessageBox.Show(
+            if (!NetPanel.Views.DangerConfirm.AskA(this, "多网卡路由 · 一键分流",
                 $"将执行四步：\n\n① {outNic.Name} 跃点数 {outNic.Metric} → 10（外网优先）\n" +
                 $"② 删除 {inNic.Name} 上的默认路由（按接口删，不碰外网）\n" +
                 $"③ 加持久路由 {netPrefix} → {gwIp}\n" +
                 $"④ DNS 防泄漏：{inNic.Name} 的 DNS 改指向 {outNic.Name}\n" +
                 "   （域名解析也走外网，校园网看不到你访问了哪些域名）\n\n" +
-                "原跃点数和 DNS 会被记录，出问题点「恢复自动」可精确还原。\n继续？",
-                "多网卡路由 · 确认", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-            if (ret != MessageBoxResult.OK) return;
+                "原跃点数和 DNS 会被记录，出问题点「恢复自动」可精确还原。",
+                "切换瞬间可能短暂断网，验证失败会自动回滚", "我知道这会改动网络路由")) return;
 
             // ⚠️ 执行体放后台线程：里面有 20+ 次外部命令（netsh/PowerShell/route），
             // 同步跑在 UI 线程会让界面冻结 8-15 秒（用户实测反馈）。
@@ -4920,6 +4763,13 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             Toast(fails.Count == 0 ? "分流已应用（NetBIOS 加固重启网卡后完全生效）" : "失败：" + string.Join("、", fails), fails.Count == 0);
             await RefreshRoutesAsync();
     
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("[路由] 分流操作异常: " + ex.GetType().Name + ": " + ex.Message);
+            MessageBox.Show(
+                $"分流未完成：{ex.Message}\n\n可能原因：本机路由命令失败或系统权限不足。\n\n建议：检查网络状态，再点「恢复自动」检查路由。",
+                "分流失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -5102,26 +4952,25 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         try
         {
 
-            var st = LoadRouteDivState();
+            var st = await Task.Run(LoadRouteDivState);
 
             // 二级保险：routediv.json 丢了，但有分流前的 netsh 全量快照 → 直接回放
             if (st == null)
             {
                 var dumpFile = System.IO.Path.Combine(AppPaths.DataDir, "net-before-split.txt");
-                if (System.IO.File.Exists(dumpFile))
+                if (await Task.Run(() => System.IO.File.Exists(dumpFile)))
                 {
-                    if (MessageBox.Show(
+                    if (!NetPanel.Views.DangerConfirm.AskA(this, "多网卡路由 · 快照恢复",
                             "找不到分流状态记录（routediv.json），但发现了分流前的全网快照。\n\n" +
-                            "将用 netsh 回放整份网络配置（IP/DNS/跃点数/路由全部按快照来）。\n继续？",
-                            "多网卡路由 · 快照恢复", MessageBoxButton.OKCancel, MessageBoxImage.Question)
-                        != MessageBoxResult.OK) return;
+                            "将用 netsh 回放整份网络配置（IP/DNS/跃点数/路由全部按快照来）。",
+                            "回放期间可能短暂断网", "我知道这会改动网络配置")) return;
 
-                    var okDump = RunToolOk("netsh", "-f \"" + dumpFile + "\"");
+                    var okDump = await Task.Run(() => RunToolOk("netsh", "-f \"" + dumpFile + "\""));
                     if (!okDump)
                     {
                         // 快照回放失败不能就这么算了：降级做基础重置，别把错状态留在系统里
-                        SoftResetNetwork();
-                        schtasksDeleteDnsGuard();
+                        await Task.Run(SoftResetNetwork);
+                        await Task.Run(schtasksDeleteDnsGuard);
                         // 重置是否真生效，这里无法可靠断言 —— 如实说「已执行」，让用户自己看内外网，
                         // 不要像以前那样无条件宣布成功（虚报比不报更糟）
                         AppPaths.Log("[路由] L2 快照回放失败，已执行 L3 基础重置（结果未验证）");
@@ -5129,7 +4978,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
                         await RefreshRoutesAsync();
                         return;
                     }
-                    schtasksDeleteDnsGuard();
+                    await Task.Run(schtasksDeleteDnsGuard);
                     AppPaths.Log($"[路由] 快照回放恢复：{(okDump ? "成功" : "失败")}");
                     Toast(okDump ? "已用分流前快照恢复" : "快照回放失败，请用 一键恢复网络.bat", okDump);
                     await RefreshRoutesAsync();
@@ -5137,14 +4986,13 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
                 }
 
                 // 三级保险：什么都没有 → 提示用独立工具（它不依赖任何记录）
-                if (MessageBox.Show(
+                if (!NetPanel.Views.DangerConfirm.AskA(this, "多网卡路由 · 兜底恢复",
                         "找不到任何恢复依据（状态文件和快照都没了）。\n\n" +
                         "建议运行「一键恢复网络.bat」（在 app 目录，会把网络全量推回默认）。\n" +
                         "现在先尝试一次基础重置（不重启网卡）？",
-                        "多网卡路由 · 兜底恢复", MessageBoxButton.OKCancel, MessageBoxImage.Warning)
-                    != MessageBoxResult.OK) return;
+                        "重置期间可能短暂断网", "我知道这会重置网络")) return;
 
-                SoftResetNetwork();
+                await Task.Run(SoftResetNetwork);
                 Toast("已做基础重置；如仍异常请运行 一键恢复网络.bat", true);
                 await RefreshRoutesAsync();
                 return;
@@ -5152,16 +5000,16 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             // st 不为 null 是上面 if (st == null) 分支的必然结果 —— 那个分支所有路径都 return 了，
             // 这里的 null 三元永远走不到（qwen 审查指出的死代码）
             var tip = $"（{st!.OutNic} 跃点数还原为 {st.OrigMetric}）";
-            if (MessageBox.Show("恢复网卡跃点数，并删除分流用的持久路由？\n\n" + tip,
-                "多网卡路由 · 确认", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
-                return;
+            if (!NetPanel.Views.DangerConfirm.AskA(this, "多网卡路由 · 恢复自动",
+                "恢复网卡跃点数，并删除分流用的持久路由？\n\n" + tip,
+                "恢复期间可能短暂断网", "我知道这会改动网络配置")) return;
 
             // ⚠️ 这里必须复用 RestoreFromState，不能自己再写一份。
             // 之前这里是一份独立实现，只执行 `netsh ... metric=原值`，不管 AutomaticMetric，
             // 结果「恢复自动」后 WLAN 的 AutomaticMetric 永远停在 Disabled（用户实测抓到的 bug）。
 
             // 先删守卫任务：否则它可能在恢复中途把 DNS 又改回去（竞争窗口）
-            schtasksDeleteDnsGuard();
+            await Task.Run(schtasksDeleteDnsGuard);
 
             // 还原体放后台线程：里面有十几次外部命令，同步跑会让界面冻结
             Toast("正在恢复，请稍候…", true);
@@ -5181,12 +5029,19 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
             // 只有全部成功才删状态文件；失败保留，下次点「恢复」还能按原样精确重试，
             // 否则只剩破坏性更强的 SoftResetNetwork 可用
-            if (fails.Count == 0) DeleteRouteDivState();
+            if (fails.Count == 0) await Task.Run(DeleteRouteDivState);
             else AppPaths.Log("[路由] 恢复有失败项，保留 routediv.json 供重试：" + string.Join("；", fails));
             AppPaths.Log($"[路由] 恢复：失败 {fails.Count} 项");
             Toast(fails.Count == 0 ? "已恢复" : "部分失败：" + string.Join("、", fails), fails.Count == 0);
             await RefreshRoutesAsync();
     
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("[路由] 恢复操作异常: " + ex.GetType().Name + ": " + ex.Message);
+            MessageBox.Show(
+                $"恢复未完成：{ex.Message}\n\n可能原因：路由、快照或状态文件无法读取，或系统命令失败。\n\n建议：检查本机网络状态，保留恢复记录后重试。",
+                "恢复路由失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -5220,6 +5075,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
                 "hotspot" => "当前：热点模式（客户端）",
                 _ => "当前：— 读不到（远端没连上？）",
             };
+            _islandVm.RefreshConnectionStatus();
 
             if (_overviewVm.HasError)
             {
@@ -5238,6 +5094,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         catch (Exception ex)
         {
             AppPaths.Log("刷新异常: " + ex);
+            _islandVm.RefreshConnectionStatus();
             TxtHint.Text = "刷新失败";
             TxtFoot.Text = "刷新失败：" + ex.Message;
         }
@@ -5251,44 +5108,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
 
     /// <summary>网卡热插拔检测：名字集合变了就提示并自动刷新列表</summary>
-    private async Task PollAdaptersAsync()
-    {
-        if (_nicPolling) return;
-        _nicPolling = true;
-        if (Environment.GetEnvironmentVariable("NETPANEL_NICDEBUG") == "1") AppPaths.Log("[网卡] 轮询一次");
-        try
-        {
-            var list = await StatusGather.GetPhysicalAdaptersAsync();
-            var names = list.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n))
-                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            // 测试钩子：设了 NETPANEL_FAKE_NIC 就当作多了一块网卡，用来验证提示链路
-            var fake = Environment.GetEnvironmentVariable("NETPANEL_FAKE_NIC");
-            if (!string.IsNullOrWhiteSpace(fake)) names.Add(fake.Trim());
-
-            if (_knownNics == null) { _knownNics = names; return; }
-
-            var added = names.Except(_knownNics).ToList();
-            var removed = _knownNics.Except(names).ToList();
-            if (added.Count == 0 && removed.Count == 0) return;
-
-            _knownNics = names;
-
-            string msg = added.Count > 0
-                ? $"！检测到新网卡：{string.Join("、", added)}"
-                : $"！网卡已移除：{string.Join("、", removed)}";
-            if (added.Count > 0 && removed.Count > 0)
-                msg = $"！网卡变化：新增 {string.Join("、", added)}；移除 {string.Join("、", removed)}";
-
-            if (TxtNicNotice != null) TxtNicNotice.Text = msg + "  ·  列表已自动刷新";
-            TxtFoot.Text = msg + $"  {DateTime.Now:HH:mm:ss}";
-            AppPaths.Log(msg);
-            await RefreshNicsAsync();
-        }
-        catch { }
-        finally { _nicPolling = false; }
-    }
-
     // ── 智能队列（cake）：开关 / 测速填带宽 ─────────────────────────────
     private bool _sqmBusy;
 
@@ -5520,130 +5339,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         finally { SetSqmBusy(false); }
     }
 
-    private async Task RefreshNicsAsync()
-    {
-        var list = await StatusGather.GetPhysicalAdaptersAsync();
-        if (_knownNics == null)
-            _knownNics = list.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n))
-                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        BuildNicRows(list);
-    }
-
-    private void BuildNicRows(List<AdapterInfo> list)
-    {
-        PanelNics.Children.Clear();
-        if (list.Count == 0)
-        {
-            PanelNics.Children.Add(new TextBlock
-            {
-                Text = "读不到物理网卡（可能需要管理员权限）",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x99, 0xB8)),
-                Margin = new Thickness(0, 10, 0, 0)
-            });
-            return;
-        }
-
-        foreach (var a in list)
-        {
-            var row = new Border
-            {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xE9, 0xEF, 0xF7)),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 12, 0, 12)
-            };
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel();
-            info.Children.Add(new TextBlock
-            {
-                Text = $"{a.Name}     [{StatusGather.LocalStatus(a.Status, a.IsDisabled)}]",
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = a.IsDisabled
-                    ? new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C))
-                    : a.Status.Equals("Up", StringComparison.OrdinalIgnoreCase)
-                        ? new SolidColorBrush(Color.FromRgb(0x04, 0x78, 0x57))
-                        : new SolidColorBrush(Color.FromRgb(0x8A, 0x99, 0xB8))
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = $"{a.Description}",
-                FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x73, 0x8B)),
-                Margin = new Thickness(0, 4, 0, 0)
-            });
-            // 2×2 网格：标签灰、值等宽字体；每格独立换行，MAC 不会断在中间（照 Windows 11 属性页的排法）
-            var detail = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            detail.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            detail.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            detail.RowDefinitions.Add(new RowDefinition());
-            detail.RowDefinitions.Add(new RowDefinition());
-
-            void Cell(int row, int col, string label, string value)
-            {
-                var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, row == 0 ? 0 : 3, 12, 0) };
-                sp.Children.Add(new TextBlock
-                {
-                    Text = label,
-                    FontSize = 11.5,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-                sp.Children.Add(new TextBlock
-                {
-                    Text = string.IsNullOrWhiteSpace(value) ? "-" : value,
-                    FontSize = 12,
-                    FontFamily = new FontFamily("Consolas"),
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x73, 0x8B)),
-                    Margin = new Thickness(6, 0, 0, 0),
-                    TextWrapping = TextWrapping.Wrap,
-                    VerticalAlignment = VerticalAlignment.Center
-                });
-                Grid.SetRow(sp, row); Grid.SetColumn(sp, col);
-                detail.Children.Add(sp);
-            }
-
-            // 网卡断开时 Windows 仍保留 DHCP 租约里的地址，标成「上次」免得看着像还连着
-            bool nicUp = a.Status.Equals("Up", StringComparison.OrdinalIgnoreCase);
-            string Mark(string v) => (!nicUp && !string.IsNullOrWhiteSpace(v) && v != "-") ? "上次 " + v : v;
-
-            Cell(0, 0, "速率", nicUp ? a.LinkSpeed : "-");
-            Cell(0, 1, "IP", Mark(a.Ip));
-            Cell(1, 0, "网关", Mark(a.Gateway));
-            Cell(1, 1, "MAC", a.Mac);
-            info.Children.Add(detail);
-            Grid.SetColumn(info, 0);
-            grid.Children.Add(info);
-
-            var btns = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            bool absent = !a.IsDisabled && a.Status.Equals("Not Present", StringComparison.OrdinalIgnoreCase);
-            var btnEnable = MakeButton("启用", true, a.IsDisabled);
-            btnEnable.ToolTip = a.IsDisabled ? "在设备管理器层面重新启用这块网卡" : "这块网卡现在是启用的";
-            btnEnable.Click += async (_, _) => await ToggleAdapterAsync(a.Name, true);
-            var btnDisable = MakeButton("禁用", false, !a.IsDisabled && !absent);
-            btnDisable.ToolTip = absent ? "设备当前未就绪（设备管理器里看得到黄色感叹号/已禁用），先在那儿处理" : "";
-            btnDisable.Click += async (_, _) => await ToggleAdapterAsync(a.Name, false);
-            btns.Children.Add(btnEnable);
-            btns.Children.Add(btnDisable);
-
-            Grid.SetColumn(btns, 1);
-            grid.Children.Add(btns);
-
-            row.Child = grid;
-            PanelNics.Children.Add(row);
-        }
-    }
-
-
-    /// <summary>按钮内容：小图标 + 文字</summary>
     // 旧版 Win10 风格图标名 → Lucide 开源图标名（统一走 icons/ui_*.png，按 24/32 两档渲染）
     private static readonly Dictionary<string, string> LegacyIconMap = new()
     {
@@ -5695,75 +5390,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             Foreground = color == null ? Brushes.Black : new SolidColorBrush(color.Value)
         });
         return sp;
-    }
-
-    private static Button MakeButton(string text, bool isEnable, bool enabled)
-    {
-        return new Button
-        {
-            Content = IconText(isEnable ? "shield_check_w" : "shield_x", text,
-                isEnable ? Colors.White : Color.FromRgb(0xB9, 0x1C, 0x1C)),
-            Width = 86,
-            Height = 32,
-            Margin = new Thickness(8, 0, 0, 0),
-            IsEnabled = enabled,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            FontSize = 13,
-            Background = isEnable
-                ? new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF))
-                : new SolidColorBrush(Color.FromRgb(0xFB, 0xEF, 0xEF)),
-            Foreground = isEnable
-                ? Brushes.White
-                : new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C)),
-            BorderThickness = new Thickness(isEnable ? 0 : 1),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xB4, 0xB4))
-        };
-    }
-
-    /// <summary>启用/禁用：先弹确认框，用户点「是」才真正执行</summary>
-    private async Task ToggleAdapterAsync(string name, bool enable)
-    {
-        var action = enable ? "启用" : "禁用";
-        var msg = $"确认要{action}【{name}】吗？";
-
-        if (!enable && name.Contains("WLAN", StringComparison.OrdinalIgnoreCase))
-        {
-            msg += "\n\n⚠️ 这是无线网卡，禁用后会立刻断网：\n" +
-                   "   · 主力机上不了网\n" +
-                   "   · 连远端软路由的 SSH 会断\n\n" +
-                   "恢复办法：重新插网线、或开手机热点后手动启用。\n" +
-                   "在校期间确认要断网再点「是」。";
-        }
-        else if (enable && name.Contains("以太网", StringComparison.Ordinal))
-        {
-            msg += "\n\n注意：如果这台机器正在当软路由，同时启用有线口会让校园网\n" +
-                   "看到两个 MAC（可能被踢），先用「5 查看状态」确认模式。";
-        }
-
-        var result = MessageBox.Show(msg, $"确认{action}网卡",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-
-        if (result != MessageBoxResult.Yes)
-        {
-            TxtFoot.Text = $"已取消{action}【{name}】";
-            AppPaths.Log($"用户取消{action} {name}");
-            return;
-        }
-
-        TxtFoot.Text = $"正在{action}【{name}】…";
-        var (ok, detail) = await AdapterOps.SetEnabledAsync(name, enable);
-        var state = string.IsNullOrWhiteSpace(detail) ? "" : $"（当前状态 {detail}）";
-
-        TxtFoot.Text = ok
-            ? $"✅ 已{action}【{name}】{state}"
-            : $"❌ {action}【{name}】失败：{detail}";
-
-        if (!ok)
-            MessageBox.Show($"操作失败：\n{detail}\n\n详情见日志：\n{AppPaths.LogFile}",
-                "失败", MessageBoxButton.OK, MessageBoxImage.Error);
-
-        await Task.Delay(700);
-        await RefreshNicsAsync();
     }
 
     // ---------------- WiFi 页 ----------------
@@ -5984,14 +5610,17 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     private async void OnDisconnectWifi(object sender, RoutedEventArgs e)
     {
-        var confirm = MessageBox.Show(
+        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "断开 WiFi",
             "确认断开当前 WiFi？\n\n如果这是你唯一的上网通道，断开后会立刻没网。",
-            "确认断开", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-
-        if (confirm != MessageBoxResult.Yes) { TxtWifiHint.Text = "已取消断开"; return; }
-
-        var (ok, detail) = await WifiOps.DisconnectAsync();
-        TxtWifiHint.Text = ok ? "已断开当前 WiFi" : "断开失败：" + detail;
+            "断开后会立即断网，直到重新连接", "我知道这会断开 WiFi",
+            async ct =>
+            {
+                var (ok, detail) = await WifiOps.DisconnectAsync();
+                return (ok, detail);
+            });
+        if (outcome is null) { TxtWifiHint.Text = "已取消断开"; return; }
+        if (!outcome.Value.Ran) { TxtWifiHint.Text = "× " + outcome.Value.Detail; return; }
+        TxtWifiHint.Text = outcome.Value.Ok ? "已断开当前 WiFi" : "断开失败：" + outcome.Value.Detail;
         await Task.Delay(1200);
         await RefreshAsync();
     }
