@@ -1,5 +1,11 @@
 ## 未发布 · 2026-11-28
 
+### 前端复核 · 暂停收尾（2026-12-04 23:50）
+- 四态（静态复核 + build）：文件已出＝复核记录 `plan/reviews/2026-12-04-前端复核.md`（前端-0～16）；已接线＝Traffic、Campus、Diagnose、Wireless、LocalAdapters、FirstRun、System、SpeedTest、About、Connection 共 10 页＋DataMigration 服务级（总览/灵动岛此前里程碑已复核）；已 build＝Debug/Release 均 0 错误（32 警告，NU1903×2），最后三项复验 precheck EXIT 0；已被复核测过＝上述页面静态复核通过。前端-13「批量逐页显示」未测。
+- 未测/未完成：T1 桌面逐页显示（本会话模型不能读图，且 app.manifest 为 requireAdministrator 使 UIA 被提权阻断）；网卡远端线路收口复核（前端尚未接线）。无写到一半的文件。
+- 恢复点：1) T1 换到能读图或管理员权限的会话重跑，先关掉 18:12 启动的 PID 38020；记录在 `E:\Ai laptop work\Orca workplace\ruanluyou\plan\reviews\T1-桌面自检.md`、截图 `T1-shots/01-wizard.png`，本仓未放 T1。2) 前端接完网卡远端线路收口后按 `plan/reviews/待测清单.md` A 队列第 14 项与 `plan/wiring/nic.md` 复核。3) 功能冻结前补批量逐页显示并关闭前端-13。
+- 本轮只读不改源码，未提交、未推送、未连软路由、未跑救援工具、未清理 .bak。
+
 ### 前端 · 冻结前最后接线暂停收尾（2026-12-04）
 - 四态：文件已出 13 页 View/VM + 首次设置向导 + FirstRunSettingsStore + M2 迁移类；已接线 总览/校园网/设备/日志/流量/诊断/无线/测速/关于/连接/灵动岛/系统，向导与 DataMigration 接 App.OnStartup；逐页 Debug build 0 错误、precheck 通过（测速/关于/连接最后三项 0 错误/36 警告）；日志页已复核通过（2 条低优先级待修），其余已发前端复核但对方会话异常未回。
 - 恢复点：网卡远端线路收口被暂停中断，见 plan/wiring/nic.md；重跑 Debug build + tools/precheck.sh 确认网卡页，接完 C1/C2/C3 与线路禁用置灰，再通知总指挥功能冻结。偏差前10、苹果审查、空态稿排冻结后。
