@@ -33,7 +33,11 @@ public sealed class ConnectionViewModel : ViewModelBase
 
     public ConnectionViewModel(CancellationToken lifetime = default) : this(lifetime, false) { }
 
+#if DEBUG
+    public ConnectionViewModel(CancellationToken lifetime, bool useSampleData)
+#else
     private ConnectionViewModel(CancellationToken lifetime, bool useSampleData)
+#endif
     {
         _lifetime = lifetime;
         _useSampleData = useSampleData;

@@ -247,11 +247,15 @@ trap 'rm -rf "$TMP"' EXIT
 
 tar tzf "$SRC" > "$TMP/list.txt" 2>/dev/null || { echo "× 不是合法的 tar.gz"; exit 2; }
 
-# 只接受普通文件和目录，拒绝包内符号链接/硬链接，避免恢复时把路径带到白名单目录之外。
-if tar tvzf "$SRC" 2>/dev/null | awk '$1 ~ /^[lh]/ { found=1 } END { exit found }'; then
+# 只接受普通文件和目录，拒绝链接及其它特殊成员，避免解包时创建非普通文件。
+if tar tvzf "$SRC" 2>/dev/null | awk 'substr($0, 1, 1) != "-" && substr($0, 1, 1) != "d" { found=1 } END { exit found }'; then
   :
 else
-  echo "× 包里含符号链接或硬链接，拒绝恢复"; log "拒绝链接成员：$SRC"; exit 3
+  echo "现象：备份包包含不允许的特殊成员，已拒绝整个恢复。"
+  echo "可能原因：恢复包只允许普通文件和目录。"
+  echo "解决办法：重新生成仅包含普通文件和目录的备份包后重试。"
+  log "拒绝非普通文件/目录成员：$SRC"
+  exit 3
 fi
 
 while IFS= read -r member; do

@@ -118,7 +118,7 @@ do_restore() {
   say ""
   say "提示：脚本已换回旧版，但服务还在跑新版的进程。"
   say "  需要重启对应服务才完全生效，例如："
-  say "    sudo systemctl restart grayrrouter-watch.timer grayrrouter-audit.timer"
+    say "    sudo systemctl restart grayrouter-watch.timer grayrouter-audit.timer"
   say "  注意：重启网络相关服务会短暂断网，由你决定时机。"
   return 0
 }

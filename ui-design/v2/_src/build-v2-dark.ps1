@@ -8,7 +8,10 @@ $navKeys=@("overview","devices","wifi","nic","campus","traffic","speed","diagnos
 $pages=@(
  @{key="overview";name="总览";css="p-overview.css";html="p-overview.html"},
  @{key="devices";name="设备";css="p-devices.css";html="p-devices.html"},
- @{key="traffic";name="流量";css="p-traffic.css";html="p-traffic.html"})
+ @{key="traffic";name="流量";css="p-traffic.css";html="p-traffic.html"},
+ @{key="campus";name="校园网";css="p-campus.css";html="p-campus.html"},
+ @{key="diagnose";name="诊断";css="p-diagnose.css";html="p-diagnose.html"},
+ @{key="nic";name="网卡";css="p-nic.css";html="p-nic.html"})
 $doneNames=(@($pages | ForEach-Object { "'" + $_.name + "'" }) -join ",")
 $js="window.V2PAGES=["+$doneNames+"];`n"+$js
 foreach($p in $pages){

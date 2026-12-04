@@ -1,5 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RescueTargets.ps1')
+Write-Host '此工具通过 SSH 连接软路由；软路由完全断网时不可用。请到小主机本地键盘和显示器，按 DEPLOY.md 第 5 节执行救援步骤。' -ForegroundColor Yellow
 
 function Stop-WithGuidance {
     param([string]$Event, [string]$Cause, [string]$NextStep)
@@ -90,8 +91,8 @@ $commands = @{
     '1' = 'systemctl --failed --no-legend --plain; echo ---; /usr/local/bin/grayrouter-opt.sh verify; echo ---; cat /etc/grayrouter/boot-mode'
     '2' = 'sudo systemctl restart NetworkManager'
     '3' = 'sudo /usr/local/bin/grayrouter-opt.sh rollback'
-    '4' = 'bash ~/router-up.sh'
-    '5' = 'bash ~/router-down.sh'
+    '4' = 'sudo /usr/local/bin/router-up.sh'
+    '5' = 'sudo /usr/local/bin/router-down.sh'
 }
 if (-not $commands.ContainsKey($choice)) {
     Write-Host '已取消，未连接任何目标。' -ForegroundColor Yellow

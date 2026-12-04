@@ -84,3 +84,6 @@
 - 不运行 dotnet build，不连接软路由或真机。
 
 - 待复核：WirelessHost 已替换无线 TabItem 旧内容；MainWindow ctor 持有 _wirelessVm，并用 #if DEBUG 传生命周期 token 和 useSampleData=true，Release 传 token 走真实 Service；WirelessView Loaded/Unloaded 控制本页轮询和取消；旧 AP handlers/timer/XAML 已删除；Debug build 待执行。
+- 待复核：SpeedTestHost 替换测速 TabItem 旧内容；MainWindow 保存 _speedTestVm，Debug 传生命周期 token 与 useSampleData:true，Release 传 token 使用真实模式；旧测速初始化、handler、字段、Canvas 和图表方法清理；Debug build 0 errors（36 warnings）。
+- 待复核：AboutHost 已替换「关于」TabItem 旧内容；MainWindow 持有 AboutViewModel，Debug 用 #if DEBUG 假数据、Release 注入现有 _cfg；SettingsChanged 同步回 _cfg.CloseToTray/NotifyOnOffline；旧「关于」更新、路径、日志目录 handler 与控件已清理；Debug build 0 errors。
+- 待复核：ConnectionHost 已替换连接 TabItem 旧内容；确认 ConnectionView.xaml.cs 含 using NetPanel.Services;，ctor 创建带 _lifeCts.Token 的 ConnectionViewModel，Debug useSampleData:true、Release 真实模式；连接旧 handlers、字段和控件已清理；PageTick 保留原 3 分钟主窗口状态刷新；Debug build 0 errors（36 warnings）。

@@ -93,7 +93,7 @@ validate_request() {
     script-rollback)
       [ "$rest" = previous ] || [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
     scriptpack-version-set)
-      [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
+      [ "$rest" = unknown ] || [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
     lease-set)
       read -r a b note extra <<< "$rest"
       [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
@@ -257,8 +257,8 @@ case "$cmd" in
 esac
 
 case "$cmd" in
-  mode-router)   SCRIPT=$HOMEDIR/router-up.sh ;;
-  mode-hotspot)  SCRIPT=$HOMEDIR/router-down.sh ;;
+  mode-router)   SCRIPT=/usr/local/bin/router-up.sh ;;
+  mode-hotspot)  SCRIPT=/usr/local/bin/router-down.sh ;;
   harden)        SCRIPT=/usr/local/bin/grayrouter-harden.sh ;;
   wifi-5g)       SCRIPT=$HOMEDIR/grayrouter-wifi/set-band.sh; ARGS="5g ${arg:-36}" ;;
   wifi-2g)       SCRIPT=$HOMEDIR/grayrouter-wifi/set-band.sh; ARGS="2g ${arg:-6}" ;;

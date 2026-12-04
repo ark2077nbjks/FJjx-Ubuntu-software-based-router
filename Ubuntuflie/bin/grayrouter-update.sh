@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # GrayRouter script-pack update gate with automatic rollback on failed verification.
 set -u
+umask 077
 
 INSTALLER=/tmp/grayrouter-m6/install.sh
 RESTORE=/usr/local/bin/grayrouter-restore-scripts.sh
 SNAP_DIR=/var/lib/grayrouter/snapshots
+VERSION_FILE=/var/lib/grayrouter/VERSION
 SNAPSHOT_NAME=
+SNAPSHOT_VERSION=unknown
 
 usage() {
   printf '用法：%s preview | apply --dry-run\n' "$0" >&2
@@ -24,23 +27,38 @@ run_preview() {
 }
 
 save_snapshot() {
-  local file snapshot_path
+  local file snapshot_path existing_version
   local -a files=()
 
-  for file in /usr/local/bin/grayrouter-*.sh /opt/grayrouter/bin/grayrouter-*.sh; do
-    [ -f "$file" ] && files+=("$file")
+  for file in \
+    /usr/local/bin/grayrouter-* \
+    /opt/grayrouter/bin/grayrouter-* \
+    /etc/systemd/system/grayrouter-* \
+    /etc/systemd/system/ua3f.service \
+    /etc/tmpfiles.d/60-grayrouter.conf; do
+    [ -f "$file" ] || [ -L "$file" ] || continue
+    files+=("$file")
   done
   [ "${#files[@]}" -gt 0 ] || return 1
 
-  mkdir -p "$SNAP_DIR" || return 1
+  mkdir -m 700 -p "$SNAP_DIR" || return 1
+  if [ -r "$VERSION_FILE" ] && IFS= read -r existing_version < "$VERSION_FILE" &&
+     [[ "$existing_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    SNAPSHOT_VERSION=$existing_version
+  fi
   SNAPSHOT_NAME="scripts-$(date '+%Y%m%d_%H%M%S')_pre-update-$$.tar.gz"
   snapshot_path="$SNAP_DIR/$SNAPSHOT_NAME"
   tar czf "$snapshot_path" -P -- "${files[@]}" || {
     rm -f "$snapshot_path"
     return 1
   }
+  if ! printf '%s\n' "$SNAPSHOT_VERSION" > "$snapshot_path.version" ||
+     ! chmod 600 "$snapshot_path.version"; then
+    rm -f "$snapshot_path" "$snapshot_path.version"
+    return 1
+  fi
   GR_SNAP_DIR="$SNAP_DIR" bash "$RESTORE" verify "$SNAPSHOT_NAME" || {
-    rm -f "$snapshot_path"
+    rm -f "$snapshot_path" "$snapshot_path.version"
     return 1
   }
 }

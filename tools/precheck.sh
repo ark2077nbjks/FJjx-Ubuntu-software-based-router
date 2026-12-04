@@ -5,7 +5,9 @@
 # 只读：不改任何文件，不连软路由。
 cd "$(dirname "$0")/.." || exit 2
 fail=0
-step() { printf '%-28s' "$1"; shift; if "$@" >/tmp/precheck.out 2>&1; then echo "OK"; else echo "FAIL"; if grep -qE 'error|错误' /tmp/precheck.out; then grep -E 'error|错误' /tmp/precheck.out | sort -u | head -8 | cut -c1-200; else sed -n '1,5p' /tmp/precheck.out | cut -c1-160; fi; fail=1; fi; }
+OUT="${TMPDIR:-${TEMP:-/tmp}}/precheck.$$.out"
+trap 'rm -f "$OUT"' EXIT
+step() { printf '%-28s' "$1"; shift; if "$@" >"$OUT" 2>&1; then echo "OK"; else echo "FAIL"; if grep -qE 'error|错误' "$OUT"; then grep -E 'error|错误' "$OUT" | sort -u | head -8 | cut -c1-200; else sed -n '1,5p' "$OUT" | cut -c1-160; fi; fail=1; fi; }
 what="${1:-all}"
 if [ "$what" = all ] || [ "$what" = shell ]; then
   for f in Ubuntuflie/bin/*.sh Ubuntuflie/*.sh tools/*.sh; do [ -f "$f" ] && step "bash -n $(basename "$f")" bash -n "$f"; done

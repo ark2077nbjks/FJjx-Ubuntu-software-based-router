@@ -32,8 +32,8 @@ restore_file() {
 
 mode_cmd() {
   case "$1" in
-    router)  echo "/root/router-up.sh" ;;
-    hotspot) echo "/root/router-down.sh" ;;
+    router)  echo "/usr/local/bin/router-up.sh" ;;
+    hotspot) echo "/usr/local/bin/router-down.sh" ;;
     *) echo "" ;;
   esac
 }

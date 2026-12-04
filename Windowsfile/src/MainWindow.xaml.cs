@@ -53,6 +53,9 @@ public partial class MainWindow : Window
     private readonly NetPanel.ViewModels.WirelessViewModel _wirelessVm;
     private readonly NetPanel.ViewModels.DiagnoseViewModel _diagnoseVm;
     private readonly NetPanel.ViewModels.SystemViewModel _systemVm;
+    private readonly NetPanel.ViewModels.SpeedTestViewModel _speedTestVm;
+    private readonly NetPanel.ViewModels.AboutViewModel _aboutVm;
+    private readonly NetPanel.ViewModels.ConnectionViewModel _connectionVm;
     private readonly NetPanel.ViewModels.CampusViewModel _campusVm;
     private readonly NetPanel.ViewModels.LogViewModel _logVm;
     private readonly CancellationTokenSource _lifeCts = new();
@@ -66,12 +69,6 @@ public partial class MainWindow : Window
 
 
     // 代理检测：本地层 10 秒（零联网），出口/延迟 60 秒
-
-    // ---- 测速 ----
-    private readonly List<SpeedSample> _samples = new();
-    private CancellationTokenSource? _speedCts;
-    private bool _speedRunning;
-    private double _speedWindow = 20;
 
     // ---- 游戏延迟 ----
 
@@ -147,7 +144,6 @@ public partial class MainWindow : Window
         _pageTick.Tick += async (_, _) => await PageTickAsync();
         _pageTick.Start();
 
-        InitSpeedTab();
         Deactivated += (_, _) => PauseRemoteTicks();       // 失焦：全部远端轮询停（Chrome/Grafana 同一套做法）
         StateChanged += (_, _) =>
         {
@@ -160,7 +156,6 @@ public partial class MainWindow : Window
                 _ = WatchNicsAsync();
             if (CurrentPage == "设备") _ = RefreshScanCidrAsync(false);   // 换网回来顺手校正
         };
-        InitOtherTab();
 #if DEBUG
         _trafficVm = new NetPanel.ViewModels.TrafficViewModel(_lifeCts.Token, useDesignTimeData: true);
 #else
@@ -176,19 +171,41 @@ public partial class MainWindow : Window
 #endif
         WirelessHost.Content = new NetPanel.Views.WirelessView(_wirelessVm);
 #if DEBUG
+        _speedTestVm = new NetPanel.ViewModels.SpeedTestViewModel(_lifeCts.Token, useSampleData: true);
+#else
+        _speedTestVm = new NetPanel.ViewModels.SpeedTestViewModel(_lifeCts.Token);
+#endif
+        SpeedTestHost.Content = new NetPanel.Views.SpeedTestView(_speedTestVm);
+#if DEBUG
         var systemUpdateService = SystemUpdateServiceDefaults.Create();
 #else
         var systemUpdateService = new SystemUpdateService();
 #endif
         _systemVm = new NetPanel.ViewModels.SystemViewModel(systemUpdateService, _lifeCts.Token);
         SystemHost.Content = new NetPanel.Views.SystemView(_systemVm);
+#if DEBUG
+        _aboutVm = new NetPanel.ViewModels.AboutViewModel(_cfg, useSampleData: true);
+#else
+        _aboutVm = new NetPanel.ViewModels.AboutViewModel(_cfg);
+#endif
+        _aboutVm.SettingsChanged = settings =>
+        {
+            _cfg.CloseToTray = settings.CloseToTray;
+            _cfg.NotifyOnOffline = settings.NotifyOnOffline;
+        };
+        AboutHost.Content = new NetPanel.Views.AboutView(_aboutVm);
+#if DEBUG
+        _connectionVm = new NetPanel.ViewModels.ConnectionViewModel(_lifeCts.Token, useSampleData: true);
+#else
+        _connectionVm = new NetPanel.ViewModels.ConnectionViewModel(_lifeCts.Token);
+#endif
+        ConnectionHost.Content = new NetPanel.Views.ConnectionView(_connectionVm);
         _campusVm = new NetPanel.ViewModels.CampusViewModel(
             new CampusService(),
             _lifeCts.Token,
             () => Task.FromResult(NetPanel.Views.DangerConfirm.AskB(this, "校园网注销", "注销会影响共享设备的外网连接。")),
             (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken));
         CampusHost.Content = new NetPanel.Views.CampusView(_campusVm);
-        InitUpd();
 
         if (App.StartPage is string spRaw)
         {
@@ -221,7 +238,6 @@ public partial class MainWindow : Window
             }
             AppPaths.Log($"[启动] --page={spRaw} 匹配={matched}");
         }
-        InitConnTab();
         InitDeviceTab();
         InitTray();
         Closing += OnClosingToTray;
@@ -353,7 +369,7 @@ public partial class MainWindow : Window
             else if (page == "连接" && (now - _connAutoStamp).TotalSeconds >= 180)
             {
                 _connAutoStamp = now;
-                OnConnRefresh(this, new RoutedEventArgs());
+                await RefreshAsync(manual: true);
             }
             else if (page == "日志" && (now - _logAutoStamp).TotalSeconds >= 600)
             {
@@ -715,8 +731,8 @@ public partial class MainWindow : Window
         _wanCidr.Clear(); foreach (var r in rows) _wanCidr[r.Iface] = r.Cidr;
 
         BtnWanFailToggle.Content = _wanFailEnabled ? "关闭自动切换" : "开启自动切换";
-        if (TxtStaticIp.Text.Length == 0) TxtStaticIp.Text = staticIp.Length > 0 ? staticIp : "192.168.42.100";
-        if (TxtStaticGw.Text.Length == 0) TxtStaticGw.Text = staticGw.Length > 0 ? staticGw : "192.168.42.129";
+        if (TxtStaticIp.Text.Length == 0) TxtStaticIp.Text = staticIp;
+        if (TxtStaticGw.Text.Length == 0) TxtStaticGw.Text = staticGw;
 
         _wanUiReady = false;
         if (CmbFailN.Items.Count == 0)
@@ -755,16 +771,24 @@ public partial class MainWindow : Window
             sw.Click += OnWanRowSwitch;
             var disable = new Button
             {
-                Content = "禁用",
-                Width = 48,
+                Content = "禁用/启用",
+                Width = 72,
                 Height = 24,
                 Padding = new Thickness(4, 0, 4, 0),
                 Margin = new Thickness(6, 0, 0, 0),
                 IsEnabled = false,
-                ToolTip = "单接口禁用接口未接入，等待后端提供接口和回滚能力",
+                ToolTip = "线路单接口禁用/启用尚未接入后端接口和安全回滚能力",
             };
 
             line.Children.Add(up); line.Children.Add(dn); line.Children.Add(sw); line.Children.Add(disable);
+            line.Children.Add(new TextBlock
+            {
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 11,
+                Foreground = WanHint,
+                Text = "接口未接入",
+            });
             PanelWanRows.Children.Add(line);
         }
     }
@@ -1762,52 +1786,10 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     // ---------------- 连接 / 部署 ----------------
 
-    private void InitConnTab()
-    {
-        CmbRemoteAuth.ItemsSource = new[] { "自动（先密钥后密码）", "只用密钥", "只用密码" };
-        var cfg = RemoteConfig.Load();
-        TxtRemoteHost.Text = string.IsNullOrWhiteSpace(cfg.Hosts) ? cfg.Host : cfg.Hosts;
-        TxtRemoteUser.Text = cfg.User;
-        TxtRemotePort.Text = cfg.Port.ToString();
-        CmbRemoteAuth.SelectedIndex = cfg.Auth switch { "key" => 1, "password" => 2, _ => 0 };
-        TxtPackageDir.Text = cfg.LastPackage;
-    }
 
-    private RemoteConfig CollectRemote()
-    {
-        var cfg = RemoteConfig.Load();
-        var all = TxtRemoteHost.Text.Trim();
-        cfg.Hosts = all;
-        cfg.Host = all.Split(new[] { ',', ';', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)
-                     .Select(x => x.Trim()).FirstOrDefault() ?? "";
-        cfg.User = TxtRemoteUser.Text.Trim();
-        cfg.Port = int.TryParse(TxtRemotePort.Text.Trim(), out var p) && p > 0 && p < 65536 ? p : 22;
-        cfg.Auth = CmbRemoteAuth.SelectedIndex switch { 1 => "key", 2 => "password", _ => "auto" };
-        cfg.LastPackage = TxtPackageDir.Text.Trim();
-        cfg.Save();
-        return cfg;
-    }
 
-    private void ConnLog(string line)
-    {
-        TxtConnLog.AppendText($"{DateTime.Now:HH:mm:ss}  {line}{Environment.NewLine}");
-        TxtConnLog.ScrollToEnd();
-        AppPaths.Log("[连接] " + line);
-    }
 
     /// <summary>连接页右上「刷新状态」：刷完在这页给个反馈，不用切到状态页看</summary>
-    private async void OnConnRefresh(object sender, RoutedEventArgs e)
-    {
-        BtnConnRefresh.IsEnabled = false;
-        ConnLog("正在刷新状态 …");
-        try
-        {
-            await RefreshAsync(manual: true);
-            ConnLog("√ 刷新完成：远端 " + (_lastMiniOnline == true ? "在线" : "不可达"));
-        }
-        catch (Exception ex) { ConnLog("× 刷新失败：" + ex.Message); }
-        finally { BtnConnRefresh.IsEnabled = true; }
-    }
 
     /// <summary>切到「连接」页时静默探一次地址（不阻塞、只探一次）</summary>
     /// <summary>当前页名（按 AutomationProperties.Name 取，插页不会串位）</summary>
@@ -1829,7 +1811,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     }
 
 
-    private async void OnNavChanged(object sender, SelectionChangedEventArgs e)
+    private void OnNavChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, NavTabs)) return;   // 子页签（诊断/无线）也会冒泡，必须只认导航栏
         var page = CurrentPage;
@@ -1869,209 +1851,25 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             _sqmStatPoll.Start();
         }
 
-        if (page == "关于") RefreshOtherRuntime();
 
-        if (page != "连接" || _detectTried) return;
-        _detectTried = true;
-        await DetectRemoteAsync(silent: true);
     }
 
     /// <summary>诊断页内部切页签：代理实时刷新跟着起停</summary>
 
     /// <summary>无线页内部切页签：AP 热检测跟着起停</summary>
 
-    private CancellationTokenSource? _detectCts;
-    private bool _detectTried;      // 首次切到连接页时静默探一次，只探一次
 
     /// <summary>自动探测远端地址（不阻塞界面，可随时再点取消）</summary>
-    private async Task DetectRemoteAsync(bool silent)
-    {
-        // 取消上一次探测：先把引用摘掉再取消，避免碰到已 Dispose 的 CTS
-        var prev = _detectCts;
-        _detectCts = null;
-        try { prev?.Cancel(); prev?.Dispose(); } catch { }
 
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-        _detectCts = cts;
 
-        BtnAutoDetect.IsEnabled = false;
-        var old = TxtRemoteHost.Text;
-        try
-        {
-            var cfg = RemoteConfig.Load();
-            if (string.IsNullOrWhiteSpace(cfg.User))
-            {
-                if (silent) return;
-                ConnLog("× 先把用户名填上（自动探测要知道用哪个用户名登录）");
-                return;
-            }
 
-            if (!silent) ConnLog("开始自动探测远端地址 …");
-            var hit = await RemoteDiscovery.DiscoverAsync(cfg, cfg.Port, silent ? null : ConnLog, cts.Token);
-            if (hit == null)
-            {
-                if (!silent) ConnLog("× 没探到；可以手动填地址");
-                return;
-            }
-
-            TxtRemoteHost.Text = hit.Host;
-            BtnAutoDetect.ToolTip = hit.Detail;
-            ConnLog($"√ 自动填入 {hit.Host} —— {hit.Detail}");
-            if (!silent) TxtFoot.Text = "已自动填入：" + cfg.User + "@" + hit.Host;
-        }
-        catch (OperationCanceledException) { if (!silent) ConnLog("· 探测已取消"); }
-        catch (Exception ex) { ConnLog("× 探测出错：" + ex.Message); }
-        finally
-        {
-            BtnAutoDetect.IsEnabled = true;
-            if (ReferenceEquals(_detectCts, cts)) _detectCts = null;
-            cts.Dispose();
-        }
-    }
-
-    private async void OnAutoDetect(object sender, RoutedEventArgs e) => await DetectRemoteAsync(silent: false);
-
-    private async void OnTestRemote(object sender, RoutedEventArgs e)
-    {
-        var cfg = CollectRemote();
-        if (!cfg.IsConfigured) { ConnLog("× 先把地址和用户名填上"); return; }
-
-        BtnRemoteTest.IsEnabled = false;
-        ConnLog($"开始试 {cfg.HostList().Count} 个地址 …");
-        try
-        {
-            var host = await Remote.ResolveAsync(cfg, ConnLog);
-            if (host == null)
-            {
-                ConnLog("× 所有地址都连不上（不在同一网络？软路由没开机？）");
-                TxtFoot.Text = "× 连接失败：地址都不通";
-                return;
-            }
-            ConnLog($"选中 {host}，正在验证登录 …");
-            var (ok, detail) = await Remote.TestAsync(cfg);
-            ConnLog((ok ? "√ " : "× ") + detail);
-            TxtFoot.Text = (ok ? "√ 连接正常：" : "× 连接失败：") + cfg.Target;
-        }
-        finally { BtnRemoteTest.IsEnabled = true; }
-    }
-
-    private void OnPickPackage(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog
-        {
-            Title = "选择 GrayRouter 部署包",
-            Filter = "部署包 (*.zip)|*.zip|所有文件 (*.*)|*.*",
-        };
-        if (dlg.ShowDialog() == true)
-        {
-            TxtPackageDir.Text = dlg.FileName;
-            ConnLog("已选择：" + dlg.FileName);
-        }
-    }
 
     /// <summary>把 zip 解到临时目录，返回包含 install.sh 的那层目录</summary>
-    private string? PreparePackageDir(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                if (File.Exists(System.IO.Path.Combine(path, "install.sh"))) return path;
-                foreach (var sub in Directory.GetDirectories(path))
-                    if (File.Exists(System.IO.Path.Combine(sub, "install.sh"))) return sub;
-                ConnLog("× 这个目录里没有 install.sh");
-                return null;
-            }
 
-            if (!File.Exists(path)) { ConnLog("× 找不到：" + path); return null; }
 
-            if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            {
-                ConnLog("× 只支持 .zip 或已解压的目录");
-                return null;
-            }
 
-            var tmp = System.IO.Path.Combine(AppPaths.TmpDir, "grayrouter-pkg");
-            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
-            ZipFile.ExtractToDirectory(path, tmp);
-            if (File.Exists(System.IO.Path.Combine(tmp, "install.sh"))) return tmp;
-            foreach (var sub in Directory.GetDirectories(tmp))
-                if (File.Exists(System.IO.Path.Combine(sub, "install.sh"))) return sub;
 
-            ConnLog("× 压缩包里没找到 install.sh");
-            return null;
-        }
-        catch (Exception ex) { ConnLog("× 解压失败：" + ex.Message); return null; }
-    }
 
-    private async void OnOpenTerminal(object sender, RoutedEventArgs e)
-    {
-        var cfg = CollectRemote();
-        if (!cfg.IsConfigured) { ConnLog("× 先把地址和用户名填上"); return; }
-
-        BtnOpenTerm.IsEnabled = false;
-        try
-        {
-            var host = await Remote.ResolveAsync(cfg, ConnLog);
-            if (host == null) { ConnLog("× 地址都不通，没开终端"); return; }
-
-            ConnLog($"正在打开终端：{cfg.Target}");
-            Remote.OpenTerminal(cfg, "SSH - " + host);
-            TxtFoot.Text = "终端窗口已打开：" + cfg.Target;
-        }
-        finally { BtnOpenTerm.IsEnabled = true; }
-    }
-
-    private async void OnUploadPackage(object sender, RoutedEventArgs e) => await UploadPackageAsync();
-
-    private async Task<bool> UploadPackageAsync()
-    {
-        var cfg = CollectRemote();
-        if (!cfg.IsConfigured) { ConnLog("× 先把地址和用户名填上"); return false; }
-
-        var dir = PreparePackageDir(TxtPackageDir.Text.Trim());
-        if (dir == null) return false;
-
-        BtnUpload.IsEnabled = false;
-        try
-        {
-            ConnLog("正在上传 " + dir + " …");
-            var (ok, msg) = await Remote.UploadAsync(cfg, dir);
-            ConnLog((ok ? "√ 已上传到 " : "× ") + msg);
-            return ok;
-        }
-        finally { BtnUpload.IsEnabled = true; }
-    }
-
-    private bool _deployBusy;
-
-    private void OnDeploy(object sender, RoutedEventArgs e)
-    {
-        if (_deployBusy) { ConnLog("× 部署窗口已经开着，别连点"); return; }
-        var cfg = CollectRemote();
-        if (!cfg.IsConfigured) { ConnLog("× 先把地址和用户名填上"); return; }
-
-        _deployBusy = true;
-        BtnDeploy.IsEnabled = false;
-        try
-        {
-            var w = new DeployWindow(cfg.Host, cfg.User) { Owner = this };
-            w.Closed += (_, _) =>
-            {
-                _deployBusy = false;
-                BtnDeploy.IsEnabled = true;
-                ConnLog("部署窗口已关闭；要核对结果到「总览」页点刷新");
-            };
-            w.Show();
-            ConnLog("已打开一键部署窗口（密码在那里面输，只在本机内存）");
-        }
-        catch (Exception ex)
-        {
-            _deployBusy = false;
-            BtnDeploy.IsEnabled = true;
-            ConnLog("× 打不开部署窗口：" + ex.Message);
-        }
-    }
 
     // ---------------- 代理检测 ----------------
 
@@ -2090,97 +1888,9 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     // ---------------- 版本更新 ----------------
 
-    private Updater.ReleaseInfo? _upd;
 
-    private void InitUpd()
-    {
-        TxtUpdCur.Text = "v" + Updater.CurrentVersion();
-    }
 
-    private async void OnCheckUpdate(object sender, RoutedEventArgs e)
-    {
-        BtnUpdCheck.IsEnabled = false;
-        TxtUpdTip.Text = "正在查询 GitHub…";
-        try
-        {
-            var (info, err) = await Updater.CheckAsync();
-            if (info == null)
-            {
-                TxtUpdLatest.Text = "—";
-                BtnUpdGo.IsEnabled = false;
-                _upd = null;
-                TxtUpdTip.Text = "❌ " + err;
-                return;
-            }
 
-            TxtUpdLatest.Text = info.Tag;
-            if (Updater.IsNewer(info.Tag))
-            {
-                _upd = info;
-                BtnUpdGo.IsEnabled = true;
-                TxtUpdTip.Text = $"发现新版本，大小 {info.Size / 1024.0 / 1024.0:F1} MB。点「立即更新」下载并重启面板。";
-            }
-            else
-            {
-                _upd = null;
-                BtnUpdGo.IsEnabled = false;
-                TxtUpdTip.Text = "✅ 已经是最新版本。";
-            }
-        }
-        catch (Exception ex)
-        {
-            TxtUpdTip.Text = "❌ " + ex.Message;
-        }
-        finally { BtnUpdCheck.IsEnabled = true; }
-    }
-
-    private async void OnDoUpdate(object sender, RoutedEventArgs e)
-    {
-        if (_upd == null) return;
-        var ask = MessageBox.Show(
-            $"下载 {_upd.Tag} 并替换当前程序？\n\n下载完面板会自己退出、替换 exe、再重新打开（约 5 秒）。",
-            "版本更新", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
-        if (ask != MessageBoxResult.OK) return;
-
-        BtnUpdGo.IsEnabled = false;
-        BtnUpdCheck.IsEnabled = false;
-        try
-        {
-            var (ok, msg, path) = await Updater.DownloadAsync(_upd, (got, total) =>
-            {
-                TxtUpdTip.Text = total > 0
-                    ? $"下载中 {got * 100.0 / total:F0}%（{got / 1024.0 / 1024.0:F1} MB）"
-                    : $"下载中 {got / 1024.0 / 1024.0:F1} MB";
-            });
-
-            if (!ok)
-            {
-                TxtUpdTip.Text = "❌ " + msg;
-                BtnUpdGo.IsEnabled = true;
-                BtnUpdCheck.IsEnabled = true;
-                return;
-            }
-
-            var target = Updater.CurrentExePath();
-            if (!Updater.LaunchUpdater(path, target, out var err))
-            {
-                TxtUpdTip.Text = "❌ 起更新器失败：" + err;
-                BtnUpdGo.IsEnabled = true;
-                BtnUpdCheck.IsEnabled = true;
-                return;
-            }
-
-            TxtUpdTip.Text = "✅ 下载完成，面板即将退出并替换…";
-            await Task.Delay(900);
-            Application.Current.Shutdown();
-        }
-        catch (Exception ex)
-        {
-            TxtUpdTip.Text = "❌ " + ex.Message;
-            BtnUpdGo.IsEnabled = true;
-            BtnUpdCheck.IsEnabled = true;
-        }
-    }
 
 
 
@@ -2244,33 +1954,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
 
     // ---------------- 其他页 ----------------
-    private void InitOtherTab()
-    {
-        try
-        {
-            TxtOtherVer.Text = $"{Ver.Text()}  ·  单文件版";
-            TxtOtherExe.Text = Environment.ProcessPath ?? AppPaths.BaseDir;
-            TxtOtherData.Text = AppPaths.DataDir;
-            TxtOtherOs.Text = RuntimeInformation.OSDescription + $"（{(Environment.Is64BitProcess ? "64" : "32")} 位）";
-            TxtOtherNet.Text = RuntimeInformation.FrameworkDescription.Replace(".NET ", "");
-            TxtOtherRepo.Text = "https://github.com/ark2077njbks/FJjx-Ubuntu-software-based-router";
-            RefreshOtherRuntime();
-            RefreshLogInfo();
-        }
-        catch (Exception ex) { AppPaths.Log("[其他] 初始化失败: " + ex.Message); }
-    }
 
-    private void RefreshOtherRuntime()
-    {
-        try
-        {
-            var up = DateTime.Now - Process.GetCurrentProcess().StartTime;
-            TxtOtherUp.Text = $"{(int)up.TotalHours} 小时 {up.Minutes} 分 {up.Seconds} 秒";
-            using var p = Process.GetCurrentProcess();
-            TxtOtherMem.Text = $"{p.WorkingSet64 / 1048576.0:F0} MB（峰值 {p.PeakWorkingSet64 / 1048576.0:F0} MB）";
-        }
-        catch { }
-    }
 
 
 
@@ -2285,76 +1969,10 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         catch (Exception ex) { MessageBox.Show("打不开：" + ex.Message, "其他", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    private void OnOpenExeDir(object sender, RoutedEventArgs e) => OpenPath(AppPaths.BaseDir, true);
-    private void OnOpenDataDir(object sender, RoutedEventArgs e) => OpenPath(AppPaths.DataDir, true);
-    private void OnOpenLogFile(object sender, RoutedEventArgs e) => OpenPath(AppPaths.LogFile, false);
-    private void OnOpenSettingsFile(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (!System.IO.File.Exists(AppPaths.SettingsFile)) _cfg.Save();   // 第一次点就先写出来
-            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{AppPaths.SettingsFile}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex) { MessageBox.Show("打不开记事本：" + ex.Message, "设置文件", MessageBoxButton.OK, MessageBoxImage.Warning); }
-    }
-    private void OnOpenExportDir(object sender, RoutedEventArgs e)
-    {
-        var dir = _cfg.LastExportDir;
-        if (string.IsNullOrWhiteSpace(dir) || !System.IO.Directory.Exists(dir))
-        {
-            MessageBox.Show("还没有导出过测速结果。\n\n在「测速」页跑完一次后，点「导出本次结果」选个位置。", "测速导出目录",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        OpenPath(dir, true);
-    }
 
-    private void RefreshLogInfo()
-    {
-        try
-        {
-            TxtLogDir.Text = AppPaths.LogDir;
-            var size = System.IO.File.Exists(AppPaths.LogFile) ? new System.IO.FileInfo(AppPaths.LogFile).Length : 0;
-            TxtLogSize.Text = size > 0 ? $"{AppPaths.Human(size)}（{System.IO.File.ReadLines(AppPaths.LogFile).Count()} 行）" : "还没有日志";
-        }
-        catch { }
-    }
 
-    private void OnChangeLogDir(object sender, RoutedEventArgs e)
-    {
-        using var dlg = new System.Windows.Forms.FolderBrowserDialog
-        {
-            Description = "选一个文件夹，日志 app.log 会搬过去",
-            UseDescriptionForTitle = true,
-            SelectedPath = AppPaths.LogDir,
-        };
-        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-        // B 类：改目录是剪切语义，源文件不保留，文案写明
-        if (!NetPanel.Views.DangerConfirm.AskB(this, "修改日志目录",
-                $"会把当前日志 app.log 移动到「{dlg.SelectedPath}」，原位置不再保留（剪切语义）。")) return;
-        ApplyLogDir(dlg.SelectedPath);
-    }
 
-    private void OnResetLogDir(object sender, RoutedEventArgs e)
-    {
-        if (!NetPanel.Views.DangerConfirm.AskB(this, "恢复默认日志目录",
-                "把日志移回默认目录（exe 旁的 data）。当前日志目录里的日志会被移动、原位置不再保留（剪切语义）。")) return;
-        ApplyLogDir("");
-    }
 
-    private void ApplyLogDir(string target)
-    {
-        var (ok, msg) = AppPaths.MoveLogTo(string.IsNullOrWhiteSpace(target) ? null : target);
-        if (!ok)
-        {
-            MessageBox.Show(msg + "\n\n日志位置没有改。", "日志", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        _cfg.LogDir = string.IsNullOrWhiteSpace(target) ? "" : target;
-        _cfg.Save();
-        AppPaths.Log("[日志] " + msg);
-        RefreshLogInfo();
-    }
 
     /// <summary>导出配置备份：远端只读打包 → scp 拉回本机</summary>
 
@@ -2364,23 +1982,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     /// <summary>检查配置漂移（对比最近快照，只读）</summary>
 
-    private void OnOpenUninstaller(object sender, RoutedEventArgs e)
-    {
-        var exe = System.IO.Path.Combine(AppPaths.BaseDir, "..", "卸载程序.exe");
-        exe = System.IO.Path.GetFullPath(exe);
-        if (!System.IO.File.Exists(exe))
-        {
-            MessageBox.Show("没找到卸载程序（应在软件根目录：卸载程序.exe）", "其他", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        OpenPath(exe, false);
-    }
 
-    private void OnOpenRepo(object sender, RoutedEventArgs e)
-    {
-        try { Process.Start(new ProcessStartInfo("https://github.com/ark2077njbks/FJjx-Ubuntu-software-based-router") { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show("打不开浏览器：" + ex.Message, "其他", MessageBoxButton.OK, MessageBoxImage.Warning); }
-    }
 
     /// <summary>静默探测：只在切回状态页/窗口重新激活时用一次 ssh 比对，不常驻轮询</summary>
     private async Task WatchNicsAsync()
@@ -2422,16 +2024,16 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var title = enable ? "启用网卡" : "禁用网卡";
-        if (enable)
-            return Task.FromResult(NetPanel.Views.DangerConfirm.AskB(
-                this, title, $"启用本机网卡「{adapter.Name}」，Windows 将重新检测此网络接口。"));
-
         return Task.FromResult(NetPanel.Views.DangerConfirm.AskA(
             this,
             title,
-            $"禁用本机网卡「{adapter.Name}」。如果当前网络连接经过此网卡，本机网络和远端管理连接会中断。",
-            "可能立即断开网络。请准备其他网络通道，或确保能重新启用此网卡。",
-            "我知道这会断开网络"));
+            enable
+                ? $"启用本机网卡「{adapter.Name}」，Windows 将重新检测此网络接口并可能调整网络路径。"
+                : $"禁用本机网卡「{adapter.Name}」。如果当前网络连接经过此网卡，本机网络和远端管理连接会中断。",
+            enable
+                ? "可能短暂改变当前网络路径。"
+                : "可能立即断开网络。请准备其他网络通道，或确保能重新启用此网卡。",
+            enable ? "我知道这会改变网络路径" : "我知道这会断开网络"));
     }
 
     // ---------------- 多网卡路由（外网/内网分流） ----------------
@@ -4119,36 +3721,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     // ---------------- 测速页 ----------------
 
     /// <summary>后台把每个测速源的 IP 解析出来（单域名 3 秒超时，个别域名慢不拖累整体）</summary>
-    private async Task ResolveSourceIpsAsync()
-    {
-        try
-        {
-            await Task.WhenAll(SpeedTest.Sources.Select(async src =>
-            {
-                if (!string.IsNullOrEmpty(src.Ip)) return;
-                try
-                {
-                    var t = SpeedTest.ResolveIpAsync(src.Url);
-                    var done = await Task.WhenAny(t, Task.Delay(3000));
-                    src.Ip = done == t ? await t : "";
-                }
-                catch { src.Ip = ""; }
-            }));
-            var got = SpeedTest.Sources.Count(x => !string.IsNullOrEmpty(x.Ip) && x.Ip != "—");
-            AppPaths.Log($"[测速] 源 IP 解析完成 {got}/{SpeedTest.Sources.Length}");
-            if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(RefreshSourceList); return; }
-            RefreshSourceList();
-        }
-        catch (Exception ex) { AppPaths.Log("[测速] 源 IP 解析异常: " + ex.Message); }
-    }
 
-    private void RefreshSourceList()
-    {
-        var idx = Math.Max(CmbSource.SelectedIndex, 0);
-        CmbSource.ItemsSource = SpeedTest.Sources.Select(x => x.ToString()).ToList();
-        if (idx >= 0 && idx < SpeedTest.Sources.Length) CmbSource.SelectedIndex = idx;
-        AppPaths.Log($"[测速] 下拉 {CmbSource.Items.Count} 条就绪，选中「{CmbSource.Text}」");
-    }
 
 
     /// <summary>普通一行：图标 + 标签 + 值</summary>
@@ -4276,465 +3849,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         return wrap;
     }
 
-    private void InitSpeedTab()
-    {
-        CmbSource.ItemsSource = SpeedTest.Sources.Select(x => x.ToString()).ToList();
-        _ = ResolveSourceIpsAsync();
-        if (CmbSource.SelectedIndex < 0) CmbSource.SelectedIndex = 0;
-
-        CmbDuration.ItemsSource = new[] { "10 秒", "20 秒", "30 秒" };
-        CmbDuration.SelectedIndex = 1;
-
-        CmbConn.ItemsSource = new[] { "1 连接", "2 连接", "4 连接", "8 连接" };
-        CmbConn.SelectedIndex = 2;   // 默认 4 连接
-
-        CmbSource.ToolTip = "列表里选，或直接填 URL（http/https）";
-        DrawGauge(0, "待机");
-        ChartCanvas.SizeChanged += (_, _) => RedrawChart();
-        ChartCanvas.Background = Brushes.White;
-        RedrawChart();
-    }
-
-    /// <summary>    // 测速结果不再自动写盘，等用户手动导出
-    private SpeedResult? _lastSpeed;
-    private string _lastUp = "-", _lastPing = "-", _lastJitter = "-";
-
-    private void OnSpeedHistory(object sender, RoutedEventArgs e)
-    {
-        new SpeedHistoryWindow { Owner = this }.ShowDialog();
-    }
-
-    private void OnExportSpeed(object sender, RoutedEventArgs e)
-    {
-        if (_lastSpeed == null)
-        {
-            MessageBox.Show("还没有测速结果。\n\n先跑一次测速，再点导出。", "导出测速结果", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var dlg = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "保存测速结果",
-            Filter = "日志文件 (*.log)|*.log|文本文件 (*.txt)|*.txt",
-            FileName = $"测速-{DateTime.Now:yyyyMMdd-HHmmss}.log",
-            DefaultExt = ".log",
-        };
-        if (!string.IsNullOrWhiteSpace(_cfg.LastExportDir) && System.IO.Directory.Exists(_cfg.LastExportDir))
-            dlg.InitialDirectory = _cfg.LastExportDir;
-
-        if (dlg.ShowDialog() != true) return;
-
-        try
-        {
-            var r = _lastSpeed;
-            var sb = new StringBuilder();
-            sb.AppendLine("网络面板 · 测速记录");
-            sb.AppendLine("========================");
-            sb.AppendLine($"时间      {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine($"测速源    {r.Source}");
-            sb.AppendLine($"连接数    {r.Connections}");
-            sb.AppendLine();
-            sb.AppendLine($"下行平均  {r.AverageMbps:F1} Mbps");
-            sb.AppendLine($"下行峰值  {r.PeakMbps:F1} Mbps");
-            sb.AppendLine($"上行      {_lastUp} Mbps");
-            sb.AppendLine($"下载量    {r.Bytes / 1048576.0:F1} MB");
-            sb.AppendLine($"用时      {r.Seconds:F1} 秒");
-            sb.AppendLine();
-            sb.AppendLine($"延迟      {_lastPing} ms");
-            sb.AppendLine($"抖动      {_lastJitter} ms");
-            sb.AppendLine($"丢包      {_pingLoss}/5");
-            sb.AppendLine();
-            sb.AppendLine($"状态      {(r.Cancelled ? "中途停止（数据不完整）" : "正常完成")}");
-            System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
-
-            _cfg.LastExportDir = System.IO.Path.GetDirectoryName(dlg.FileName) ?? "";
-            _cfg.Save();
-            AppPaths.Log($"[测速] 已导出结果到 {dlg.FileName}");
-            TxtFoot.Text = "√ 已导出：" + dlg.FileName;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show("导出失败：\n" + ex.Message, "导出测速结果", MessageBoxButton.OK, MessageBoxImage.Warning);
-            AppPaths.Log("[测速] 导出失败：" + ex.Message);
-        }
-    }
-
-    private double _gaugeMax = 100;
-    private int _pingLoss;
-
-    /// <summary>仪表盘：半圆弧 + 指针，按当前速度换算角度</summary>
-    private void DrawGauge(double mbps, string phase)
-    {
-        if (mbps > _gaugeMax)
-            _gaugeMax = mbps <= 200 ? 200 : mbps <= 500 ? 500 : mbps <= 1000 ? 1000 : 2000;
-
-        const double cx = 180, cy = 180, r = 132;
-        double frac = Math.Clamp(mbps / _gaugeMax, 0, 1);
-
-        static PathGeometry Arc(double cx, double cy, double r, double frac)
-        {
-            double a = Math.PI * (1 - frac);
-            var end = new Point(cx + r * Math.Cos(a), cy - r * Math.Sin(a));
-            var fig = new PathFigure { StartPoint = new Point(cx - r, cy) };
-            fig.Segments.Add(new ArcSegment(end, new Size(r, r), 0, frac > 0.5, SweepDirection.Clockwise, true));
-            return new PathGeometry(new[] { fig });
-        }
-
-        PthGaugeBg.Data = Arc(cx, cy, r, 1);
-        PthGaugeFg.Data = Arc(cx, cy, r, frac);
-        NeedleRotate.Angle = frac * 180 - 90;
-        TxtGaugeBig.Text = mbps.ToString("F1");
-        TxtGaugeScaleR.Text = _gaugeMax.ToString("F0");
-        if (!string.IsNullOrEmpty(phase)) TxtPhase.Text = phase;
-    }
-
-    private async void OnStartSpeed(object sender, RoutedEventArgs e)
-    {
-        if (_speedRunning) return;
-
-        // 自定义地址优先；没填就用下拉里选的
-        SpeedSource source;
-        var custom = (TxtCustomUrl.Text ?? "").Trim();
-        if (custom.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            source = new SpeedSource { Name = "自定义", Url = custom };
-        else
-        {
-            var pick = CmbSource.SelectedIndex;
-            if (pick < 0 || pick >= SpeedTest.Sources.Length) pick = 0;
-            source = SpeedTest.Sources[pick];
-        }
-
-        _speedWindow = CmbDuration.SelectedIndex switch { 0 => 10, 2 => 30, _ => 20 };
-        int conns = CmbConn.SelectedIndex switch { 0 => 1, 1 => 2, 3 => 8, _ => 4 };
-
-        _samples.Clear();
-        _upPoints.Clear();
-        _downSeconds = 0;
-        _speedRunning = true;
-        BtnSpeedStart.IsEnabled = false;
-        BtnSpeedStop.IsEnabled = true;
-        CmbSource.IsEnabled = false;
-        CmbDuration.IsEnabled = false;
-        CmbConn.IsEnabled = false;
-        _gaugeMax = 100;
-        TxtDown.Text = "—"; TxtUp.Text = "—"; TxtPing.Text = "—"; TxtJitter.Text = "—";
-        TxtSpeedAvg.Text = "平均 —";
-        TxtSrcInfo.Text = "测速源 " + source.Name;
-        DrawGauge(0, "延迟");
-        RedrawChart();
-        AppPaths.Log($"测速开始 source={source.Name} url={source.Url} duration={_speedWindow}s conns={conns}");
-
-        _speedCts = new CancellationTokenSource();
-        var ct = _speedCts.Token;
-
-        try
-        {
-            // ① 延迟 / 抖动
-            var ip = await SpeedTest.ResolveIpAsync(source.Url);
-            TxtSrcInfo.Text = $"{source.Name} · {new Uri(source.Url).Host} ({ip})";
-            var ping = await SpeedTest.MeasurePingAsync(source.Url, 5, ct);
-            if (ping.Avg >= 0)
-            {
-                TxtPing.Text = ping.Avg.ToString();
-                TxtJitter.Text = ping.Jitter.ToString();
-                _pingLoss = ping.Loss;
-            }
-            else { TxtPing.Text = "失败"; TxtJitter.Text = "—"; }
-
-            // ② 下载
-            DrawGauge(0, "下行测速");
-            var progress = new Progress<SpeedSample>(sm =>
-            {
-                if (sm.Mbps <= 0.01) return;      // 收尾空采样会把曲线拉出一条零线
-                _samples.Add(sm);
-                TxtDown.Text = sm.Mbps.ToString("F1");
-                DrawGauge(sm.Mbps, "下行测速");
-                double avg = sm.TotalBytes * 8.0 / Math.Max(sm.Seconds, 0.1) / 1_000_000.0;
-                TxtSpeedAvg.Text = $"平均 {avg:F1} Mbps · 已下载 {sm.TotalBytes / 1048576.0:F1} MB";
-                RedrawChart();
-            });
-
-            // 选中源挂了（403/404/被墙/超时）就自动换下一个，最多试 3 个，别让整次测速白跑
-            SpeedResult? result = null;
-            var tried = new List<string>();
-            foreach (var cand in new[] { source }.Concat(SpeedTest.Sources.Where(x => x.Name != source.Name)))
-            {
-                if (tried.Count >= 3 || ct.IsCancellationRequested) break;
-                tried.Add(cand.Name);
-                try
-                {
-                    _samples.Clear();
-                    TxtSrcInfo.Text = $"{cand.Name} · {new Uri(cand.Url).Host}";
-                    DrawGauge(0, "下行测速");
-                    var r = await SpeedTest.RunAsync(cand, TimeSpan.FromSeconds(_speedWindow), conns, progress, ct);
-                    if (r.Bytes >= 1_000_000) { result = r; source = cand; break; }
-                    AppPaths.Log($"[测速] {cand.Name} 没测出数据，换下一个源");
-                    TxtFoot.Text = $"「{cand.Name}」没测出数据，自动换源…";
-                }
-                catch (OperationCanceledException) { break; }
-                catch (Exception ex)
-                {
-                    AppPaths.Log($"[测速] {cand.Name} 失败：{ex.Message}");
-                    TxtFoot.Text = $"「{cand.Name}」连不上，自动换源…";
-                }
-            }
-            if (result == null) throw new Exception(ct.IsCancellationRequested ? "测速已停止" : "试了 3 个测速源都连不上，检查一下网络");
-
-            _downSeconds = _samples.Count > 0 ? _samples.Max(x => x.Seconds) : _speedWindow;
-            TxtDown.Text = result.AverageMbps.ToString("F1");
-            TxtSpeedAvg.Text = $"平均 {result.AverageMbps:F1} Mbps · 峰值 {result.PeakMbps:F1} · {result.Connections} 连接 · 下载 {result.Bytes / 1048576.0:F1} MB · 丢包 {_pingLoss}/5";
-
-            // ③ 上传（Cloudflare __up，境外；国内镜像不收 POST）
-            if (!ct.IsCancellationRequested)
-            {
-                DrawGauge(0, "上行测速");
-                _gaugeMax = 100;
-                var upSw = System.Diagnostics.Stopwatch.StartNew();
-                var upMbps = await SpeedTest.UploadAsync(TimeSpan.FromSeconds(Math.Max(6, _speedWindow / 2)),
-                    Math.Min(conns, 4),
-                    v => Dispatcher.Invoke(() =>
-                    {
-                        TxtUp.Text = v.ToString("F1");
-                        DrawGauge(v, "上行测速");
-                        if (v > 0.01) { _upPoints.Add((_downSeconds + upSw.Elapsed.TotalSeconds, v)); RedrawChart(); }
-                    }), ct);
-                TxtUp.Text = upMbps.ToString("F1");
-                DrawGauge(result.AverageMbps, "完成");
-                TxtPhase.Text = "完成";
-            }
-            else TxtPhase.Text = "已停止";
-
-            TxtFoot.Text = result.Cancelled
-                ? "测速已停止"
-                : $"√ 测速完成：下行 {result.AverageMbps:F1} Mbps / 上行 {TxtUp.Text} Mbps / 延迟 {TxtPing.Text} ms（{source.Name}）";
-            AppPaths.Log($"测速完成 down={result.AverageMbps:F1} up={TxtUp.Text} ping={TxtPing.Text} jitter={TxtJitter.Text} bytes={result.Bytes} cancelled={result.Cancelled}");
-            if (!result.Cancelled && result.AverageMbps > 0)
-            {
-                double.TryParse(TxtUp.Text, out var upNow);
-                SpeedHistory.Append(source.Name, result.AverageMbps, result.PeakMbps, upNow);
-            }
-            // 不自动落盘：只记在内存里，等用户点「导出本次结果」才写文件
-            _lastSpeed = result;
-            _lastUp = TxtUp.Text; _lastPing = TxtPing.Text; _lastJitter = TxtJitter.Text;
-        }
-        catch (Exception ex)
-        {
-            TxtFoot.Text = "× 测速失败：" + ex.Message;
-            TxtPhase.Text = "失败";
-            AppPaths.Log("测速异常: " + ex);
-            MessageBox.Show("测速失败：\n" + ex.Message + "\n\n换个测速源或稍后再试。", "失败",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            _speedRunning = false;
-            BtnSpeedStart.IsEnabled = true;
-            BtnSpeedStop.IsEnabled = false;
-            CmbSource.IsEnabled = true;
-            CmbDuration.IsEnabled = true;
-            CmbConn.IsEnabled = true;
-            _speedCts?.Dispose();
-            _speedCts = null;
-        }
-    }
-
-    private void OnStopSpeed(object sender, RoutedEventArgs e)
-    {
-        if (_speedCts == null) return;
-        TxtFoot.Text = "正在停止…";
-        try { _speedCts.Cancel(); } catch { }
-    }
-
-    /// <summary>XY 折线图：横轴时间、纵轴 Mbps，边测边画</summary>
-    private readonly List<(double Sec, double Mbps)> _upPoints = new();
-    private double _downSeconds;
-
-    private void RedrawChart()
-    {
-        ChartCanvas.Children.Clear();
-
-        double w = ChartCanvas.ActualWidth;
-        double h = ChartCanvas.ActualHeight;
-        if (w < 60 || h < 60) return;
-
-        const double left = 58, right = 16, top = 16, bottom = 30;
-        double pw = w - left - right;
-        double ph = h - top - bottom;
-
-        // 纵轴刻度：按已观测峰值取整
-        double peakDown = _samples.Count > 0 ? _samples.Max(s => s.Mbps) : 0;
-        double peakUp = _upPoints.Count > 0 ? _upPoints.Max(p => p.Mbps) : 0;
-        double maxY = NiceCeil(Math.Max(Math.Max(peakDown, peakUp) * 1.2, 5));
-
-        var axisBrush = new SolidColorBrush(Color.FromRgb(0xDB, 0xE6, 0xF3));
-        var gridBrush = new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF6));
-        var textBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x93, 0xA3));
-
-        // 网格 + 纵轴标签
-        for (int i = 0; i <= 4; i++)
-        {
-            double y = top + ph * i / 4.0;
-            ChartCanvas.Children.Add(new Line
-            {
-                X1 = left, Y1 = y, X2 = left + pw, Y2 = y,
-                Stroke = i == 4 ? axisBrush : gridBrush,
-                StrokeThickness = 1
-            });
-            var label = new TextBlock
-            {
-                Text = (maxY * (4 - i) / 4.0).ToString("0.#"),
-                FontSize = 11,
-                Foreground = textBrush,
-                FontFamily = new FontFamily("Consolas")
-            };
-            Canvas.SetLeft(label, 8);
-            Canvas.SetTop(label, y - 8);
-            ChartCanvas.Children.Add(label);
-        }
-
-        // 纵轴单位（放右上角，避免和图顶刻度打架）
-        var unit = new TextBlock
-        {
-            Text = "Mbps", FontSize = 11, Foreground = textBrush
-        };
-        Canvas.SetLeft(unit, left + pw - 46);
-        Canvas.SetTop(unit, top - 15);
-        ChartCanvas.Children.Add(unit);
-
-        // 横轴：时间刻度
-        double lastDown = _samples.Count > 0 ? _samples[^1].Seconds : 0;
-        double lastUp = _upPoints.Count > 0 ? _upPoints[^1].Sec : 0;
-        double window = Math.Max(Math.Max(_speedWindow, lastDown), Math.Max(lastUp, 1));
-        for (int i = 0; i <= 4; i++)
-        {
-            double x = left + pw * i / 4.0;
-            var t = new TextBlock
-            {
-                Text = (window * i / 4.0).ToString("0") + "s",
-                FontSize = 11,
-                Foreground = textBrush,
-                FontFamily = new FontFamily("Consolas")
-            };
-            Canvas.SetLeft(t, x - 8);
-            Canvas.SetTop(t, top + ph + 6);
-            ChartCanvas.Children.Add(t);
-        }
-
-        // 图例（安兔兔那种两根线：下载蓝、上传绿）
-        var lgBrushDown = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF));
-        var lgBrushUp = new SolidColorBrush(Color.FromRgb(0x04, 0x78, 0x57));
-        AddLegend(left + 8, top + ph - 24, lgBrushDown, "下载");
-        AddLegend(left + 78, top + ph - 24, lgBrushUp, "上传");
-
-        bool any = _samples.Count >= 2 || _upPoints.Count >= 2;
-        if (!any)
-        {
-            var hint = new TextBlock
-            {
-                Text = _speedRunning ? "正在采集数据…" : "点「开始测速」，这里会实时画出下载/上传两条曲线",
-                FontSize = 13,
-                Foreground = textBrush
-            };
-            Canvas.SetLeft(hint, left + 10);
-            Canvas.SetTop(hint, top + ph / 2 - 10);
-            ChartCanvas.Children.Add(hint);
-            return;
-        }
-
-        // 下载/上行的分界线（安兔兔那种分段感）
-        if (_upPoints.Count > 0 && _downSeconds > 0)
-        {
-            double xd = left + Math.Clamp(_downSeconds / window, 0, 1) * pw;
-            ChartCanvas.Children.Add(new Line
-            {
-                X1 = xd, Y1 = top, X2 = xd, Y2 = top + ph,
-                Stroke = new SolidColorBrush(Color.FromRgb(0xDB, 0xE6, 0xF3)),
-                StrokeThickness = 1,
-                StrokeDashArray = new DoubleCollection { 3, 3 }
-            });
-            var lbl = new TextBlock
-            {
-                Text = "上行开始", FontSize = 10.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0xAC, 0xC5))
-            };
-            Canvas.SetLeft(lbl, xd + 4);
-            Canvas.SetTop(lbl, top + 2);
-            ChartCanvas.Children.Add(lbl);
-        }
-
-        // 下载曲线
-        if (_samples.Count >= 2)
-        {
-            var poly = new Polyline
-            {
-                Stroke = lgBrushDown,
-                StrokeThickness = 2,
-                StrokeLineJoin = PenLineJoin.Round
-            };
-            foreach (var sm in _samples)
-            {
-                double x = left + Math.Clamp(sm.Seconds / window, 0, 1) * pw;
-                double y = top + ph - Math.Clamp(sm.Mbps / maxY, 0, 1) * ph;
-                poly.Points.Add(new Point(x, y));
-            }
-            ChartCanvas.Children.Add(poly);
-            AddDot(poly.Points[^1], lgBrushDown);
-        }
-
-        // 上传曲线（时间轴接着下载往后走）
-        if (_upPoints.Count >= 2)
-        {
-            var polyUp = new Polyline
-            {
-                Stroke = lgBrushUp,
-                StrokeThickness = 2,
-                StrokeLineJoin = PenLineJoin.Round
-            };
-            foreach (var p in _upPoints)
-            {
-                double x = left + Math.Clamp(p.Sec / window, 0, 1) * pw;
-                double y = top + ph - Math.Clamp(p.Mbps / maxY, 0, 1) * ph;
-                polyUp.Points.Add(new Point(x, y));
-            }
-            ChartCanvas.Children.Add(polyUp);
-            AddDot(polyUp.Points[^1], lgBrushUp);
-        }
-    }
-
-    /// <summary>曲线末端的小圆点</summary>
-    private void AddDot(Point p, Brush brush)
-    {
-        var dot = new Ellipse { Width = 7, Height = 7, Fill = brush };
-        Canvas.SetLeft(dot, p.X - 3.5);
-        Canvas.SetTop(dot, p.Y - 3.5);
-        ChartCanvas.Children.Add(dot);
-    }
-
-    /// <summary>图例：一根短线 + 文字</summary>
-    private void AddLegend(double x, double y, Brush brush, string text)
-    {
-        ChartCanvas.Children.Add(new Line
-        {
-            X1 = x, Y1 = y + 7, X2 = x + 16, Y2 = y + 7,
-            Stroke = brush, StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-        });
-        var t = new TextBlock
-        {
-            Text = text, FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x73, 0x8B))
-        };
-        Canvas.SetLeft(t, x + 21);
-        Canvas.SetTop(t, y);
-        ChartCanvas.Children.Add(t);
-    }
-
-    /// <summary>把上限取成 5/10/20/25/50/100… 这种好读的数</summary>
-    private static double NiceCeil(double v)
-    {
-        double[] steps = { 1, 2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 300, 500, 1000 };
-        foreach (var s in steps)
-            if (v <= s) return s;
-        return Math.Ceiling(v / 100.0) * 100;
-    }
 
     private static TextBlock Hint(string text) => new()
     {

@@ -96,7 +96,7 @@ sudo bash install.sh --dry-run
 
 这一段只确认「出事时有工具可用」，**不运行 rescue / panic / restore-scripts 的改动动作**。过不了这一段，不允许进入第 4 段的安装或任何 `--apply`。
 
-前提：第 2 段全过，并且小主机旁确实有键盘显示器（Q7 已确认可以接）。
+前提：第 2 段全过。Windows 的「救命(SSH)」工具需要本机仍能通过网络访问软路由，不能用于软路由完全断网的情况。完全断网时请到小主机本地键盘和显示器，按第 5 节的顺序执行 rescue、panic 或脚本恢复。
 
 ### 3.1 确认包里有三个救援脚本
 
@@ -260,7 +260,7 @@ sudo grayrouter-restore-scripts.sh restore latest
 
 预期：打印「== 将恢复 ==」、快照名、文件数、前 12 个文件；输入 `y` 后先把当前脚本存成 `scripts-*_pre-restore.tar.gz`，再「✓ 已恢复脚本」，最后提示需要重启对应服务才完全生效（并打印服务名）。跳过确认用 `restore latest --yes`。
 
-失败时看哪里：`/var/log/grayrouter-restore-scripts.log`；提示「快照包损坏，拒绝恢复」就换更早的快照；提示服务名时注意脚本里有一处笔误把 `grayrouter-watch.timer` 打成了 `grayrrouter-watch.timer`（`grayrouter-restore-scripts.sh:121`，待修），实际服务名是 `grayrouter-watch.timer`。重启网络相关服务会短暂断网，自己挑时机。
+失败时看哪里：`/var/log/grayrouter-restore-scripts.log`；提示「快照包损坏，拒绝恢复」就换更早的快照；脚本提示重启的单元为 `grayrouter-watch.timer` 与 `grayrouter-audit.timer`，名称按仓库中的 systemd 单元文件核对。重启网络相关服务会短暂断网，自己挑时机。
 
 软路由更新后的版本化回退（需要安装包包含 `grayrouter-rollback.sh`）：
 
@@ -331,6 +331,5 @@ M6 面板更新与脚本包更新流程仍待协调者预检；脚本包更新�
 ## 9. 已知问题与待验证
 
 - 版本号只用于各自组件：面板发布版为 1.52.0，内嵌软路由压缩包为 `GrayRouter-1.51.4`；发布前仍需分别核对两者的包名与校验值。
-- `grayrouter-restore-scripts.sh:121` 提示里的 `grayrrouter-watch.timer` 是笔误，实际服务名 `grayrouter-watch.timer`。
 - T2 验收脚本 `tools/field-test.sh` / `tools/field-test.ps1` 未进仓库，S8 的脚本级门禁尚未落地。
 - 首次安装、`--verify`、rescue/panic/restore-scripts/uninstall 都未在真机跑过；本文命令以脚本静态内容为准，标的「待真机验证」需要软路由上线后逐条确认。

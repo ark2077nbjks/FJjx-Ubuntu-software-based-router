@@ -1,0 +1,212 @@
+<main class="sheet">
+  <div class="sheet-h">
+    <h1>空态 · 骨架屏 · 错误态（六页）</h1>
+    <p>诊断、无线、连接、测速、关于、系统。浅色草稿；文案为占位，待与前端核对接口后定稿。骨架屏只在首次加载且无缓存时出现，已有数据时刷新用顶部细进度条。</p>
+  </div>
+
+  <!-- 诊断 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-stethoscope"/></svg>诊断 <small>网络诊断子页签 · 9 项逐条</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">未运行</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-stethoscope"/></svg></div>
+          <strong>还没有诊断结果</strong>
+          <span class="hint">点『重新诊断』开始 · 约 2–5 秒</span>
+          <button class="btn primary sm"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>重新诊断</button>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">首次加载 · 无缓存</span></div>
+        <div class="st-b">
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">超时</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>诊断超时（8 秒）</b><p>已完成到第 4 层（DNS），第 5 层起未执行。超时不等于失败，可重试或先看已完成项。</p><code>timeout · step=5</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">重试</button><button class="btn sm">复制已完成结果</button></div>
+          <div class="fallback">重试只跑未完成的层，已通过的项保留。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 无线 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-wifi"/></svg>无线 <small>周边网络列表与当前连接</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">未检测到网卡</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-wifi"/></svg></div>
+          <strong>未检测到无线网卡</strong>
+          <span class="hint">本机没有可用的无线适配器，或驱动已禁用。</span>
+          <button class="btn sm">打开网卡页</button>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">扫描中</span></div>
+        <div class="st-b">
+          <div class="sk-block sk"></div>
+          <div class="sk-row" style="margin-top:12px"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">服务未响应</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>无法读取无线状态</b><p>无线服务没有响应。已连接的网络不受影响，仅周边列表暂不可用。</p><code>WLAN service timeout</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">重试</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 连接 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-link"/></svg>连接 <small>当前连接与认证记录</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">无记录</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-link"/></svg></div>
+          <strong>暂无连接记录</strong>
+          <span class="hint">本时段内没有设备连接或断开。</span>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">读取连接表</span></div>
+        <div class="st-b">
+          <div class="sk-row"><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk t"></span><span class="sk s"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">软路由不可达</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>连接表读取失败</b><p>软路由没有响应，显示的是最近一次成功的数据（10:24 更新）。</p><code>router unreachable</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">重试</button><button class="btn ghost sm">查看上次数据</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 测速 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-gauge"/></svg>测速 <small>带宽与延迟测试</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">未测试</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-gauge"/></svg></div>
+          <strong>还没有测速记录</strong>
+          <span class="hint">开始测速约需 20 秒，会占用一部分带宽。</span>
+          <button class="btn primary sm"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-play"/></svg>开始测速</button>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">加载历史</span></div>
+        <div class="st-b">
+          <div class="sk-block sk" style="height:64px"></div>
+          <div class="sk-row" style="margin-top:12px"><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk t"></span><span class="sk s"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">服务器无响应</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>测速失败</b><p>已尝试 3 台测速服务器，均无响应。通常是出口断开或服务器被限制，可稍后重试。</p><code>speedtest: 3/3 unreachable</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">重试</button><button class="btn sm">换一台服务器</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 关于 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-info"/></svg>关于 <small>版本与更新</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">未检查更新</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-info"/></svg></div>
+          <strong>尚未检查更新</strong>
+          <span class="hint">当前版本信息已显示；更新信息需要手动检查。</span>
+          <button class="btn sm"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>检查更新</button>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">读取版本</span></div>
+        <div class="st-b">
+          <div class="sk-row"><span class="sk t" style="width:40%"></span></div>
+          <div class="sk-row"><span class="sk t"></span></div>
+          <div class="sk-row"><span class="sk t" style="width:70%"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">检查更新失败</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>无法检查更新</b><p>连接不到更新源。不影响正常使用，可稍后再试。</p><code>update source unreachable</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">重试</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 系统 -->
+  <section class="pg">
+    <div class="pg-t"><svg class="i14" viewBox="0 0 24 24" style="color:var(--accent-text)"><use href="#ic-settings"/></svg>系统 <small>服务与守护状态（远端守护、本机资源）</small></div>
+    <div class="trio">
+      <div class="st st-empty">
+        <div class="st-h"><b>空态</b><span class="tag">无守护记录</span></div>
+        <div class="st-b st-empty">
+          <div class="ico"><svg viewBox="0 0 24 24"><use href="#ic-shield"/></svg></div>
+          <strong>还没有守护记录</strong>
+          <span class="hint">安装看门狗后，这里会显示自动执行与重装记录。</span>
+          <button class="btn sm">去安装看门狗</button>
+        </div>
+      </div>
+      <div class="st st-sk">
+        <div class="st-h"><b>骨架屏</b><span class="tag">读取服务状态</span></div>
+        <div class="st-b">
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+          <div class="sk-row"><span class="sk c"></span><span class="sk t"></span><span class="sk s"></span></div>
+        </div>
+      </div>
+      <div class="st st-err">
+        <div class="st-h"><b>错误态</b><span class="tag">权限不足</span></div>
+        <div class="st-b">
+          <div class="errbox">
+            <svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <div><b>无法读取服务状态</b><p>需要管理员权限才能查询守护服务。以管理员身份重新打开即可。</p><code>access denied · service query</code></div>
+          </div>
+          <div class="acts2"><button class="btn primary sm">以管理员身份重试</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>

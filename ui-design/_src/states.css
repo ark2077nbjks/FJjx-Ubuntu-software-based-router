@@ -1,0 +1,43 @@
+/* 空态 / 骨架屏 / 错误态 稿（2026-12-04 草稿，浅色） */
+.sheet{width:1280px;padding:24px;display:flex;flex-direction:column;gap:20px;background:var(--canvas)}
+.sheet-h h1{margin:0;font-size:20px;line-height:26px;font-weight:600}
+.sheet-h p{margin:4px 0 0;font-size:12px;color:var(--t3)}
+.pg{display:flex;flex-direction:column;gap:8px}
+.pg-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--t1)}
+.pg-t small{font-weight:400;font-size:12px;color:var(--t3)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.st{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:220px;overflow:hidden}
+.st-h{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--t2)}
+.st-h b{font-weight:600;color:var(--t1)}
+.st-h .tag{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.st-b{flex:1;display:flex;flex-direction:column;justify-content:center;padding:14px 16px}
+
+/* 空态 */
+.st-b.st-empty{align-items:center;text-align:center;gap:8px;color:var(--t3);font-size:13px}
+.st-empty .ico{width:40px;height:40px;border-radius:var(--r-md);background:var(--subtle);display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.st-empty .ico svg{width:20px;height:20px}
+.st-empty strong{color:var(--t1);font-size:14px;font-weight:600}
+.st-empty .hint{font-size:12px;color:var(--t3)}
+.st-empty .btn{margin-top:4px}
+
+/* 骨架屏 */
+.sk{background:linear-gradient(90deg,var(--chip) 25%,var(--subtle) 50%,var(--chip) 75%);background-size:200% 100%;border-radius:var(--r-xs);animation:sk-shine 1.4s ease-in-out infinite}
+@keyframes sk-shine{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.sk-row{display:flex;align-items:center;gap:12px;height:34px}
+.sk-row .sk.c{width:20px;height:20px;border-radius:50%;flex:none}
+.sk-row .sk.t{height:12px;flex:1}
+.sk-row .sk.s{width:60px;height:12px;flex:none}
+.sk-block{height:88px;border-radius:var(--r-md)}
+.sk-line{height:12px;margin:8px 0}
+.st-sk .sk-row+.sk-row{border-top:1px solid var(--line)}
+
+/* 错误态 */
+.st-err .errbox{display:flex;gap:10px;padding:12px;border-radius:var(--r-md);background:var(--danger-soft);border:1px solid #F5C4C0}
+.st-err .errbox svg{width:18px;height:18px;color:var(--danger);flex:none;margin-top:1px}
+.st-err .errbox b{display:block;font-size:13px;font-weight:600;color:var(--danger)}
+.st-err .errbox p{margin:4px 0 0;font-size:12px;line-height:17px;color:var(--t2)}
+.st-err .errbox code{font-family:var(--mono);font-size:11px;color:var(--t3)}
+.st-err .acts2{display:flex;gap:8px;margin-top:12px}
+.st-err .fallback{margin-top:10px;font-size:11px;line-height:15px;color:var(--t3)}
+
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}

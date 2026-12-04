@@ -1,5 +1,10 @@
 ## 未发布 · 2026-11-28
 
+### 前端 · 冻结前最后接线暂停收尾（2026-12-04）
+- 四态：文件已出 13 页 View/VM + 首次设置向导 + FirstRunSettingsStore + M2 迁移类；已接线 总览/校园网/设备/日志/流量/诊断/无线/测速/关于/连接/灵动岛/系统，向导与 DataMigration 接 App.OnStartup；逐页 Debug build 0 错误、precheck 通过（测速/关于/连接最后三项 0 错误/36 警告）；日志页已复核通过（2 条低优先级待修），其余已发前端复核但对方会话异常未回。
+- 恢复点：网卡远端线路收口被暂停中断，见 plan/wiring/nic.md；重跑 Debug build + tools/precheck.sh 确认网卡页，接完 C1/C2/C3 与线路禁用置灰，再通知总指挥功能冻结。偏差前10、苹果审查、空态稿排冻结后。
+- 未提交、未推送、未连软路由、未清理 .bak。
+
 ### 前端复核 · 暂停收尾（2026-12-04）
 - 四态（截至 18:07，静态复核 + build）：已复核 15 页 View/VM 配对、`#if DEBUG` 设计时入口、接线；首次设置向导与 DataMigration 启动接入通过；已接线 总览/校园网/设备/日志/流量/诊断/无线/灵动岛；已 build Debug/Release 均 0 错误、32 警告。18:07 时未接线：连接/测速/关于/系统。
 - T1 桌面目视自检（18:15）未完成：本会话模型不能读图，且 NetPanel 的 app.manifest 为 requireAdministrator 使 Orca computer-use 的 UIA 被提权阻断，无法逐页目视；仅确认向导窗口出现、迁移写 schema.version=1、app.log 无未处理异常。截图 `plan/reviews/T1-shots/01-wizard.png`。
@@ -817,3 +822,18 @@ tools/precheck.sh 未运行，该脚本固定写 /tmp/precheck.out。未连接�
 - 口径：本机 Debug 主工程 0 错误 / 32 警告，与前端所述 17 条（2 NU1903 + 15 CS/WFO）不一致，待其固定命令后核对。
 - 恢复点：① 修测试工程编译（假 NetworkGate 补 RunAsync + 链接 CampusService 或排除 CampusViewModel 默认构造）；② 等前端落盘 System/Migration 与 6 页接线后逐页补测；③ 数据迁移落盘后专测失败回滚；④ B4 等 VM 接线后测真实调用路径。
 - 未提交、未推送、未连软路由、未清理 .bak。
+### 审核 · 2026-12-04 收尾（暂停）
+- 预检脚本复测：全量 `bash tools/precheck.sh` EXIT 0；失败路径（PATH 去掉 dotnet）EXIT 1 且如实打印真错误。旧版共用 /tmp/precheck.out 的并行互踩，已改为按 PID 的临时文件。
+- rc 打包脚本只读预审：通过（未执行）。一条命令出 release-test/NetPanel-1.52.0-rc.N/；救援工具与 exe 同级；versions.json 面板 rc.N、嵌入脚本包 1.51.4；不含 bin/obj；不碰桌面旧版。
+- 放行核对表：已建 plan/reviews/放行核对.md，7 条全部「未核」。
+- 后端/安全：bash -n 68/68、test-ctl-validate 82/82、Debug 0 错误 17 警告；R9 假包 5/5；B4 静态通过（并记录 shell valid_kbit 无上限与 C# 999999 不一致）；B5/B6/B7 通过；救援工具无硬编码个人地址；数据迁移路径与备份回滚静态合规。
+- 阻断：dotnet test 编译失败（NetPanel.Tests.csproj:26 引 CampusViewModel，缺 CampusService 与 NetworkGate.RunAsync），B2 单测无法补跑。
+- 恢复点：先修测试工程编译，再补跑 B2 单测；B4 等 DeviceViewModel 接线后测真实调用；数据迁移等 MigrationView 落盘后测失败回滚；救援链 S7 待整体复核。未提交、未推送、未连软路由、未清理 .bak。
+
+## 安全复核 · 2026-12-04 暂停点
+
+- R1-b/R8 FIFO 特殊归档拒绝复测通过；假环境导出恢复与旧包兼容用例通过。
+- B4 双向限速脚本与 ctl 参数的假环境检查通过；C# 专项行为测试未运行，完整 Debug build 被 MainWindow.xaml.cs 的 5 个错误阻断。
+- B5 失败回滚处理必须改，失败仍返回 0 且删除恢复快照；T2 的 field-test.ps1 在 Windows PowerShell 5.1 解析失败，均已记录文件和行号。
+- S3 候选函数三类假数据已测，主流程未测。原离线救援入口在当前工作树中删除，SSH 入口为新增替代文件。
+- 恢复点和未完成项见 plan/reviews/2026-12-04-安全复核.md。未连接软路由或 SSH，未运行救援工具，未提交推送，未清理 .bak。

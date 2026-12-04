@@ -197,7 +197,7 @@ echo "   日志：/var/log/grayrouter-ctl.log"
             {
                 "script-update" => parts[1] == "preview",
                 "script-rollback" => parts[1] == "previous" || Regex.IsMatch(parts[1], @"^[0-9]+\.[0-9]+\.[0-9]+$"),
-                "scriptpack-version-set" => Regex.IsMatch(parts[1], @"^[0-9]+\.[0-9]+\.[0-9]+$"),
+                "scriptpack-version-set" => parts[1] == "unknown" || Regex.IsMatch(parts[1], @"^[0-9]+\.[0-9]+\.[0-9]+$"),
                 _ => false,
             };
         }

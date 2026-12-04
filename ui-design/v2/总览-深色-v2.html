@@ -518,7 +518,8 @@ section.card.chartcard{height:272px}
 .toasts{position:fixed;right:24px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:50}
 .toast{width:340px;background:var(--t1);color:var(--t-inverse);border-radius:10px;padding:12px 14px;font-size:13px;box-shadow:var(--shadow-3);display:flex;gap:10px;animation:tin var(--d-toast) var(--ease-out)}
 .toast .ti{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
-.toast.ok .ti{background:var(--ok-bright)}.toast.bad{background:var(--surface);color:var(--t1);border:1px solid var(--danger-border);box-shadow:inset 3px 0 0 var(--danger),var(--shadow-3)}
+/* 审查第3条（2026-12-04）：白字 ✓ 叠 #12B76A 仅 2.62:1，改用 --ok-fill #0E9F6E（白 3.39:1，过图形 3:1） */
+.toast.ok .ti{background:var(--ok-fill)}.toast.bad{background:var(--surface);color:var(--t1);border:1px solid var(--danger-border);box-shadow:inset 3px 0 0 var(--danger),var(--shadow-3)}
 .toast.bad .ti{background:var(--danger);color:var(--on-accent)}
 .toast b{display:block;margin-bottom:2px}.toast p{margin:2px 0 0;font-size:12px;color:var(--t2);line-height:17px}
 .toast .acts{margin-top:8px;display:flex;gap:6px}
@@ -543,6 +544,11 @@ body.offline .content .btn:not(.keep){pointer-events:none;opacity:.5}
 .demo{left:auto;right:12px;bottom:36px;width:auto;max-height:30px;overflow:hidden;transition:max-height var(--d-enter) var(--ease-out)}
 .demo:hover,.demo:focus-within{max-height:260px;width:184px}
 .demo b{margin:0 0 6px;line-height:10px}
+/* 审查第4条（2026-12-04）：减少动效时，转圈与骨架停止循环（WPF 对应 SystemParameters.ClientAreaAnimation=false） */
+@media (prefers-reduced-motion:reduce){
+  .spin{animation:none;border-right-color:currentColor}
+  .skel{animation:none}
+}
 
 /* ===== D1-r（2026-12-02 所有者 12-01 意见）：精简、统一按钮、交互动画、两端对齐、灵动岛 ===== */
 /* 规则来源：00-参考笔记 第 15、16 节；时长只用已有 motion 令牌 */
@@ -699,6 +705,20 @@ body.op-busy .content .btn:not(.is-busy):not(.keep),body.op-busy .drawer .btn:no
 @media (prefers-reduced-motion:reduce){.drawer,.scrim,.dlg3,.dlg3 .pane.on,.dlg3 .log div{animation:none}}
 /* 截图用：地址带 #confirm* 时关掉动画，直接看终态 */
 body.shot *,body.shot *::before,body.shot *::after{animation:none!important;transition:none!important}
+/* 审查第7条（2026-12-04）：减少透明度或高对比时，外壳玻璃改不透明底（WPF：读 EnableTransparency，高对比时用 SystemParameters.HighContrast） */
+@media (prefers-reduced-transparency:reduce){
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3,.toast.bad{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface)}
+  .sidenav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--nav-bg)}
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3{border-color:var(--line-strong)}
+}
+@media (prefers-contrast:more){
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3,.toast.bad{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);border-color:var(--line-strong)}
+}
+/* 审查第4条（续）：抽屉、Toast、对话框入场在减少动效时只淡入，不位移 */
+@media (prefers-reduced-motion:reduce){
+  .drawer{animation:fade-in var(--d-toast) var(--ease-out)}
+  .toast,.dlg3{animation:fade-in var(--d-toast) var(--ease-out)}
+}
 
 /* ===== D5（2026-12-02）：其余 9 页按 03 第 17 节对齐：卡片内 20、卡片间 16 ===== */
 .card-h.compact{padding:16px 20px 0}
@@ -1032,7 +1052,7 @@ body.shot *,body.shot *::before,body.shot *::after{animation:none!important;tran
   </footer>
 </div>
 <script>
-window.V2PAGES=['总览','设备','流量'];
+window.V2PAGES=['总览','设备','流量','校园网','诊断','网卡'];
 // v2 交互演示：页面稿用，非产品代码。时长按 03「稳定性与反馈规范」，演示时把超时缩短到 3 秒 / 6 秒。
 (function(){
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];

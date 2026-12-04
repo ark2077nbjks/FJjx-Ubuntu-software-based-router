@@ -30,19 +30,55 @@ public sealed class NetworkHealthService : INetworkHealthService
             var now = DateTime.Now;
             IReadOnlyList<NetworkHealthItem> items = new[]
             {
-                ReadWan(snapshot, now), ReadRouter(snapshot, now), ReadWifi(snapshot, now),
-                ReadMetric("storage", "存储", snapshot.MiniDisk, "检查系统存储", "system", now),
-                ReadMetric("cpu", "负载", snapshot.MiniLoad, "查看系统负载", "system", now),
-                ReadWatchdog(snapshot, now),
+                ReadSafely(() => ReadWan(snapshot, now), "wan", "外网", "检查校园网", "campus", cancellationToken),
+                ReadSafely(() => ReadRouter(snapshot, now), "router", "软路由", "检查连接", "system", cancellationToken),
+                ReadSafely(() => ReadWifi(snapshot, now), "wifi", "无线", "检查无线", "wifi", cancellationToken),
+                ReadSafely(() => ReadMetric("storage", "存储", snapshot.MiniDisk, "检查系统存储", "system", now),
+                    "storage", "存储", "检查系统存储", "system", cancellationToken),
+                ReadSafely(() => ReadMetric("cpu", "负载", snapshot.MiniLoad, "查看系统负载", "system", now),
+                    "cpu", "负载", "查看系统负载", "system", cancellationToken),
+                ReadSafely(() => ReadWatchdog(snapshot, now), "watchdog", "守护", "查看远端守护", "system", cancellationToken),
             };
             return Result<IReadOnlyList<NetworkHealthItem>>.Success(items);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             AppPaths.Log("[健康] 读取失败：" + ex.GetType().Name);
             return Result<IReadOnlyList<NetworkHealthItem>>.Failure(
                 "读取网络健康状态失败", "状态采集没有完成", "检查本机网络和软路由连接后重试");
+        }
+    }
+
+    private static NetworkHealthItem ReadSafely(
+        Func<NetworkHealthItem> read,
+        string id,
+        string label,
+        string action,
+        string? target,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return read();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            AppPaths.Log($"[健康] {id} 读取失败：{exception.GetType().Name}");
+            return Item(
+                id,
+                label,
+                NetworkHealthState.Unknown,
+                "暂不可知",
+                "该项状态采集失败",
+                action,
+                target,
+                null);
         }
     }
 

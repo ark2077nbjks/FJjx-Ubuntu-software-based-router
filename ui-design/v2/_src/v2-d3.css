@@ -52,3 +52,17 @@
 @media (prefers-reduced-motion:reduce){.drawer,.scrim,.dlg3,.dlg3 .pane.on,.dlg3 .log div{animation:none}}
 /* 截图用：地址带 #confirm* 时关掉动画，直接看终态 */
 body.shot *,body.shot *::before,body.shot *::after{animation:none!important;transition:none!important}
+/* 审查第7条（2026-12-04）：减少透明度或高对比时，外壳玻璃改不透明底（WPF：读 EnableTransparency，高对比时用 SystemParameters.HighContrast） */
+@media (prefers-reduced-transparency:reduce){
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3,.toast.bad{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface)}
+  .sidenav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--nav-bg)}
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3{border-color:var(--line-strong)}
+}
+@media (prefers-contrast:more){
+  .topbar,.statusbar,.island,.drawer,.dlg,.dlg3,.toast.bad{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);border-color:var(--line-strong)}
+}
+/* 审查第4条（续）：抽屉、Toast、对话框入场在减少动效时只淡入，不位移 */
+@media (prefers-reduced-motion:reduce){
+  .drawer{animation:fade-in var(--d-toast) var(--ease-out)}
+  .toast,.dlg3{animation:fade-in var(--d-toast) var(--ease-out)}
+}

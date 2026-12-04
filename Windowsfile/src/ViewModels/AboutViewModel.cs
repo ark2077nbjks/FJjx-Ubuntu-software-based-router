@@ -33,16 +33,18 @@ public sealed class AboutViewModel : ViewModelBase
     private Updater.ReleaseInfo? _release;
 
 #if DEBUG
-    public AboutViewModel() : this(true) { }
-    public AboutViewModel(bool useSampleData) : this(useSampleData, 0) { }
+    public AboutViewModel() : this(null, true, 0) { }
+    public AboutViewModel(bool useSampleData) : this(null, useSampleData, 0) { }
+    public AboutViewModel(AppSettings settings, bool useSampleData) : this(settings, useSampleData, 0) { }
 #else
-    public AboutViewModel() : this(false, 0) { }
+    public AboutViewModel() : this(null, false, 0) { }
+    public AboutViewModel(AppSettings settings) : this(settings, false, 0) { }
 #endif
 
-    private AboutViewModel(bool useSampleData, int _)
+    private AboutViewModel(AppSettings? settings, bool useSampleData, int _)
     {
         _useSampleData = useSampleData;
-        _settings = _useSampleData ? new AppSettings() : AppSettings.Load();
+        _settings = _useSampleData ? new AppSettings() : settings ?? AppSettings.Load();
         _closeToTray = _settings.CloseToTray;
         _notifyOffline = _settings.NotifyOnOffline;
         _startWithWindows = !_useSampleData && ReadStartupEntry();

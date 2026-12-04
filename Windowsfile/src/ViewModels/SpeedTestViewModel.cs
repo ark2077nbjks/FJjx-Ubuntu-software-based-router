@@ -48,7 +48,11 @@ public sealed class SpeedTestViewModel : ViewModelBase
 
     public SpeedTestViewModel(CancellationToken lifetime = default) : this(lifetime, false) { }
 
+#if DEBUG
+    public SpeedTestViewModel(CancellationToken lifetime, bool useSampleData)
+#else
     private SpeedTestViewModel(CancellationToken lifetime, bool useSampleData)
+#endif
     {
         _lifetime = lifetime;
         _uiContext = SynchronizationContext.Current;

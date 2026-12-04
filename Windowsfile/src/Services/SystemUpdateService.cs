@@ -34,7 +34,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
                 schemaCurrent,
                 schemaAvailable));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -93,7 +93,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
             return Result<string>.Success($"面板更新已准备到 {availableVersion}，程序退出后会自动替换并重启。");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -125,7 +125,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
             return Result<IReadOnlyList<string>>.Success(versions);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -165,7 +165,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
                 ? Result<string>.Success($"已安排切换到面板版本 {normalizedVersion}。")
                 : Failure<string>("无法切换面板版本。", launch.Error, "关闭占用面板文件的程序后重试。");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -225,7 +225,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
                 changedFiles,
                 routesAffected));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -278,7 +278,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
             return Result<string>.Success($"软路由脚本包已更新到 {targetVersion} 并通过校验。");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -313,13 +313,14 @@ public sealed class SystemUpdateService : ISystemUpdateService
                 return Failure<string>("软路由脚本已回退，但无法读取回退版本。", rollback.Value ?? string.Empty, "检查 grayrouter-rollback.sh 的结果行后重试。");
             }
 
+            var displayVersion = resolvedVersion == "unknown" ? Unknown : resolvedVersion;
             var marked = await RunRouterCommandAsync(
                 config, "scriptpack-version-set " + resolvedVersion, cancellationToken).ConfigureAwait(false);
             return marked.IsSuccess
-                ? Result<string>.Success($"软路由脚本包已回退到 {resolvedVersion}。")
+                ? Result<string>.Success($"软路由脚本包已回退到 {displayVersion}。")
                 : Failure<string>("脚本已回退，但版本标记未更新。", marked.DiagnosticText, "检查 /var/lib/grayrouter/VERSION 的写入权限。");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -351,7 +352,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
             return Result<IReadOnlyList<string>>.Success(backups);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -418,7 +419,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
             var safetyName = currentMoved ? Path.GetFileName(safetyBackup) : "无";
             return Result<string>.Success($"已恢复 {backup}，原数据保留在 {safetyName}。");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             await RestoreDataDirectoryAfterFailureAsync(dataDirectory, safetyBackup, currentMoved, hadCurrentData)
                 .ConfigureAwait(false);
@@ -456,7 +457,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
             return await RunRouterCommandAsync(RemoteConfig.Load(), command, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             throw;
         }
@@ -719,7 +720,10 @@ public sealed class SystemUpdateService : ISystemUpdateService
         {
             var parts = line.TrimEnd('\r').Split('|');
             if (parts.Length == 3 && parts[0] == "ROLLBACK_OK")
+            {
+                if (parts[1] == "unknown") return "unknown";
                 return NormalizeVersion(parts[1]);
+            }
         }
 
         return null;
