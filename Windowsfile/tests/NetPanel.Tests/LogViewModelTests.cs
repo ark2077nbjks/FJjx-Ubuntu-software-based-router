@@ -11,6 +11,34 @@ namespace NetPanel.ViewModels
         public static bool IsBusy => false;
         public static bool TryEnter(string label) => false;
         public static void Exit() { }
+        public static Task<NetworkGateOutcome> RunAsync(
+            string label,
+            Func<CancellationToken, Task<(bool Ok, string Detail)>> action,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new NetworkGateOutcome(false, false, "测试替身未执行网络操作"));
+    }
+}
+
+namespace NetPanel.Services
+{
+    public sealed class CampusService : ICampusService
+    {
+        public Task<Result<CampusCredentials>> ReadCredentialsAsync(CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<string>> LoginAsync(
+            string username,
+            string password,
+            string networkInterface,
+            string userType,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<string>> LogoutAsync(string username, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<string>> QueryStatusAsync(CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }
 
@@ -23,7 +51,7 @@ public sealed class LogViewModelTests
     {
         var service = new FakeLogService();
         string? confirmedAction = null;
-        var viewModel = CreateViewModel(service, () => Task.CompletedTask,
+        var viewModel = CreateViewModel(service, () => Task.FromResult(true),
             action => { confirmedAction = action; return Task.FromResult(true); });
 
         Assert.True(viewModel.ArchiveCommand.CanExecute(null));
@@ -39,7 +67,7 @@ public sealed class LogViewModelTests
     {
         var service = new FakeLogService();
         string? confirmedAction = null;
-        var viewModel = CreateViewModel(service, () => Task.CompletedTask,
+        var viewModel = CreateViewModel(service, () => Task.FromResult(true),
             action => { confirmedAction = action; return Task.FromResult(false); });
 
         await ExecuteAndWaitAsync(viewModel.ArchiveCommand);
@@ -53,13 +81,43 @@ public sealed class LogViewModelTests
     {
         var service = new FakeLogService();
         string? confirmedAction = null;
-        var viewModel = CreateViewModel(service, () => Task.CompletedTask,
+        var viewModel = CreateViewModel(service, () => Task.FromResult(true),
             action => { confirmedAction = action; return Task.FromResult(true); });
 
         await ExecuteAndWaitAsync(viewModel.DeleteCommand);
 
         Assert.Equal("删除全部日志", confirmedAction);
         Assert.Equal(1, service.DeleteCalls);
+    }
+
+    [Fact]
+    public async Task ArchiveCommandHandlesCancellationWithoutUncaughtCommandError()
+    {
+        var service = new FakeLogService
+        {
+            ArchiveAction = _ => Task.FromException<Result<string>>(new OperationCanceledException()),
+        };
+        var viewModel = CreateViewModel(service, () => Task.FromResult(true), _ => Task.FromResult(true));
+
+        await ExecuteAndWaitAsync(viewModel.ArchiveCommand);
+
+        Assert.Null(((AsyncCommand)viewModel.ArchiveCommand).LastError);
+        Assert.Equal("归档已取消", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task DeleteCommandHandlesCancellationWithoutUncaughtCommandError()
+    {
+        var service = new FakeLogService
+        {
+            DeleteAction = _ => Task.FromException<Result<int>>(new OperationCanceledException()),
+        };
+        var viewModel = CreateViewModel(service, () => Task.FromResult(true), _ => Task.FromResult(true));
+
+        await ExecuteAndWaitAsync(viewModel.DeleteCommand);
+
+        Assert.Null(((AsyncCommand)viewModel.DeleteCommand).LastError);
+        Assert.Equal("删除已取消", viewModel.StatusText);
     }
 
     [Fact]
@@ -70,7 +128,7 @@ public sealed class LogViewModelTests
         var viewModel = CreateViewModel(service, () =>
         {
             exportCalls++;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }, _ => Task.FromResult(true));
 
         Assert.True(viewModel.ExportCommand.CanExecute(null));
@@ -81,11 +139,23 @@ public sealed class LogViewModelTests
     }
 
     [Fact]
+    public async Task ExportCancellationDoesNotReportSuccess()
+    {
+        var viewModel = CreateViewModel(new FakeLogService(), () => Task.FromResult(false),
+            _ => Task.FromResult(true));
+
+        await ExecuteAndWaitAsync(viewModel.ExportCommand);
+
+        Assert.Equal("导出已取消", viewModel.StatusText);
+        Assert.False(viewModel.HasError);
+    }
+
+    [Fact]
     public async Task ExportFailureIsShownAsThreePartError()
     {
         var service = new FakeLogService();
         var viewModel = CreateViewModel(service,
-            () => Task.FromException(new IOException("无法写入目标文件")),
+            () => Task.FromException<bool>(new IOException("无法写入目标文件")),
             _ => Task.FromResult(true));
 
         await ExecuteAndWaitAsync(viewModel.ExportCommand);
@@ -98,7 +168,7 @@ public sealed class LogViewModelTests
 
     private static LogViewModel CreateViewModel(
         FakeLogService service,
-        Func<Task> export,
+        Func<Task<bool>> export,
         Func<string, Task<bool>> confirm)
         => new(service, CancellationToken.None, export, () => Task.CompletedTask, confirm);
 
@@ -127,6 +197,8 @@ public sealed class LogViewModelTests
         public int ArchiveCalls { get; private set; }
         public int DeleteCalls { get; private set; }
         public int ReadCalls { get; private set; }
+        public Func<CancellationToken, Task<Result<string>>>? ArchiveAction { get; init; }
+        public Func<CancellationToken, Task<Result<int>>>? DeleteAction { get; init; }
 
         public Task<Result<LogReadResult>> ReadAsync(CancellationToken cancellationToken)
         {
@@ -137,12 +209,14 @@ public sealed class LogViewModelTests
         public Task<Result<string>> ArchiveAsync(CancellationToken cancellationToken)
         {
             ArchiveCalls++;
+            if (ArchiveAction is not null) return ArchiveAction(cancellationToken);
             return Task.FromResult(Result<string>.Success("已归档当前日志"));
         }
 
         public Task<Result<int>> DeleteAllAsync(CancellationToken cancellationToken)
         {
             DeleteCalls++;
+            if (DeleteAction is not null) return DeleteAction(cancellationToken);
             return Task.FromResult(Result<int>.Success(0));
         }
 

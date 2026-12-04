@@ -8,6 +8,7 @@ namespace NetPanel.ViewModels;
 public sealed class ConnectionViewModel : ViewModelBase
 {
     private readonly CancellationToken _lifetime;
+    private readonly bool _useSampleData;
     private CancellationTokenSource? _operationCts;
     private RemoteConfig _config;
     private bool _isBusy;
@@ -25,14 +26,26 @@ public sealed class ConnectionViewModel : ViewModelBase
     private string _errorCause = "";
     private string _errorSolution = "";
 
-    public ConnectionViewModel(CancellationToken lifetime = default)
+    #if DEBUG
+    public ConnectionViewModel() : this(default, true) { }
+    public ConnectionViewModel(bool useSampleData) : this(default, useSampleData) { }
+    #endif
+
+    public ConnectionViewModel(CancellationToken lifetime = default) : this(lifetime, false) { }
+
+    private ConnectionViewModel(CancellationToken lifetime, bool useSampleData)
     {
         _lifetime = lifetime;
-        _config = RemoteConfig.Load();
-        _hosts = string.IsNullOrWhiteSpace(_config.Hosts) ? _config.Host : _config.Hosts;
-        _user = string.IsNullOrWhiteSpace(_config.User) ? "root" : _config.User;
+        _useSampleData = useSampleData;
+        _config = _useSampleData
+            ? new RemoteConfig { Host = "example-router.invalid", User = "root" }
+            : RemoteConfig.Load();
+        _hosts = _useSampleData
+            ? "example-router.invalid"
+            : string.IsNullOrWhiteSpace(_config.Hosts) ? _config.Host : _config.Hosts;
+        _user = _useSampleData || string.IsNullOrWhiteSpace(_config.User) ? "root" : _config.User;
         _portText = _config.Port.ToString();
-        _packagePath = _config.LastPackage;
+        _packagePath = _useSampleData ? "示例部署包.zip" : _config.LastPackage;
         _auth = _config.Auth;
 
         RefreshCommand = new AsyncCommand(RefreshAsync, () => !IsBusy);
@@ -41,7 +54,7 @@ public sealed class ConnectionViewModel : ViewModelBase
         UploadCommand = new AsyncCommand(UploadAsync, () => !IsBusy);
         OpenTerminalCommand = new AsyncCommand(OpenTerminalAsync, () => !IsBusy);
         DeployCommand = new AsyncCommand(DeployAsync, () => !IsBusy);
-
+        if (_useSampleData) LoadSampleData();
     }
 
     public System.Collections.ObjectModel.ObservableCollection<string> Logs { get; } = new();
@@ -106,6 +119,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     public async Task RefreshAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            LoadSampleData();
+            return;
+        }
         StatusText = _config.IsConfigured ? "连接配置已加载，尚未测试" : "请填写远端地址和用户名";
         HasError = false;
         await Task.CompletedTask;
@@ -125,6 +143,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     private async Task DetectCoreAsync(bool silent)
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (!TryBuildConfig(out var cfg, allowEmptyHosts: true)) return;
         IsBusy = true;
         HasError = false;
@@ -178,6 +201,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     public async Task TestAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (!TryBuildConfig(out var cfg)) return;
         IsBusy = true;
         HasError = false;
@@ -216,6 +244,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     public async Task OpenTerminalAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (!TryBuildConfig(out var cfg)) return;
         SaveConfig();
         if (OpenTerminalRequested is null)
@@ -239,6 +272,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     public async Task UploadAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (!TryBuildConfig(out var cfg)) return;
         if (string.IsNullOrWhiteSpace(PackagePath))
         {
@@ -282,6 +320,11 @@ public sealed class ConnectionViewModel : ViewModelBase
     public async Task DeployAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (!TryBuildConfig(out var cfg)) return;
         SaveConfig();
         if (DeployRequested is null)
@@ -359,6 +402,23 @@ public sealed class ConnectionViewModel : ViewModelBase
     {
         Logs.Add(message);
         while (Logs.Count > 30) Logs.RemoveAt(0);
+    }
+
+    private void LoadSampleData()
+    {
+        Hosts = "example-router.invalid";
+        User = "root";
+        PortText = "22";
+        _auth = "auto";
+        OnPropertyChanged(nameof(Authentication));
+        PackagePath = "示例部署包.zip";
+        AuthText = "密钥登录示例";
+        StatusText = "Debug 示例数据";
+        HasError = false;
+        Logs.Clear();
+        Logs.Add("候选地址 2 个：示例软路由、默认网关");
+        Logs.Add("SSH 已连通 · 8 ms");
+        Logs.Add("部署包已选择 · 示例部署包.zip");
     }
 
     private void ShowError(string reason, string cause, string solution)

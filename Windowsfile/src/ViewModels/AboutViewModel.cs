@@ -12,6 +12,7 @@ public sealed record AboutFileEntry(string Title, string Path, bool IsDirectory 
 public sealed class AboutViewModel : ViewModelBase
 {
     private readonly AppSettings _settings;
+    private readonly bool _useSampleData;
     private bool _isCheckingUpdate;
     private bool _isDownloadingUpdate;
     private bool _hasError;
@@ -31,26 +32,39 @@ public sealed class AboutViewModel : ViewModelBase
     private string _errorSolution = "";
     private Updater.ReleaseInfo? _release;
 
-    public AboutViewModel()
+#if DEBUG
+    public AboutViewModel() : this(true) { }
+    public AboutViewModel(bool useSampleData) : this(useSampleData, 0) { }
+#else
+    public AboutViewModel() : this(false, 0) { }
+#endif
+
+    private AboutViewModel(bool useSampleData, int _)
     {
-        _settings = AppSettings.Load();
+        _useSampleData = useSampleData;
+        _settings = _useSampleData ? new AppSettings() : AppSettings.Load();
         _closeToTray = _settings.CloseToTray;
         _notifyOffline = _settings.NotifyOnOffline;
-        _startWithWindows = ReadStartupEntry();
-        _logDirectory = AppPaths.LogDir;
-        _currentVersion = "v" + Updater.CurrentVersion();
-        _systemText = System.Runtime.InteropServices.RuntimeInformation.OSDescription;
-        _runtimeText = $".NET {Environment.Version} · {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}";
-        _privilegeText = IsAdministrator() ? "管理员" : "标准用户";
-        var dataDirectory = AppPaths.DataDir;
-        Files.Add(new AboutFileEntry("日志", AppPaths.LogFile));
-        Files.Add(new AboutFileEntry("设置", AppPaths.SettingsFile));
-        Files.Add(new AboutFileEntry("导出目录", string.IsNullOrWhiteSpace(_settings.LastExportDir) ? dataDirectory : _settings.LastExportDir, true));
-        Files.Add(new AboutFileEntry("卸载程序", System.IO.Path.GetFullPath(System.IO.Path.Combine(AppPaths.BaseDir, "..", "卸载程序.exe")), IsExecutable: true));
-        Files.Add(new AboutFileEntry("采样记录", System.IO.Path.GetDirectoryName(Traffic.TodayFile) ?? dataDirectory, true));
+        _startWithWindows = !_useSampleData && ReadStartupEntry();
+        _logDirectory = _useSampleData ? "示例 data\\app.log" : AppPaths.LogDir;
+        _currentVersion = _useSampleData ? "v1.51 · 示例" : "v" + Updater.CurrentVersion();
+        _systemText = _useSampleData ? "Windows 11 · 示例" : System.Runtime.InteropServices.RuntimeInformation.OSDescription;
+        _runtimeText = _useSampleData ? ".NET 10 · x64 · 示例" : $".NET {Environment.Version} · {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}";
+        _privilegeText = _useSampleData ? "管理员 · 示例" : IsAdministrator() ? "管理员" : "标准用户";
+        var dataDirectory = _useSampleData ? "示例 data" : AppPaths.DataDir;
+        Files.Add(new AboutFileEntry("日志", _useSampleData ? "示例 data\\app.log" : AppPaths.LogFile));
+        Files.Add(new AboutFileEntry("设置", _useSampleData ? "示例 data\\settings.ini" : AppPaths.SettingsFile));
+        Files.Add(new AboutFileEntry("导出目录", _useSampleData ? "示例 data\\export" : string.IsNullOrWhiteSpace(_settings.LastExportDir) ? dataDirectory : _settings.LastExportDir, true));
+        Files.Add(new AboutFileEntry("卸载程序", _useSampleData ? "示例路径\\卸载程序.exe" : System.IO.Path.GetFullPath(System.IO.Path.Combine(AppPaths.BaseDir, "..", "卸载程序.exe")), IsExecutable: true));
+        Files.Add(new AboutFileEntry("采样记录", _useSampleData ? "示例 data\\traffic" : System.IO.Path.GetDirectoryName(Traffic.TodayFile) ?? dataDirectory, true));
 
         CheckUpdateCommand = new AsyncCommand(CheckUpdateAsync, () => !IsCheckingUpdate && !IsDownloadingUpdate);
         DownloadUpdateCommand = new AsyncCommand(DownloadAndRestartAsync, () => HasUpdate && !IsCheckingUpdate && !IsDownloadingUpdate);
+        if (_useSampleData)
+        {
+            LatestVersion = "v1.52 · 示例";
+            UpdateStatus = "Debug 示例数据 · 仅供界面预览";
+        }
     }
 
     public System.Collections.ObjectModel.ObservableCollection<AboutFileEntry> Files { get; } = new();
@@ -115,6 +129,11 @@ public sealed class AboutViewModel : ViewModelBase
 
     public async Task CheckUpdateAsync()
     {
+        if (_useSampleData)
+        {
+            UpdateStatus = "Debug 示例数据 · 未检查网络";
+            return;
+        }
         if (IsCheckingUpdate || IsDownloadingUpdate) return;
         IsCheckingUpdate = true;
         HasError = false;
@@ -151,6 +170,11 @@ public sealed class AboutViewModel : ViewModelBase
 
     public async Task DownloadAndRestartAsync()
     {
+        if (_useSampleData)
+        {
+            UpdateStatus = "Debug 示例数据不会启动更新";
+            return;
+        }
         if (_release is null || !HasUpdate || IsDownloadingUpdate) return;
         if (ConfirmUpdateRequested is not null
             && !await ConfirmUpdateRequested(_release.Tag))
@@ -204,6 +228,11 @@ public sealed class AboutViewModel : ViewModelBase
     public async Task OpenItemAsync(AboutFileEntry item)
     {
         if (item is null) return;
+        if (_useSampleData)
+        {
+            UpdateStatus = "Debug 示例数据不会打开本机路径";
+            return;
+        }
         try
         {
             var path = item.Path;
@@ -240,6 +269,7 @@ public sealed class AboutViewModel : ViewModelBase
 
     public async Task ChangeLogDirectoryAsync()
     {
+        if (_useSampleData) return;
         var directory = SelectLogDirectoryRequested?.Invoke();
         if (string.IsNullOrWhiteSpace(directory)) return;
         HasError = false;
@@ -258,6 +288,7 @@ public sealed class AboutViewModel : ViewModelBase
 
     public async Task RestoreDefaultLogDirectoryAsync()
     {
+        if (_useSampleData) return;
         HasError = false;
         var result = await Task.Run(() => AppPaths.MoveLogTo(null));
         if (!result.ok)
@@ -274,11 +305,23 @@ public sealed class AboutViewModel : ViewModelBase
 
     public async Task OpenProjectAsync()
     {
+        if (_useSampleData)
+        {
+            UpdateStatus = "Debug 示例数据不会打开外部网页";
+            return;
+        }
         await OpenUrlAsync("https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router");
     }
 
     public Task OpenReleaseNotesAsync()
-        => OpenUrlAsync("https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/latest");
+    {
+        if (_useSampleData)
+        {
+            UpdateStatus = "Debug 示例数据不会打开外部网页";
+            return Task.CompletedTask;
+        }
+        return OpenUrlAsync("https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/latest");
+    }
 
     private async Task OpenUrlAsync(string url)
     {
@@ -295,6 +338,7 @@ public sealed class AboutViewModel : ViewModelBase
 
     private void SaveSettingsAsync()
     {
+        if (_useSampleData) return;
         _settings.CloseToTray = CloseToTray;
         _settings.NotifyOnOffline = NotifyOffline;
         _ = Task.Run(_settings.Save).ContinueWith(_ =>
@@ -305,6 +349,7 @@ public sealed class AboutViewModel : ViewModelBase
 
     private void SetStartupAsync(bool enabled)
     {
+        if (_useSampleData) return;
         _ = Task.Run(() =>
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);

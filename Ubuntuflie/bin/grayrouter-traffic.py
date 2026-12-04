@@ -11,6 +11,7 @@
 用法：
   sample [n]   采一次样，把差值追加到当天 CSV（systemd timer 每小时跑）
   summary [n]  汇总最近 n 天（默认 30），输出 JSON
+  summary --daily N  在设备结果中附加最近 N 天 daily（缺天补 0）
   now [n]      先采样再汇总（面板手动刷新用这个）
 """
 import os, sys, json, time, glob, datetime, subprocess, re
@@ -223,7 +224,7 @@ def sample():
     print(f"采样 {len(counts)} 个 IP（表 {ACCT_TBL}），写入 {rows} 行 → {path}", file=sys.stderr)
 
 
-def summary(days=30):
+def summary(days=30, daily_days=0):
     names, ip2mac = meta()
     # 回填表：活体(租约/ARP) 优先，其次历史绑定
     hist = load_ipmap()
@@ -239,7 +240,8 @@ def summary(days=30):
     today = datetime.date.today()
     start = today - datetime.timedelta(days=days - 1)
     week_start = today - datetime.timedelta(days=6)
-    scan_start = min(start, week_start)
+    daily_start = today - datetime.timedelta(days=daily_days - 1) if daily_days else today
+    scan_start = min(start, week_start, daily_start)
 
     agg = {}
     csv_ip2mac = {}
@@ -281,11 +283,19 @@ def summary(days=30):
                 "d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": "", "has_span": False,
                 "days7": [{"date": (week_start + datetime.timedelta(days=i)).isoformat(), "down": 0, "up": 0}
                           for i in range(7)],
+                "has_daily": False,
+                "daily": [{"date": (daily_start + datetime.timedelta(days=i)).strftime("%Y%m%d"), "rx": 0, "tx": 0}
+                           for i in range(daily_days)] if daily_days else [],
             })
             if week_start <= day <= today:
                 daily = a["days7"][(day - week_start).days]
                 daily["down"] += dn
                 daily["up"] += up
+            if daily_days and daily_start <= day <= today:
+                point = a["daily"][(day - daily_start).days]
+                point["rx"] += dn
+                point["tx"] += up
+                a["has_daily"] = True
             if day < start:
                 continue
             a["has_span"] = True
@@ -304,6 +314,9 @@ def summary(days=30):
             "d": 0, "u": 0, "td": 0, "tu": 0, "last": "", "name": "", "ip": "", "has_span": False,
             "days7": [{"date": (week_start + datetime.timedelta(days=i)).isoformat(), "down": 0, "up": 0}
                       for i in range(7)],
+            "has_daily": False,
+            "daily": [{"date": (daily_start + datetime.timedelta(days=i)).strftime("%Y%m%d"), "rx": 0, "tx": 0}
+                       for i in range(daily_days)] if daily_days else [],
         })
         for f in ("d", "u", "td", "tu"):
             dst[f] += src_a[f]
@@ -311,6 +324,10 @@ def summary(days=30):
             dst["days7"][i]["down"] += src_a["days7"][i]["down"]
             dst["days7"][i]["up"] += src_a["days7"][i]["up"]
         dst["has_span"] = dst["has_span"] or src_a["has_span"]
+        dst["has_daily"] = dst["has_daily"] or src_a["has_daily"]
+        for i in range(daily_days):
+            dst["daily"][i]["rx"] += src_a["daily"][i]["rx"]
+            dst["daily"][i]["tx"] += src_a["daily"][i]["tx"]
         if src_a["last"] > dst["last"]:
             dst["last"] = src_a["last"]
         if not dst["name"] and src_a["name"]:
@@ -320,12 +337,12 @@ def summary(days=30):
 
     out = []
     for key, a in agg.items():
-        if not a["has_span"]:
+        if not a["has_span"] and not a["has_daily"]:
             continue
         mac = "" if key.startswith("ip:") else key
         ip = a["ip"] or (key[3:] if key.startswith("ip:") else "")
         cur = counts.get(ip, {})
-        out.append({
+        device = {
             "mac": mac,
             "name": names.get(mac) or a["name"] or ("" if mac else "未知设备"),
             "ip": ip,
@@ -337,7 +354,10 @@ def summary(days=30):
             "session_down": cur.get("down", 0),
             "session_up": cur.get("up", 0),
             "signal": wifi.get(mac, {}).get("signal") if mac else None,
-        })
+        }
+        if daily_days:
+            device["daily"] = a["daily"]
+        out.append(device)
     out.sort(key=lambda x: (x["online"], x["span_down"] + x["span_up"]), reverse=True)
     print(json.dumps({
         "days": days,
@@ -349,9 +369,23 @@ def summary(days=30):
 if __name__ == "__main__":
     act = sys.argv[1] if len(sys.argv) > 1 else "summary"
     n = 30
-    if len(sys.argv) > 2:
-        try: n = max(1, min(31, int(sys.argv[2])))
-        except Exception: n = 30
+    daily_days = 0
+    args = sys.argv[2:]
+    if args and not args[0].startswith("--daily"):
+        try: n = max(1, min(31, int(args[0]))); daily_days = n
+        except Exception: n = 30; daily_days = n
+    for arg in args:
+        if arg == "--daily":
+            daily_days = 7
+        elif arg.startswith("--daily="):
+            try: daily_days = max(1, min(31, int(arg.split("=", 1)[1])))
+            except Exception: daily_days = 7
+    if "--daily" in args:
+        try:
+            i = args.index("--daily")
+            if i + 1 < len(args): daily_days = max(1, min(31, int(args[i + 1])))
+        except (ValueError, IndexError):
+            pass
     if act == "reset":
         for f in glob.glob(os.path.join(BASE, "*")):
             try: os.remove(f)
@@ -360,6 +394,6 @@ if __name__ == "__main__":
     elif act == "sample":
         sample()
     elif act == "now":
-        sample(); summary(n)
+        sample(); summary(n, daily_days)
     else:
-        summary(n)
+        summary(n, daily_days)

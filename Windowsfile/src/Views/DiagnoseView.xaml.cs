@@ -11,14 +11,19 @@ namespace NetPanel.Views;
 
 public partial class DiagnoseView : UserControl
 {
-    public DiagnoseView() : this(RemoteConfig.Load(), CancellationToken.None)
+    public DiagnoseView() : this(new DiagnoseViewModel())
     {
     }
 
     public DiagnoseView(RemoteConfig? remoteConfig, CancellationToken lifetime)
+        : this(new DiagnoseViewModel(remoteConfig, lifetime))
+    {
+    }
+
+    public DiagnoseView(DiagnoseViewModel viewModel)
     {
         InitializeComponent();
-        ViewModel = new DiagnoseViewModel(remoteConfig, lifetime);
+        ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
         Loaded += async (_, _) =>
         {

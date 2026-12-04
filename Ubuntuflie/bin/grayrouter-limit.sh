@@ -189,7 +189,7 @@ do_del() {
 
 case "${1:-list}" in
   list) do_list ;;
-  set) need_root; do_set "${2:-}" "${3:-}" "${4:-}" ;;
+  set) need_root; do_set "${2:-}" "${3:-}" "${4:-0}" ;;
   del) need_root; do_del "${2:-}" ;;
   clear) need_root; do_clear ;;
   apply) need_root; do_apply ;;

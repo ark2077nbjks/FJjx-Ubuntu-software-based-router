@@ -33,6 +33,7 @@
     <Compile Include="..\..\src\Models\LocalAdapterInfo.cs" Link="Models\LocalAdapterInfo.cs" />
     <Compile Include="..\..\src\Services\IOverviewService.cs" Link="Services\IOverviewService.cs" />
     <Compile Include="..\..\src\Services\OverviewService.cs" Link="Services\OverviewService.cs" />
+    <Compile Include="..\..\src\Services\NetworkHealthService.cs" Link="Services\NetworkHealthService.cs" />
   </ItemGroup>
 
 </Project>

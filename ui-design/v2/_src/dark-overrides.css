@@ -1,0 +1,10 @@
+/* Dark-theme glass values (proposed color.dark.glass.* / shell.mica* dark; not yet in tokens.json, see ../../深色稿说明.md) */
+[data-theme="dark"]{
+  --glass-chrome:rgba(15,20,27,0.72);
+  --glass-line:rgba(255,255,255,0.08);
+  --glass-hi:rgba(255,255,255,0.06);
+  --glass-overlay:rgba(22,28,37,0.88);
+  --glass-nav:rgba(7,10,14,0.92);
+  --mica-from:#0B1017;
+  --mica-to:#141B26;
+}

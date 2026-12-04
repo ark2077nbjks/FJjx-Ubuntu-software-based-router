@@ -172,6 +172,42 @@ echo "   日志：/var/log/grayrouter-ctl.log"
         return RunAsync(cfg, cmd, progress, cancellationToken);
     }
 
+    public static Task<(bool Ok, string Detail)> RunSystemUpdateAsync(
+        RemoteConfig cfg,
+        string cmd,
+        Action<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAllowedSystemUpdateCommand(cmd))
+            return Task.FromResult<(bool, string)>((false, "系统更新命令参数无效"));
+        return RunAsync(cfg, cmd, progress, cancellationToken);
+    }
+
+    private static bool IsAllowedSystemUpdateCommand(string cmd)
+    {
+        var parts = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1)
+        {
+            return parts[0] is "rescue" or "panic" or "restore-scripts";
+        }
+
+        if (parts.Length == 2)
+        {
+            return parts[0] switch
+            {
+                "script-update" => parts[1] == "preview",
+                "script-rollback" => parts[1] == "previous" || Regex.IsMatch(parts[1], @"^[0-9]+\.[0-9]+\.[0-9]+$"),
+                "scriptpack-version-set" => Regex.IsMatch(parts[1], @"^[0-9]+\.[0-9]+\.[0-9]+$"),
+                _ => false,
+            };
+        }
+
+        return parts.Length == 3
+            && parts[0] == "script-update"
+            && parts[1] == "apply"
+            && parts[2] == "--dry-run";
+    }
+
     private static bool IsAllowedDeviceCommand(string cmd)
     {
         var parts = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -184,8 +220,9 @@ echo "   日志：/var/log/grayrouter-ctl.log"
             "lease-set" => parts.Length == 3 && Regex.IsMatch(parts[1], @"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$") &&
                 IPAddress.TryParse(parts[2], out var leaseIp) && leaseIp.AddressFamily == AddressFamily.InterNetwork,
             "lease-del" => parts.Length == 2 && Regex.IsMatch(parts[1], @"^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"),
-            "limit-set" => parts.Length == 4 && IPAddress.TryParse(parts[1], out var limitIp) &&
-                limitIp.AddressFamily == AddressFamily.InterNetwork && IsLimit(parts[2]) && IsLimit(parts[3]),
+            "limit-set" => parts.Length is 3 or 4 && IPAddress.TryParse(parts[1], out var limitIp) &&
+                limitIp.AddressFamily == AddressFamily.InterNetwork && IsLimit(parts[2]) &&
+                (parts.Length == 3 || IsLimit(parts[3])),
             "limit-del" => parts.Length == 2 && IPAddress.TryParse(parts[1], out var deleteIp) &&
                 deleteIp.AddressFamily == AddressFamily.InterNetwork,
             _ => false,

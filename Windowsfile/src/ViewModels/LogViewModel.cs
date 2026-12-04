@@ -9,7 +9,7 @@ public sealed class LogViewModel : ViewModelBase
 {
     private readonly ILogService _service;
     private readonly CancellationToken _lifetime;
-    private readonly Func<Task> _export;
+    private readonly Func<Task<bool>> _export;
     private readonly Func<Task> _openDirectory;
     private readonly Func<string, Task<bool>> _confirm;
     private CancellationTokenSource? _refreshCts;
@@ -21,7 +21,7 @@ public sealed class LogViewModel : ViewModelBase
     private string _errorCause = "";
     private string _errorSolution = "";
 
-    public LogViewModel(ILogService service, CancellationToken lifetime, Func<Task> export, Func<Task> openDirectory, Func<string, Task<bool>> confirm)
+    public LogViewModel(ILogService service, CancellationToken lifetime, Func<Task<bool>> export, Func<Task> openDirectory, Func<string, Task<bool>> confirm)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _lifetime = lifetime;
@@ -58,16 +58,7 @@ public sealed class LogViewModel : ViewModelBase
         _refreshCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
         try
         {
-            var result = await _service.ReadAsync(_refreshCts.Token);
-            if (!result.IsSuccess || result.Value is null)
-            {
-                ShowError(result.Reason, result.PossibleCause, result.Solution);
-                return;
-            }
-            Entries.Clear();
-            foreach (var entry in result.Value.Entries) Entries.Add(entry);
-            Summary = result.Value.Summary;
-            StatusText = "已刷新";
+            await RefreshEntriesAsync(_refreshCts.Token);
         }
         catch (OperationCanceledException) { StatusText = "读取已取消"; }
         finally
@@ -80,27 +71,76 @@ public sealed class LogViewModel : ViewModelBase
 
     private async Task ArchiveAsync()
     {
-        if (!await _confirm("归档当前日志")) return;
-        var result = await _service.ArchiveAsync(_lifetime);
-        if (result.IsSuccess) { await RefreshAsync(); StatusText = result.Value ?? "已归档"; }
-        else ShowError(result.Reason, result.PossibleCause, result.Solution);
+        if (IsBusy) return;
+        IsBusy = true;
+        HasError = false;
+        try
+        {
+            if (!await _confirm("归档当前日志")) return;
+            var result = await _service.ArchiveAsync(_lifetime);
+            if (!result.IsSuccess)
+            {
+                ShowError(result.Reason, result.PossibleCause, result.Solution);
+                return;
+            }
+
+            using var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
+            _refreshCts = refreshCts;
+            await RefreshEntriesAsync(refreshCts.Token);
+            StatusText = result.Value ?? "已归档";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "归档已取消";
+        }
+        finally
+        {
+            _refreshCts?.Dispose();
+            _refreshCts = null;
+            IsBusy = false;
+        }
     }
 
     private async Task DeleteAsync()
     {
-        if (!await _confirm("删除全部日志")) return;
-        var result = await _service.DeleteAllAsync(_lifetime);
-        if (result.IsSuccess) { await RefreshAsync(); StatusText = $"已删除 {result.Value} 个日志文件"; }
-        else ShowError(result.Reason, result.PossibleCause, result.Solution);
+        if (IsBusy) return;
+        IsBusy = true;
+        HasError = false;
+        try
+        {
+            if (!await _confirm("删除全部日志")) return;
+            var result = await _service.DeleteAllAsync(_lifetime);
+            if (!result.IsSuccess)
+            {
+                ShowError(result.Reason, result.PossibleCause, result.Solution);
+                return;
+            }
+
+            using var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
+            _refreshCts = refreshCts;
+            await RefreshEntriesAsync(refreshCts.Token);
+            StatusText = $"已删除 {result.Value} 个日志文件";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "删除已取消";
+        }
+        finally
+        {
+            _refreshCts?.Dispose();
+            _refreshCts = null;
+            IsBusy = false;
+        }
     }
 
     private async Task ExportAsync()
     {
+        if (IsBusy) return;
+        IsBusy = true;
         HasError = false;
         try
         {
-            await _export();
-            StatusText = "日志已导出";
+            StatusText = await _export() ? "日志已导出" : "导出已取消";
         }
         catch (OperationCanceledException)
         {
@@ -110,6 +150,25 @@ public sealed class LogViewModel : ViewModelBase
         {
             ShowError("导出日志失败", $"{ex.GetType().Name}: {ex.Message}", "请检查目标文件是否可写、磁盘空间是否充足，再重试");
         }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RefreshEntriesAsync(CancellationToken cancellationToken)
+    {
+        var result = await _service.ReadAsync(cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            ShowError(result.Reason, result.PossibleCause, result.Solution);
+            return;
+        }
+
+        Entries.Clear();
+        foreach (var entry in result.Value.Entries) Entries.Add(entry);
+        Summary = result.Value.Summary;
+        StatusText = "已刷新";
     }
 
     private void ShowError(string reason, string cause, string solution)

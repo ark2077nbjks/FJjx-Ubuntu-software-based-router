@@ -52,6 +52,9 @@ public sealed class LogService : ILogService
         => Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (AppPaths.CurrentLogSize == 0)
+                return Result<string>.Success("没有可归档的日志");
+
             return AppPaths.RotateNow()
                 ? Result<string>.Success("已归档当前日志")
                 : Result<string>.Failure("归档日志失败", "日志文件可能被占用", "请稍后重试");

@@ -14,6 +14,7 @@ public sealed class SpeedTestViewModel : ViewModelBase
 {
     private readonly CancellationToken _lifetime;
     private readonly SynchronizationContext? _uiContext;
+    private readonly bool _useSampleData;
     private CancellationTokenSource? _testCts;
     private bool _isRunning;
     private bool _hasError;
@@ -39,16 +40,24 @@ public sealed class SpeedTestViewModel : ViewModelBase
     private double _lastUpload;
     private int _lastLatency = -1;
     private double _downloadDuration;
-    private int _exportSequence;
 
-    public SpeedTestViewModel(CancellationToken lifetime = default)
+    #if DEBUG
+    public SpeedTestViewModel() : this(default, true) { }
+    public SpeedTestViewModel(bool useSampleData) : this(default, useSampleData) { }
+    #endif
+
+    public SpeedTestViewModel(CancellationToken lifetime = default) : this(lifetime, false) { }
+
+    private SpeedTestViewModel(CancellationToken lifetime, bool useSampleData)
     {
         _lifetime = lifetime;
         _uiContext = SynchronizationContext.Current;
+        _useSampleData = useSampleData;
         SelectedSource = SpeedTest.Sources.FirstOrDefault();
         StartCommand = new AsyncCommand(StartAsync, () => !IsRunning);
         StopCommand = new AsyncCommand(StopAsync, () => IsRunning);
         RefreshHistoryCommand = new AsyncCommand(RefreshHistoryAsync, () => !IsRunning);
+        if (_useSampleData) LoadSampleData();
     }
 
     public IReadOnlyList<SpeedSource> Sources => SpeedTest.Sources;
@@ -100,11 +109,22 @@ public sealed class SpeedTestViewModel : ViewModelBase
     public bool IsHistoryEmpty => History.Count == 0;
     public double ChartDuration => Math.Max(_downloadDuration + DurationSeconds / 2.0, 1);
 
-    public void OpenHistory() => OpenHistoryRequested?.Invoke();
+    public void OpenHistory()
+    {
+        if (!_useSampleData) OpenHistoryRequested?.Invoke();
+    }
 
     public async Task RefreshHistoryAsync()
     {
         History.Clear();
+        if (_useSampleData)
+        {
+            History.Add(new SpeedHistoryRow("10:24", "清华 TUNA", "86.7 Mbps", "72.2 Mbps"));
+            History.Add(new SpeedHistoryRow("09:58", "腾讯云", "64.3 Mbps", "51.8 Mbps"));
+            History.Add(new SpeedHistoryRow("09:12", "华为云", "92.1 Mbps", "66.4 Mbps"));
+            OnPropertyChanged(nameof(IsHistoryEmpty));
+            return;
+        }
         foreach (var entry in await Task.Run(() => SpeedHistory.ReadLast(3), _lifetime))
         {
             History.Add(new SpeedHistoryRow(
@@ -118,6 +138,11 @@ public sealed class SpeedTestViewModel : ViewModelBase
 
     public async Task StartAsync()
     {
+        if (_useSampleData)
+        {
+            PhaseText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         if (IsRunning) return;
         var source = CreateSelectedSource();
         if (source is null)
@@ -274,6 +299,7 @@ public sealed class SpeedTestViewModel : ViewModelBase
 
     public Task StopAsync()
     {
+        if (_useSampleData) return Task.CompletedTask;
         _testCts?.Cancel();
         PhaseText = "正在停止";
         return Task.CompletedTask;
@@ -281,6 +307,11 @@ public sealed class SpeedTestViewModel : ViewModelBase
 
     public async Task ExportAsync()
     {
+        if (_useSampleData)
+        {
+            AverageText = "Debug 示例数据不会导出";
+            return;
+        }
         if (IsRunning || _lastResult is null || !HasResult)
         {
             ShowError("导出失败", "还没有可导出的测速结果", "完成一次测速后重试");
@@ -357,6 +388,39 @@ public sealed class SpeedTestViewModel : ViewModelBase
 
     private static string EscapeCsv(string text)
         => "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+
+    private void LoadSampleData()
+    {
+        HasError = false;
+        HasResult = false;
+        SourceText = "清华 TUNA · 示例";
+        PhaseText = "Debug 示例数据";
+        ElapsedText = "00:20";
+        DownloadMbps = 86.7;
+        UploadMbps = 72.2;
+        DownloadText = "86.7 Mbps";
+        UploadText = "72.2 Mbps";
+        LatencyText = "8 ms";
+        AverageText = "示例结果 · 仅供界面预览";
+        GaugeMaximum = 200;
+        DownloadPoints.Clear();
+        UploadPoints.Clear();
+        DownloadPoints.Add(new SpeedChartPoint(0, 12));
+        DownloadPoints.Add(new SpeedChartPoint(4, 46));
+        DownloadPoints.Add(new SpeedChartPoint(8, 58));
+        DownloadPoints.Add(new SpeedChartPoint(12, 82));
+        DownloadPoints.Add(new SpeedChartPoint(16, 76));
+        DownloadPoints.Add(new SpeedChartPoint(20, 86.7));
+        UploadPoints.Add(new SpeedChartPoint(22, 14));
+        UploadPoints.Add(new SpeedChartPoint(25, 42));
+        UploadPoints.Add(new SpeedChartPoint(28, 64));
+        UploadPoints.Add(new SpeedChartPoint(32, 58));
+        UploadPoints.Add(new SpeedChartPoint(36, 72.2));
+        _downloadDuration = 20;
+        OnPropertyChanged(nameof(GaugeProgress));
+        OnPropertyChanged(nameof(ChartDuration));
+        _ = RefreshHistoryAsync();
+    }
 
     private void ShowError(string reason, string cause, string solution)
     {

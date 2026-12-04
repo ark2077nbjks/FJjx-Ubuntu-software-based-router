@@ -2,6 +2,24 @@ namespace NetPanel.Services;
 
 public sealed class Snapshot
 {
+    public bool MiniOnline;
+    public string MiniDisk = string.Empty;
+    public string MiniLoad = string.Empty;
+    public List<StatusSection> LocalSections = new();
+    public List<StatusSection> CampusSections = new();
+    public List<StatusSection> MiniSections = new();
+}
+
+public sealed class StatusSection
+{
+    public string Title = string.Empty;
+    public List<StatusRow> Rows = new();
+}
+
+public sealed class StatusRow
+{
+    public string Label = string.Empty;
+    public string Value = string.Empty;
 }
 
 public static class StatusGather

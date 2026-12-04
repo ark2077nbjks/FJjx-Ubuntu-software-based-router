@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # ============================================================
 #  grayrouter-guard.sh —— 变更守卫：N 秒内不确认就自动回滚
-#    arm <秒> <router|hotspot>   改模式前布防（undo = 回退到另一个模式）
+#    arm <秒> <router|hotspot|wan|roles|band>   改动前布防
 #    confirm                     “一切正常，保留改动”
 #    fire <id>                   定时器触发：没确认就执行 undo
 #    status                      查看当前守卫状态
 #  由 grayrouter-ctl.sh 以 root 调用；状态在 /run/grayrouter/
 # ============================================================
 set -uo pipefail
-RUN=/run/grayrouter
+RUN=${GR_RUN:-/run/grayrouter}
 STATE=$RUN/guard.state
-LOG=/var/log/grayrouter-guard.log
-ETC=/etc/grayrouter
+LOG=${GR_GUARD_LOG:-/var/log/grayrouter-guard.log}
+ETC=${GR_ETC:-/etc/grayrouter}
 WAN_CONF=$ETC/wanfail.env
 WAN_STATE=$RUN/wanfail.state
 ROLE_CONF=$ETC/roles.env
 BAND_CONF=$ETC/band.env
-WIFI_CON=Gray-Router
 umask 077
 mkdir -p "$RUN"
+[ -r "$ETC/config.env" ] && . "$ETC/config.env" 2>/dev/null || true
+WIFI_CON=${LAN_CON:-}
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 save_file() {
   if [ -f "$1" ]; then cp -p "$1" "$2"
@@ -50,12 +51,11 @@ arm() {
   local sec="${1:-120}" kind="${2:-}" undo="" id snapshot current
   case "$kind" in
     router|hotspot) undo="$(pick "$(mode_cmd "$kind")")" ;;
-    wan|roles|band)
-      [ "$sec" = 120 ] || { echo '{"ok":false,"msg":"变更守卫时长固定为 120 秒"}'; exit 0; } ;;
+    wan|roles|band) : ;;
     *) echo '{"ok":false,"msg":"撤销类型不合法"}'; exit 0 ;;
   esac
   case "$sec" in ''|*[!0-9]*) echo '{"ok":false,"msg":"秒数不合法"}'; exit 0 ;; esac
-  [ "$sec" -ge 30 ] && [ "$sec" -le 900 ] || { echo '{"ok":false,"msg":"秒数需在 30-900"}'; exit 0; }
+  [ "$sec" = 120 ] || { echo '{"ok":false,"msg":"变更守卫时长固定为 120 秒"}'; exit 0; }
 
   if [ -f "$STATE" ]; then
     current="$(sed -n 's/^id=//p' "$STATE")"
@@ -90,6 +90,11 @@ arm() {
       save_file "$ROLE_CONF" "$snapshot/roles.env" || {
         rm -rf "$snapshot"; echo '{"ok":false,"msg":"无法保存网口角色"}'; exit 0; } ;;
     band)
+      [ -n "$WIFI_CON" ] || {
+        rm -rf "$snapshot"
+        echo '{"ok":false,"msg":"配置中没有 LAN_CON，无法保存无线频段"}'
+        exit 0
+      }
       local band channel
       band="$(nmcli -g 802-11-wireless.band connection show "$WIFI_CON" 2>/dev/null)"
       channel="$(nmcli -g 802-11-wireless.channel connection show "$WIFI_CON" 2>/dev/null)"
@@ -149,6 +154,7 @@ fire() {
         [ "${#route_args[@]}" -gt 0 ] && ip -4 route add "${route_args[@]}" >> "$LOG" 2>&1 || code=1
       done < "$snapshot/default.routes" ;;
     band)
+      [ -n "$WIFI_CON" ] || { log "守卫 $id 缺少 LAN_CON，无法恢复无线频段"; code=1; rm -f "$RUN/guard-$id.ok"; rm -rf "$snapshot"; log "回滚结束 exit=$code"; exit "$code"; }
       local band channel
       band="$(cat "$snapshot/band")"; channel="$(cat "$snapshot/channel")"
       if nmcli connection modify "$WIFI_CON" 802-11-wireless.band "$band" 802-11-wireless.channel "$channel" >> "$LOG" 2>&1; then
@@ -172,5 +178,5 @@ case "${1:-status}" in
     if [ -f "$STATE" ]; then
       echo "{\"armed\":true,$(sed -n 's/^\([a-z]*\)=\(.*\)/"\1":"\2"/p' "$STATE" | paste -sd, -)}"
     else echo '{"armed":false}'; fi ;;
-  *) echo '{"ok":false,"msg":"用法: arm <秒> <router|hotspot> | confirm | fire <id> | status"}' ;;
+  *) echo '{"ok":false,"msg":"用法: arm 120 <router|hotspot|wan|roles|band> | confirm | fire <id> | status"}' ;;
 esac

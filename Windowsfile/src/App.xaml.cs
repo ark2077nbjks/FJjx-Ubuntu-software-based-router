@@ -2,6 +2,8 @@ using System.Linq;
 ﻿using System.Windows;
 using System.Windows.Threading;
 using NetPanel.Services;
+using NetPanel.ViewModels;
+using NetPanel.Views;
 
 namespace NetPanel;
 
@@ -30,7 +32,7 @@ public partial class App : Application
     /// <summary>--page=网卡：启动后直接切到某个页面（截图/自测用）</summary>
     public static string? StartPage;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -83,6 +85,69 @@ public partial class App : Application
 
         AppPaths.Ensure();
         AppPaths.Log("=== NetPanel 启动 ===");
+
+        using var startupLifetime = new CancellationTokenSource();
+        var migrationResult = await DataMigration.MigrateAsync(startupLifetime.Token);
+        if (!migrationResult.IsSuccess)
+        {
+            MessageBox.Show(
+                $"发生了什么：{migrationResult.Reason}\n可能原因：{migrationResult.PossibleCause}\n怎么解决：{migrationResult.Solution}",
+                "数据迁移失败",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
+
+        var settingsStore = new FirstRunSettingsStore();
+        var settingsResult = await settingsStore.LoadAsync(startupLifetime.Token);
+        if (!settingsResult.IsSuccess || settingsResult.Value is null)
+        {
+            var failure = settingsResult;
+            MessageBox.Show(
+                $"发生了什么：{failure.Reason}\n可能原因：{failure.PossibleCause}\n怎么解决：{failure.Solution}",
+                "首次设置",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
+
+        var settings = settingsResult.Value;
+        var setupComplete = !string.IsNullOrWhiteSpace(settings.RouterAddress)
+            && !string.IsNullOrWhiteSpace(settings.RouterUsername)
+            && !string.IsNullOrWhiteSpace(settings.CampusUsername)
+            && !string.IsNullOrEmpty(settings.CampusPassword)
+            && !settings.RequiresPasswordReentry;
+        if (!setupComplete)
+        {
+#if DEBUG
+            var viewModel = new FirstRunViewModel();
+#else
+            var viewModel = new FirstRunViewModel(settingsStore);
+#endif
+            var view = new FirstRunView(viewModel);
+            var wizard = new Window
+            {
+                Title = "NetPanel · 首次设置",
+                Width = 1000,
+                Height = 640,
+                MinWidth = 900,
+                MinHeight = 600,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Content = view,
+            };
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(FirstRunViewModel.State) && viewModel.IsCompleted)
+                    wizard.DialogResult = true;
+            };
+            if (wizard.ShowDialog() != true)
+            {
+                Shutdown();
+                return;
+            }
+        }
 
         // 没有 StartupUri，窗口在这里手动开，第二个实例就不会闪一下窗口
         MainWindow = new MainWindow();

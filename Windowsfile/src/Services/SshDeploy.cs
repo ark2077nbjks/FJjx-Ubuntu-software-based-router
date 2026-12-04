@@ -31,6 +31,7 @@ public sealed class DeployOptions
         if (string.IsNullOrWhiteSpace(SudoPassword)) return "没填 sudo 密码";
         if (!DryRun && WifiPass.Length < 8) return "热点密码至少 8 位";
         if (string.IsNullOrWhiteSpace(Ssid)) return "没填热点名";
+        if (string.IsNullOrWhiteSpace(LanIp)) return "没填 LAN 网关地址";
         return "";
     }
 }
@@ -102,7 +103,7 @@ public sealed class SshDeploy
     {
         var res = new DeployResult();
         var bad = o.Validate();
-        if (bad != "" && bad != "没填热点名") { res.Message = bad; return res; }
+        if (bad != "" && bad is not "没填热点名" and not "没填 LAN 网关地址") { res.Message = bad; return res; }
 
         _step?.Invoke(1, 7, "连接远端");
         SshClient? cli = null;
@@ -134,7 +135,7 @@ public sealed class SshDeploy
                         var separator = line.IndexOf('=');
                         if (separator < 0) continue;
                         var key = line[..separator];
-                        var value = line[(separator + 1)..].TrimEnd('\r');
+                        var value = line[(separator + 1)..].Trim().Trim('"');
                         if (key == "SSID" && string.IsNullOrWhiteSpace(o.Ssid)) o.Ssid = value;
                         if (key == "LAN_IP" && string.IsNullOrWhiteSpace(o.LanIp)) o.LanIp = value;
                     }

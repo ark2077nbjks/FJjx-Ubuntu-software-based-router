@@ -8,7 +8,7 @@
 
 1. 所有改动类命令都要在小主机**本机终端**执行，不要隔着 SSH 做第一次安装和救援。最坏情况下网络断了，SSH 也一起断。
 2. 用小主机上的**普通账号登录，再 `sudo`**。不要先 `sudo -i` 进 root shell 再跑 `install.sh`：安装末段的 `install-extras.sh` 需要 `SUDO_USER` 找面板账号，root shell 里这个变量为空，会直接失败（`install-extras.sh:20-25`）。
-3. 命令里的 `<解压目录>` 指安装包解压后的目录，当前包名是 `GrayRouter-1.51.7`（`Ubuntuflie/VERSION` 写的是 1.51.9，已知版本不一致，T4 统一为 1.52.0 前以下都按实际解压目录名写）。
+3. 命令里的 `<解压目录>` 指安装包解压后的目录。面板发布版 `NetPanel 1.52.0` 与内嵌软路由压缩包 `GrayRouter-1.51.4` 是独立版本，不能把后者称为 1.52.0。
 
 ## 1. 准备
 
@@ -53,7 +53,7 @@ cd ~ && unzip GrayRouter-1.51.7.zip && cd GrayRouter-1.51.7 && ls
 命令：
 
 ```bash
-sha256sum GrayRouter-1.51.7.zip
+sha256sum GrayRouter-1.51.4.zip
 ```
 
 预期：得到一个 64 位十六进制值，与发布方给出的值一致。
@@ -262,12 +262,22 @@ sudo grayrouter-restore-scripts.sh restore latest
 
 失败时看哪里：`/var/log/grayrouter-restore-scripts.log`；提示「快照包损坏，拒绝恢复」就换更早的快照；提示服务名时注意脚本里有一处笔误把 `grayrouter-watch.timer` 打成了 `grayrrouter-watch.timer`（`grayrouter-restore-scripts.sh:121`，待修），实际服务名是 `grayrouter-watch.timer`。重启网络相关服务会短暂断网，自己挑时机。
 
+软路由更新后的版本化回退（需要安装包包含 `grayrouter-rollback.sh`）：
+
+```bash
+sudo grayrouter-rollback.sh list
+sudo grayrouter-rollback.sh rollback previous
+sudo grayrouter-rollback.sh rollback 1.51.4
+```
+
+`previous` 选择最近保存的版本命名快照；也可填写快照对应的 `X.Y.Z` 版本。恢复前会保留当前脚本为 `scripts-*_pre-rollback.tar.gz`，不会删除已有快照。默认需在本机终端输入 `y` 确认；恢复脚本文件不会重启相关服务，服务重启时机由操作者安排，网络服务重启可能短暂断网。
+
 ### 5.4 第四步：实在不行，卸载回原状
 
 命令（必须在安装包解压目录里执行，脚本要读同目录 `lib/common.sh`）：
 
 ```bash
-cd ~/GrayRouter-1.51.7 && sudo bash uninstall.sh
+cd ~/GrayRouter-1.51.4 && sudo bash uninstall.sh
 ```
 
 预期：提示「将撤销 GrayRouter 的所有改动（现有网络配置不受影响）。继续？ [n]」；输入 `y` 后走 1/3 停服务、2/3 按 `journal.tsv` 逆序回滚、3/3 清理，最后「卸载完成。WiFi 热点已删除；原有网络连接未受影响。」
@@ -300,9 +310,27 @@ cd ~/GrayRouter-1.51.7 && sudo bash uninstall.sh
 2. 不复制桌面旧版的数据；旧版两个桌面目录只读，不删不改。
 3. 面板里的「恢复上网」走三段确认；软路由不在线时只看本机网卡卡片。
 
-## 8. 已知问题与待验证
+### 7.1 面板版本回退
 
-- 版本不一致：`Ubuntuflie/VERSION` 是 1.51.9，实际包是 1.51.7，`SHA256SUMS` 还是 1.51.6 的旧哈希；T4 统一 1.52.0 前按实际解压目录和人工哈希核对。
+更新时保留的面板程序位于数据目录下的 `panel-versions/<版本>/NetPanel.exe`。退出当前面板后，可通过版本切换使用保留版本；手动切换时只替换当前程序文件并从原程序文件夹启动，不删除当前 `data/`。直接从保留版本目录运行副本时，面板会按副本所在位置解析数据目录，可能使用另一个相邻 `data/`。
+
+### 7.2 数据迁移备份
+
+当前 `DataMigration` 只在发现数据 schema 低于程序支持版本、需要迁移时备份整个数据目录；同级备份名为 `<数据目录名>.bak-<yyyyMMdd-HHmmss>`，例如 `data.bak-20261204-180420`，不是带连字符日期的 `data.bak-YYYY-MM-DD`。同秒重名时迁移会停止，不覆盖已有备份。迁移成功会保留备份；迁移失败或备份完成后的取消会从备份自动恢复数据，备份仍保留。要手动恢复时先完全退出面板，把当前数据目录移开，再将选中的备份复制回活动数据目录；保留原备份。
+
+### 7.3 M6 状态
+
+M6 面板更新与脚本包更新流程仍待协调者预检；脚本包更新、面板版本切换和回退均未在真机验证。本文不把尚未核验的远程命令入口写成操作步骤。
+
+## 8. 当前实现与验证状态
+
+- **B4 双向限速**：每台设备分别设置下载和上传速率，`0` 表示该方向不限速且保留规则，非零值为 `64–999999 kbit/s`。下载按 LAN 出方向目的 IP 分类，上传经 IFB 按源 IP 分类。尚未连接真实软路由验证。
+- **B5 定时变更守卫**：变更确认窗口固定为 120 秒；确认后保留设置，超时未确认时由 systemd 定时任务执行对应回滚，覆盖路由/热点、WAN、网口角色和无线频段等守卫类型。尚未连接真实软路由验证。
+- **R9 dnsmasq 恢复白名单**：备份中的 `dnsmasq-shared.d` 只接受空行、注释，以及 `dhcp-host=`、`cache-size=`、`min-cache-ttl=` 开头的配置行；其余内容会拒绝整包恢复。假根复核 5/5 通过，尚未在真实软路由验证；当前校验键名和前缀，不校验等号后的值。
+
+## 9. 已知问题与待验证
+
+- 版本号只用于各自组件：面板发布版为 1.52.0，内嵌软路由压缩包为 `GrayRouter-1.51.4`；发布前仍需分别核对两者的包名与校验值。
 - `grayrouter-restore-scripts.sh:121` 提示里的 `grayrrouter-watch.timer` 是笔误，实际服务名 `grayrouter-watch.timer`。
 - T2 验收脚本 `tools/field-test.sh` / `tools/field-test.ps1` 未进仓库，S8 的脚本级门禁尚未落地。
 - 首次安装、`--verify`、rescue/panic/restore-scripts/uninstall 都未在真机跑过；本文命令以脚本静态内容为准，标的「待真机验证」需要软路由上线后逐条确认。

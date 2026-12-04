@@ -9,6 +9,9 @@ namespace NetPanel.ViewModels;
 
 public sealed class TrafficViewModel : ViewModelBase
 {
+#if DEBUG
+    private readonly bool _useDesignTimeData;
+#endif
     private readonly CancellationToken _lifetimeToken;
     private Func<Task<string?>>? _chooseExportPath;
     private AsyncCommand? _refreshCommand;
@@ -32,11 +35,38 @@ public sealed class TrafficViewModel : ViewModelBase
     private TrafficSnapshot _snapshot = TrafficSnapshot.Empty;
 
     public TrafficViewModel(CancellationToken lifetimeToken = default)
+        : this(lifetimeToken, useDesignTimeData: false)
+    {
+    }
+
+#if DEBUG
+    /// <summary>WPF 设计器入口：使用内存中的示例流量，不访问真实网卡或本机历史文件。</summary>
+    public TrafficViewModel() : this(default, useDesignTimeData: true)
+    {
+    }
+
+#endif
+#if DEBUG
+    public TrafficViewModel(CancellationToken lifetimeToken, bool useDesignTimeData)
+#else
+    private TrafficViewModel(CancellationToken lifetimeToken, bool useDesignTimeData)
+#endif
     {
         _lifetimeToken = lifetimeToken;
+#if DEBUG
+        _useDesignTimeData = useDesignTimeData;
+#endif
         RefreshCommand = _refreshCommand = new AsyncCommand(RefreshAsync, () => CanRefresh);
         ExportCommand = _exportCommand = new AsyncCommand(ExportAsync, () => CanExport);
         ClearHistoryCommand = new AsyncCommand(() => Task.CompletedTask, () => false);
+#if DEBUG
+        if (useDesignTimeData)
+        {
+            Apply(DesignTimeTrafficService.ReadSnapshot());
+            StatusText = "设计示例数据";
+            LastUpdatedText = StatusText;
+        }
+#endif
     }
 
     public ObservableCollection<TrafficHourBar> HourlyBars { get; } = new();
@@ -145,15 +175,7 @@ public sealed class TrafficViewModel : ViewModelBase
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeToken);
-            var snapshot = await Task.Run(() =>
-            {
-                linked.Token.ThrowIfCancellationRequested();
-                var samples = Traffic.Sample();
-                linked.Token.ThrowIfCancellationRequested();
-                Traffic.Append(samples);
-                linked.Token.ThrowIfCancellationRequested();
-                return ReadSnapshot();
-            }, linked.Token);
+            var snapshot = await Task.Run(() => ReadSnapshot(linked.Token), linked.Token);
 
             Apply(snapshot);
             IsStale = false;
@@ -186,7 +208,13 @@ public sealed class TrafficViewModel : ViewModelBase
             var path = await _chooseExportPath();
             if (string.IsNullOrWhiteSpace(path)) return;
 
+#if DEBUG
+            var exported = _useDesignTimeData
+                ? await Task.Run(() => BuildDesignTimeExport(path, _snapshot.Last7Days, _lifetimeToken), _lifetimeToken)
+                : await Task.Run(() => BuildExport(path, _lifetimeToken), _lifetimeToken);
+#else
             var exported = await Task.Run(() => BuildExport(path, _lifetimeToken), _lifetimeToken);
+#endif
             StatusText = exported == 0 ? "没有可导出的流量记录" : $"已导出 {exported} 条本机流量记录";
         }
         catch (OperationCanceledException)
@@ -280,6 +308,19 @@ public sealed class TrafficViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoChartData));
     }
 
+    private TrafficSnapshot ReadSnapshot(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+#if DEBUG
+        if (_useDesignTimeData) return DesignTimeTrafficService.ReadSnapshot();
+#endif
+        var samples = Traffic.Sample();
+        cancellationToken.ThrowIfCancellationRequested();
+        Traffic.Append(samples);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ReadSnapshot();
+    }
+
     private static TrafficSnapshot ReadSnapshot()
     {
         var today = Traffic.ReadDay(DateTime.Today);
@@ -306,15 +347,37 @@ public sealed class TrafficViewModel : ViewModelBase
             foreach (var row in Traffic.ReadDay(day))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                builder.Append(Csv(row.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))).Append(',')
-                    .Append(Csv(row.Adapter)).Append(',')
-                    .Append(row.DownKb.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
-                    .AppendLine(row.UpKb.ToString("F1", CultureInfo.InvariantCulture));
+                AppendCsvRow(builder, row);
                 count++;
             }
         }
         if (count > 0) File.WriteAllText(path, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         return count;
+    }
+
+#if DEBUG
+    private static int BuildDesignTimeExport(string path, IEnumerable<Traffic.Row> rows, CancellationToken cancellationToken)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("时间,网卡,下行KB,上行KB");
+        var count = 0;
+        foreach (var row in rows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AppendCsvRow(builder, row);
+            count++;
+        }
+        if (count > 0) File.WriteAllText(path, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        return count;
+    }
+#endif
+
+    private static void AppendCsvRow(StringBuilder builder, Traffic.Row row)
+    {
+        builder.Append(Csv(row.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))).Append(',')
+            .Append(Csv(row.Adapter)).Append(',')
+            .Append(row.DownKb.ToString("F1", CultureInfo.InvariantCulture)).Append(',')
+            .AppendLine(row.UpKb.ToString("F1", CultureInfo.InvariantCulture));
     }
 
     private static string Csv(string value)
@@ -342,6 +405,42 @@ public sealed class TrafficViewModel : ViewModelBase
     }
 
     private enum TrafficPeriod { Today, Yesterday, Last7Days }
+
+#if DEBUG
+    private static class DesignTimeTrafficService
+    {
+        private static readonly int[] Hours = { 1, 5, 9, 13, 17, 21 };
+        private static readonly double[] DownKb = { 24 * 1024, 80 * 1024, 420 * 1024, 190 * 1024, 110 * 1024, 56 * 1024 };
+        private static readonly double[] UpKb = { 4 * 1024, 12 * 1024, 42 * 1024, 28 * 1024, 18 * 1024, 9 * 1024 };
+
+        public static TrafficSnapshot ReadSnapshot()
+        {
+            var today = ReadDay(DateTime.Today, 1);
+            var yesterday = ReadDay(DateTime.Today.AddDays(-1), 0.78);
+            var week = Enumerable.Range(0, 7)
+                .SelectMany(offset => ReadDay(DateTime.Today.AddDays(-offset), Math.Max(0.28, 1 - offset * 0.1)))
+                .OrderBy(row => row.Time)
+                .ToArray();
+            var adapters = new (string adapter, double downMb, double upMb)[]
+            {
+                ("示例网卡 A", 620, 75),
+                ("示例网卡 B", 260, 38),
+            };
+            return new TrafficSnapshot(today, yesterday, week, adapters);
+        }
+
+        private static Traffic.Row[] ReadDay(DateTime day, double scale)
+            => Enumerable.Range(0, Hours.Length)
+                .Select(index => new Traffic.Row
+                {
+                    Time = day.Date.AddHours(Hours[index]),
+                    Adapter = index % 2 == 0 ? "示例网卡 A" : "示例网卡 B",
+                    DownKb = DownKb[index] * scale,
+                    UpKb = UpKb[index] * scale,
+                })
+                .ToArray();
+    }
+#endif
 }
 
 public sealed class TrafficHourBar

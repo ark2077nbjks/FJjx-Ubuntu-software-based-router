@@ -8,12 +8,8 @@ GR_ETC=${GR_ETC:-/etc/grayrouter}
 GR_OPT=${GR_OPT:-/opt/grayrouter}
 [ -r "$GR_ETC/config.env" ] && . "$GR_ETC/config.env"
 
-TOPO=${TOPO:-A}
 WAN_IF=${WAN_IF:-}
 LAN_IF=${LAN_IF:-}
-LAN_TYPE=${LAN_TYPE:-wifi-ap}
-LAN_IP=${LAN_IP:-192.168.50.1}
-SSID=${SSID:-Gray-Router}
 LAN_CON=${LAN_CON:-GrayRouter-LAN}
 
 # 网口角色：保留 config.env 覆盖，缺少时按自动探测

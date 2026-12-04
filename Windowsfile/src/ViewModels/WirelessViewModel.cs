@@ -20,6 +20,7 @@ public sealed class WirelessViewModel : ViewModelBase
     private static readonly int[] Channels5 = { 36, 40, 44, 48, 149, 153, 157, 161, 165 };
 
     private readonly CancellationToken _lifetime;
+    private readonly bool _useSampleData;
     private CancellationTokenSource? _refreshCts;
     private bool _isRefreshing;
     private bool _isSwitching;
@@ -43,11 +44,24 @@ public sealed class WirelessViewModel : ViewModelBase
     private string _currentInterface = "—";
     private DateTime _lastUpdated;
 
-    public WirelessViewModel(CancellationToken lifetime = default)
+    #if DEBUG
+    public WirelessViewModel() : this(default, true) { }
+    public WirelessViewModel(bool useSampleData) : this(default, useSampleData) { }
+    #endif
+
+    public WirelessViewModel(CancellationToken lifetime = default) : this(lifetime, false) { }
+
+#if DEBUG
+    public WirelessViewModel(CancellationToken lifetime, bool useSampleData)
+#else
+    private WirelessViewModel(CancellationToken lifetime, bool useSampleData)
+#endif
     {
         _lifetime = lifetime;
+        _useSampleData = useSampleData;
         RefreshCommand = new AsyncCommand(RefreshAsync, () => !IsBusy);
         PreviewCommand = new AsyncCommand(PreviewAsync, () => !IsBusy);
+        if (_useSampleData) LoadSampleData();
     }
 
     public ObservableCollection<WirelessClient> Clients { get; } = new();
@@ -167,6 +181,11 @@ public sealed class WirelessViewModel : ViewModelBase
     public async Task RefreshAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            LoadSampleData();
+            return;
+        }
         IsRefreshing = true;
         HasError = false;
         PreviewText = "";
@@ -199,6 +218,12 @@ public sealed class WirelessViewModel : ViewModelBase
     public async Task PreviewAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            PreviewText = "Debug 示例数据：无线 Service 未调用。";
+            StatusText = "Debug 预览";
+            return;
+        }
         IsPreviewing = true;
         HasError = false;
         try
@@ -237,6 +262,11 @@ public sealed class WirelessViewModel : ViewModelBase
     public async Task SwitchAsync()
     {
         if (IsBusy) return;
+        if (_useSampleData)
+        {
+            StatusText = "Debug 示例数据仅用于界面预览";
+            return;
+        }
         var target = SelectedTarget;
         if (ConfirmSwitchAsync is not null && !await ConfirmSwitchAsync(target))
         {
@@ -355,6 +385,34 @@ public sealed class WirelessViewModel : ViewModelBase
 
         HasError = false;
         StatusText = "读取成功";
+    }
+
+    private void LoadSampleData()
+    {
+        var sample = new ApInfo
+        {
+            Ok = true,
+            Iface = "示例 AP",
+            IfType = "AP",
+            Freq = "2437",
+            Ch = "6",
+            Width = "20",
+            Power = "18",
+            Ssid = "示例无线网络",
+            StaCount = 2,
+            Stas =
+            {
+                new ApSta { Mac = "02:00:00:00:00:01", Signal = "-56 dBm", Tx = "72.2", Rx = "86.7", Inactive = "3000" },
+                new ApSta { Mac = "02:00:00:00:00:02", Signal = "-78 dBm", Tx = "6.0", Rx = "6.5", Inactive = "90000" },
+            },
+        };
+        Apply(sample);
+        _hasLoaded = true;
+        OnPropertyChanged(nameof(IsInitialLoading));
+        StatusText = "Debug 示例数据";
+        _lastUpdated = DateTime.Now;
+        OnPropertyChanged(nameof(UpdatedText));
+        OnPropertyChanged(nameof(FooterText));
     }
 
     private static string FormatIdle(string raw)

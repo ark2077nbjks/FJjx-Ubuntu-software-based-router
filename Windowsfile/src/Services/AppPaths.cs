@@ -226,7 +226,7 @@ public static class AppPaths
             sb.AppendLine("网络面板 · 运行日志");
             sb.AppendLine("================================");
             sb.AppendLine($"导出时间  {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine($"日志目录  {LogDir}");
+            sb.AppendLine("日志来源  当前日志与历史归档");
             sb.AppendLine($"单文件上限 {Human(MaxLogBytes)} · 保留 {MaxLogFiles} 份");
             sb.AppendLine();
             try

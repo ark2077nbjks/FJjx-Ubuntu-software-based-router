@@ -1,0 +1,58 @@
+/* 状态补充页：抽屉三态、空态、骨架、错误/过期/离线。仅用令牌；尺寸为建议值 */
+.st-page{display:flex;flex-direction:column;gap:16px}
+.st-sec .card-b{display:grid;gap:16px;align-items:start}
+.st-row3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.st-row2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.st-grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.st-cell{display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-tag{display:inline-block;align-self:flex-start;font-size:11.5px;font-weight:600;color:var(--t2);background:var(--chip);border-radius:999px;padding:1px 10px}
+.st-note{margin:0;font-size:12px;line-height:18px;color:var(--t3)}
+.st-frame{border:1px dashed var(--line-strong);background:var(--subtle);border-radius:var(--r-md);min-height:150px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.st-frame.drawer-demo{padding:0;background:var(--surface);border:1px solid var(--line);min-height:300px;gap:0;overflow:hidden}
+.drawer-demo .dh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.drawer-demo .av{width:36px;height:36px;border-radius:var(--r-md);background:var(--chip);color:var(--t2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none}
+.drawer-demo .nm{font-size:14px;font-weight:600;color:var(--t1)}
+.drawer-demo .mac{font:11.5px/16px var(--mono);color:var(--t3)}
+.drawer-demo .dbody{flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.drawer-demo .dfoot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.grow{flex:1}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;line-height:20px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.kv span{color:var(--t3)}
+.kv b{font-weight:500;color:var(--t1)}
+.hint-sm{font-size:11.5px;color:var(--t3)}
+.errbox{border:1px solid var(--danger-border);background:var(--danger-soft);border-radius:var(--r-md);padding:12px 14px;margin-top:0}
+.errbox .eh{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--danger)}
+.errbox dl{display:grid;grid-template-columns:56px 1fr;gap:4px 8px;margin:8px 0 10px;font-size:12px;line-height:18px}
+.errbox dt{color:var(--t3)}
+.errbox dd{margin:0;color:var(--t1)}
+.ea{display:flex;gap:8px}
+.skel-box,.skel-block,.skel-line{display:block;border-radius:6px;background:linear-gradient(90deg,var(--chip) 25%,var(--subtle) 50%,var(--chip) 75%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+.skel-box{width:36px;height:36px;border-radius:var(--r-md);flex:none}
+.skel-block{width:100%}
+.skel-block.h72{height:72px}.skel-block.h48{height:48px}.skel-block.h120{height:120px}
+.skel-block.dim{animation:none;opacity:.6}
+.skel-line{height:10px}
+.skel-line.sm{height:8px;margin-top:6px}
+.skel-line.w20{width:20%}.skel-line.w30{width:30%}.skel-line.w40{width:40%}.skel-line.w60{width:60%}
+.skel-row{display:flex;gap:12px;align-items:center}
+@media (prefers-reduced-motion:reduce){.skel-box,.skel-block,.skel-line{animation:none}}
+.st-frame .empty{flex:1;padding:8px}
+.empty b{font-size:13.5px;color:var(--t2);font-weight:600}
+.empty span{font-size:12px;line-height:18px;color:var(--t3)}
+.row-stale{display:flex;align-items:center;gap:8px}
+.row-stale b{color:var(--t3);font-weight:600;font-size:13px}
+.row-stale .btn{margin-left:auto}
+.stalebadge{font-size:11px;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 8px}
+.offline-card{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;flex-wrap:wrap}
+.offline-card svg{color:var(--t3)}
+.offline-card b{display:block;font-size:13.5px;color:var(--t1)}
+.offline-card span{font-size:12px;color:var(--t3)}
+.offline-card .ea{margin-left:auto}
+/* 长页：取消 1280x800 固定画布，整页随内容增高 */
+body:has(.st-page) .app{height:auto;min-height:800px;overflow:visible}
+.content.st-page{overflow:visible;flex:1 1 0;min-width:0}
+.st-page .card{flex:none;min-height:auto}
+.st-page .st-sec .card-b{flex:none;padding-left:20px;padding-right:20px}
+.st-page .st-frame{flex:none}
+.st-page .st-frame .empty{flex:1}
+.st-page .st-grid4,.st-page .st-row2{align-items:stretch}.st-page .st-grid4>.st-frame{flex:1 1 auto}

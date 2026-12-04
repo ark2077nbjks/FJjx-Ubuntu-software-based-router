@@ -119,8 +119,13 @@ public sealed class DiagnoseViewModel : ViewModelBase
 
     public DiagnoseViewModel(RemoteConfig? remoteConfig = null, CancellationToken lifetime = default)
     {
+#if DEBUG
+        _remoteConfig = remoteConfig ?? new RemoteConfig();
+        _settings = new AppSettings();
+#else
         _remoteConfig = remoteConfig ?? RemoteConfig.Load();
         _settings = AppSettings.Load();
+#endif
         _lifetime = lifetime;
         _siteInput = string.IsNullOrWhiteSpace(_settings.Sites) ? "baidu.com" : _settings.Sites;
         SelectedGameTarget = GamePing.Targets.FirstOrDefault();
@@ -136,6 +141,9 @@ public sealed class DiagnoseViewModel : ViewModelBase
         CancelCommand = new AsyncCommand(CancelAsync, () => IsLoading);
         StartGameCommand = new AsyncCommand(StartGamePingAsync, () => !IsLoading, label: "游戏延迟检测");
         SiteCheckCommand = new AsyncCommand(() => RunSiteChecksAsync(SiteInput), () => !IsLoading, label: "站点连通检测");
+#if DEBUG
+        if (UseSampleData) LoadSampleData();
+#endif
     }
 
     public ObservableCollection<DiagnoseStep> DiagnoseItems { get; } = new();
@@ -150,6 +158,10 @@ public sealed class DiagnoseViewModel : ViewModelBase
     public ICommand CancelCommand { get; }
     public ICommand StartGameCommand { get; }
     public ICommand SiteCheckCommand { get; }
+#if DEBUG
+    // Design and debug preview entry. Set false in the debugger to call the real services.
+    public bool UseSampleData { get; set; } = true;
+#endif
 
     public bool IsLoading
     {
@@ -271,8 +283,22 @@ public sealed class DiagnoseViewModel : ViewModelBase
             return;
         }
 
+#if DEBUG
+        if (UseSampleData)
+        {
+            await RunOperationAsync("正在载入站点示例结果", _ =>
+            {
+                LoadSampleSites(sites);
+                return Task.CompletedTask;
+            }, () => StatusText = $"已载入 {SiteResults.Count} 条站点示例结果。");
+            return;
+        }
+#endif
+
+#if !DEBUG
         _settings.Sites = input;
         _settings.Save();
+#endif
         var previousSummary = SiteSummary;
         await RunOperationAsync("正在检测站点", async ct =>
         {
@@ -316,6 +342,17 @@ public sealed class DiagnoseViewModel : ViewModelBase
     public async Task RunProxyCheckAsync()
     {
         if (IsLoading) return;
+#if DEBUG
+        if (UseSampleData)
+        {
+            await RunOperationAsync("正在载入代理示例结果", _ =>
+            {
+                LoadSampleProxy();
+                return Task.CompletedTask;
+            }, () => StatusText = "已载入代理与出口示例结果。");
+            return;
+        }
+#endif
         await RunOperationAsync("正在检查代理与出口", async ct =>
         {
             var report = await Task.Run(() => ProxyCheck.RunAsync(ct: ct), ct);
@@ -351,6 +388,18 @@ public sealed class DiagnoseViewModel : ViewModelBase
             ShowError("游戏延迟检测没有开始", "没有填写目标域名或地址。", "选择一个预设目标，或填写可访问的游戏服务器域名。");
             return;
         }
+
+#if DEBUG
+        if (UseSampleData)
+        {
+            await RunOperationAsync("正在载入游戏延迟示例结果", _ =>
+            {
+                LoadSampleGame(host);
+                return Task.CompletedTask;
+            }, () => StatusText = "已载入游戏延迟示例结果。");
+            return;
+        }
+#endif
 
         await RunOperationAsync("正在检测游戏延迟", async ct =>
         {
@@ -428,6 +477,17 @@ public sealed class DiagnoseViewModel : ViewModelBase
     private async Task RunDiagnoseAsync()
     {
         if (IsLoading) return;
+#if DEBUG
+        if (UseSampleData)
+        {
+            await RunOperationAsync("正在载入网络诊断示例结果", _ =>
+            {
+                LoadSampleDiagnosis();
+                return Task.CompletedTask;
+            }, () => StatusText = "已载入网络诊断示例结果。");
+            return;
+        }
+#endif
         _diagnoseRefreshStarted = false;
         var startedAt = DateTime.UtcNow;
         await RunOperationAsync("正在逐项诊断网络", async ct =>
@@ -456,6 +516,102 @@ public sealed class DiagnoseViewModel : ViewModelBase
             _hasDiagnoseResult = true;
         }, () => StatusText = "网络诊断完成。");
     }
+
+#if DEBUG
+    private void LoadSampleData()
+    {
+        SiteInput = string.Join(Environment.NewLine, new[]
+        {
+            "baidu.com", "example.com", "example.org", "example.net", "github.com"
+        });
+        LoadSampleDiagnosis();
+        LoadSampleSites(ParseSites(SiteInput));
+        LoadSampleProxy();
+        LoadSampleGame(GameHost);
+        StatusText = "Debug 示例数据 · 不会执行网络探测。";
+    }
+
+    private void LoadSampleDiagnosis()
+    {
+        DiagnoseItems.Clear();
+        var examples = new[]
+        {
+            new DiagItem { Layer = "本机", Name = "网卡与地址", State = "ok", Detail = "已获取 IPv4 地址与默认网关", Ms = 4 },
+            new DiagItem { Layer = "本机", Name = "网关连通", State = "ok", Detail = "默认网关可达，平均 2 ms", Ms = 12 },
+            new DiagItem { Layer = "解析", Name = "DNS 解析", State = "ok", Detail = "www.baidu.com 已解析", Ms = 18 },
+            new DiagItem { Layer = "出口", Name = "HTTP 204 探测", State = "ok", Detail = "探测点返回 204", Ms = 62 },
+            new DiagItem { Layer = "出口", Name = "公网出口 IP", State = "ok", Detail = "已获取出口地址", Ms = 74 },
+            new DiagItem { Layer = "出口", Name = "强制门户 / 认证", State = "warn", Detail = "检测到登录页特征", Ms = 91 },
+            new DiagItem { Layer = "远端", Name = "软路由可达", State = "skip", Detail = "示例中未执行远端检查" },
+            new DiagItem { Layer = "远端", Name = "远端出口", State = "skip", Detail = "示例中未执行远端检查" },
+            new DiagItem { Layer = "延迟", Name = "延迟基准", State = "skip", Detail = "示例中未执行延迟探测" },
+        };
+        for (var i = 0; i < examples.Length; i++) DiagnoseItems.Add(new DiagnoseStep(i + 1, examples[i]));
+
+        Conclusion = "能打开网页，但可能需要完成校园网认证。";
+        ConclusionState = "warn";
+        Observation = "HTTP 204 探测返回正常，检测到登录页特征。";
+        PossibleCause = "认证会话可能已到期，或当前网络要求网页认证。";
+        SuggestedAction = "打开浏览器访问常用网站并完成认证，然后重新诊断。";
+        DiagnoseDuration = "2.4 秒 · 9 项";
+        _hasDiagnoseResult = true;
+    }
+
+    private void LoadSampleSites(IReadOnlyList<string> sites)
+    {
+        SiteResults.Clear();
+        for (var i = 0; i < sites.Count; i++)
+        {
+            var site = sites[i];
+            var unavailable = i == 1;
+            var dnsMs = 8 + i * 3;
+            var tcpMs = 18 + i * 5;
+            var totalMs = dnsMs + tcpMs + 24;
+            SiteResults.Add(new DiagnoseSiteRow(new SiteResult
+            {
+                Input = site,
+                Host = site,
+                Ok = !unavailable,
+                Status = unavailable ? 0 : 200,
+                Error = unavailable ? "连接超时（示例）" : "",
+                DnsMs = dnsMs,
+                TcpMs = unavailable ? -1 : tcpMs,
+                TlsMs = unavailable ? -1 : 16,
+                TtfbMs = unavailable ? -1 : 24 + i * 5,
+                TotalMs = totalMs,
+            }));
+        }
+        var orderedResults = SiteResults
+            .OrderBy(row => row.Result.TtfbMs < 0 ? double.MaxValue : row.Result.TtfbMs)
+            .ToArray();
+        SiteResults.Clear();
+        foreach (var row in orderedResults) SiteResults.Add(row);
+        RefreshVisibleSites();
+        UpdateSiteSummary();
+        _hasSiteResult = true;
+    }
+
+    private void LoadSampleProxy()
+    {
+        ProxySummary = "Debug 示例 · 检测到本机代理配置";
+        ProxyLocalText = "系统代理未开启\n未发现虚拟网卡或代理进程";
+        ProxyRemoteText = "出口身份：示例数据\n运营商：示例网络";
+        ProxyLatencyText = "国内基准 32 ms\n境外基准 85 ms";
+        _hasProxyResult = true;
+    }
+
+    private void LoadSampleGame(string host)
+    {
+        GameGrade = "良好";
+        GameVerdict = "线路适合正常游戏，结果仅用于界面预览。";
+        GameAverage = "38 ms";
+        GameJitter = "4.2 ms";
+        GameLoss = "0%";
+        GameProgress = "";
+        GameStatus = $"{host} · {SelectedGamePacketCount} 包 · {SelectedGameRoundCount} 轮 · 示例数据";
+        _hasGameResult = true;
+    }
+#endif
 
     private void AppendDiagnoseItem(int index, DiagItem item)
     {

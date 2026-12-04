@@ -1,0 +1,90 @@
+<main class="content st-page">
+  <div class="pagehead">
+    <div>
+      <div class="title"><h1>状态补充：抽屉、空态、骨架、错误</h1></div>
+      <div class="sub">补给前端迁移用的状态稿。数值为建议值，前端按 ui-design/补充状态-v2.md 实现</div>
+    </div>
+  </div>
+
+  <section class="card st-sec" aria-label="设备抽屉三态">
+    <div class="card-h"><h2>1 · 设备详情抽屉（三态）</h2><span class="hint">宽 400；打开后即出框；关闭不丢列表选中</span></div>
+    <div class="card-b st-row3">
+      <div class="st-cell">
+        <div class="st-tag">加载中</div>
+        <div class="st-frame drawer-demo">
+          <div class="dh"><div class="skel-box"></div><div style="flex:1"><div class="skel-line w60"></div><div class="skel-line w40 sm"></div></div></div>
+          <div class="dbody"><div class="skel-block h72"></div><div class="skel-block h48"></div><div class="skel-block h120"></div></div>
+          <div class="dfoot"><span class="skel-line w30"></span></div>
+        </div>
+        <p class="st-note">表头保留设备名（来自列表行），其余区块用骨架；超过 1.5 s 显示「正在读取…」。</p>
+      </div>
+      <div class="st-cell">
+        <div class="st-tag">成功</div>
+        <div class="st-frame drawer-demo">
+          <div class="dh"><div class="av">PC</div><div><div class="nm">ThinkPad</div><div class="mac">02:00:00:00:00:31 · Lenovo</div></div></div>
+          <div class="dbody"><div class="kv"><span>IP</span><b>192.0.2.31</b></div><div class="kv"><span>连接</span><b>有线 · 1000 Mbps</b></div><div class="kv"><span>今日用量</span><b>1.2 GB ↓ / 0.1 GB ↑</b></div></div>
+          <div class="dfoot"><button class="btn sm">限速</button><button class="btn sm">固定 IP</button><span class="grow"></span><button class="btn sm danger-ghost">拉黑</button></div>
+        </div>
+        <p class="st-note">危险操作（拉黑）放在最右、文字按钮，点击进入三段确认，默认取消。</p>
+      </div>
+      <div class="st-cell">
+        <div class="st-tag">读取失败</div>
+        <div class="st-frame drawer-demo">
+          <div class="dh"><div class="av">PC</div><div><div class="nm">ThinkPad</div><div class="mac">02:00:00:00:00:31</div></div></div>
+          <div class="dbody">
+            <div class="errbox"><div class="eh"><svg class="i14" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>读不到设备详情</div>
+              <dl><dt>原因</dt><dd>软路由 5 s 未响应</dd><dt>上次成功</dt><dd>10:18</dd></dl>
+              <div class="ea"><button class="btn sm primary">重试</button><button class="btn sm">看日志</button></div></div>
+          </div>
+          <div class="dfoot"><span class="hint-sm">列表数据仍可用</span></div>
+        </div>
+        <p class="st-note">失败只影响抽屉本身，列表不清空；给出原因、上次成功时间、重试与看日志。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card st-sec" aria-label="空态">
+    <div class="card-h"><h2>2 · 空态</h2><span class="hint">一句话说明原因 + 一个下一步动作；不用插图</span></div>
+    <div class="card-b st-grid4">
+      <div class="st-frame"><div class="empty"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-device"/></svg><b>还没扫描过设备</b><span>扫描一次即可列出局域网设备</span><button class="btn sm primary">立即扫描</button></div></div>
+      <div class="st-frame"><div class="empty"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-chart"/></svg><b>今天还没有流量</b><span>有数据后出现在这里</span></div></div>
+      <div class="st-frame"><div class="empty"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-file"/></svg><b>没有符合条件的日志</b><span>已筛选：级别 = 错误，最近 24 小时</span><button class="btn sm ghost">清除筛选</button></div></div>
+      <div class="st-frame"><div class="empty"><svg class="i20" viewBox="0 0 24 24"><use href="#ic-search"/></svg><b>没有匹配的设备</b><span>按名称、IP、MAC 搜索</span><button class="btn sm ghost">清空搜索</button></div></div>
+    </div>
+  </section>
+
+  <section class="card st-sec" aria-label="骨架屏">
+    <div class="card-h"><h2>3 · 骨架屏</h2><span class="hint">只在「首次加载且无旧数据」时出现；刷新时保留旧数据并标「更新中」</span></div>
+    <div class="card-b st-row3">
+      <div class="st-frame"><div class="skel-line w40"></div><div class="skel-block h48"></div><div class="skel-line w60 sm"></div></div>
+      <div class="st-frame">
+        <div class="skel-line w30"></div>
+        <div class="skel-row"><i class="skel-line w20"></i><i class="skel-line w30"></i><i class="skel-line w20"></i></div>
+        <div class="skel-row"><i class="skel-line w20"></i><i class="skel-line w30"></i><i class="skel-line w20"></i></div>
+        <div class="skel-row"><i class="skel-line w20"></i><i class="skel-line w30"></i><i class="skel-line w20"></i></div>
+      </div>
+      <div class="st-frame"><div class="skel-block h120"></div><div class="skel-line w40 sm"></div></div>
+    </div>
+  </section>
+
+  <section class="card st-sec" aria-label="错误与过期">
+    <div class="card-h"><h2>4 · 错误、过期与整页降级</h2><span class="hint">数据过期显示在标题旁；软路由不在线时整页降级，不显示假数字</span></div>
+    <div class="card-b st-row2">
+      <div class="st-frame">
+        <div class="st-tag">数据过期（刷新失败，保留旧数据）</div>
+        <div class="row-stale"><b>近 7 天流量</b><span class="stalebadge">数据已过期 · 10:18 更新</span><button class="btn sm">重试</button></div>
+        <div class="skel-block h48 dim"></div>
+        <p class="st-note">旧数据保持可读、变灰一档；不清空，不弹窗。</p>
+      </div>
+      <div class="st-frame">
+        <div class="st-tag">软路由离线（整页降级）</div>
+        <div class="offline-card">
+          <svg class="i20" viewBox="0 0 24 24"><use href="#ic-server"/></svg>
+          <div><b>软路由不在线</b><span>上次连接 10:18 · 网关无响应</span></div>
+          <div class="ea"><button class="btn sm primary">重新连接</button><button class="btn sm">看诊断</button></div>
+        </div>
+        <p class="st-note">只保留能离线看的入口（日志、关于）；其余页面的数字显示「—」，不显示上次的假值。</p>
+      </div>
+    </div>
+  </section>
+</main>

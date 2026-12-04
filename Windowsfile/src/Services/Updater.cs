@@ -21,7 +21,7 @@ public static class Updater
     }
 
     /// <summary>查最新 Release（超时 15 秒；不弹认证框）</summary>
-    public static async Task<(ReleaseInfo? Info, string Error)> CheckAsync()
+    public static async Task<(ReleaseInfo? Info, string Error)> CheckAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -30,7 +30,7 @@ public static class Updater
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
             var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases/latest";
-            var json = await http.GetStringAsync(url);
+            var json = await http.GetStringAsync(url, cancellationToken);
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
@@ -48,6 +48,10 @@ public static class Updater
             }
             return (null, "Release 里没找到 NetPanel.exe");
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return (null, "检查失败：" + ex.Message);
@@ -64,7 +68,10 @@ public static class Updater
     }
 
     /// <summary>下载到 data\tmp\netpanel-new.exe，返回路径</summary>
-    public static async Task<(bool Ok, string Msg, string Path)> DownloadAsync(ReleaseInfo info, Action<long, long>? progress = null)
+    public static async Task<(bool Ok, string Msg, string Path)> DownloadAsync(
+        ReleaseInfo info,
+        Action<long, long>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         var path = System.IO.Path.Combine(AppPaths.TmpDir, "netpanel-new.exe");
         try
@@ -74,19 +81,19 @@ public static class Updater
 
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPanel-Updater");
-            using var resp = await http.GetAsync(info.AssetUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var resp = await http.GetAsync(info.AssetUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             resp.EnsureSuccessStatusCode();
 
             var total = resp.Content.Headers.ContentLength ?? info.Size;
-            await using (var src = await resp.Content.ReadAsStreamAsync())
+            await using (var src = await resp.Content.ReadAsStreamAsync(cancellationToken))
             await using (var dst = File.Create(path))
             {
                 var buf = new byte[81920];
                 long got = 0;
                 int n;
-                while ((n = await src.ReadAsync(buf)) > 0)
+                while ((n = await src.ReadAsync(buf.AsMemory(), cancellationToken)) > 0)
                 {
-                    await dst.WriteAsync(buf.AsMemory(0, n));
+                    await dst.WriteAsync(buf.AsMemory(0, n), cancellationToken);
                     got += n;
                     progress?.Invoke(got, total);
                 }
@@ -99,6 +106,11 @@ public static class Updater
                 return (false, $"文件太小（{len} 字节），不像 exe", path);
 
             return (true, $"下载完成 {len / 1024.0 / 1024.0:F1} MB", path);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+            throw;
         }
         catch (Exception ex)
         {

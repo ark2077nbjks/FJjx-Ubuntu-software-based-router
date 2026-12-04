@@ -13,14 +13,16 @@
 
 | 页面 | 页面文件已创建 | 已接入 MainWindow | 已 build | 已代码审核 |
 |---|---:|---:|---:|---:|
-| 无线 | 是 | 否 | 是，Debug/Release 均 0 错误 | 否 |
-| 连接 | 是 | 否 | 是，Debug/Release 均 0 错误 | 否 |
-| 测速 | 是 | 否 | 是，Debug/Release 均 0 错误 | 否 |
-| 关于 | 是 | 否 | 是，Debug/Release 均 0 错误 | 否 |
+| 无线 | 是 | 否 | Debug/Release 前次均 0 错误；DEBUG 示例数据改后未 build | 否 |
+| 连接 | 是 | 否 | Debug/Release 前次均 0 错误；DEBUG 示例数据改后未 build | 否 |
+| 测速 | 是 | 否 | Debug/Release 前次均 0 错误；DEBUG 示例数据改后未 build | 否 |
+| 关于 | 是 | 否 | Debug/Release 前次均 0 错误；DEBUG 示例数据改后未 build | 否 |
 
-当前页面由 XAML、code-behind 与独立 ViewModel 组成，尚未改动 MainWindow.xaml / .cs。Debug 与 Release 的 dotnet build Windowsfile/src/NetPanel.csproj --no-restore 均为 0 错误。Debug 有 2 个警告，Release 有 34 个警告，含 SSH.NET advisories、现有 nullable / WPF warning，以及 SpeedTestViewModel 未使用字段警告。项目测试未运行。新增 XAML XML 解析、事件处理器核对和 Roslyn C# 语法检查已通过，代码审核尚未完成。
+四个 ViewModel 现在都有 DEBUG-only 示例数据入口。Debug 下视图无参构造使用本地示例数据，读写网络、更新、系统设置和文件副作用均被示例模式挡住；显式选择真实模式或传入生命周期 token 会走真实 Service。Release 只保留真实 Service 构造入口。此 DEBUG seam 尚未 build 或测试。
 
-恢复点从 MainWindow.xaml 四个 TabItem 的 ContentControl 接线开始，并在 MainWindow.xaml.cs 注入窗口生命周期 token、确认和现有窗口回调。再做统一代码审核和所需测试，处理审核发现及构建 warning 后复测 Debug 与 Release。当前连接页 code-behind 的 RemoteConfig using 缺失已补齐。
+页面由 XAML、code-behind 与独立 ViewModel 组成，尚未改动 MainWindow.xaml / .cs。DEBUG seam 增加前 Debug 与 Release build 均为 0 错误，Debug 有 2 个警告，Release 有 34 个警告。项目测试未运行。新增 XAML XML 解析、事件处理器核对和 Roslyn C# 语法检查此前已通过，代码审核尚未完成。
+
+恢复点先 Debug 与 Release build 并验证四个 DEBUG 示例入口，然后从 MainWindow.xaml 四个 TabItem 的 ContentControl 接线开始，并在 MainWindow.xaml.cs 注入窗口生命周期 token、确认和现有窗口回调。再做统一代码审核和所需测试，处理审核发现及构建 warning 后复测 Debug 与 Release。当前连接页 code-behind 的 RemoteConfig using 缺失已补齐。
 
 ## ViewModel 和 Service 依赖
 
@@ -80,3 +82,5 @@
 - 测速调用 SpeedTest.Sources、RunAsync、UploadAsync 和 SpeedHistory；网络操作不在 UI 线程同步等待。
 - 更新只调用现有 Updater 检查、下载及启动替换入口；替换前提示程序即将退出。
 - 不运行 dotnet build，不连接软路由或真机。
+
+- 待复核：WirelessHost 已替换无线 TabItem 旧内容；MainWindow ctor 持有 _wirelessVm，并用 #if DEBUG 传生命周期 token 和 useSampleData=true，Release 传 token 走真实 Service；WirelessView Loaded/Unloaded 控制本页轮询和取消；旧 AP handlers/timer/XAML 已删除；Debug build 待执行。

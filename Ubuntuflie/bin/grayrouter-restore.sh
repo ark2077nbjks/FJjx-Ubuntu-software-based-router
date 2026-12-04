@@ -267,6 +267,38 @@ done < "$TMP/list.txt"
 
 tar xzf "$SRC" -C "$TMP" 2>/dev/null || { echo "× 解包失败"; exit 4; }
 
+if [ -d "$TMP/dnsmasq-shared.d" ] && ! python3 - "$TMP/dnsmasq-shared.d" <<'PY'
+import os
+import sys
+
+root = sys.argv[1]
+allowed = (b"dhcp-host=", b"cache-size=", b"min-cache-ttl=")
+for directory, _, files in os.walk(root):
+    for name in files:
+        path = os.path.join(directory, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "rb") as stream:
+                for number, raw_line in enumerate(stream, 1):
+                    line = raw_line.rstrip(b"\r\n")
+                    if b"\0" in line or not (
+                        line == b"" or line.startswith(b"#") or line.startswith(allowed)
+                    ):
+                        print(f"不合格项：{os.path.relpath(path, root)}:{number}")
+                        raise SystemExit(1)
+        except OSError as error:
+            print(f"读取失败：{os.path.relpath(path, root)}：{error}")
+            raise SystemExit(1)
+PY
+then
+  echo "发生了什么：备份包中的 dnsmasq 配置包含不允许的内容，整包已拒绝。"
+  echo "可能原因：配置含非白名单指令，或配置文件无法读取。"
+  echo "下一步：移除不支持的行后重新导出备份，再执行恢复。"
+  log "拒绝 dnsmasq 白名单外配置：$SRC"
+  exit 3
+fi
+
 echo "① 恢复前先备份当前配置…"
 # 备份脚本可能只在用户家目录（面板「导出配置备份」用的就是它）
 BACKUP_BIN=${GR_BACKUP_BIN:-}

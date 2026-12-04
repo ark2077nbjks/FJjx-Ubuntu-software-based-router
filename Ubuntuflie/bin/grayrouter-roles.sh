@@ -6,51 +6,73 @@
 #    set <wan> <lan>  手动指定（写 /etc/grayrouter/roles.env，需 root）
 # ============================================================
 set -uo pipefail
-CONF=/etc/grayrouter/roles.env
+CONF=${GR_ROLES_CONF:-/etc/grayrouter/roles.env}
 MODE=auto; ROLE_WAN=""; ROLE_LAN=""
 [ -f "$CONF" ] && . "$CONF" 2>/dev/null
+
+valid_iface() {
+  [[ "$1" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] && [ -d "/sys/class/net/$1" ]
+}
+
+fail_roles() {
+  echo "现象：无法确定 WAN 和 LAN 网口角色。" >&2
+  echo "可能原因：没有可用默认路由，或没有检测到 AP/物理网口。" >&2
+  echo "怎么解决：在 $CONF 中填写有效的 ROLE_WAN/ROLE_LAN，或接好网线并启动 AP 后重试。" >&2
+}
 
 # ---------- 自动探测 ----------
 detect_wan() {
   local w
   w=$(ip -o -4 route show default 2>/dev/null | awk '{print $5; exit}')
-  if [ -n "$w" ]; then echo "$w"; return; fi
+  if valid_iface "${w:-}"; then echo "$w"; return; fi
   # 没有默认路由：取第一个「插了线的有线口」
   for i in /sys/class/net/*; do
     n=${i##*/}
     [ -e "$i/device" ] || continue
     [ -e "$i/wireless" ] && continue
-    [ "$(cat "$i/carrier" 2>/dev/null)" = "1" ] && { echo "$n"; return; }
+    [ "$(cat "$i/carrier" 2>/dev/null)" = "1" ] && valid_iface "$n" && { echo "$n"; return; }
   done
 }
 detect_lan() {
-  local n t cn
+  local n t cn wan_dev
   # 1) 真正的 AP 模式网口（注意 iw dev 输出带缩进）
   for n in $(iw dev 2>/dev/null | sed -n 's/^[[:space:]]*Interface //p'); do
     t=$(iw dev "$n" info 2>/dev/null | awk '/type/{print $2}')
-    [ "$t" = "AP" ] && { echo "$n"; return; }
+    [ "$t" = "AP" ] && valid_iface "$n" && { echo "$n"; return; }
   done
-  # 2) 没有 AP：优先「无线口上有 192.168 地址」的
-  for n in $(iw dev 2>/dev/null | sed -n 's/^[[:space:]]*Interface //p'); do
-    ip -4 -o addr show dev "$n" 2>/dev/null | grep -q 'inet 192\.168\.' && { echo "$n"; return; }
-  done
-  # 3) 最后兜底：任意 192.168 口，但排除被配成共享 LAN 的（LAN-*）
-  for n in $(ip -4 -o addr show 2>/dev/null | awk '$4 ~ /^192\.168\./ {print $2}'); do
-    cn=$(nmcli -g GENERAL.CONNECTION dev show "$n" 2>/dev/null | head -1)
-    case "$cn" in LAN-*) continue ;; esac
-    echo "$n"; return
+  # 2) 已激活的共享连接：不依赖某个网段或接口名。
+  if command -v nmcli >/dev/null 2>&1; then
+    while IFS=: read -r cn n; do
+      [ -n "$n" ] || continue
+      case "$cn" in
+        GrayRouter-LAN|LAN-*) valid_iface "$n" && { echo "$n"; return; } ;;
+      esac
+    done < <(nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null)
+  fi
+  # 3) 没有活动连接时，取非默认路由的物理网口作为候选。
+  wan_dev=$(ip -o -4 route show default 2>/dev/null | awk '{print $5; exit}')
+  for i in /sys/class/net/*; do
+    n=${i##*/}
+    [ "$n" != "lo" ] || continue
+    [ "$n" != "${wan_dev:-}" ] || continue
+    [ -e "$i/device" ] || continue
+    valid_iface "$n" && { echo "$n"; return; }
   done
 }
 
 WAN_AUTO=$(detect_wan); LAN_AUTO=$(detect_lan)
 WAN=$WAN_AUTO; LAN=$LAN_AUTO
 if [ "$MODE" = "manual" ]; then
-  [ -n "$ROLE_WAN" ] && [ -d "/sys/class/net/$ROLE_WAN" ] && WAN=$ROLE_WAN
-  [ -n "$ROLE_LAN" ] && [ -d "/sys/class/net/$ROLE_LAN" ] && LAN=$ROLE_LAN
+  valid_iface "${ROLE_WAN:-}" && WAN=$ROLE_WAN || WAN=""
+  valid_iface "${ROLE_LAN:-}" && LAN=$ROLE_LAN || LAN=""
 fi
 
 case "${1:-get}" in
   get)
+    if ! valid_iface "${WAN:-}" || ! valid_iface "${LAN:-}"; then
+      fail_roles
+      exit 1
+    fi
     echo "MODE=$MODE"
     echo "WAN_IF=$WAN"
     echo "LAN_IF=$LAN"
@@ -79,8 +101,9 @@ case "${1:-get}" in
       echo "已恢复自动探测"
     else
       w="${2:-}"; l="${3:-}"
-      [ -d "/sys/class/net/$w" ] || { echo "没有这个网口：$w"; exit 2; }
-      [ -d "/sys/class/net/$l" ] || { echo "没有这个网口：$l"; exit 3; }
+      valid_iface "$w" || { echo "没有这个网口：$w"; exit 2; }
+      valid_iface "$l" || { echo "没有这个网口：$l"; exit 3; }
+      [ "$w" != "$l" ] || { echo "WAN 和 LAN 不能使用同一个网口"; exit 4; }
       printf 'MODE=manual\nROLE_WAN="%s"\nROLE_LAN="%s"\n' "$w" "$l" > "$CONF"
       echo "已设为手动：WAN=$w LAN=$l"
     fi

@@ -77,7 +77,7 @@ valid_wanfail_set() {
 }
 
 validate_request() {
-  local raw=${1:-} rid cmd rest ip kb down up extra a b
+  local raw=${1:-} rid cmd rest ip kb down up extra a b note
   rid=$(printf '%s' "$raw" | awk '{print $1}')
   cmd=$(printf '%s' "$raw" | awk '{print $2}')
   rest=$(printf '%s' "$raw" | cut -d' ' -f3- | tr -d '\r')
@@ -85,10 +85,19 @@ validate_request() {
   case "$cmd" in
     dev-block|dev-unblock)
       [[ "$rest" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] ;;
-    dev-unblock-all|dev-list|lease-list|limit-list|limit-clear) [ -z "$rest" ] ;;
+    dev-unblock-all|dev-list|lease-list|lease-apply|limit-list|limit-clear) [ -z "$rest" ] ;;
+    rescue|panic|restore-scripts)
+      [ -z "$rest" ] ;;
+    script-update)
+      [ "$rest" = preview ] || [ "$rest" = "apply --dry-run" ] ;;
+    script-rollback)
+      [ "$rest" = previous ] || [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
+    scriptpack-version-set)
+      [[ "$rest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
     lease-set)
-      read -r a b extra <<< "$rest"
+      read -r a b note extra <<< "$rest"
       [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        { [ -z "${note:-}" ] || [[ "$note" =~ ^[[:alnum:]_.+-]{1,32}$ ]]; } &&
         [[ "$a" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] && valid_ipv4 "$b" ;;
     lease-del)
       [[ "$rest" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] ;;
@@ -145,7 +154,7 @@ fi
 if [ -s "$REQ.proc" ]; then
   precmd=$(tr -d "\r\n" < "$REQ.proc" 2>/dev/null | awk '{print $2}')
   case "${precmd:-}" in
-    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|sys-restart|sys-power|mode-router|mode-hotspot|roles-set|wifi-5g|wifi-2g|wanfail-set|wanfail-switch)
+    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|restore-scripts|panic|script-update|script-rollback|sys-restart|sys-power|mode-router|mode-hotspot|roles-set|wifi-5g|wifi-2g|wanfail-set|wanfail-switch)
       echo "$(date '+%F %T') WARN: 残留高危命令 $precmd，不自动重放" >> "$LOG"
       rm -f "$REQ.proc" ;;
     *)
@@ -235,6 +244,19 @@ esac
 log "收到请求 id=$rid cmd=$cmd"
 
 case "$cmd" in
+  scriptpack-version-set)
+    mkdir -p /var/lib/grayrouter || { write_res "error" 78 "无法创建版本目录"; continue; }
+    version_tmp="/var/lib/grayrouter/.VERSION.$rid"
+    if ! printf '%s\n' "$rest" > "$version_tmp" || ! chmod 644 "$version_tmp" || ! mv -f "$version_tmp" /var/lib/grayrouter/VERSION; then
+      rm -f "$version_tmp"
+      write_res "error" 79 "无法保存脚本包版本"
+      continue
+    fi
+    write_res "done" 0 "脚本包版本已记录：$rest"
+    continue ;;
+esac
+
+case "$cmd" in
   mode-router)   SCRIPT=$HOMEDIR/router-up.sh ;;
   mode-hotspot)  SCRIPT=$HOMEDIR/router-down.sh ;;
   harden)        SCRIPT=/usr/local/bin/grayrouter-harden.sh ;;
@@ -249,6 +271,15 @@ case "$cmd" in
   roles-get)     SCRIPT=/usr/local/bin/grayrouter-roles.sh; ARGS="get"; DEVCAP=1 ;;
   roles-set)     SCRIPT=/usr/local/bin/grayrouter-roles.sh; ARGS="set ${rest:-auto}"; DEVCAP=1 ;;
   rescue)        SCRIPT=/usr/local/bin/grayrouter-rescue.sh; ARGS=""; DEVCAP=1 ;;
+  panic)         SCRIPT=/usr/local/bin/grayrouter-panic.sh; ARGS="manual"; DEVCAP=1 ;;
+  restore-scripts) SCRIPT=/usr/local/bin/grayrouter-restore-scripts.sh; ARGS="restore latest --yes"; DEVCAP=1 ;;
+  script-update)
+    SCRIPT=/usr/local/bin/grayrouter-update.sh; DEVCAP=1
+    case "$rest" in
+      preview) ARGS="preview" ;;
+      "apply --dry-run") ARGS="apply --dry-run" ;;
+    esac ;;
+  script-rollback) SCRIPT=/usr/local/bin/grayrouter-rollback.sh; ARGS="rollback $rest --yes"; DEVCAP=1 ;;
   auth-now)      SCRIPT=/usr/local/bin/grayrouter-auth.sh; ARGS=""; DEVCAP=1 ;;
   acct-status)   SCRIPT=/usr/local/bin/grayrouter-acct.sh; ARGS="status"; DEVCAP=1 ;;
   acct-apply)    SCRIPT=/usr/local/bin/grayrouter-acct.sh; ARGS="apply"; DEVCAP=1 ;;

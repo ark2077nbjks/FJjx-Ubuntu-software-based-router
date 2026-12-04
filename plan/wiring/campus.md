@@ -16,6 +16,8 @@ CampusHost.Content = new CampusView(_campusVm);
 
 在 `MainWindow.Closed` 的现有生命周期清理中保留 `_lifeCts.Cancel()`。无需改 `App.xaml`、主题或样式资源，页面使用当前字典中的资源键。
 
+`CampusViewModel` 提供不接收 Service 的构造重载：Debug 编译使用 `DesignTimeCampusService` 返回演示账号、状态和操作结果，不读取本机凭据、不发网络请求；Release 编译使用 `CampusService`。显式传入真实 `CampusService` 时，Debug 也会在 ViewModel 内替换为假服务，测试自定义 `ICampusService` 则继续使用注入的对象。MainWindow 现有接线无需改动；Release 中传入的真实服务行为保持不变。
+
 ## 要移除的旧校园网页代码
 
 - 从 `MainWindow.xaml` 的校园网 `TabItem` 中删除旧内容，保留 TabItem 和导航名称。
@@ -44,5 +46,7 @@ CampusHost.Content = new CampusView(_campusVm);
 
 ## 未完成验证
 
-- 本任务没有改动主窗口接线，因此 TabItem 替换、确认回调及旧 handler 清理需由主窗口负责人完成。
+- 本任务没有改动主窗口接线，因此 TabItem 替换、确认回调及旧 handler 清理需由主窗口负责人完成。Debug 真假服务分流已在 ViewModel 内完成，当前主窗口仍可调用现有带 Service 构造函数。
 - 未运行 `dotnet build`，也未连接软路由或真机。主代理完成接线后统一构建，并由设计负责人完成运行时尺寸和缩放对照。
+
+- 2026-12-04：复用 CampusHost、现有 _campusVm 字段和 new CampusService() 接线；CampusViewModel 在 #if DEBUG 下改用 DesignTimeCampusService，Release 使用真实 CampusService；未删除旧 handler；Debug build 0 errors。

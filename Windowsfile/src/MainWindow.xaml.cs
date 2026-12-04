@@ -49,12 +49,14 @@ public partial class MainWindow : Window
     private readonly NetPanel.ViewModels.NetworkGateIslandViewModel _islandVm;
     private readonly NetPanel.ViewModels.DeviceViewModel _deviceVm;
     private readonly NetPanel.ViewModels.LocalAdaptersViewModel _localAdaptersVm;
+    private readonly NetPanel.ViewModels.TrafficViewModel _trafficVm;
+    private readonly NetPanel.ViewModels.WirelessViewModel _wirelessVm;
+    private readonly NetPanel.ViewModels.DiagnoseViewModel _diagnoseVm;
+    private readonly NetPanel.ViewModels.SystemViewModel _systemVm;
     private readonly NetPanel.ViewModels.CampusViewModel _campusVm;
     private readonly NetPanel.ViewModels.LogViewModel _logVm;
     private readonly CancellationTokenSource _lifeCts = new();
 
-    // ---- 流量（每 15 秒读一次网卡计数器，只在本机内存里算，不发包）----
-    private readonly DispatcherTimer _trafficTick = new() { Interval = TimeSpan.FromSeconds(60) };
     // 无线频段页：2 秒一次 iw 读取（只读，离页即停）
     // 页面级自动刷新节拍：设备 3 分钟、连接 3 分钟、日志 10 分钟（只对当前页生效）
     private readonly DispatcherTimer _pageTick = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -62,19 +64,8 @@ public partial class MainWindow : Window
     private DateTime _connAutoStamp = DateTime.MinValue;
     private DateTime _logAutoStamp = DateTime.MinValue;
 
-    private readonly DispatcherTimer _apTick = new() { Interval = TimeSpan.FromSeconds(3) };
-    private bool _apBusy;
-    private static readonly SolidColorBrush ApGray = new(Color.FromRgb(0x9D, 0xAC, 0xC5));
-    private static readonly SolidColorBrush ApWarn = new(Color.FromRgb(0xC0, 0x50, 0x2F));
-    private static readonly SolidColorBrush ApInk = new(Color.FromRgb(0x1F, 0x27, 0x33));
-    private static readonly SolidColorBrush ApSub = new(Color.FromRgb(0x6B, 0x74, 0x82));
 
     // 代理检测：本地层 10 秒（零联网），出口/延迟 60 秒
-    private readonly DispatcherTimer _proxyLocalTick = new() { Interval = TimeSpan.FromSeconds(10) };
-    private readonly DispatcherTimer _proxyRemoteTick = new() { Interval = TimeSpan.FromSeconds(60) };
-    private string _pLocal = "", _pRemote = "", _pLat = "";
-    private bool _pLocalBusy, _pRemoteBusy;
-    private int _trafficCount;
 
     // ---- 测速 ----
     private readonly List<SpeedSample> _samples = new();
@@ -83,9 +74,6 @@ public partial class MainWindow : Window
     private double _speedWindow = 20;
 
     // ---- 游戏延迟 ----
-    private CancellationTokenSource? _gameCts;
-    private bool _gameRunning;
-    private readonly List<string> _packetLog = new();
 
     public MainWindow()
     {
@@ -124,9 +112,6 @@ public partial class MainWindow : Window
         overviewView.ModeHotspotRequested += (_, _) => OnSwitchHotspot(overviewView, new RoutedEventArgs());
         overviewView.HardenRequested += (_, _) => OnHarden(overviewView, new RoutedEventArgs());
         OverviewHost.Content = overviewView;
-        _spark = new SparkChart();
-        HostSpark.Child = _spark;
-        Closed += (_, _) => { _lifeCts.Cancel(); _islandVm.Dispose(); StopSysStream(); };
         SourceInitialized += (_, _) =>
         {
             var mica = NetPanel.Views.WindowBackdrop.TryApplyMica(this);
@@ -144,7 +129,7 @@ public partial class MainWindow : Window
                         TxtFoot.Text = "正在初始化…";
             TxtFoot.ToolTip = $"数据目录：{AppPaths.DataDir}";
             await RefreshAsync();
-            await LoadSavedWifiAsync();
+            await Task.Run(LoadDevNames);
             if (CurrentPage == "总览") _timer.Start();
 
             if (App.DeployWin != null)   // --deploywin=主机：直接开部署窗口（截图/自测）
@@ -159,6 +144,8 @@ public partial class MainWindow : Window
         _wanPoll.Tick += async (_, _) => { _wanPoll.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(10)); await LoadWanFailAsync(); };
         _sqmStatPoll.Tick += async (_, _) => await TickSqmStatAsync();
         _devTick.Tick += async (_, _) => { _devTick.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(3), 60); await PollDevRateAsync(); };
+        _pageTick.Tick += async (_, _) => await PageTickAsync();
+        _pageTick.Start();
 
         InitSpeedTab();
         Deactivated += (_, _) => PauseRemoteTicks();       // 失焦：全部远端轮询停（Chrome/Grafana 同一套做法）
@@ -173,17 +160,34 @@ public partial class MainWindow : Window
                 _ = WatchNicsAsync();
             if (CurrentPage == "设备") _ = RefreshScanCidrAsync(false);   // 换网回来顺手校正
         };
-        InitGameTab();
         InitOtherTab();
+#if DEBUG
+        _trafficVm = new NetPanel.ViewModels.TrafficViewModel(_lifeCts.Token, useDesignTimeData: true);
+#else
+        _trafficVm = new NetPanel.ViewModels.TrafficViewModel(_lifeCts.Token);
+#endif
+        TrafficHost.Content = new NetPanel.Views.TrafficView(_trafficVm);
+        _diagnoseVm = new NetPanel.ViewModels.DiagnoseViewModel(null, _lifeCts.Token);
+        DiagnoseHost.Content = new NetPanel.Views.DiagnoseView(_diagnoseVm);
+#if DEBUG
+        _wirelessVm = new NetPanel.ViewModels.WirelessViewModel(_lifeCts.Token, useSampleData: true);
+#else
+        _wirelessVm = new NetPanel.ViewModels.WirelessViewModel(_lifeCts.Token);
+#endif
+        WirelessHost.Content = new NetPanel.Views.WirelessView(_wirelessVm);
+#if DEBUG
+        var systemUpdateService = SystemUpdateServiceDefaults.Create();
+#else
+        var systemUpdateService = new SystemUpdateService();
+#endif
+        _systemVm = new NetPanel.ViewModels.SystemViewModel(systemUpdateService, _lifeCts.Token);
+        SystemHost.Content = new NetPanel.Views.SystemView(_systemVm);
         _campusVm = new NetPanel.ViewModels.CampusViewModel(
             new CampusService(),
             _lifeCts.Token,
             () => Task.FromResult(NetPanel.Views.DangerConfirm.AskB(this, "校园网注销", "注销会影响共享设备的外网连接。")),
             (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken));
         CampusHost.Content = new NetPanel.Views.CampusView(_campusVm);
-        InitSites();
-        InitProxyTab();
-        InitApTab();
         InitUpd();
 
         if (App.StartPage is string spRaw)
@@ -219,12 +223,10 @@ public partial class MainWindow : Window
         }
         InitConnTab();
         InitDeviceTab();
-        InitTrafficTab();
         InitTray();
         Closing += OnClosingToTray;
         Closed += (_, _) =>
         {
-            _trafficTick.Stop();
             _tray?.Dispose();
             AppPaths.Log("窗口关闭");
         };
@@ -334,22 +336,6 @@ public partial class MainWindow : Window
         return $"{Math.Max(1, s.Seconds)} 秒";
     }
 
-    // ---------------- 流量 ----------------
-
-
-
-    private void InitTrafficTab()
-    {
-        try { Traffic.Prune(30); } catch { }
-        CvTraffic.SizeChanged += (_, _) => RenderTrafficChart();
-        _trafficTick.Tick += async (_, _) => await TrafficTickAsync();
-        _pageTick.Tick += async (_, _) => await PageTickAsync();
-        _pageTick.Start();
-        _trafficTick.Start();
-        Traffic.Sample();                 // 第一次只记基线
-        RefreshTrafficView();
-    }
-
     /// <summary>按页面给自动刷新节拍：设备 3 分钟、连接 3 分钟、日志 10 分钟；其它页不动</summary>
     private async Task PageTickAsync()
     {
@@ -369,10 +355,6 @@ public partial class MainWindow : Window
                 _connAutoStamp = now;
                 OnConnRefresh(this, new RoutedEventArgs());
             }
-            else if (page == "流量" && (now - _devTrafficStamp).TotalSeconds >= 60)
-            {
-                await LoadDevTrafficAsync(false);
-            }
             else if (page == "日志" && (now - _logAutoStamp).TotalSeconds >= 600)
             {
                 _logAutoStamp = now;
@@ -387,11 +369,7 @@ public partial class MainWindow : Window
     private static readonly Dictionary<string, string> _devNames = new(StringComparer.OrdinalIgnoreCase);
     private static bool _devNamesLoaded;
 
-    private readonly long[] _devHourDown = new long[24];
-    private readonly long[] _devHourUp = new long[24];
-    private bool _devHourHasData;
 
-    private DateTime _devTrafficStamp = DateTime.MinValue;
 
     private string DevNamesFile => System.IO.Path.Combine(AppPaths.DataDir, "devnames.json");
 
@@ -423,31 +401,6 @@ public partial class MainWindow : Window
                 new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         }
         catch { }
-    }
-
-    /// <summary>给没名字的设备做 PTR 反查（最多 8 台，1.2 秒超时），结果缓存到 data\devnames.json</summary>
-    private async Task FillDevNamesAsync(List<(string Mac, string Ip)> need, string gateway)
-    {
-        if (need.Count == 0) return;
-        var gate = new SemaphoreSlim(4);
-        var got = 0;
-        var tasks = need.Take(8).Select(async item =>
-        {
-            await gate.WaitAsync();
-            try
-            {
-                var nm = await LanScan.PtrNameAsync(gateway, item.Ip);
-                if (!string.IsNullOrWhiteSpace(nm) && !_devNames.ContainsKey(item.Mac))
-                {
-                    _devNames[item.Mac] = nm;
-                    Interlocked.Increment(ref got);
-                }
-            }
-            catch { }
-            finally { gate.Release(); }
-        }).ToList();
-        try { await Task.WhenAll(tasks); } catch { }
-        if (got > 0) { SaveDevNames(); AppPaths.Log($"[流量] 设备名补到 {got} 个"); }
     }
 
     // ---------------- 网口角色（WAN / LAN）----------------
@@ -511,272 +464,24 @@ public partial class MainWindow : Window
 
 
     // ---------------- 系统页（服务 / 电源 / 更新 / 进程） ----------------
-    private bool _sysBusy;
-    private SparkChart? _spark;
-    private Process? _sysStream;
-    private int _rtCores = 4;
-    private double _rtMemTotal, _rtLoad = double.NaN;
 
 
 
-    private async void OnSysRefresh(object sender, RoutedEventArgs e) => await RefreshSysAsync();
 
-    private async Task RefreshSysAsync()
-    {
-        if (_sysBusy) return;
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtUpdCount.Text = "未配置软路由地址"; return; }
-        _sysBusy = true;
-        try
-        {
-            var args = $"{Remote.BaseArgs(cfg, true)} {cfg.User}@{cfg.Host} \"LANG=C /usr/local/bin/grayrouter-sys.sh info\"";
-            var (rc, output, err) = await Remote.RunAsync("ssh.exe", args, 25);
-            if (rc != 0 || !output.Trim().StartsWith("{"))
-            {
-                // 回退：脚本还没装到系统目录时，用家目录里的副本
-                var args2 = $"{Remote.BaseArgs(cfg, true)} {cfg.User}@{cfg.Host} \"LANG=C bash grayrouter-sys.sh info\"";
-                (rc, output, err) = await Remote.RunAsync("ssh.exe", args2, 25);
-            }
-            var json = output.Trim();
-            if (rc != 0 || !json.StartsWith("{"))
-            {
-                TxtUpdCount.Text = "读取失败（远端可能还没装系统脚本）";
-                AppPaths.Log("[系统] info 失败 rc=" + rc + " " + err.Trim());
-                return;
-            }
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            if (root.TryGetProperty("services", out var svcs) && svcs.ValueKind == JsonValueKind.Array)
-            {
-                var rows = new List<SvcRow>();
-                foreach (var s in svcs.EnumerateArray())
-                    rows.Add(new SvcRow
-                    {
-                        Unit = s.TryGetProperty("unit", out var u) ? u.GetString() ?? "" : "",
-                        State = s.TryGetProperty("active", out var a) ? a.GetString() ?? "" : "",
-                        Auto = s.TryGetProperty("enabled", out var en) ? en.GetString() ?? "" : "",
-                    });
-                DgServices.ItemsSource = rows;
-                TxtSvcEmpty.Visibility = rows.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            }
-
-            if (root.TryGetProperty("updates", out var up) && up.ValueKind == JsonValueKind.Object)
-            {
-                var n = up.TryGetProperty("count", out var c) && c.TryGetInt32(out var ci) ? ci : 0;
-                var kern = up.TryGetProperty("kernel", out var k) ? k.GetString() ?? "" : "";
-                var ku = up.TryGetProperty("kernel_update", out var kb) && kb.ValueKind == JsonValueKind.True;
-                TxtUpdCount.Text = n == 0 ? "已是最新（0 个可升级）" : $"可升级 {n} 个" + (ku ? " · 含内核" : "");
-                TxtUpdKernel.Text = string.IsNullOrEmpty(kern) ? "" : $"当前内核 {kern}";
-                var list = new List<string>();
-                if (up.TryGetProperty("pkgs", out var pk) && pk.ValueKind == JsonValueKind.Array)
-                    foreach (var p in pk.EnumerateArray()) { var v = p.GetString(); if (!string.IsNullOrEmpty(v)) list.Add(v!); }
-                TxtUpdList.Text = list.Count == 0 ? "" : string.Join("、", list);
-            }
-
-            if (root.TryGetProperty("procs", out var ps) && ps.ValueKind == JsonValueKind.Array)
-            {
-                var rows = new List<ProcRow>();
-                foreach (var p in ps.EnumerateArray())
-                    rows.Add(new ProcRow
-                    {
-                        Name = p.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "",
-                        Cpu = p.TryGetProperty("cpu", out var cp) && cp.TryGetDouble(out var cv) ? cv.ToString("0.0") + "%" : "",
-                        Mem = p.TryGetProperty("mem", out var mm) && mm.TryGetDouble(out var mv) ? mv.ToString("0.0") + "%" : "",
-                    });
-                DgProcs.ItemsSource = rows;
-                TxtProcEmpty.Visibility = rows.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            }
-            await RefreshOptAsync(cfg);
-            AppPaths.Log($"[系统] 刷新完成");
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("[系统] 异常: " + ex);
-            TxtUpdCount.Text = "解析失败：" + ex.Message;
-        }
-        finally { _sysBusy = false; }
-    }
 
 
 
     // ---------------- 实时负载流（单条 ssh，3 秒一行，离页即停） ----------------
-    private void StartSysStream()
-    {
-        StopSysStream();
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured || _spark == null) return;
-        const string cmd = "echo N $(nproc); while :; do echo ---; cat /proc/loadavg; grep Mem /proc/meminfo; sleep 3; done";
-        var psi = new ProcessStartInfo("ssh.exe", $"{Remote.BaseArgs(cfg, true)} {cfg.User}@{cfg.Host} \"{cmd}\"")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        try
-        {
-            _sysStream = Process.Start(psi);
-            if (_sysStream == null) return;
-            _sysStream.OutputDataReceived += OnSysStreamLine;
-            _sysStream.BeginOutputReadLine();
-            _sysStream.BeginErrorReadLine();
-            _spark.Clear();
-            AppPaths.Log("[实时] 采样开始");
-        }
-        catch (Exception ex) { AppPaths.Log("[实时] 启动失败: " + ex.Message); }
-    }
 
-    private void StopSysStream()
-    {
-        var p = _sysStream;
-        _sysStream = null;
-        if (p == null) return;
-        try { if (!p.HasExited) p.Kill(true); } catch { }
-        try { p.Dispose(); } catch { }
-        AppPaths.Log("[实时] 采样停止");
-    }
 
-    private void OnSysStreamLine(object? sender, DataReceivedEventArgs e)
-    {
-        var line = e.Data;
-        if (string.IsNullOrWhiteSpace(line)) return;
-        if (line.StartsWith("N ") && int.TryParse(line.AsSpan(2).Trim(), out var cores) && cores > 0) { _rtCores = cores; return; }
 
-        if (line.StartsWith("MemTotal:")) { _rtMemTotal = Kb(line); return; }
-        if (line.StartsWith("MemAvailable:"))
-        {
-            var avail = Kb(line);
-            var memPct = _rtMemTotal > 0 ? (_rtMemTotal - avail) * 100.0 / _rtMemTotal : 0;
-            PushRt(memPct);
-            return;
-        }
 
-        // /proc/loadavg 的第一列（1 分钟平均）
-        var sp = line.IndexOf(' ');
-        var head = sp > 0 ? line[..sp] : line;
-        if (double.TryParse(head, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var load))
-            _rtLoad = load;
-    }
-
-    private static double Kb(string line)
-    {
-        var parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-        for (int i = 1; i < parts.Length; i++)
-            if (double.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && parts[i] != parts[0])
-                return v;
-        return 0;
-    }
-
-    private void PushRt(double memPct)
-    {
-        if (double.IsNaN(_rtLoad)) return;
-        var cpuPct = Math.Min(100.0, _rtLoad / Math.Max(1, _rtCores) * 100.0);
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _spark?.Push(cpuPct, memPct);
-            TxtRtCpu.Text = $"{cpuPct:0}%  ·  {_rtLoad:0.00} / {_rtCores} 核";
-            TxtRtMem.Text = $"{memPct:0}%";
-        }));
-    }
 
     // ---------------- 系统调优（BBR / 日志 / DNS / 频段） ----------------
-    private async Task RefreshOptAsync(RemoteConfig cfg)
-    {
-        try
-        {
-            var (ok, detail) = await RouterCtl.RunAsync(cfg, "opt-status", m => AppPaths.Log("[调优] " + m));
-            var js = detail.Trim();
-            var k = js.IndexOf('{');
-            if (!ok || k < 0) { TxtOptState.Text = "读取失败（远端未装新版 opt.sh）"; return; }
-            using var doc = JsonDocument.Parse(js[k..]);
-            var r = doc.RootElement;
-            string S(string key) => r.TryGetProperty(key, out var v) ? (v.ToString() ?? "") : "";
-            bool applied = r.TryGetProperty("applied", out var ap) && ap.ToString() == "1";
-            var unit = S("unit");
-            var band = S("band");
-            var ch = S("channel");
 
-            TxtOptCc.Text = S("congestion") == "bbr" ? "bbr（已开启）" : S("congestion");
-            TxtOptQdisc.Text = S("qdisc") == "fq" ? "fq（已开启）" : S("qdisc");
-            var jl = S("journal_limit"); var ju = S("journal_used");
-            TxtOptJournal.Text = string.IsNullOrEmpty(jl) ? $"{ju}（未设上限）" : $"{ju} / 上限 {jl}";
-            var dc = S("dns_cache");
-            TxtOptDns.Text = string.IsNullOrEmpty(dc) ? "未设置" : $"{dc} 条";
-            TxtOptBand.Text = string.IsNullOrEmpty(band) ? "未配置" : (band == "a" ? $"5G · 信道 {ch}" : $"2.4G · 信道 {ch}");
-            TxtOptState.Text = applied
-                ? (unit == "enabled" ? "已启用（开机自动应用）" : "已应用（开机自愈未启用）")
-                : "未应用（重启后回到系统默认）";
-            TxtOptState.Foreground = applied
-                ? (Brush)FindResource("StatusOkText")
-                : (Brush)FindResource("StatusWarnText");
-        }
-        catch (Exception ex) { AppPaths.Log("[调优] 异常: " + ex.Message); TxtOptState.Text = "解析失败"; }
-    }
 
-    private async void OnOptApply(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "opt-apply", m => AppPaths.Log("[调优] " + m));
-        AppPaths.Log("[调优] 应用 → " + (ok ? "OK" : "FAIL：" + detail));
-        if (!ok) MessageBox.Show(detail, "系统调优", MessageBoxButton.OK, MessageBoxImage.Warning);
-        await RefreshOptAsync(cfg);
-    }
 
-    private async void OnOptRollback(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var r = MessageBox.Show(
-            "撤销系统调优？\n\n会删除这三份配置：\n① BBR / fq\n② journald 200M 限额\n③ DNS 缓存 1000\n\n并关闭开机自愈。重启后回到系统默认（cubic / 无日志上限 / 无缓存）。\n\n不会断网，但下一轮优化要手动重放。确定撤销？",
-            "撤销系统调优", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (r != MessageBoxResult.Yes) return;
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "opt-rollback", m => AppPaths.Log("[调优] " + m));
-        AppPaths.Log("[调优] 撤销 → " + (ok ? "OK" : "FAIL：" + detail));
-        if (!ok) MessageBox.Show(detail, "系统调优", MessageBoxButton.OK, MessageBoxImage.Warning);
-        await RefreshOptAsync(cfg);
-    }
 
-    private async void OnSvcRestart(object sender, RoutedEventArgs e)
-    {
-        if ((sender as Button)?.Tag is not string unit || string.IsNullOrWhiteSpace(unit)) return;
-        var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "重启服务",
-            $"重启 {unit}：\n\n只会重启这一个单元，不会重启设备；如果它管的是网络/热点，相关设备可能短暂断连。",
-            "可能短暂断连（估计约 30 秒内）", "我知道这会重启该服务",
-            async ct =>
-            {
-                var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-restart " + unit, m => AppPaths.Log("[系统] " + m));
-                return (ok, detail);
-            });
-        if (outcome is null) return;
-        if (!outcome.Value.Ran) { MessageBox.Show(outcome.Value.Detail, "重启服务", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        AppPaths.Log($"[系统] 重启 {unit} → {(outcome.Value.Ok ? "成功" : "失败：" + outcome.Value.Detail)}");
-        await RefreshSysAsync();
-    }
-
-    private async void OnSysPower(object sender, RoutedEventArgs e)
-    {
-        var act = (sender as Button)?.Tag as string ?? "";
-        var (title, body) = act switch
-        {
-            "net-restart" => ("重启网络", "会重启 NetworkManager，所有设备断网 1-2 秒。"),
-            "reboot" => ("重启设备", "整机重启，断网约 30-60 秒；重启后会自动恢复软路由。"),
-            "shutdown" => ("关机", "设备将关机，只能到现场开机（或断电重上电）。"),
-            _ => ("", ""),
-        };
-        if (title.Length == 0) return;
-        var cfg = RemoteConfig.Load(); if (!cfg.IsConfigured) return;
-        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, title,
-            body, "断电/断网时长见上方说明（估计 1 分钟内）", "我知道这会断开网络",
-            async ct =>
-            {
-                var (ok, detail) = await RouterCtl.RunAsync(cfg, "sys-power " + act, m => AppPaths.Log("[系统] " + m));
-                return (ok, detail);
-            });
-        if (outcome is null) return;
-        if (!outcome.Value.Ran) { MessageBox.Show(outcome.Value.Detail, "系统", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        MessageBox.Show(outcome.Value.Ok ? "已下发，稍等几秒。" : "失败：" + outcome.Value.Detail, "系统", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
 
     // ---------------- 兜底恢复 ----------------
 
@@ -1308,463 +1013,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>设备流量：sample=true 时先让远端立刻采一次，再取汇总</summary>
-    private async Task LoadDevTrafficAsync(bool sample)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtDevTrafficInfo.Text = "软路由没连上"; return; }
 
-        TxtDevTrafficInfo.Text = sample ? "正在采样…" : "读取中…";
-        var detail = "";
-        LoadDevNames();
-        try
-        {
-            var (ok, d) = await RouterCtl.RunAsync(cfg, sample ? "traffic-now 30" : "traffic-summary 30");
-            detail = d;
-            if (!ok) { TxtDevTrafficInfo.Text = "× " + detail; return; }
-
-            using var doc = System.Text.Json.JsonDocument.Parse(ExtractJson(detail));
-            var rows = new List<DevTrafficRow>();
-            var pending = new List<(string Mac, string Ip)>();
-
-            // ---- 合并重复设备 ----
-            // 老流量记录里没写 MAC 的会以空 MAC 出现；同一个 IP 会同时有「有 MAC」「没 MAC」两条。
-            // 先按 IP 补齐 MAC，再按 MAC 合并（同一个 MAC 换个 IP 也并成一条）。
-            var rawDevs = doc.RootElement.GetProperty("devices").EnumerateArray().ToList();
-            var ip2macLive = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var el in rawDevs)
-            {
-                var m = (el.GetProperty("mac").GetString() ?? "").Trim();
-                var i2 = (el.GetProperty("ip").GetString() ?? "").Trim();
-                if (m.Length > 0 && i2.Length > 0) ip2macLive[i2] = m;
-            }
-            var merged = new Dictionary<string, (string Mac, string Ip, int Online, long Td, long Tu, long Sd, long Su, string Last)>(StringComparer.OrdinalIgnoreCase);
-            var order = new List<string>();
-            foreach (var el in rawDevs)
-            {
-                var mac = (el.GetProperty("mac").GetString() ?? "").Trim();
-                var ipv = (el.GetProperty("ip").GetString() ?? "").Trim();
-                var online = el.GetProperty("online").GetInt32() == 1;
-                var td = el.GetProperty("today_down").GetInt64();
-                var tu = el.GetProperty("today_up").GetInt64();
-                var sd = el.GetProperty("span_down").GetInt64();
-                var su = el.GetProperty("span_up").GetInt64();
-                var last = el.GetProperty("last").GetString() ?? "";
-
-                if (mac.Length == 0 && ipv.Length > 0 && ip2macLive.TryGetValue(ipv, out var m2)) mac = m2;
-                var key = mac.Length > 0 ? "m:" + mac.ToLowerInvariant() : "i:" + ipv;
-                if (!merged.TryGetValue(key, out var a))
-                {
-                    merged[key] = (mac, ipv, online ? 1 : 0, td, tu, sd, su, last);
-                    order.Add(key);
-                }
-                else
-                {
-                    merged[key] = (a.Mac, a.Ip.Length > 0 ? a.Ip : ipv, Math.Max(a.Online, online ? 1 : 0),
-                                   a.Td + td, a.Tu + tu, a.Sd + sd, a.Su + su,
-                                   string.CompareOrdinal(last, a.Last) > 0 ? last : a.Last);
-                }
-            }
-
-            foreach (var key in order)
-            {
-                var a = merged[key];
-                var mac = a.Mac;
-                var name = (_devices.FirstOrDefault(x => string.Equals(x.Mac, mac,
-                    StringComparison.OrdinalIgnoreCase))?.Name ?? "").Trim();
-                if (name.Length == 0 && mac.Length > 0 && _devNames.TryGetValue(mac.ToLowerInvariant(), out var cachedName)) name = cachedName;
-                if (name.Length == 0 && a.Ip.Length > 0) pending.Add((mac, a.Ip));
-                rows.Add(new DevTrafficRow
-                {
-                    Name = DeviceType.DisplayName(name, a.Ip, mac),
-                    Mac = mac.Length > 0 ? mac : "—",
-                    Ip = a.Ip,
-                    State = a.Online == 1 ? "在线" : "离线",
-                    TodayUp = FmtShort(a.Tu),
-                    TodayDown = FmtShort(a.Td),
-                    SpanUp = FmtShort(a.Su),
-                    SpanDown = FmtShort(a.Sd),
-                    Last = a.Last,
-                    _todayBytes = a.Td + a.Tu,
-                });
-            }
-            if (pending.Count > 0)
-            {
-                // ① 先问远端 DHCP 租约（最准：手机=机型名，电脑=计算机名）
-                var (nok, ndetail) = await RouterCtl.RunAsync(cfg, "dev-names");
-                if (nok)
-                {
-                    var added = 0;
-                    foreach (var line in ndetail.Split('\n'))
-                    {
-                        var parts = line.Trim().Split('\t');
-                        if (parts.Length < 3) continue;
-                        var m2 = parts[0].Trim().ToLowerInvariant();
-                        var n2 = parts[2].Trim();
-                        if (m2.Length == 0 || n2.Length == 0 || n2 == "*") continue;
-                        if (!_devNames.ContainsKey(m2)) { _devNames[m2] = n2; added++; }
-                    }
-                    if (added > 0) { SaveDevNames(); AppPaths.Log($"[流量] 租约里读到 {added} 个设备名"); }
-                }
-                // ② 还没名字的再 PTR 兜底
-                await FillDevNamesAsync(pending.Where(x => !_devNames.ContainsKey(x.Mac)).ToList(), cfg.Host);
-                foreach (var r in rows)
-                    if (_devNames.TryGetValue(r.Mac, out var nm2))
-                        r.Name = DeviceType.DisplayName(nm2, r.Ip, r.Mac);
-            }
-            DgDevTraffic.ItemsSource = rows;
-            TxtTrafficEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            Array.Clear(_devHourDown);
-            Array.Clear(_devHourUp);
-            _devHourHasData = false;
-            long todayD = 0, todayU = 0, spanD = 0, spanU = 0;
-            foreach (var el in doc.RootElement.GetProperty("devices").EnumerateArray())
-            {
-                todayD += el.GetProperty("today_down").GetInt64();
-                todayU += el.GetProperty("today_up").GetInt64();
-                spanD += el.GetProperty("span_down").GetInt64();
-                spanU += el.GetProperty("span_up").GetInt64();
-            }
-            if (doc.RootElement.TryGetProperty("hours", out var hrs))
-            {
-                foreach (var h in hrs.EnumerateArray())
-                {
-                    var idx = h.GetProperty("h").GetInt32();
-                    if (idx < 0 || idx > 23) continue;
-                    _devHourDown[idx] = h.GetProperty("down").GetInt64();
-                    _devHourUp[idx] = h.GetProperty("up").GetInt64();
-                    if (_devHourDown[idx] > 0 || _devHourUp[idx] > 0) _devHourHasData = true;
-                }
-            }
-            var totalToday = todayD + todayU;
-            foreach (var r in rows)
-            {
-                var v = r._todayBytes;
-                r.Share = totalToday <= 0 ? "—" : $"{v * 100.0 / totalToday:F1}%";
-            }
-            DgDevTraffic.ItemsSource = null;
-            DgDevTraffic.ItemsSource = rows;
-            TxtTrafficEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            TxtTrafficInfo.Text =
-                $"今天 ↓{Traffic.SizeText(todayD / 1048576.0)} ↑{Traffic.SizeText(todayU / 1048576.0)}" +
-                $"   近 30 天 ↓{Traffic.SizeText(spanD / 1048576.0)} ↑{Traffic.SizeText(spanU / 1048576.0)}" +
-                $"   ·   每小时自动采一次 · 保留 32 天";
-            RenderTrafficChart();
-
-            TxtDevTrafficInfo.Text = $"√ {rows.Count} 台 · {DateTime.Now:HH:mm:ss} 更新";
-            _devTrafficStamp = DateTime.Now;
-        }
-        catch (Exception ex)
-        {
-            TxtDevTrafficInfo.Text = "× 解析失败，看日志";
-            AppPaths.Log("[流量] 设备流量解析失败：" + ex.Message + " 原文=" + detail);
-        }
-        finally { }
-    }
-
-    private async Task TrafficTickAsync()
-    {
-        try
-        {
-            var rows = await Task.Run(() => Traffic.Sample());
-            if (rows.Count > 0)
-            {
-                await Task.Run(() => Traffic.Append(rows));
-                var d = rows.Sum(r => r.DownKb) / 1024.0;
-                var u = rows.Sum(r => r.UpKb) / 1024.0;
-                TxtTrafficLive.Text = $"本机 ↓{Traffic.SizeText(d)}  ↑{Traffic.SizeText(u)}";
-            }
-            else TxtTrafficLive.Text = "本机空闲";
-
-            if (++_trafficCount % 4 == 0) RefreshTrafficView();   // 图 1 分钟重绘一次，省 CPU
-            _ = LoadUsageAsync();                                  // 本月合计：5 分钟最多读一次
-        }
-        catch (Exception ex) { AppPaths.Log("[流量] 采样异常: " + ex.Message); }
-    }
 
     private DateTime _usageAt = DateTime.MinValue;
 
     /// <summary>本月流量合计（软路由按天落盘，只读汇总）</summary>
-    private async Task LoadUsageAsync(bool force = false)
-    {
-        if (!force && (DateTime.Now - _usageAt).TotalSeconds < 300) return;
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtUsageSummary.Text = ""; return; }
 
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "traffic-report 30");
-        if (!ok) { TxtUsageSummary.Text = ""; return; }
-
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(ExtractJson(detail));
-            long mu = doc.RootElement.GetProperty("month_up").GetInt64();
-            long md = doc.RootElement.GetProperty("month_down").GetInt64();
-            int fc = doc.RootElement.TryGetProperty("file_count", out var f) ? f.GetInt32() : 0;
-            TxtUsageSummary.Text = $"本月 ↑ {Traffic.SizeText(mu / 1048576.0)} / ↓ {Traffic.SizeText(md / 1048576.0)} · 共 {fc} 天记录";
-            _usageAt = DateTime.Now;
-        }
-        catch { TxtUsageSummary.Text = "汇总解析失败"; }
-    }
-
-    private void RefreshTrafficView()
-    {
-        try
-        {
-            var today = Traffic.Total(DateTime.Today);
-            var yest = Traffic.Total(DateTime.Today.AddDays(-1));
-            var week = Traffic.TotalDays(7);
-            TxtTrafficInfo.Text =
-                $"今天 ↓{Traffic.SizeText(today.downMb)} ↑{Traffic.SizeText(today.upMb)}" +
-                $"   昨天 ↓{Traffic.SizeText(yest.downMb)} ↑{Traffic.SizeText(yest.upMb)}" +
-                $"   近 7 天 ↓{Traffic.SizeText(week.downMb)} ↑{Traffic.SizeText(week.upMb)}" +
-                "   ·   软路由没连上，图上暂时是本机网卡数据";
-
-            RenderTrafficChart();
-        }
-        catch (Exception ex) { AppPaths.Log("[流量] 刷新失败: " + ex.Message); }
-    }
 
     /// <summary>24 根柱：每小时一组，绿色下行、蓝色上行</summary>
-    private void RenderTrafficChart()
-    {
-        if (CvTraffic == null) return;
-        CvTraffic.Children.Clear();
 
-        double w = CvTraffic.ActualWidth, h = CvTraffic.ActualHeight;
-        if (w < 120 || h < 80) return;
 
-        double[][] buckets;
-        if (_devHourHasData)
-        {
-            buckets = new double[24][];
-            for (int i = 0; i < 24; i++)
-                buckets[i] = new[] { _devHourDown[i] / 1048576.0, _devHourUp[i] / 1048576.0 };
-        }
-        else buckets = Traffic.HourlyBuckets(DateTime.Today);
-        double max = 0;
-        foreach (var b in buckets) max = Math.Max(max, Math.Max(b[0], b[1]));
-        if (max <= 0) max = 0.1;
 
-        const double padLeft = 56, padRight = 10, padTop = 8, padBottom = 30;
-        double plotW = w - padLeft - padRight, plotH = h - padTop - padBottom;
-        double slot = plotW / 24, barW = Math.Max(3, Math.Min(12, slot * 0.32));
-
-        // 横向参考线 25% / 50% / 75%
-        for (int i = 1; i <= 3; i++)
-        {
-            double y = padTop + plotH * (1 - i / 4.0);
-            CvTraffic.Children.Add(new System.Windows.Shapes.Line
-            {
-                X1 = padLeft, X2 = padLeft + plotW, Y1 = y, Y2 = y,
-                Stroke = new SolidColorBrush(Color.FromRgb(0xED, 0xF0, 0xF5)),
-                StrokeThickness = 1,
-            });
-        }
-
-        // Y 轴刻度：0 必画；顶部总量刻度如果会和「最新小时」的标注撞位，就不画（避免糊成一团）
-        int _lastHour = -1;
-        for (int i = 0; i < 24; i++)
-            if (buckets[i][0] > 0 || buckets[i][1] > 0) _lastHour = i;
-        bool topBusy = _lastHour >= 0 &&
-                       Math.Max(buckets[_lastHour][0], buckets[_lastHour][1]) >= max * 0.85;
-        if (!topBusy) AddCanvasText(Traffic.SizeText(max), 4, padTop - 4, 11, "#9AA5B4");
-        AddCanvasText("0", 4, padTop + plotH - 12, 11, "#9AA5B4");
-
-        for (int hour = 0; hour < 24; hour++)
-        {
-            double x0 = padLeft + hour * slot + (slot - barW * 2 - 2) / 2;
-            double baseY = padTop + plotH;
-
-            double hDown = buckets[hour][0] / max * plotH;
-            double hUp = buckets[hour][1] / max * plotH;
-
-            if (buckets[hour][0] > 0)
-                CvTraffic.Children.Add(Bar(x0, baseY - hDown, barW, hDown, "#2FB86B",
-                    $"{hour:D2}:00  下行 {Traffic.SizeText(buckets[hour][0])}"));
-            if (buckets[hour][1] > 0)
-                CvTraffic.Children.Add(Bar(x0 + barW + 2, baseY - hUp, barW, hUp, "#2F6FED",
-                    $"{hour:D2}:00  上行 {Traffic.SizeText(buckets[hour][1])}"));
-
-        }
-
-        // ---- 左侧 Y 轴：把最右边那组柱子（最新一小时）的数值标上去 ----
-        {
-            int lastHour = -1;
-            for (int i = 0; i < 24; i++)
-                if (buckets[i][0] > 0 || buckets[i][1] > 0) lastHour = i;
-
-            if (lastHour >= 0)
-            {
-                double vd = buckets[lastHour][0], vu = buckets[lastHour][1];
-                double baseY = padTop + plotH;
-
-                void YLabel(double val, Color col, bool isDown)
-                {
-                    if (val <= 0) return;
-                    double y = baseY - val / max * plotH;
-                    var tb = new TextBlock
-                    {
-                        Text = Traffic.SizeText(val),
-                        FontSize = 10,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(col),
-                    };
-                    tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                    Canvas.SetLeft(tb, Math.Max(0, padLeft - 8 - tb.DesiredSize.Width));
-                    Canvas.SetTop(tb, Math.Max(0, y - tb.DesiredSize.Height / 2));
-                    CvTraffic.Children.Add(tb);
-
-                    CvTraffic.Children.Add(new System.Windows.Shapes.Line
-                    {
-                        X1 = padLeft - 5, X2 = padLeft, Y1 = y, Y2 = y,
-                        Stroke = new SolidColorBrush(col), StrokeThickness = 1,
-                    });
-                }
-
-                YLabel(vd, Color.FromRgb(0x2F, 0xB8, 0x6B), true);
-                YLabel(vu, Color.FromRgb(0x2D, 0x8C, 0xFF), false);
-            }
-        }
-
-        // ---- 时间轴：底部基线 + 每个整点标签（窄了自动隔一个/隔两个） ----
-        CvTraffic.Children.Add(new System.Windows.Shapes.Line
-        {
-            X1 = padLeft, X2 = padLeft + plotW,
-            Y1 = padTop + plotH, Y2 = padTop + plotH,
-            Stroke = new SolidColorBrush(Color.FromRgb(0xD8, 0xDE, 0xE8)),
-            StrokeThickness = 1,
-        });
-
-        var label = new Typeface(new FontFamily("Microsoft YaHei UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        int step = slot >= 40 ? 1 : slot >= 26 ? 2 : 3;
-        for (int hour = 0; hour < 24; hour += step)
-        {
-            var txt = $"{hour:D2}:00";
-            var ft = new FormattedText(txt, System.Globalization.CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, label, 10.5, new SolidColorBrush(Color.FromRgb(0x9A, 0xA5, 0xB4)),
-                VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            double cx = padLeft + hour * slot + slot / 2;
-            double x = Math.Max(padLeft - 2, Math.Min(padLeft + plotW - ft.Width, cx - ft.Width / 2));
-            var t = new TextBlock { Text = txt, FontSize = 10.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA5, 0xB4)) };
-            Canvas.SetLeft(t, x);
-            Canvas.SetTop(t, padTop + plotH + 7);
-            CvTraffic.Children.Add(t);
-        }
-
-        // 每小时竖线（淡淡的，帮眼睛对齐柱子）
-        if (slot >= 30)
-        {
-            for (int hour = 1; hour < 24; hour++)
-            {
-                double x = padLeft + hour * slot;
-                CvTraffic.Children.Add(new System.Windows.Shapes.Line
-                {
-                    X1 = x, X2 = x, Y1 = padTop, Y2 = padTop + plotH,
-                    Stroke = new SolidColorBrush(Color.FromRgb(0xF3, 0xF5, 0xF9)),
-                    StrokeThickness = 1,
-                });
-            }
-        }
-    }
-
-    private static System.Windows.Shapes.Rectangle Bar(double x, double y, double w, double h, string color, string tip)
-    {
-        var r = new System.Windows.Shapes.Rectangle
-        {
-            Width = w,
-            Height = Math.Max(1, h),
-            Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
-            RadiusX = 2, RadiusY = 2,
-            ToolTip = tip,
-        };
-        Canvas.SetLeft(r, x);
-        Canvas.SetTop(r, y);
-        return r;
-    }
-
-    private void AddCanvasText(string text, double x, double y, double size, string color)
-    {
-        var t = new TextBlock
-        {
-            Text = text,
-            FontSize = size,
-            Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color)),
-        };
-        Canvas.SetLeft(t, x);
-        Canvas.SetTop(t, y);
-        CvTraffic.Children.Add(t);
-    }
-
-    private async void OnTrafficRefresh(object sender, RoutedEventArgs e)
-    {
-        var rows = Traffic.Sample();
-        if (rows.Count > 0) Traffic.Append(rows);
-        TxtTrafficLive.Text = "已刷新 " + DateTime.Now.ToString("HH:mm:ss");
-        await LoadDevTrafficAsync(true);       // 远端立刻采一次 + 取汇总，图也跟着重画
-    }
-
-    /// <summary>导出当前设备流量表（CSV，位置自选）</summary>
-    private void OnTrafficExport(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (DgDevTraffic.ItemsSource is not System.Collections.IEnumerable src)
-            { TxtDevTrafficInfo.Text = "没有数据可导出"; return; }
-
-            var dlg = new Microsoft.Win32.SaveFileDialog
-            {
-                Title = "导出设备流量",
-                Filter = "CSV 文件|*.csv",
-                FileName = $"设备流量-{DateTime.Now:yyyyMMdd-HHmm}.csv",
-            };
-            if (dlg.ShowDialog() != true) return;
-
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("设备,IP,状态,今日上行,今日下行,占比,近30天上行,近30天下行,最后在线");
-            int n = 0;
-            foreach (var item in src)
-            {
-                if (item is not DevTrafficRow r) continue;
-                sb.AppendLine($"{r.Name},{r.Ip},{r.State},{r.TodayUp},{r.TodayDown},{r.Share},{r.SpanUp},{r.SpanDown},{r.Last}");
-                n++;
-            }
-            File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));
-            TxtDevTrafficInfo.Text = $"√ 已导出 {n} 台 → {System.IO.Path.GetFileName(dlg.FileName)}";
-            AppPaths.Log($"[流量] 导出 {n} 台 → {dlg.FileName}");
-        }
-        catch (Exception ex)
-        {
-            TxtDevTrafficInfo.Text = "× 导出失败，看日志";
-            AppPaths.Log("[流量] 导出失败：" + ex.Message);
-        }
-    }
-
-    /// <summary>清空软路由上的设备流量历史（二次确认，默认否）</summary>
-    private async void OnTrafficClear(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtDevTrafficInfo.Text = "软路由没连上"; return; }
-
-        var ans = MessageBox.Show(
-            "清空软路由上保存的设备流量历史（最近 32 天）？\n\n" +
-            "· 只删流量记录，不动黑名单\n· 不动本机网卡流量\n· 删了找不回来",
-            "清空设备流量历史", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (ans != MessageBoxResult.Yes) return;
-
-        TxtDevTrafficInfo.Text = "正在清空…";
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "traffic-reset");
-        if (!ok) { TxtDevTrafficInfo.Text = "× " + detail; return; }
-        AppPaths.Log("[流量] 已清空远端设备流量历史");
-        await LoadDevTrafficAsync(true);
-        TxtDevTrafficInfo.Text = "√ 已清空 · " + DateTime.Now.ToString("HH:mm:ss");
-    }
-
-    private void OnTrafficOpenDir(object sender, RoutedEventArgs e)
-    {
-        try { System.Diagnostics.Process.Start("explorer.exe", AppPaths.DataDir); }
-        catch (Exception ex) { AppPaths.Log("[流量] 打开目录失败: " + ex.Message); }
-    }
 
     // ---------------- 窗口位置/大小记忆 ----------------
 
@@ -2132,40 +1391,8 @@ public partial class MainWindow : Window
 
 
     // ---------------- 定时备份（每天一次，写 /etc/cron.d/grayrouter-panel） ----------------
-    private async Task RefreshCronStateAsync()
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtCronState.Text = "软路由未连接"; return; }
-        var (ok, msg) = await RouterCtl.RunAsync(cfg, "cron-get");
-        if (!ok) { TxtCronState.Text = "读取失败"; return; }
-        var line = msg.Split('\n').FirstOrDefault(x => x.StartsWith("BACKUP=")) ?? "";
-        var v = line.Replace("BACKUP=", "").Trim();
-        if (string.IsNullOrEmpty(v) || v == "off") TxtCronState.Text = "当前：未开启";
-        else { TxtCronTime.Text = v; TxtCronState.Text = $"当前：每天 {v}"; }
-    }
 
-    private async void OnCronSave(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { Toast("软路由没连上，先到「连接」页配置", false); return; }
-        var time = TxtCronTime.Text.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(time, @"^([01]\d|2[0-3]):[0-5]\d$"))
-        { Toast("时间要 24 小时制 HH:MM，例如 03:30", false); return; }
-        var (ok, msg) = await RouterCtl.RunAsync(cfg, $"cron-set {time}");
-        Toast(ok ? $"已设为每天 {time} 自动备份" : "保存失败：" + msg, ok);
-        TxtCronState.Text = ok ? $"当前：每天 {time}" : "保存失败";
-        AppPaths.Log($"[备份] 定时 cron-set {time} -> {(ok ? "ok" : msg)}");
-    }
 
-    private async void OnCronOff(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { Toast("软路由没连上", false); return; }
-        var (ok, msg) = await RouterCtl.RunAsync(cfg, "cron-off");
-        Toast(ok ? "已关闭定时备份" : "取消失败：" + msg, ok);
-        TxtCronState.Text = ok ? "当前：未开启" : "取消失败";
-        AppPaths.Log($"[备份] 定时 cron-off -> {(ok ? "ok" : msg)}");
-    }
 
     // ---------------- 最后在线时间（对标 UniFi「Last Seen」） ----------------
     private static readonly Dictionary<string, DateTime> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
@@ -2460,9 +1687,6 @@ public partial class MainWindow : Window
         _timer.Stop();
         _wanPoll.Stop();
         _devTick.Stop();
-        _apTick.Stop();
-        _proxyLocalTick.Stop();
-        _proxyRemoteTick.Stop();
         _pageTick.Stop();
     }
 
@@ -2471,11 +1695,8 @@ public partial class MainWindow : Window
     {
         var page = CurrentPage;
         if (page == "总览") { _timer.Interval = TimeSpan.FromSeconds(15); _timer.Start(); _ = RefreshAsync(); }
-                if (page == "流量") _ = LoadUsageAsync(true);
 if (page == "网卡") { _wanPoll.Interval = TimeSpan.FromSeconds(10); _wanPoll.Start(); }
         if (page == "设备") _ = RefreshScanCidrAsync(false);
-        if (page == "无线" && WifiTabs.SelectedIndex == 0) _apTick.Start();
-        if (page == "诊断" && DiagTabs.SelectedIndex == 1) { _proxyLocalTick.Start(); _proxyRemoteTick.Start(); }
         _pageTick.Start();
     }
 
@@ -2611,10 +1832,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     private async void OnNavChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, NavTabs)) return;   // 子页签（诊断/无线）也会冒泡，必须只认导航栏
-        if (CurrentPage == "关于") _ = RefreshCronStateAsync();
-        if (CurrentPage == "诊断") EnsureSitesEmptyHint();
-        if (CurrentPage == "系统") { _ = RefreshSysAsync(); StartSysStream(); }
-        else StopSysStream();
         var page = CurrentPage;
 
         // 状态页：切进来顺手查一次远端网口（一次 ssh，不常驻）
@@ -2626,15 +1843,9 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         else _timer.Stop();
 
         // 诊断页 · 代理与出口 子页签：可见才起实时刷新
-        if (page == "诊断" && DiagTabs.SelectedIndex == 1) StartProxyWatch();
-        else StopProxyWatch();
 
         // 无线页 · AP 设置 子页签：进页开始 2 秒热检测，离页立刻停
-        if (page == "无线" && WifiTabs.SelectedIndex == 0) StartApWatch();
-        else StopApWatch();
 
-        // 流量页：进来读一次设备流量汇总（不采样，秒出）
-        if (page == "流量") _ = LoadDevTrafficAsync(false);
 
         // 设备页：进来按当前网络重填扫描网段（换过网就不会再扫旧网段），并开始实时速率
         if (page == "设备")
@@ -2666,22 +1877,8 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     }
 
     /// <summary>诊断页内部切页签：代理实时刷新跟着起停</summary>
-    private void OnDiagTabChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!ReferenceEquals(e.Source, DiagTabs)) return;
-        if (CurrentPage != "诊断") return;
-        if (DiagTabs.SelectedIndex == 1) StartProxyWatch();
-        else StopProxyWatch();
-    }
 
     /// <summary>无线页内部切页签：AP 热检测跟着起停</summary>
-    private void OnWifiTabChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!ReferenceEquals(e.Source, WifiTabs)) return;
-        if (CurrentPage != "无线") return;
-        if (WifiTabs.SelectedIndex == 0) StartApWatch();
-        else StopApWatch();
-    }
 
     private CancellationTokenSource? _detectCts;
     private bool _detectTried;      // 首次切到连接页时静默探一次，只探一次
@@ -2880,201 +2077,16 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     // ---------------- 无线频段 ----------------
 
-    private void InitApTab()
-    {
-        _apTick.Tick += async (_, _) => { _apTick.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(3), 60); await ApTickAsync(); };
-    }
 
-    private void StartApWatch()
-    {
-        if (!_apTick.IsEnabled) _apTick.Start();
-        _ = ApTickAsync();
-    }
 
-    private void StopApWatch() => _apTick.Stop();
 
-    private async Task ApTickAsync()
-    {
-        if (_apBusy) return;
-        _apBusy = true;
-        try
-        {            var ap = await ApGather.ReadAsync();
-            _apLast = ap;
-            if (CmbApBand.Items.Count == 0) { if (ap.Ok) PopulateApSelectors(ap); }
-            else UpdateApplyState();
-            TxtApBand.Text = ap.BandText;
-            TxtApCh.Text = ap.ChText;
-            TxtApWidth.Text = ap.WidthText;
-            TxtApPower.Text = ap.PowerText;
-            TxtApSsid.Text = ap.SsidText;
-            TxtApSta.Text = ap.Ok ? $"{ap.StaCount} 台" : "—";
 
-            if (ap.Ok)
-            {
-                TxtApHint.Text = $"网卡 {ap.Iface} · AP 模式 · {DateTime.Now:HH:mm:ss} 更新";
-                TxtApHint.Foreground = ApGray;
-            }
-            else
-            {
-                TxtApHint.Text = string.IsNullOrWhiteSpace(ap.Err) ? "读不到远端" : ap.Err;
-                TxtApHint.Foreground = ApWarn;
-            }
-
-            StkApSta.Children.Clear();
-            if (!ap.Ok || ap.Stas.Count == 0)
-            {
-                StkApSta.Children.Add(new TextBlock
-                {
-                    Text = ap.Ok ? "没有设备连接" : "—",
-                    FontSize = 12,
-                    Foreground = ApGray
-                });
-                return;
-            }
-            foreach (var st in ap.Stas) StkApSta.Children.Add(BuildApStaRow(st));
-        }
-        catch (Exception ex) { AppPaths.Log("[无线频段] " + ex.Message); }
-        finally { _apBusy = false; }
-    }
-
-    private bool _apSwitchBusy;
-    private bool _apSelUpdating;
-    private ApInfo? _apLast;
-    private static readonly int[] Ch24 = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 };
-    private static readonly int[] Ch5 = { 36, 40, 44, 48, 149, 153, 157, 161, 165 };
-
-    private void OnApSelChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_apSelUpdating) return;
-        if (ReferenceEquals(sender, CmbApBand)) RebuildChannelItems();
-        UpdateApplyState();
-    }
 
     /// <summary>按当前频段重建信道下拉（自动 + 实测可用信道）</summary>
-    private void RebuildChannelItems()
-    {
-        var is5 = CmbApBand.SelectedIndex == 1;
-        var auto = is5 ? 36 : 6;
-        var list = is5 ? Ch5 : Ch24;
 
-        _apSelUpdating = true;
-        try
-        {
-            CmbApCh.Items.Clear();
-            CmbApCh.Items.Add($"自动（{auto}）");
-            foreach (var c in list) CmbApCh.Items.Add(c.ToString());
 
-            var cur = _apLast is { Ok: true } a && (a.Band == "5G") == is5 ? a.Ch : "";
-            var idx = 0;
-            if (!string.IsNullOrEmpty(cur) && int.TryParse(cur, out var cc))
-            {
-                var at = Array.IndexOf(list, cc);
-                if (at >= 0) idx = at + 1;
-            }
-            CmbApCh.SelectedIndex = idx;
-        }
-        finally { _apSelUpdating = false; }
-    }
 
-    private (bool Is5, int Ch) ApTarget()
-    {
-        var is5 = CmbApBand.SelectedIndex == 1;
-        var auto = is5 ? 36 : 6;
-        var list = is5 ? Ch5 : Ch24;
-        if (CmbApCh.SelectedIndex <= 0) return (is5, auto);
-        var i = CmbApCh.SelectedIndex - 1;
-        return (is5, i < list.Length ? list[i] : auto);
-    }
 
-    private void UpdateApplyState()
-    {
-        if (_apSwitchBusy) { BtnApApply.IsEnabled = false; return; }
-        if (CmbApBand.SelectedIndex < 0) { BtnApApply.IsEnabled = false; return; }
-        var (is5, ch) = ApTarget();
-        var same = _apLast is { Ok: true } a && (a.Band == "5G") == is5 && a.Ch == ch.ToString();
-        BtnApApply.IsEnabled = !same;
-    }
-
-    private void PopulateApSelectors(ApInfo ap)
-    {
-        _apSelUpdating = true;
-        try
-        {
-            CmbApBand.Items.Clear();
-            CmbApBand.Items.Add("2.4 GHz");
-            CmbApBand.Items.Add("5 GHz");
-            CmbApBand.SelectedIndex = ap.Band == "5G" ? 1 : 0;
-        }
-        finally { _apSelUpdating = false; }
-
-        RebuildChannelItems();
-        UpdateApplyState();
-    }
-
-    private async void OnApApply(object sender, RoutedEventArgs e)
-    {
-        if (_apSwitchBusy) return;
-
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { MessageBox.Show("先在「连接」页填远端地址。", "无线频段"); return; }
-
-        var (is5, ch) = ApTarget();
-        var target = is5 ? $"5 GHz / 信道 {ch}" : $"2.4 GHz / 信道 {ch}";
-        if (!NetPanel.Views.DangerConfirm.AskA(this, "无线",
-                $"切换到 {target}？\n\n" +
-                "过程：先上 150 秒死手保险 → 改参数 → 重启 AP。WiFi 会断 15~25 秒，本面板也会短暂失去连接。\n" +
-                "5 GHz 起不来时，远端会自动回滚到备份的原设置。",
-                "可能断网 15–25 秒（估计）", "我知道这会断开 WiFi")) return;
-
-        _apSwitchBusy = true;
-        BtnApApply.IsEnabled = false;
-        try
-        {
-            TxtApProgress.Text = "检查远端助手…";
-            if (!await RouterCtl.IsInstalledAsync(cfg))
-            {
-                var yes = MessageBox.Show(
-                    "这个按钮需要在远端装一个权限助手（一次 sudo 密码，之后就不用再输）。\n现在就装吗？",
-                    "需要安装", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (yes != MessageBoxResult.Yes) { TxtApProgress.Text = "已取消（没装助手）"; return; }
-
-                var inst = await RouterCtl.InstallAsync(cfg);
-                TxtApProgress.Text = inst.Detail;
-                if (inst.Ok)
-                    MessageBox.Show("文件已传到远端，终端窗口里输一次密码。\n装完看到 ✅ 之后，再点一次「应用」。", "无线频段");
-                return;
-            }
-
-            TxtApProgress.Text = "正在切换…";
-            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("切换无线频段", async ct =>
-            {
-                var (ok, detail) = is5
-                    ? await RouterCtl.Set5GAsync(cfg, ch, m => TxtApProgress.Text = m)
-                    : await RouterCtl.Set2GAsync(cfg, ch, m => TxtApProgress.Text = m);
-                return (ok, detail);
-            });
-            if (!outcome.Ran) { TxtApProgress.Text = "× " + outcome.Detail; return; }
-
-            TxtApProgress.Text = (outcome.Ok ? "✅ " : "❌ ") + outcome.Detail;
-            await Task.Delay(4000);
-
-            CmbApBand.Items.Clear();
-            CmbApCh.Items.Clear();
-            _apLast = null;
-            StopApWatch();
-            StartApWatch();
-        }
-        catch (Exception ex)
-        {
-            TxtApProgress.Text = "❌ " + ex.Message;
-            AppPaths.Log("[无线频段] 切换失败: " + ex.Message);
-        }
-        finally
-        {
-            _apSwitchBusy = false;
-            UpdateApplyState();
-        }
-    }
 
     // ---------------- 版本更新 ----------------
 
@@ -3170,129 +2182,15 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         }
     }
 
-    private Border BuildApStaRow(ApSta st)
-    {
-        var box = new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF9, 0xFC)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE7, 0xEA, 0xF0)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 8, 10, 8),
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-        var sp = new StackPanel();
-        sp.Children.Add(new TextBlock
-        {
-            Text = st.Mac,
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 12,
-            Foreground = ApInk
-        });
-        var tail = $"信号 {st.Signal} · 上行 {st.Tx} Mbit/s";
-        if (!string.IsNullOrEmpty(st.Rx)) tail += $" · 下行 {st.Rx} Mbit/s";
-        if (int.TryParse(st.Inactive, out var sec) && sec >= 120)
-            tail += $" · 空闲 {sec / 60} 分钟";
-        sp.Children.Add(new TextBlock
-        {
-            Text = tail,
-            FontSize = 12,
-            Foreground = ApSub,
-            Margin = new Thickness(0, 3, 0, 0)
-        });
-        box.Child = sp;
-        return box;
-    }
 
-    private void InitProxyTab()
-    {
-        _proxyLocalTick.Tick += async (_, _) => await ProxyLocalTickAsync();
-        _proxyRemoteTick.Tick += async (_, _) => { _proxyRemoteTick.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(60), 600); await ProxyRemoteTickAsync(); };
-    }
 
-    private void StartProxyWatch()
-    {
-        if (!_proxyLocalTick.IsEnabled) _proxyLocalTick.Start();
-        if (!_proxyRemoteTick.IsEnabled) _proxyRemoteTick.Start();
-        _ = ProxyLocalTickAsync();       // 立刻来一次，不用等 10 秒
-        _ = ProxyRemoteTickAsync();
-    }
 
-    private void StopProxyWatch()
-    {
-        _proxyLocalTick.Stop();
-        _proxyRemoteTick.Stop();
-    }
 
-    private async Task ProxyLocalTickAsync()
-    {
-        if (_pLocalBusy) return;
-        _pLocalBusy = true;
-        try
-        {
-            var loc = await ProxyCheck.LocalAsync();
-            _pLocal = loc.Text;
-            ComposeProxyDetail();
-            UpdateProxyVerdict(loc.Likely, loc.Findings);
-        }
-        catch (Exception ex) { AppPaths.Log("[代理] 本地检测失败: " + ex.Message); }
-        finally { _pLocalBusy = false; }
-    }
 
-    private async Task ProxyRemoteTickAsync()
-    {
-        if (_pRemoteBusy) return;
-        _pRemoteBusy = true;
-        try
-        {
-            var (rem, lat) = await ProxyCheck.RemoteAsync();
-            _pRemote = rem;
-            _pLat = lat;
-            ComposeProxyDetail();
-        }
-        catch (Exception ex) { AppPaths.Log("[代理] 出口检测失败: " + ex.Message); }
-        finally { _pRemoteBusy = false; }
-    }
 
-    private void ComposeProxyDetail()
-    {
-        var parts = new[] { _pLocal, _pRemote, _pLat }.Where(x => !string.IsNullOrWhiteSpace(x));
-        TxtProxyDetail.Text = string.Join("\n\n", parts);
-    }
 
-    private void UpdateProxyVerdict(bool likely, List<string> findings)
-    {
-        var head = likely ? "! 检测到代理/加速器相关配置（实时）" : "✓ 没发现本地代理（实时）";
-        var mid = findings.Count > 0 ? "：" + string.Join("、", findings) : "";
-        var ipLine = _pRemote.Split('\n').FirstOrDefault(x => x.Contains("← "))?.Trim() ?? "出口信息获取中…";
-        TxtProxyVerdict.Text = $"{head}{mid}\n{ipLine}";
-        SetDot(ImgProxyDot, likely ? "bad" : "on");
-    }
 
-    private async void OnProxyCheck(object sender, RoutedEventArgs e)
-    {
-        BtnProxyCheck.IsEnabled = false;
-        TxtFoot.Text = "正在完整检测…";
-        try
-        {
-            _pRemote = "（正在查出口 IP…）";
-            await ProxyLocalTickAsync();
-            await ProxyRemoteTickAsync();
-            AppPaths.Log("[代理] 手动检测完成，检测到代理=" + (_pLocal.Contains("√") ? "是" : "否"));
-            TxtFoot.Text = "代理检测完成";
-        }
-        finally { BtnProxyCheck.IsEnabled = true; }
-    }
 
-    private void OnProxyCopy(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            System.Windows.Clipboard.SetText(TxtProxyVerdict.Text + "\n\n" + TxtProxyDetail.Text);
-            TxtFoot.Text = "结果已复制到剪贴板";
-        }
-        catch (Exception ex) { TxtFoot.Text = "复制失败：" + ex.Message; }
-    }
 
     // ---------------- 日志页 ----------------
 
@@ -3307,7 +2205,7 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             DangerConfirm.AskB(this, action, message));
     }
 
-    private async Task ExportLogFromViewAsync()
+    private async Task<bool> ExportLogFromViewAsync()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
@@ -3318,13 +2216,14 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         };
         if (!string.IsNullOrWhiteSpace(_cfg.LastExportDir) && Directory.Exists(_cfg.LastExportDir))
             dialog.InitialDirectory = _cfg.LastExportDir;
-        if (dialog.ShowDialog() != true) return;
+        if (dialog.ShowDialog() != true) return false;
 
         var text = await _logService.BuildExportTextAsync(_lifeCts.Token);
         await File.WriteAllTextAsync(dialog.FileName, text, new UTF8Encoding(true), _lifeCts.Token);
         _cfg.LastExportDir = System.IO.Path.GetDirectoryName(dialog.FileName) ?? "";
         _cfg.Save();
         TxtFoot.Text = "日志已导出";
+        return true;
     }
 
     private Task OpenLogDirectoryFromViewAsync()
@@ -3336,19 +2235,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     // ---------------- 一键网络诊断 ----------------
 
 
-    private void OnDiagnose(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var win = new DiagnoseWindow(RemoteConfig.Load()) { Owner = this };
-            win.Show();   // 非模态：主窗口不假死
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("[诊断] 打开窗口失败: " + ex.Message);
-            MessageBox.Show("诊断窗口打不开：" + ex.Message, "网络面板", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
 
     private string _lastNicSet = "";
     private DateTime _lastNicProbe = DateTime.MinValue;
@@ -3471,194 +2357,12 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     }
 
     /// <summary>导出配置备份：远端只读打包 → scp 拉回本机</summary>
-    private void OnSnapshotDiff(object sender, RoutedEventArgs e)
-    {
-        if (!RemoteConfig.Load().IsConfigured)
-        {
-            MessageBox.Show("先去「连接」页配置软路由地址。", "快照对比", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        new SnapshotDiffWindow { Owner = this }.ShowDialog();
-    }
 
     /// <summary>导出配置备份：走 ctl 触发远端新备份（带 manifest），再下载到本机</summary>
-    private async void OnExportBackup(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured)
-        {
-            MessageBox.Show("先去「连接」页配置软路由地址。", "导出配置", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dlg = new SaveFileDialog
-        {
-            Title = "保存配置备份",
-            Filter = "压缩包 (*.tar.gz)|*.tar.gz|所有文件 (*.*)|*.*",
-            FileName = $"grayrouter-config-{DateTime.Now:yyyyMMdd-HHmmss}.tar.gz",
-            InitialDirectory = Directory.Exists(AppPaths.DataDir) ? AppPaths.DataDir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        };
-        if (dlg.ShowDialog() != true) return;
-        var local = dlg.FileName;
-
-        // SQM 统计轮询每 2 秒也走 ctl 通道，会和备份请求抢同一个请求文件 —— 备份期间先停掉
-        var sqmWasOn = _sqmStatPoll.IsEnabled;
-        _sqmStatPoll.Stop();
-        using var busy = UiFeedback.Busy(sender as Button ?? new Button(), "备份中…");
-        try
-        {
-            // 1) 远端生成备份（以 root 走 ctl 通道，不需要 sudo 密码）
-            var (ok1, d1) = await RouterCtl.RunAsync(cfg, "backup-save");
-            if (!ok1)
-            {
-                MessageBox.Show("远端备份失败：\n" + d1, "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            var m = System.Text.RegularExpressions.Regex.Match(d1, @"grayrouter-config-\d{8}-\d{6}(-\d{2})?");
-            if (!m.Success)
-            {
-                MessageBox.Show("没拿到备份 id，远端输出：\n" + d1, "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            var id = m.Value;
-
-            // 2) 导出到家目录（备份包本体 600 root，普通用户直接下不了）
-            var (ok2, d2) = await RouterCtl.RunAsync(cfg, "backup-export " + id);
-            if (!ok2)
-            {
-                MessageBox.Show("导出失败：\n" + d2, "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            var remote = d2.Split('\n').Select(x => x.Trim())
-                             .LastOrDefault(x => System.Text.RegularExpressions.Regex.IsMatch(
-                                 x, @"^/home/[A-Za-z0-9_.-]+/grayrouter-export-grayrouter-config-\d{8}-\d{6}(-\d{2})?\.tar\.gz$"));
-            if (remote == null)
-            {
-                MessageBox.Show("没拿到合法的远端文件路径：\n" + d2, "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            // 3) 下载到本机
-            var (src, _, serr) = await Remote.RunAsync("scp.exe",
-                $"-P {cfg.Port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=0 {cfg.Target}:{remote} \"{local}\"", 120);
-            if (src != 0 || !File.Exists(local) || new FileInfo(local).Length < 512)
-            {
-                MessageBox.Show("下载失败：\n" + serr.Trim(), "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            // 4) 清理远端导出副本
-            _ = Remote.RunAsync("ssh.exe",
-                $"-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=0 -p {cfg.Port} {cfg.Target} \"rm -f {remote}\"", 20);
-
-            var kb = new FileInfo(local).Length / 1024;
-            AppPaths.Log($"[备份] 已导出 {local}（{kb} KB，id={id}）");
-            Toast($"已导出 {kb} KB → {System.IO.Path.GetFileName(local)}");
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("[备份] 失败：" + ex.Message);
-            MessageBox.Show("导出失败：" + ex.Message, "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            if (sqmWasOn) _sqmStatPoll.Start();
-        }
-    }
 
     /// <summary>从备份包恢复配置：上传 → ctl 恢复（远端自带 pre-restore 备份与自检）</summary>
-    private async void OnRestoreBackup(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured)
-        {
-            MessageBox.Show("先去「连接」页配置软路由地址。", "恢复配置", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dlg = new OpenFileDialog
-        {
-            Title = "选择配置备份包",
-            Filter = "备份包 (*.tar.gz)|*.tar.gz|所有文件 (*.*)|*.*",
-        };
-        if (dlg.ShowDialog() != true) return;
-        var file = dlg.FileName;
-        if (!File.Exists(file) || new FileInfo(file).Length < 200)
-        {
-            MessageBox.Show("这个文件太小，不像备份包。", "恢复配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        if (!NetPanel.Views.DangerConfirm.AskA(this, "恢复配置",
-                $"将用这个包覆盖软路由的配置：\n{file}\n\n" +
-                "远端会先把当前配置备份一份，再覆盖并自检；出问题可以用那份备份恢复。",
-                "通常不断网；个别设置在下次重连后才完全生效", "我知道这会改动网络配置")) return;
-
-        var remoteName = "grayrouter-restore-upload.tar.gz";
-        try
-        {
-            var (src, _, serr) = await Remote.RunAsync("scp.exe",
-                $"-P {cfg.Port} -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=0 \"{file}\" {cfg.Target}:~/{remoteName}", 180);
-            if (src != 0)
-            {
-                MessageBox.Show("上传失败：\n" + serr.Trim(), "恢复配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            // 取远端绝对路径（ctl 只接受 /home/... 形式）
-            var (prc, pout, _) = await Remote.RunAsync("ssh.exe",
-                $"-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=0 -p {cfg.Port} {cfg.Target} \"readlink -f ~/{remoteName}\"", 30);
-            var path = pout.Trim();
-            if (prc != 0 || !path.StartsWith("/home/"))
-            {
-                MessageBox.Show("拿不到远端路径：" + pout.Trim(), "恢复配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var outcome = await NetPanel.ViewModels.NetworkGate.RunAsync("恢复配置", async ct =>
-            {
-                var (rok, rdetail) = await RouterCtl.RunAsync(cfg, "restore-file " + path);
-                return (rok, rdetail);
-            });
-            if (!outcome.Ran)
-            {
-                MessageBox.Show(outcome.Detail, "恢复配置", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var (ok, detail) = (outcome.Ok, outcome.Detail);
-            AppPaths.Log($"[恢复] {path} → {(ok ? "成功" : "失败")}");
-            MessageBox.Show((ok ? "恢复完成：\n\n" : "恢复失败：\n\n") + detail, "恢复配置",
-                MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-            if (ok)
-                MessageBox.Show("配置已恢复。要让静态租约立即生效，去「设备」页点「清空固定」旁边的操作，或在远端执行 lease-apply。",
-                    "恢复配置", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("[恢复] 异常：" + ex.Message);
-            MessageBox.Show("恢复出错：" + ex.Message, "恢复配置", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            _ = Remote.RunAsync("ssh.exe",
-                $"-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=0 -p {cfg.Port} {cfg.Target} \"rm -f ~/{remoteName}\"", 20);
-        }
-    }
 
     /// <summary>检查配置漂移（对比最近快照，只读）</summary>
-    private async void OnDriftCheck(object sender, RoutedEventArgs e)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured)
-        {
-            MessageBox.Show("先去「连接」页配置软路由地址。", "配置漂移", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var (ok, detail) = await RouterCtl.RunAsync(cfg, "drift-check");
-        AppPaths.Log($"[漂移] {(ok ? "完成" : "失败")}");
-        MessageBox.Show(detail, "配置漂移", MessageBoxButton.OK,
-            ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-    }
 
     private void OnOpenUninstaller(object sender, RoutedEventArgs e)
     {
@@ -5180,37 +3884,6 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
     private static long _sqmOrZero(long v) => v < 0 ? 0 : v;
 
     /// <summary>路由追踪 / 路径 MTU（并进诊断页，温和发包）</summary>
-    private async void OnNetDiagTrace(object sender, RoutedEventArgs e) => await RunNetDiagAsync("trace");
-    private async void OnNetDiagMtu(object sender, RoutedEventArgs e) => await RunNetDiagAsync("mtu");
-
-    private async Task RunNetDiagAsync(string mode)
-    {
-        var cfg = RemoteConfig.Load();
-        if (!cfg.IsConfigured) { TxtNetDiagHint.Text = "× 先配远端地址"; return; }
-
-        var host = (TxtNetDiagHost.Text ?? "").Trim();
-        if (host.Length == 0) host = "223.5.5.5";
-        if (!System.Text.RegularExpressions.Regex.IsMatch(host, @"^[A-Za-z0-9.:_-]+$"))
-        {
-            TxtNetDiagHint.Text = "× 主机名只能是字母、数字、.:-_";
-            return;
-        }
-
-        TxtNetDiagHint.Text = mode == "trace" ? "追踪中（最多 60 秒）…" : "探测中（约 10 个包）…";
-        TxtNetDiagOut.Text = "";
-        try
-        {
-            var (ok, detail) = await RouterCtl.RunAsync(cfg, $"netdiag-{mode} {host}");
-            TxtNetDiagOut.Text = detail;
-            TxtNetDiagOut.ScrollToHome();
-            TxtNetDiagHint.Text = ok ? "√ 完成" : "× 失败";
-            AppPaths.Log($"[网络诊断] {mode} {host} → {(ok ? "ok" : "fail")}");
-        }
-        catch (Exception ex)
-        {
-            TxtNetDiagHint.Text = "× " + ex.Message;
-        }
-    }
 
     private async Task LoadSqmAsync()
     {
@@ -5394,272 +4067,20 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
 
     // ---------------- WiFi 页 ----------------
 
-    private void OnOpenLocation(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-location")
-            {
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("打开位置设置失败: " + ex.Message);
-            MessageBox.Show("打不开设置页，请手动：设置 → 隐私和安全性 → 位置 → 打开「位置服务」。",
-                "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-    }
 
-    private async void OnScanWifi(object sender, RoutedEventArgs e) => await ScanWifiAsync();
 
-    private async Task ScanWifiAsync()
-    {
-        TxtWifiHint.Text = "扫描中…（需要 2~4 秒）";
-        PanelWifi.Children.Clear();
-        var (list, msg) = await WifiOps.ScanAsync();
-        TxtWifiHint.Text = msg;
-
-        if (list.Count == 0)
-        {
-            TxtWifiHint.Text = msg + "     ↓ 已降级为「已保存的网络」列表（不开位置服务也能连）";
-            await LoadSavedWifiAsync();
-            return;
-        }
-
-        BuildWifiRows(list);
-        AppPaths.Log($"WiFi 扫描：{list.Count} 个网络");
-    }
 
     /// <summary>没有位置服务时的降级：列出已保存的网络、可直接连接</summary>
-    private async Task LoadSavedWifiAsync()
-    {
-        var saved = await WifiOps.SavedNetworksAsync();
-        PanelWifi.Children.Clear();
 
-        if (saved.Count == 0)
-        {
-            PanelWifi.Children.Add(Hint("没有已保存的 WiFi 配置。"));
-            return;
-        }
 
-        PanelWifi.Children.Add(Hint($"已保存的网络（{saved.Count} 个）—— 点「连接」直接连，不需要扫描，也不需要位置服务："));
 
-        foreach (var net in saved)
-        {
-            var row = new Border
-            {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xE9, 0xEF, 0xF7)),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 10, 0, 10)
-            };
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel();
-            info.Children.Add(new TextBlock
-            {
-                Text = net.Ssid,
-                FontSize = 14.5,
-                FontWeight = FontWeights.SemiBold
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = "已保存的配置",
-                FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x99, 0xB8)),
-                Margin = new Thickness(0, 3, 0, 0)
-            });
-            Grid.SetColumn(info, 0);
-            grid.Children.Add(info);
-
-            var btn = new Button
-            {
-                Content = IconText("link_w", "连接", Colors.White),
-                Width = 92,
-                Height = 32,
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = System.Windows.Input.Cursors.Hand,
-                Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF)),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0)
-            };
-            var captured = net;
-            btn.Click += async (_, _) => await ConnectWifiAsync(captured);
-            Grid.SetColumn(btn, 1);
-            grid.Children.Add(btn);
-
-            row.Child = grid;
-            PanelWifi.Children.Add(row);
-        }
-    }
-
-    private void BuildWifiRows(List<WifiNetwork> list)
-    {
-        PanelWifi.Children.Clear();
-        foreach (var net in list)
-        {
-            var row = new Border
-            {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xE9, 0xEF, 0xF7)),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 11, 0, 11)
-            };
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel();
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            title.Children.Add(new TextBlock
-            {
-                Text = string.IsNullOrEmpty(net.Ssid) ? "（隐藏网络）" : net.Ssid,
-                FontSize = 14.5,
-                FontWeight = FontWeights.SemiBold
-            });
-            if (net.Saved)
-            {
-                title.Children.Add(new Border
-                {
-                    Background = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFE)),
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(7, 2, 7, 2),
-                    Margin = new Thickness(10, 1, 0, 0),
-                    Child = new TextBlock
-                    {
-                        Text = "已保存",
-                        FontSize = 11,
-                        Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF))
-                    }
-                });
-            }
-            info.Children.Add(title);
-
-            info.Children.Add(new TextBlock
-            {
-                Text = $"{net.Bars}    {net.Auth} / {net.Encrypt}",
-                FontSize = 12,
-                FontFamily = new FontFamily("Consolas"),
-                Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x73, 0x8B)),
-                Margin = new Thickness(0, 4, 0, 0)
-            });
-
-            Grid.SetColumn(info, 0);
-            grid.Children.Add(info);
-
-            var btn = new Button
-            {
-                Content = IconText("link_w", net.Saved ? "连接" : "输入密码连接", Colors.White),
-                MinWidth = 118,
-                Height = 32,
-                Padding = new Thickness(10, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = System.Windows.Input.Cursors.Hand,
-                Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF)),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0)
-            };
-            var captured = net;
-            btn.Click += async (_, _) => await ConnectWifiAsync(captured);
-            Grid.SetColumn(btn, 1);
-            grid.Children.Add(btn);
-
-            row.Child = grid;
-            PanelWifi.Children.Add(row);
-        }
-    }
-
-    private async Task ConnectWifiAsync(WifiNetwork net)
-    {
-        string? pwd = null;
-
-        if (!net.Saved)
-        {
-            var dlg = new PasswordDialog(net.Ssid) { Owner = this };
-            if (dlg.ShowDialog() != true) { TxtWifiHint.Text = "已取消"; return; }
-            pwd = dlg.Password;
-        }
-
-        var confirm = MessageBox.Show(
-            $"确认连接到【{net.Ssid}】？\n\n如果当前正靠这个 WiFi 上网，切换过程会短暂断开（几秒）。",
-            "确认连接", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
-
-        if (confirm != MessageBoxResult.Yes) { TxtWifiHint.Text = "已取消连接"; return; }
-
-        TxtWifiHint.Text = $"正在连接 {net.Ssid} …";
-        var (ok, detail) = await WifiOps.ConnectAsync(net, pwd);
-
-        if (ok)
-        {
-            TxtWifiHint.Text = $"√ 已发出连接请求：{net.Ssid}（约 3 秒后生效）";
-            await Task.Delay(2500);
-            await RefreshAsync();
-            PanelWifi.Children.Clear();
-            TxtWifiHint.Text = "连接完成，点「扫描」可刷新列表";
-        }
-        else
-        {
-            TxtWifiHint.Text = $"× 连接失败：{detail}";
-            MessageBox.Show($"连接失败：\n{detail}\n\n详情见日志：\n{AppPaths.LogFile}",
-                "失败", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private async void OnDisconnectWifi(object sender, RoutedEventArgs e)
-    {
-        var outcome = await NetPanel.Views.DangerConfirm.RunAAsync(this, "断开 WiFi",
-            "确认断开当前 WiFi？\n\n如果这是你唯一的上网通道，断开后会立刻没网。",
-            "断开后会立即断网，直到重新连接", "我知道这会断开 WiFi",
-            async ct =>
-            {
-                var (ok, detail) = await WifiOps.DisconnectAsync();
-                return (ok, detail);
-            });
-        if (outcome is null) { TxtWifiHint.Text = "已取消断开"; return; }
-        if (!outcome.Value.Ran) { TxtWifiHint.Text = "× " + outcome.Value.Detail; return; }
-        TxtWifiHint.Text = outcome.Value.Ok ? "已断开当前 WiFi" : "断开失败：" + outcome.Value.Detail;
-        await Task.Delay(1200);
-        await RefreshAsync();
-    }
 
 
 
 
     // ---------------- 网址连通性 ----------------
 
-    private static readonly string[] PresetsCn =
-    {
-        "baidu.com", "bilibili.com", "zhihu.com", "taobao.com", "qq.com", "weibo.com",
-        "163.com", "jd.com", "aliyun.com", "cnki.net"
-    };
 
-    private static readonly string[] PresetsForeign =
-    {
-        "youtube.com", "google.com", "x.com", "facebook.com", "instagram.com",
-        "wikipedia.org", "reddit.com", "discord.com", "twitch.tv", "netflix.com",
-        "chatgpt.com", "steamcommunity.com"
-    };
-
-    private static readonly string[] PresetsGitHub =
-    {
-        "github.com", "api.github.com", "raw.githubusercontent.com", "gist.github.com",
-        "codeload.github.com", "github.io", "objects.githubusercontent.com"
-    };
-
-    private static IEnumerable<string> AllPresets => PresetsCn.Concat(PresetsForeign).Concat(PresetsGitHub);
-    private bool _siteRunning;
-
-    private void InitSites()
-    {
-        FillPresets(PanelPresetsCn, PresetsCn);
-        FillPresets(PanelPresetsForeign, PresetsForeign);
-        FillPresets(PanelPresetsGitHub, PresetsGitHub);
-
-        TxtSites.Text = string.IsNullOrWhiteSpace(_cfg.Sites) ? "baidu.com" : _cfg.Sites;
-    }
 
 
     /// <summary>右下角轻提示（成功/失败），3 秒自动消失。</summary>
@@ -5672,148 +4093,11 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void FillPresets(Panel target, string[] sites)
-    {
-        target.Children.Clear();
-        foreach (var site in sites)
-        {
-            var b = new Button
-            {
-                Content = site,
-                Height = 26,
-                Padding = new Thickness(12, 0, 12, 0),
-                Margin = new Thickness(0, 0, 8, 6),
-                FontSize = 12,
-                Cursor = System.Windows.Input.Cursors.Hand,
-                Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF3, 0xFC)),
-                Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF)),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xDF, 0xF0))
-            };
-            var captured = site;
-            b.Click += async (_, _) =>
-            {
-                TxtSites.Text = captured;
-                await RunSiteChecks(new List<string> { captured });
-            };
-            target.Children.Add(b);
-        }
-    }
 
-    private List<string> ParseSites()
-    {
-        var raw = TxtSites.Text.Replace("，", ",");
-        var list = new List<string>();
-        foreach (var part in raw.Split(new[] { '\n', '\r', ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var t = part.Trim();
-            if (t.Length > 0) list.Add(t);
-        }
-        return list.Distinct().ToList();
-    }
 
-    private async void OnCheckSites(object sender, RoutedEventArgs e) => await RunSiteChecks(ParseSites());
 
-    private async void OnCheckAllPresets(object sender, RoutedEventArgs e)
-    {
-        var all = AllPresets.ToList();
-        TxtSites.Text = $"（全部 {all.Count} 个常用站）";
-        await RunSiteChecks(all);
-    }
 
-    private SiteResult?[] _lastSiteResults = Array.Empty<SiteResult?>();
 
-    private async Task RunSiteChecks(List<string> sites)
-    {
-        if (_siteRunning) return;
-        if (sites.Count == 0)
-        {
-            TxtSiteHint.Text = "先填个网址，比如 baidu.com";
-            return;
-        }
-
-        _siteRunning = true;
-        BtnCheckSites.IsEnabled = false;
-        PanelSiteResults.Children.Clear();
-        TxtSiteHint.Text = $"检测中 {sites.Count} 个…";
-        AppPaths.Log($"网址检测开始 count={sites.Count}  {string.Join(",", sites)}");
-
-        var results = new SiteResult?[sites.Count];
-        var gate = new SemaphoreSlim(6);
-
-        var tasks = sites.Select(async (s, i) =>
-        {
-            await gate.WaitAsync();
-            try
-            {
-                results[i] = await SiteCheck.CheckAsync(s);
-                RenderSites(results);
-            }
-            finally { gate.Release(); }
-        }).ToList();
-
-        try { await Task.WhenAll(tasks); }
-        finally
-        {
-            _siteRunning = false;
-            BtnCheckSites.IsEnabled = true;
-            var done = results.Where(r => r != null).ToList();
-            _lastSiteResults = results;
-            int ok = done.Count(r => r!.Ok);
-            TxtSiteHint.Text = $"完成：{ok}/{sites.Count} 个能连";
-            TxtFoot.Text = $"网址检测 {ok}/{sites.Count} 能连";
-            AppPaths.Log("网址检测完成 " + string.Join(" | ", done.Select(r =>
-                $"{r!.Input}={(r.Ok ? r.Status.ToString() : r.Error)}")));
-            SaveSites(TxtSites.Text);
-        }
-    }
-
-    private void OnExportSites(object sender, RoutedEventArgs e)
-    {
-        var list = _lastSiteResults.Where(r => r != null).Select(r => r!).ToList();
-        if (list.Count == 0)
-        {
-            MessageBox.Show("还没有检测结果。先点「测全部常用」或「检测」。", "导出",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        try
-        {
-            AppPaths.Ensure();
-            var file = System.IO.Path.Combine(AppPaths.DataDir, $"sites_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-            var sb = new StringBuilder();
-            sb.AppendLine("站点,结果,状态码,IP,DNS毫秒,连接毫秒,TLS毫秒,首字节毫秒,总计毫秒,说明");
-            foreach (var r in list)
-            {
-                string result = r.Ok ? (r.Status >= 200 && r.Status < 400 ? "能连" : "能连但返回异常") : "不通";
-                sb.AppendLine(string.Join(",",
-                    Csv(r.Host.Length > 0 ? r.Host : r.Input),
-                    Csv(result),
-                    r.Status.ToString(),
-                    Csv(r.Ip),
-                    r.DnsMs.ToString("F0"),
-                    r.TcpMs.ToString("F0"),
-                    r.TlsMs.ToString("F0"),
-                    r.TtfbMs.ToString("F0"),
-                    r.TotalMs.ToString("F0"),
-                    Csv(r.Error)));
-            }
-            File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));   // 带 BOM，Excel 中文不乱码
-            TxtSiteHint.Text = $"已导出 {list.Count} 条";
-            TxtFoot.Text = "√ 已导出 " + System.IO.Path.GetFileName(file);
-            AppPaths.Log($"网址检测导出 {list.Count} 条 → {file}");
-
-            if (MessageBox.Show($"已导出 {list.Count} 条到：\n{file}\n\n要打开所在文件夹吗？", "导出成功",
-                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{file}\"");
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log("导出失败: " + ex);
-            MessageBox.Show("导出失败：\n" + ex.Message, "导出", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
 
     private static string Csv(string v)
     {
@@ -5823,227 +4107,14 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
             : v;
     }
 
-    private void RenderSites(SiteResult?[] results)
-    {
-        PanelSiteResults.Children.Clear();
-        foreach (var r in results)
-        {
-            if (r == null)
-            {
-                var wait = new TextBlock { Text = "○ 等待中…", FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0xAC, 0xC5)) };
-                PanelSiteResults.Children.Add(wait);
-                continue;
-            }
-
-            // 判定颜色：能连=绿，能连但非 2xx/3xx=黄，不通=红
-            Color color;
-            string mark;
-            if (!r.Ok) { color = Color.FromRgb(0xB9, 0x1C, 0x1C); mark = "×"; }
-            else if (r.Error.Length > 0) { color = Color.FromRgb(0xB9, 0x1C, 0x1C); mark = "×"; }
-            else if (r.Status >= 200 && r.Status < 400) { color = Color.FromRgb(0x04, 0x78, 0x57); mark = "√"; }
-            else { color = Color.FromRgb(0xC8, 0x86, 0x00); mark = "!"; }
-
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-            row.Children.Add(new TextBlock
-            {
-                Text = mark, Width = 16, FontSize = 13, FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = r.Host.Length > 0 ? r.Host : r.Input,
-                Width = 210, FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(0x2B, 0x34, 0x44)),
-                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = r.Ok ? $"{r.Status}  {SiteCheck.Describe(r)}" : SiteCheck.Describe(r),
-                Width = 250, FontSize = 12.5, Foreground = new SolidColorBrush(color),
-                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = r.Error
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = r.StageDetail(), FontSize = 11.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x99, 0xB8)),
-                VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Consolas")
-            });
-            PanelSiteResults.Children.Add(row);
-        }
-        EnsureSitesEmptyHint();
-    }
 
     /// <summary>诊断页没有任何检测结果时给一句引导（空状态）</summary>
-    private void EnsureSitesEmptyHint()
-    {
-        if (PanelSiteResults.Children.Count > 0) return;
-        PanelSiteResults.Children.Add(new TextBlock
-        {
-            Text = "还没有检测结果 · 点上方「检测」开始，这里会逐条显示每个站点的连通性和耗时",
-            FontSize = 12.5,
-            Margin = new Thickness(6, 28, 0, 0),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
-        });
-    }
 
-    private void SaveSites(string text)
-    {
-        _cfg.Sites = text;
-        _cfg.Save();
-    }
 
     // ---------------- 游戏延迟页 ----------------
 
-    private void InitGameTab()
-    {
-        CmbGameTarget.ItemsSource = GamePing.Targets;
-        CmbGameTarget.SelectedIndex = 0;
-        CmbGameTarget.SelectionChanged += (_, _) =>
-        {
-            var t = CmbGameTarget.SelectedItem as PingTarget;
-            TxtGameHost.Text = t?.Host ?? "";
-            TxtGameHint.Text = t == null ? "" : $"{t.Note}   （目标 {t.Host}）";
-        };
 
-        CmbGameCount.ItemsSource = new[] { "20 包", "50 包", "100 包" };
-        CmbGameCount.SelectedIndex = 0;
-        CmbGameRounds.ItemsSource = new[] { "1 次", "3 次", "5 次" };
-        CmbGameRounds.SelectedIndex = 0;
 
-        var first = GamePing.Targets[0];
-        TxtGameHost.Text = first.Host;
-        TxtGameHint.Text = $"{first.Note}   （目标 {first.Host}）";
-    }
-
-    private async void OnStartGamePing(object sender, RoutedEventArgs e)
-    {
-        if (_gameRunning) return;
-
-        string host = TxtGameHost.Text.Trim();
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            MessageBox.Show("先选一个目标，或者在右边填服务器 IP / 域名。", "缺少目标",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        int count = CmbGameCount.SelectedIndex switch { 1 => 50, 2 => 100, _ => 20 };
-        int rounds = CmbGameRounds.SelectedIndex switch { 1 => 3, 2 => 5, _ => 1 };
-
-        _gameRunning = true;
-        _packetLog.Clear();
-        TxtGamePackets.Text = "";
-        TxtGameGrade.Text = "…";
-        BoxGameGrade.Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xF2, 0xF8));
-        TxtGameGrade.Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF));
-        TxtGameVerdict.Text = $"正在测 {host}（{count} 包）…";
-        SetDot(ImgDotGame, "wait");
-        TxtGameStats.Text = "延迟 —   抖动 —   丢包 —";
-        BtnGameStart.IsEnabled = false;
-        BtnGameStop.IsEnabled = true;
-        CmbGameTarget.IsEnabled = false;
-        TxtGameHost.IsEnabled = false;
-        CmbGameCount.IsEnabled = false;
-        CmbGameRounds.IsEnabled = false;
-        AppPaths.Log($"游戏延迟开始 host={host} count={count} rounds={rounds}");
-
-        _gameCts = new CancellationTokenSource();
-
-        int done = 0, lost = 0;
-        var prog = new Progress<(int Done, int Rtt, int Total)>(p =>
-        {
-            done = p.Done;
-            if (p.Rtt < 0) lost++;
-            _packetLog.Add(p.Rtt < 0 ? "× " : $"{p.Rtt,4} ");
-            TxtGamePackets.Text = string.Join("", _packetLog);
-            TxtGameVerdict.Text = $"检测中 {p.Done}/{p.Total}  已丢 {lost} 个";
-        });
-
-        try
-        {
-            // 连测 rounds 轮取平均；每轮 20 包约 2 秒、50 包约 5 秒、100 包约 10 秒
-            var avgList = new List<double>();
-            double jitterSum = 0, lossSum = 0;
-            PingStats? last = null;
-
-            for (int round = 1; round <= rounds; round++)
-            {
-                if (round > 1)
-                {
-                    _packetLog.Clear();
-                    TxtGamePackets.Text = "";
-                    done = 0; lost = 0;
-                    await Task.Delay(400, _gameCts.Token);
-                }
-                if (rounds > 1)
-                    TxtGameVerdict.Text = $"第 {round}/{rounds} 轮：测 {host}（{count} 包）…";
-
-                var st = await GamePing.RunAsync(host, count, 100, prog, _gameCts.Token);
-                last = st;
-                if (st.Avg >= 0) avgList.Add(st.Avg);
-                jitterSum += st.Jitter;
-                lossSum += st.LossPct;
-            }
-
-            var stats = last!;
-            double avgAll = avgList.Count > 0 ? avgList.Average() : -1;
-            double jitAvg = jitterSum / Math.Max(rounds, 1);
-            double lossAvg = lossSum / Math.Max(rounds, 1);
-
-            TxtGameGrade.Text = stats.Grade;
-            SetDot(ImgDotGame, stats.Grade switch
-            {
-                "极佳" => "on",
-                "良好" => "on",
-                "勉强" => "wait",
-                _ => "bad",
-            });
-            TxtGameVerdict.Text = rounds > 1
-                ? $"{stats.Verdict}（{rounds} 轮平均）"
-                : stats.Verdict;
-            TxtGameStats.Text = stats.Avg < 0
-                ? $"全部丢包（{stats.Sent} 个包一个没回）"
-                : rounds > 1
-                    ? $"平均 {avgAll:F0} ms（{rounds} 轮：{string.Join(" / ", avgList.Select(a => a.ToString("F0")))}）   抖动 {jitAvg:F1} ms   丢包 {lossAvg:F0}%"
-                    : $"平均 {stats.Avg:F0} ms   最低 {stats.Min:F0}   最高 {stats.Max:F0}   抖动 {stats.Jitter:F1} ms   丢包 {stats.LossPct:F0}%";
-
-            bool good = stats.Grade is "极佳" or "良好";
-            BoxGameGrade.Background = new SolidColorBrush(good
-                ? Color.FromRgb(0xE6, 0xF7, 0xEC)
-                : Color.FromRgb(0xFD, 0xEC, 0xEC));
-            TxtGameGrade.Foreground = new SolidColorBrush(good
-                ? Color.FromRgb(0x04, 0x78, 0x57)
-                : Color.FromRgb(0xB9, 0x1C, 0x1C));
-
-            TxtFoot.Text = stats.Avg < 0
-                ? $"× {host} 全部丢包"
-                : $"{stats.Grade}：{host} 平均 {avgAll:F0} ms，抖动 {jitAvg:F1} ms，丢包 {lossAvg:F0}%";
-            AppPaths.Log($"游戏延迟完成 host={host} rounds={rounds} grade={stats.Grade} avg={avgAll:F1} jitter={jitAvg:F1} loss={lossAvg:F1}");
-        }
-        catch (Exception ex)
-        {
-            TxtGameVerdict.Text = "检测失败：" + ex.Message;
-            AppPaths.Log("游戏延迟异常: " + ex);
-        }
-        finally
-        {
-            _gameRunning = false;
-            BtnGameStart.IsEnabled = true;
-            BtnGameStop.IsEnabled = false;
-            CmbGameTarget.IsEnabled = true;
-            TxtGameHost.IsEnabled = true;
-            CmbGameCount.IsEnabled = true;
-            CmbGameRounds.IsEnabled = true;
-            _gameCts?.Dispose();
-            _gameCts = null;
-        }
-    }
-
-    private void OnStopGamePing(object sender, RoutedEventArgs e)
-    {
-        TxtGameVerdict.Text = "正在停止…";
-        try { _gameCts?.Cancel(); } catch { }
-    }
 
     // ---------------- 测速页 ----------------
 
@@ -6674,3 +4745,4 @@ private void OnExportDevices(object sender, RoutedEventArgs e)
         Margin = new Thickness(0, 8, 0, 0)
     };
 }
+

@@ -15,6 +15,7 @@ public sealed class DeviceService : IDeviceService
         Action<string>? progress,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var cidrs = DeviceAddressRules.SplitCidrs(cidrText);
         if (cidrs.Count == 0)
         {
@@ -108,12 +109,13 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return Task.FromResult(InvalidInput("设置固定租约", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址"));
         if (!IPAddress.TryParse(ip, out var address) || address.AddressFamily != AddressFamily.InterNetwork)
             return Task.FromResult(InvalidInput("设置固定租约", "IPv4 地址格式无效", "请输入设备所在 LAN 网段中的 IPv4 地址"));
 
-        return RunCommandAsync(
+        return SaveAndApplyLeaseAsync(
             "设置固定租约",
             $"lease-set {normalizedMac} {address}",
             remoteConfig,
@@ -125,10 +127,11 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return Task.FromResult(InvalidInput("清除固定租约", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址"));
 
-        return RunCommandAsync(
+        return SaveAndApplyLeaseAsync(
             "清除固定租约",
             $"lease-del {normalizedMac}",
             remoteConfig,
@@ -142,6 +145,7 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("设置设备限速", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
         if (!IsSupportedLimit(downKbps) || !IsSupportedLimit(upKbps))
@@ -165,6 +169,7 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("清除设备限速", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
@@ -184,6 +189,7 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("唤醒设备", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
@@ -266,10 +272,32 @@ public sealed class DeviceService : IDeviceService
         RemoteConfig remoteConfig,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput(action, "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
         return await RunCommandAsync(action, $"{command} {normalizedMac}", remoteConfig, cancellationToken);
+    }
+
+    private async Task<Result<string>> SaveAndApplyLeaseAsync(
+        string action,
+        string command,
+        RemoteConfig remoteConfig,
+        CancellationToken cancellationToken)
+    {
+        var saved = await RunCommandAsync(action, command, remoteConfig, cancellationToken);
+        if (!saved.IsSuccess) return saved;
+
+        var applied = await RunCommandAsync("应用固定租约", "lease-apply", remoteConfig, cancellationToken);
+        if (!applied.IsSuccess)
+        {
+            return Result<string>.Failure(
+                action + "已写入但立即生效失败",
+                applied.PossibleCause,
+                "确认软路由共享连接正常后重试，或手动运行 lease-apply");
+        }
+
+        return Result<string>.Success($"{saved.Value}{Environment.NewLine}{applied.Value}");
     }
 
     private async Task<Result<string>> RunCommandAsync(
@@ -281,10 +309,9 @@ public sealed class DeviceService : IDeviceService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var (ok, detail) = await RouterCtl.RunDeviceAsync(
-                remoteConfig,
-                command,
-                cancellationToken: cancellationToken);
+            var (ok, detail) = command == "lease-apply"
+                ? await RouterCtl.RunAsync(remoteConfig, command, cancellationToken: cancellationToken)
+                : await RouterCtl.RunDeviceAsync(remoteConfig, command, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return ok
                 ? Result<string>.Success(detail)

@@ -38,4 +38,36 @@ public sealed class OverviewServiceTests
         Assert.Contains("请检查连接页配置和网络状态后重试", result.DiagnosticText);
         Assert.Contains("远端采集失败", AppPaths.LastLog);
     }
+
+    [Fact]
+    public async Task ReadAsyncKeepsOtherItemsWhenOneCheckThrows()
+    {
+        StatusGather.Collector = _ => Task.FromResult(new Snapshot
+        {
+            CampusSections = null!,
+            MiniOnline = true,
+        });
+
+        var result = await new NetworkHealthService().ReadAsync(CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(6, result.Value!.Count);
+
+        var wan = result.Value.Single(item => item.Id == "wan");
+        Assert.Equal(NetworkHealthState.Unknown, wan.State);
+        Assert.Null(wan.CheckedAt);
+
+        var router = result.Value.Single(item => item.Id == "router");
+        Assert.Equal(NetworkHealthState.Ok, router.State);
+    }
+
+    [Fact]
+    public async Task ReadAsyncRethrowsCancellationExceptions()
+    {
+        StatusGather.Collector = _ =>
+            Task.FromException<Snapshot>(new OperationCanceledException());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new NetworkHealthService().ReadAsync(CancellationToken.None));
+    }
 }

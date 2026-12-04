@@ -271,7 +271,16 @@ lan_subnet_conflicts() {
   for existing in $(
     {
       ip -4 -o addr show 2>/dev/null | awk '{print $4}'
-      ip -4 route show table all 2>/dev/null | awk '$1 != "default" && $1 ~ /^[0-9]+\./ {print $1}'
+      # iproute2 prefixes typed routes and omits the prefix on host routes.
+      ip -4 route show table all 2>/dev/null | awk '
+        function normalize(cidr) {
+          if (cidr !~ /\//) return cidr "/32"
+          return cidr
+        }
+        $1 == "default" { next }
+        $1 ~ /^[0-9]+\./ { print normalize($1); next }
+        $1 ~ /^(unicast|local|broadcast|anycast|multicast|blackhole|unreachable|prohibit|throw|nat)$/ &&
+        $2 ~ /^[0-9]+\./ { print normalize($2) }'
     } | sort -u
   ); do
     read -r existing_start existing_end < <(ipv4_range "$existing")

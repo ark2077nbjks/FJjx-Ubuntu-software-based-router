@@ -13,6 +13,7 @@
 - 代理及出口检查使用 `ProxyCheck.RunAsync`，按需触发，并提供三段单独复制。
 - 游戏延迟使用 `GamePing.RunAsync` 与 `GamePing.Judge`，默认连测 3 次，操作可取消。
 - 命令均在后台线程启动外部探测服务。ViewModel 提供 `IsLoading`、`IsStale`、取消操作、分段诊断结论，以及“失败事项 / 可能原因 / 怎么解决”三段式错误字段。
+- `DiagnoseViewModel.UseSampleData` 仅在 Debug 编译中存在，默认开启并提供四个子页签的示例数据，不调用真实探测服务；调试器可将其设为 `false` 切回真实服务。Release 不包含示例入口，继续使用现有服务。
 
 ## 替换 MainWindow 旧代码
 
@@ -35,3 +36,5 @@
 - 页面默认加载时自动运行一次网络诊断。其余三个页签按需执行；重新诊断按钮执行当前页签的刷新或检测。
 - 不添加服务端依赖、硬编码本机地址或玻璃效果。只使用现有样式与动态颜色资源。
 - 不在本派工中改动 `MainWindow.xaml`、`MainWindow.xaml.cs`、`App.xaml`、主题资源或服务实现。由主代理统一完成主窗口接线和构建验证。
+
+- 待复核：DiagnoseHost 已替换诊断 TabItem 旧内容，MainWindow ctor 创建 DiagnoseViewModel(null, _lifeCts.Token) 并接入 DiagnoseView；旧诊断/站点/代理/游戏 handler 与控件已移除；当前 Debug build 被 SystemViewModel/ISystemUpdateService 并发定义冲突阻断，未能取得本页独立 0-error 结果。

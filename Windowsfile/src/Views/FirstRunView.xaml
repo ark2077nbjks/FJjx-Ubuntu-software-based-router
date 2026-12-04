@@ -1,0 +1,255 @@
+<UserControl
+    x:Class="NetPanel.Views.FirstRunView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:NetPanel.ViewModels"
+    Background="{DynamicResource BgCanvas}"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance Type=vm:FirstRunViewModel, IsDesignTimeCreatable=True}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+    <Grid Margin="24" Background="{DynamicResource BgCanvas}">
+        <Border
+            MaxWidth="960"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="{DynamicResource BgSurface}"
+            BorderBrush="{DynamicResource BorderHair}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="24,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="NetPanel" />
+                        <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="首次设置" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProgressText}" />
+                </Grid>
+                <Border Grid.Row="1" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="230" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource BgSubtle}" Padding="20">
+                            <StackPanel>
+                                <StackPanel Margin="0,0,0,20" Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="15">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgChip}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRouterStep}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsCampusStep}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Text="1" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="连接软路由" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Text="地址与登录名" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,20" Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="15">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgChip}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCampusStep}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsSaving}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="2" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="校园网账号" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Text="用户名与密码" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="30" Height="30" CornerRadius="15">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgChip}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="3" />
+                                    </Border>
+                                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="完成" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Text="保存本机设置" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Margin="0,24,0,0" Padding="12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="8">
+                                    <TextBlock
+                                        Foreground="{DynamicResource TextSecondary}"
+                                        Text="设置保存在本机 data 文件夹。密码仅在输入控件中掩码显示，由保存服务加密处理，不写入日志。此向导只保存设置，不连接设备或自动登录。"
+                                        TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Grid Grid.Column="1" Margin="28,24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding Heading}" />
+                                <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding Description}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border
+                                Grid.Row="1"
+                                Margin="0,18,0,0"
+                                Padding="12"
+                                Background="{DynamicResource DangerSoft}"
+                                CornerRadius="8"
+                                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Grid Grid.Row="2" Margin="0,18,0,0">
+                                <StackPanel Visibility="{Binding IsRouterStep, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="软路由地址 *" />
+                                    <TextBox
+                                        Height="36"
+                                        Margin="0,6,0,0"
+                                        AutomationProperties.Name="软路由地址"
+                                        Background="{DynamicResource BgSurface}"
+                                        BorderBrush="{DynamicResource BorderHair}"
+                                        BorderThickness="1"
+                                        Foreground="{DynamicResource TextPrimary}"
+                                        IsEnabled="{Binding CanEditFields}"
+                                        Text="{Binding RouterAddress, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource DangerText}" Text="{Binding RouterAddressError}" Visibility="{Binding HasRouterAddressError, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Margin="0,16,0,0" Foreground="{DynamicResource TextSecondary}" Text="软路由登录名 *" />
+                                    <TextBox
+                                        Height="36"
+                                        Margin="0,6,0,0"
+                                        AutomationProperties.Name="软路由登录名"
+                                        Background="{DynamicResource BgSurface}"
+                                        BorderBrush="{DynamicResource BorderHair}"
+                                        BorderThickness="1"
+                                        Foreground="{DynamicResource TextPrimary}"
+                                        IsEnabled="{Binding CanEditFields}"
+                                        Text="{Binding RouterUsername, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="填写软路由上已有的登录名。" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource DangerText}" Text="{Binding RouterUsernameError}" Visibility="{Binding HasRouterUsernameError, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding IsCampusStep, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="校园网用户名 *" />
+                                    <TextBox
+                                        Height="36"
+                                        Margin="0,6,0,0"
+                                        AutomationProperties.Name="校园网用户名"
+                                        Background="{DynamicResource BgSurface}"
+                                        BorderBrush="{DynamicResource BorderHair}"
+                                        BorderThickness="1"
+                                        Foreground="{DynamicResource TextPrimary}"
+                                        IsEnabled="{Binding CanEditFields}"
+                                        Text="{Binding CampusUsername, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource DangerText}" Text="{Binding CampusUsernameError}" Visibility="{Binding HasCampusUsernameError, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Margin="0,16,0,0" Foreground="{DynamicResource TextSecondary}" Text="校园网密码 *" />
+                                    <Border Height="36" Margin="0,6,0,0" Padding="8,0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="6">
+                                        <PasswordBox
+                                            x:Name="CampusPassword"
+                                            VerticalContentAlignment="Center"
+                                            AutomationProperties.Name="校园网密码"
+                                            Background="{DynamicResource BgSurface}"
+                                            BorderThickness="0"
+                                            Foreground="{DynamicResource TextPrimary}"
+                                            IsEnabled="{Binding CanEditFields}"
+                                            PasswordChanged="OnPasswordChanged" />
+                                    </Border>
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="输入时不显示字符。密码只会交给本机保存服务。" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource DangerText}" Text="{Binding CampusPasswordError}" Visibility="{Binding HasCampusPasswordError, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding IsSaving, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="正在保存设置…" />
+                                    <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="保存到本机 data 文件夹" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource SuccessText}" Text="设置已保存" />
+                                    <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="首次设置已完成。后续设备操作由主界面启动。" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Grid.Row="3" Margin="0,22,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button
+                                    Height="36"
+                                    Padding="16,0"
+                                    Command="{Binding BackCommand}"
+                                    Content="上一步"
+                                    Style="{StaticResource BtnGhost}"
+                                    Visibility="{Binding IsCampusStep, Converter={StaticResource BoolToVisibility}}" />
+                                <Button
+                                    Grid.Column="2"
+                                    Height="36"
+                                    Padding="18,0"
+                                    Command="{Binding NextCommand}"
+                                    Content="下一步"
+                                    Style="{StaticResource BtnPrimary}"
+                                    Visibility="{Binding IsRouterStep, Converter={StaticResource BoolToVisibility}}" />
+                                <Button
+                                    Grid.Column="2"
+                                    Height="36"
+                                    Padding="18,0"
+                                    Command="{Binding SaveCommand}"
+                                    Content="保存并完成"
+                                    Style="{StaticResource BtnPrimary}"
+                                    Visibility="{Binding IsCampusStep, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -9,6 +9,7 @@
 ## ViewModel 构造依赖
 
 - `new TrafficViewModel(_lifeCts.Token)`。VM 使用现有静态 `NetPanel.Services.Traffic`，没有新增 Service 接口或远端协议调用。
+- Debug 设计器可通过 `new TrafficViewModel()` 进入 `#if DEBUG` 的 `DesignTimeTrafficService`，显示内存示例的今日/昨日/近 7 天历史与网卡占比，不访问真实网卡或本机历史文件；应用页面传入生命周期令牌时仍使用真实 `Traffic`。Release 不包含设计器假数据入口，继续使用现有真实数据路径。
 - `TrafficView` 负责设置 CSV 保存对话框回调，并在页面可见时启动 60 秒刷新计时器；采样、CSV 读取和导出读写均在后台任务执行。
 - 页面的本机卡片使用 `Traffic.Sample`、`Traffic.Append`、`Traffic.ReadDay`、`Traffic.PerAdapter` 和 `Traffic.SizeText`。
 - 软路由设备表和清空历史功能暂未接线。仓库没有对应流量 Service 接口；设备表显示空态，清空按钮禁用。旧设备流量 CSV 导出行为由本页本机采样 CSV 导出替代。
@@ -34,3 +35,5 @@
 - 每小时双柱图使用 WPF `ItemsControl` 和 `UniformGrid` 绘制 24 组数据。图表库增加依赖而当前图表规模简单，因此没有引入第三方包。
 - `Traffic.ReadDay` 与 `Traffic.PerAdapter` 的同步 CSV 读取会在内部捕获读文件异常并写日志后返回空结果，`Traffic.Append` 也会捕获写入异常，因此这些 Service 内部处理的文件错误无法由页面转换成三段式提示；采样和导出可观察到的异常会显示三段式错误。
 - 不要把旧演示数据、机器名、IP 地址或非令牌颜色值迁入新页。
+
+- 待复核：TrafficHost 已接入，MainWindow Debug 传生命周期 token 与设计时示例数据，Release 传生命周期 token 走真实本机流量；旧流量计时器和旧控件入口已清理；Debug build 0 errors。

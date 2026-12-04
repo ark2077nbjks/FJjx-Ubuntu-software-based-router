@@ -47,14 +47,32 @@ if (-not [int]::TryParse((Read-Host '选择一个目标编号（默认取消）'
     exit 2
 }
 
-$accountValid = $configuration.User -match '^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$'
-if (-not $configurationLoaded -or -not $accountValid) {
-    Stop-WithGuidance '已找到候选地址，但没有完整的 SSH 连接配置。' 'remote.json 缺失、格式错误，或没有可用的账号和端口。' '在 NetPanel 的连接页保存软路由地址、账号和端口，再运行救援工具。'
+$account = [string]$configuration.User
+if ($account -notmatch '^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$') {
+    $account = [string](Read-Host '输入 SSH 用户名（remote.json 未提供有效账号）')
+    $account = $account.Trim()
+}
+if ($account -notmatch '^[A-Za-z_][A-Za-z0-9_.-]{0,31}\$?$') {
+    Stop-WithGuidance '没有有效的 SSH 用户名。' 'remote.json 缺少账号，或输入的账号格式无效。' '输入有效的 Linux 用户名后重试，或在 NetPanel 的连接页保存账号。'
     exit 1
 }
 
+$port = $configuration.Port
+if (-not $configurationLoaded) {
+    $portInput = [string](Read-Host 'SSH 端口（默认 22）')
+    $portInput = $portInput.Trim()
+    if ($portInput) {
+        $parsedPort = 0
+        if (-not [int]::TryParse($portInput, [ref]$parsedPort) -or $parsedPort -lt 1 -or $parsedPort -gt 65535) {
+            Stop-WithGuidance 'SSH 端口无效。' '配置文件不可用，且输入的端口不在有效范围内。' '输入 1 到 65535 之间的端口，或直接回车使用默认端口 22。'
+            exit 1
+        }
+        $port = $parsedPort
+    }
+}
+
 $hostName = $candidates[$selection - 1]
-$target = '{0}@{1}:{2}' -f $configuration.User, $hostName, $configuration.Port
+$target = '{0}@{1}:{2}' -f $account, $hostName, $port
 if ((Read-Host "确认目标 $target？输入 YES 继续（默认取消）") -cne 'YES') {
     Write-Host '已取消，未连接任何目标。' -ForegroundColor Yellow
     exit 2
@@ -91,8 +109,8 @@ if (-not (Get-Command ssh.exe -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host ("正在连接已确认的目标 {0}。认证将由 SSH 交互提示处理，不会尝试其他地址。" -f $target) -ForegroundColor Cyan
-& ssh.exe -t -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -p $configuration.Port `
-    ('{0}@{1}' -f $configuration.User, $hostName) $commands[$choice]
+& ssh.exe -t -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -p $port `
+    ('{0}@{1}' -f $account, $hostName) $commands[$choice]
 if ($LASTEXITCODE -ne 0) {
     Stop-WithGuidance "SSH 命令退出码为 $LASTEXITCODE。" '认证失败、目标暂不可达或远端命令执行失败。' '核对已确认的地址和账号，检查 SSH 连接，再按需要重新运行。'
     exit 1

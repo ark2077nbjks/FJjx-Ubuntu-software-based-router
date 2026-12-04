@@ -24,7 +24,8 @@ public sealed class TrafficService : ITrafficService
             cancellationToken.ThrowIfCancellationRequested();
             var (ok, detail) = await RouterCtl.RunAsync(
                 remoteConfig,
-                "traffic-summary " + days.ToString(CultureInfo.InvariantCulture));
+                "traffic-summary " + days.ToString(CultureInfo.InvariantCulture),
+                cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!ok)
             {
@@ -43,7 +44,13 @@ public sealed class TrafficService : ITrafficService
             foreach (var device in document.RootElement.GetProperty("devices").EnumerateArray())
             {
                 var mac = device.GetProperty("mac").GetString() ?? "";
-                if (!device.TryGetProperty("days7", out var days7) || days7.ValueKind != JsonValueKind.Array)
+                var pointsJson = device.TryGetProperty("daily", out var daily)
+                    && daily.ValueKind == JsonValueKind.Array
+                    ? daily
+                    : device.TryGetProperty("days7", out var days7) && days7.ValueKind == JsonValueKind.Array
+                        ? days7
+                        : default;
+                if (pointsJson.ValueKind != JsonValueKind.Array)
                 {
                     supportsDays7 = false;
                     devices.Add(new DeviceDailyTraffic(mac, Array.Empty<DailyTrafficPoint>()));
@@ -51,18 +58,25 @@ public sealed class TrafficService : ITrafficService
                 }
 
                 var points = new List<DailyTrafficPoint>();
-                foreach (var point in days7.EnumerateArray())
+                foreach (var point in pointsJson.EnumerateArray())
                 {
+                    var dateText = point.GetProperty("date").GetString() ?? "";
                     var date = DateOnly.ParseExact(
-                        point.GetProperty("date").GetString() ?? "",
-                        "yyyy-MM-dd",
+                        dateText,
+                        new[] { "yyyyMMdd", "yyyy-MM-dd" },
                         CultureInfo.InvariantCulture);
+                    var down = point.TryGetProperty("rx", out var rx)
+                        ? rx.GetInt64()
+                        : point.GetProperty("down").GetInt64();
+                    var up = point.TryGetProperty("tx", out var tx)
+                        ? tx.GetInt64()
+                        : point.GetProperty("up").GetInt64();
                     points.Add(new DailyTrafficPoint(
                         date,
-                        point.GetProperty("down").GetInt64(),
-                        point.GetProperty("up").GetInt64()));
+                        down,
+                        up));
                 }
-                if (points.Count != 7) supportsDays7 = false;
+                if (points.Count != days) supportsDays7 = false;
                 devices.Add(new DeviceDailyTraffic(mac, points));
             }
 

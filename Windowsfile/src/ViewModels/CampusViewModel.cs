@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using NetPanel.Models;
 using NetPanel.Services;
 
 namespace NetPanel.ViewModels;
@@ -37,7 +38,7 @@ public sealed class CampusViewModel : ViewModelBase
         Func<Task<bool>> confirmLogout,
         Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>> runNetwork)
     {
-        _service = service ?? throw new ArgumentNullException(nameof(service));
+        _service = ResolveService(service ?? throw new ArgumentNullException(nameof(service)));
         _lifetime = lifetime;
         _confirmLogout = confirmLogout ?? throw new ArgumentNullException(nameof(confirmLogout));
         _runNetwork = runNetwork ?? throw new ArgumentNullException(nameof(runNetwork));
@@ -47,12 +48,30 @@ public sealed class CampusViewModel : ViewModelBase
         RefreshStatusCommand = new AsyncCommand(RefreshStatusAsync, () => !IsLoading, label: "查询校园网状态");
     }
 
+    private static ICampusService ResolveService(ICampusService service)
+    {
+#if DEBUG
+        if (service is CampusService) return new DesignTimeCampusService();
+#endif
+        return service;
+    }
+
     public IReadOnlyList<string> Providers { get; } =
         new[] { "中国联通", "中国移动", "中国电信", "校园网", "自定义" };
 
     public ICommand LoginCommand { get; }
     public ICommand LogoutCommand { get; }
     public ICommand RefreshStatusCommand { get; }
+
+    /// <summary>Uses a local design-time service in Debug and the real campus service in Release.</summary>
+    public CampusViewModel(CancellationToken lifetime, Func<Task<bool>> confirmLogout)
+#if DEBUG
+        : this(new DesignTimeCampusService(), lifetime, confirmLogout, NetworkGate.RunAsync)
+#else
+        : this(new CampusService(), lifetime, confirmLogout, NetworkGate.RunAsync)
+#endif
+    {
+    }
 
     public bool IsLoading
     {
@@ -411,3 +430,39 @@ public sealed class CampusViewModel : ViewModelBase
         (RefreshStatusCommand as AsyncCommand)?.RaiseCanExecuteChanged();
     }
 }
+
+#if DEBUG
+/// <summary>Provides stable preview values without reading credentials or contacting the campus network.</summary>
+internal sealed class DesignTimeCampusService : ICampusService
+{
+    public Task<Result<CampusCredentials>> ReadCredentialsAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Result<CampusCredentials>.Success(
+            new CampusCredentials("演示账号", "", "", "unicom")));
+    }
+
+    public Task<Result<string>> LoginAsync(
+        string username,
+        string password,
+        string networkInterface,
+        string userType,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Result<string>.Success("登录成功（Debug 示例，不发送网络请求）"));
+    }
+
+    public Task<Result<string>> LogoutAsync(string username, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Result<string>.Success("已注销（Debug 示例，不发送网络请求）"));
+    }
+
+    public Task<Result<string>> QueryStatusAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Result<string>.Success("校园网已认证，网络连接正常（Debug 示例状态）"));
+    }
+}
+#endif

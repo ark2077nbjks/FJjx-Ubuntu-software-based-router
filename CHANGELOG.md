@@ -1,5 +1,16 @@
 ## 未发布 · 2026-11-28
 
+### 前端复核 · 暂停收尾（2026-12-04）
+- 四态（截至 18:07，静态复核 + build）：已复核 15 页 View/VM 配对、`#if DEBUG` 设计时入口、接线；首次设置向导与 DataMigration 启动接入通过；已接线 总览/校园网/设备/日志/流量/诊断/无线/灵动岛；已 build Debug/Release 均 0 错误、32 警告。18:07 时未接线：连接/测速/关于/系统。
+- T1 桌面目视自检（18:15）未完成：本会话模型不能读图，且 NetPanel 的 app.manifest 为 requireAdministrator 使 Orca computer-use 的 UIA 被提权阻断，无法逐页目视；仅确认向导窗口出现、迁移写 schema.version=1、app.log 无未处理异常。截图 `plan/reviews/T1-shots/01-wizard.png`。
+- 恢复点：前端接完 连接/测速/关于/系统 后按 18:07 清单复测这四页；T1 换到能读图或管理员权限的会话重跑。
+- 未提交、未推送、未连软路由、未清理 .bak；只读不改源码，只写复核记录。
+
+### 前端 · 接线冲刺暂停收尾（2026-12-04）
+- 四态：文件已出 13 页 View/VM + 向导 + FirstRunSettingsStore + M2 迁移类；已接线 总览/校园网/设备/日志/流量/诊断/无线/灵动岛，App.OnStartup 已接向导与 DataMigration（Debug 0、precheck 通过）；SystemHost 接线已落盘但 build 因运行中的 NetPanel.exe 锁输出未验证（进程现已关闭，需重跑）；测速/关于/网卡远端收口未接；系统页未 build/复核；日志页已复核通过（2 条低优先级待修），其余未复核。
+- 恢复：重跑 Debug build + precheck 验证 SystemHost → 接测速/关于/网卡（每页 build、加「待复核」并通知前端复核）→ 系统页复核 → 13 页接完通知总指挥功能冻结。
+- 未提交、未推送、未连软路由、未清理 .bak。
+
 ### 前端 · 并行分线与暂停收尾（2026-12-02/03）
 - 四态口径（文件已出 / 已接线 / 已 build / 已被代码审核测过）：
   - 总览、设备：文件已出、已接线、此前 build 通过、未代码审核测过（设备动作等 B4）。
@@ -770,3 +781,30 @@
 - 依赖状态：B8 等 B4 修复并审核通过；M5 等 R1-b/R8 和 B4 审核通过；M6/M7 尚未开始。
 - 本批未运行测试、脚本验证或 build，未连接软路由/SSH，未提交或推送。所有 .bak 保留。
 
+### 后端 · 2026-12-04 待审核测试队列与四态
+
+- B4（五个设备服务/ctl/限速文件）：文件已出；后端内链已接、DeviceViewModel 未接；未 build；只读审核发现 3 项必须修复，未运行测试。
+- R1-b/R8（configbackup、restore 夹具）：文件已出；导出/恢复脚本内链已接；未 build；最新修订尚无复审结论、未运行验证。
+- B5（grayrouter-guard.sh、grayrouter-ctl.sh）：文件已出；ctl 到 guard 已接、前端 F9 未接；未 build/测试/独立复核。
+- B6（install.sh、router-up/down、watch、SshDeploy）：文件已出；安装/配置读取路径已接，DeployWindow 尚有旧默认值；未 build/测试/独立复核。
+- B7（traffic.py、ITrafficService、TrafficService）：文件已出；脚本与 Service 已接，前端页面接线状态未核实；未 build/测试/独立复核。
+- 已通过审核的 S2/S3、B2、R9 不列入待测队列。按总指挥新规，待测项超过 5 条时停止开新线，先由代码审核处理队列。
+- 备份：docs/HANDOFF.md 与 CHANGELOG.md 已各自保存 .bak_reviewqueue_20261204_164505；未删除任何 .bak。
+
+
+### 后端 · B8 健康检查复核与收尾暂停（2026-12-04）
+
+- 核对 NetworkHealthService 的单项映射异常由整组 catch 转成整体 Failure。新增定向回归用例与测试 stub，并把服务源文件加入测试项目。旧实现下两项定向用例均失败，当前修复未写入。
+- 已保存 NetworkHealthService.cs、OverviewServiceTestStubs.cs、OverviewServiceTests.cs、NetPanel.Tests.csproj 的 B8health 备份。恢复位置和验证结果记录在 plan/reviews/2026-12-04-GPT代码-暂停点.md。
+- M6、M7、S5 已由各 worker 报告文件落盘与后端命令接线。build、全量测试和独立复核仍待执行，前端系统页接线仍待完成。M5 继续等待 R1-b/R8 复核通过。
+- T4 的 RC 脚本扩展尚未开始。已有 make_release.py 仍输出稳定版目录，尚无 RC 参数、versions.json、空 data 说明或 exe 同级救援文件。本轮未构建发布包。
+- 按关机要求暂停源码与发布工作。未连接路由或 SSH，未提交或推送，未清理备份。
+
+## R1-b/R8 安全复核 · 2026-12-04
+
+结论为必须改。bash -n 检查 configbackup、restore、backup-paths 和 test-ctl-validate 均退出码 0。
+bash tools/test-ctl-validate.sh 退出码 0，82/82 checks passed。真实导出→恢复路径、fake /usr/local/bin 符号链接入口和旧包行为均通过。
+在假根额外测试含 etc-grayrouter/untrusted.pipe FIFO 的包，grayrouter-restore.sh 返回 0，FIFO 实际出现在假根中。
+问题位于 Ubuntuflie/bin/grayrouter-restore.sh:251-255。成员类型检查只匹配 l/h，FIFO 等特殊成员未被拒绝。建议在解包前只允许普通文件和目录，拒绝 FIFO、设备节点及其他特殊成员。
+tools/precheck.sh 未运行，该脚本固定写 /tmp/precheck.out。未连接软路由，未运行救援工具，未提交或推送，未清理 .bak。源码文件哈希在测试前后相同。
+恢复点为等待源码修复成员类型校验后，重跑上述语法检查和 fake-root 回归。其余安全队列项目尚未开始。
