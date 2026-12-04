@@ -807,4 +807,13 @@ bash tools/test-ctl-validate.sh 退出码 0，82/82 checks passed。真实导出
 在假根额外测试含 etc-grayrouter/untrusted.pipe FIFO 的包，grayrouter-restore.sh 返回 0，FIFO 实际出现在假根中。
 问题位于 Ubuntuflie/bin/grayrouter-restore.sh:251-255。成员类型检查只匹配 l/h，FIFO 等特殊成员未被拒绝。建议在解包前只允许普通文件和目录，拒绝 FIFO、设备节点及其他特殊成员。
 tools/precheck.sh 未运行，该脚本固定写 /tmp/precheck.out。未连接软路由，未运行救援工具，未提交或推送，未清理 .bak。源码文件哈希在测试前后相同。
-恢复点为等待源码修复成员类型校验后，重跑上述语法检查和 fake-root 回归。其余安全队列项目尚未开始。
+恢复点为等待源码修复成员类型校验后，重跑上述语法检查和 fake-root 回归。其余安全队列项目尚未开始。### 审核 · 2026-12-04 复核收尾（暂停）
+- 复核范围：R9 dnsmasq 白名单、B4 双向限速、B5/B6/B7 脚本、B2 校园网、前端各页文件与接线、dotnet build/test。
+- R9：通过（假包 5/5）。dhcp-script=、conf-file=、log-facility= 各一例被整包拒绝（rc=3，带「不合格项 文件:行」+三段式）；合法包与旧包放行（rc=0），旧包仍提示「旧备份，加固和 UA3F 需手动重设」。证据在 plan/reviews/2026-12-04-恢复复核.md。
+- B4：静态通过。DeviceService.cs:141-166 校验 MAC 与值域（0 或 64–999999），发 limit-set <ip> <down> <up>；ctl.sh:301 映射到 grayrroutter-limit.sh set <ip> <down> <up>，顺序一致。注意 DeviceViewModel.cs:121 ExecuteActionAsync 仍占位，UI 未接线。
+- B5/B6/B7：bash -n grayrroutter-guard.sh / install.sh / router-up.sh / router-down.sh 均 rc=0；python3 -m py_compile grayrroutter-traffic.py rc=0（Python 3.12.10）。
+- 阻断：dotnet test 编译失败（EXIT=1）。NetPanel.Tests.csproj:26 引入 CampusViewModel.cs，但未链接 Services/CampusService.cs（CS0246，CampusViewModel.cs:54），测试侧假 NetworkGate（LogViewModelTests.cs:9-15）缺 RunAsync（CS0117，CampusViewModel.cs:69）。修好前 51/51 基线不成立。
+- 前端：FirstRun 向导 View/VM 已出但 MainWindow 无 Host，未接线；DataMigration 仅 Service（含失败回滚 RestoreDirectoryAsync），无 MigrationView；SystemView/SystemViewModel 未交付；MainWindow.xaml 仍只有 OverviewHost/CampusHost/LogHost 三个 ContentControl。
+- 口径：本机 Debug 主工程 0 错误 / 32 警告，与前端所述 17 条（2 NU1903 + 15 CS/WFO）不一致，待其固定命令后核对。
+- 恢复点：① 修测试工程编译（假 NetworkGate 补 RunAsync + 链接 CampusService 或排除 CampusViewModel 默认构造）；② 等前端落盘 System/Migration 与 6 页接线后逐页补测；③ 数据迁移落盘后专测失败回滚；④ B4 等 VM 接线后测真实调用路径。
+- 未提交、未推送、未连软路由、未清理 .bak。
