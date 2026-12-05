@@ -40,9 +40,9 @@
     <!-- 字号（typography.scale.size，单位 DIP） -->
     <sys:Double x:Key="FontCaption">12</sys:Double>
     <sys:Double x:Key="FontLabel">13</sys:Double>
-    <sys:Double x:Key="FontBody">14</sys:Double>
-    <sys:Double x:Key="FontSubtitle">16</sys:Double>
-    <sys:Double x:Key="FontTitle">20</sys:Double>
+    <sys:Double x:Key="FontBody">13</sys:Double>
+    <sys:Double x:Key="FontSubtitle">22</sys:Double>
+    <sys:Double x:Key="FontTitle">28</sys:Double>
     <sys:Double x:Key="FontMetric">26</sys:Double>
     <sys:Double x:Key="FontMetricLg">32</sys:Double>
 
@@ -181,7 +181,7 @@
 
     <!-- ========== B5. 分组标题 / 区段标题 ========== -->
     <Style x:Key="NavGroupHeaderStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="{StaticResource FontCaption}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
         <Setter Property="Margin" Value="20,14,0,4" />

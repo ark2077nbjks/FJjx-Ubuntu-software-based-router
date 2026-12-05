@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -15,7 +16,16 @@ namespace NetPanel.Controls
             Width = 14;
             Height = 14;
             RenderTransform = _rotate;
-            Loaded += (_, _) => Start();
+            Loaded += (_, _) =>
+            {
+                SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+                ApplyMotionPreference();
+            };
+            Unloaded += (_, _) =>
+            {
+                SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+                Stop();
+            };
         }
 
         public Brush Stroke { get; set; } = new SolidColorBrush(Color.FromRgb(0x2D, 0x8C, 0xFF));
@@ -27,6 +37,26 @@ namespace NetPanel.Controls
                 RepeatBehavior = RepeatBehavior.Forever,
             };
             _rotate.BeginAnimation(RotateTransform.AngleProperty, anim);
+        }
+
+        private void ApplyMotionPreference()
+        {
+            if (SystemParameters.ClientAreaAnimation)
+                Start();
+            else
+                Stop();
+        }
+
+        private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+                Dispatcher.BeginInvoke(ApplyMotionPreference);
+        }
+
+        private void Stop()
+        {
+            _rotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            _rotate.Angle = 0;
         }
 
         protected override void OnRender(DrawingContext dc)

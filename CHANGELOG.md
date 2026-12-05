@@ -1,5 +1,66 @@
 ## 未发布 · 2026-11-28
 
+### 后端 · 暂停收尾（2026-12-06）
+- 已停止本轮源码改动。dotnet build Windowsfile/src/NetPanel.csproj --no-restore -v:minimal 退出码 0，0 错误、17 警告。
+- 未运行测试；恢复后先处理 B8 NetworkHealthService.ReadAsync 单项异常隔离和定向测试，再运行 tools/precheck.sh。未提交、未推送。
+
+### 前端复核 · 暂停收尾（2026-12-06）
+- 四态（截至暂停，静态复核 + build）：文件已出＝`plan/reviews/2026-12-04-前端复核.md`（前端-0～19）与 `plan/reviews/T1-桌面自检.md`；已接线＝A 队列 Traffic、Campus、Diagnose、Wireless、LocalAdapters、FirstRun、System、SpeedTest、About、Connection 共 10 页＋DataMigration 服务级；已 build＝2026-12-06 暂停时 `dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 退出码 0、0 错误 / 4 警告（NU1903×2，增量构建）；已被复核测过＝上述页面静态复核通过。
+- T1 逐页（2026-12-05 23:13 修复后重跑）：12 个导航页全部能打开并渲染，截图 `plan/reviews/T1-shots/03`～`14`，前端-13 关闭；视觉项「未目视」（模型不能读图），交所有者翻截图把关。
+- 未关闭「必须改」：前端-19 诊断页 `Views/DiagnoseView.xaml.cs:125` 对模板内已冻结的 `TranslateTransform` 做 `BeginAnimation`，打开诊断页抛未处理异常、被 OnUnhandled 兜住弹「出错了」错误框（页面仍显示）；2026-12-06 停写核对该处仍原样未修。
+- 未完成：网卡远端线路收口（`plan/reviews/待测清单.md` A 队列第 14 项）复核未开始。
+- 恢复点：1) 前端按前端-19 改法修 `DiagnoseView` 后，我重跑 T1 诊断页确认不再报错；2) 按待测清单 A 队列第 14 项与 `plan/wiring/nic.md` 复核网卡远端线路收口。只读不改源码，无写到一半的文件，未提交、未推送、未连软路由、未跑救援工具、未清理 .bak。
+
+### 前端 · 外观修正与暂停收尾（2026-12-05/06）
+- 已完成并记录在 `plan/reviews/2026-12-05-外观修正.md`：P0 启动崩溃（`NetworkGateIslandView.xaml` 两处 `Run.Text` 与 `ConnectionView.xaml` 只读 `PackagePath` 改 `Mode=OneWay`，异常记录前移到 `MainWindow.Show()` 前）+ 外观 1–5 批（成功图标改 `SuccessFill`、减少动效读 `ClientAreaAnimation`、高对比/关闭透明时玻璃回退 `BgSurface`、字阶 12/13/22/28、分段与同行按钮统一 32）。
+- 圆角令牌（4/6/8/12/16）已在 `Styles.xaml` 定义、侧栏随系统外观（`AppsUseLightTheme` + `UserPreferenceChanged`）已写入 `MainWindow.xaml.cs`，尚无单独批次记录与目视。
+- 验证：暂停前 `dotnet build Windowsfile/src/NetPanel.csproj -c Debug -p:NoAdmin=true -o <仓库外临时目录>` 退出码 0、0 错误、18 警告（既有）；无写到一半的文件。
+- 未目视：全部外观项（本会话模型不能读图）；T1 逐页截图见 `plan/reviews/T1-shots/`，交所有者目视。
+- 遗留/中断点：T1 修复后重跑发现诊断页运行期未处理异常——`Views/DiagnoseView.xaml.cs:126` 对模板内已冻结的 `TranslateTransform` 调 `BeginAnimation`，打开诊断页弹「出错了」但内容仍显示（前端-19）。按暂停要求未开新任务修，留待恢复。
+- 未提交、未推送、未连软路由、未清理 .bak。
+### 后端脚本复核 · 第二轮暂停收尾
+- 无写到一半的文件、无在跑测试；本轮是停写后的收尾，不新开复核项。
+- 已有结论：B6 安装默认通过（`bash -n` + 假环境三情形，真装未跑）；B7 流量脚本通过（`py_compile` + 假 CSV，缺日补零/跨月/IP 桶/`days7` 升序/`today` 一致）；B2 校园网四条路径静态通过、单元随 `dotnet test` 56/56 覆盖。`bash tools/precheck.sh` EXIT 0；暂停收尾复跑 Debug build（增量）0 错误 / 4 警告（全为既有 NU1903 SSH.NET）。
+- 记录落盘到 `plan/reviews/2026-12-04-后端脚本复核.md`（此前待测清单引用过该名但文件未建，本轮按留存日志补记，未新增未做过的测试）。待测清单里 B6/B7 两条 nit 保留：DeployWindow 旧默认值、`days7` 与 PLAN 旧 `daily` 字段命名不一致（规格风险，等定口径）。
+- 未完成：B4 三处兼容修订的假环境复测；数据迁移失败回滚的安全面二次核对。恢复第一步：复跑 `dotnet test`（应 56/56）并据实更新待测清单。
+- 未连软路由、未 SSH、未运行救援工具、未改源码、未提交未推送、未清理 `.bak`。
+### 界面设计 · 实施后偏差静态比对与暂停收尾（2026-12-05/06）
+- 新增 `ui-design/实施后偏差-2026-12-05.md`：对照 `偏差前10-2026-12-04.md` 与 `tokens.json` 1.3.0，静态比对 `Windowsfile/src/Themes/*.xaml`、`App.xaml`、`Views/*.xaml`。前 10 条偏差：未修 6、未做 1（设备抽屉）、待 B4 1、已按空态实现 1（设备流量行数据源未接）、待定 1（页标题字号）。
+- 令牌取值偏差：`Tokens.Light.xaml` 有 9 个键与 tokens.json 1.3 不一致（BgCanvas/BgSubtle/BgChip/BorderHair/BorderStrong/TextPrimary/TextSecondary/TextTertiary/ChartGrid），文件注释仍写「v1.0」；`App.xaml:23-37` 旧键仍在并覆盖合并字典，Views 仍大量引用（TextT1 27 处、TextT2 24、TextT3 24、LineHair 19 等）。
+- 字号与几何：10/11/11.5 低于 minSize 12；页标题 20 与 22 混用；圆角 10/15/11/3 不在令牌内；`effect.glassBlur` 未被引用（窗口用 Mica）。
+- 视觉项未目视：T1 截图已补（`plan/reviews/T1-shots/`，12 个导航页能打开，诊断页弹错误框属前端-19），但本会话模型不能读图，底色/对比度/可读性待有读图能力的会话补。
+- 暂停收尾：复跑 `dotnet build Windowsfile/src/NetPanel.csproj -c Debug`，0 错误 / 36 警告（工作树含前端外观修正）；本轮未改任何 `Windowsfile/` 源码，未提交、未推送、未连软路由、未清理 .bak。
+- 恢复点：先重跑该静态比对（外观修正落地后旧键与令牌表会变），再按报告第六节统一旧键 → 字号归并 → 补偏差第 1/2/9 条与设备抽屉 → 补截图目视。
+
+### 后端 · T4 生成 1.52.0-rc.1（2026-12-05）
+- 执行 `tools/make_release.py 1`，生成 `release-test/NetPanel-1.52.0-rc.1`。包内含单文件 `NetPanel.exe`、`rescue/` 下五个救援文件、`data/README.md` 与 `versions.json`，记录面板 `1.52.0-rc.1` 和嵌入软路由包 `1.51.4`。
+- 静态核对包内没有 `bin/obj`。`Ubuntuflie/SHA256SUMS` 已有 `GrayRouter-1.51.4.zip` 项，其 SHA256 与归档一致。本轮只执行清理与 Release 发布，不运行测试。
+- 发现系统页显示路径仍为 `Windowsfile/rescue/`，按钮回调打开 exe 目录下的 `rescue/`。显示文案需由前端线收口。
+
+### 后端 · M5 导入脚本静态收尾（2026-12-05）
+- 静态核对 `grayrouter-import.sh` 读取 R1-b 导出包中的 `intent.json` 与 `dnsmasq-shared.d/10-static-leases.conf`，不会解包白名单以外文件；意图字段、设备表与静态租约逐项校验。
+- 应用前保存 root-only 配置和运行态快照，失败分支尝试恢复配置、nft 状态、UA3F 服务和静态租约。当前导出器不包含 `limits.conf`，导入器明确报告并跳过限速项。
+- 标准安装器会匹配 `grayrouter-*` 脚本并建立 `/usr/local/bin` 兼容链接。未运行导入、测试或软路由命令，动态验证待后续复核。
+
+### 后端 · S7 救援链静态修正（2026-12-05）
+- `grayrouter-panic.sh` 与 `set-band.sh` 从 `/etc/grayrouter/config.env` 读取 LAN/AP 连接名和接口，移除写死的无线连接名与接口名，并共享通用 profile 快照名。缺少有效配置时停止并提示本机排查。panic 的最终兜底说明要求现场接键盘和显示器。
+- `grayrouter-update.sh` 继续覆盖安装路径中的脚本与 Python 文件，并扩展快照到配置、UA3F 文件、systemd unit 和 drop-in、sysctl 与 tmpfiles 配置。修正活动源码和说明中的 `grayrrouter` 拼写。
+- 静态核对确认脚本回退已识别 `_pre-rollback` 快照，`救命(SSH)` 已明确 SSH 离线限制及键盘显示器替代路径，命令路径使用安装兼容软链。发布包在 exe 目录下包含 `rescue/` 子目录。未运行测试、救援工具、SSH 或软路由命令。
+
+### 后端 · T2 PowerShell 5.1 分支语法调整（2026-12-05）
+- `tools/field-test.ps1` 仅调整复核报错附近的 `Invoke-ApplyResult` catch 与第 4–6 项 if/elseif/else 分支闭合位置，以明确 Windows PowerShell 5.1 的语句边界。
+- 按要求未运行 PowerShell 解析、验收脚本、测试或构建，解析结果待后续复核。
+
+### 后端 · B5 变更守卫回滚失败保护（2026-12-05）
+- `grayrouter-guard.sh` 的 `fire()` 在回滚失败时保留守卫状态和快照，写入 `rollback_failed` 状态与可手动重试的恢复命令，并以非零状态退出。回滚成功时才清理状态和快照。
+- 本轮仅静态查看改动，未运行测试、语法检查或救援工具。
+
+
+### 安全复核 · 暂停收尾（2026-12-06）
+- 暂停前执行 `dotnet build Windowsfile/src/NetPanel.csproj --configuration Debug --artifacts-path tmp/pause-debug-build-2026-12-06/artifacts`，退出码 0，0 错误 / 36 警告（含 SSH.NET NU1903 ×2）；构建输出与包缓存位于项目 `tmp/`。
+- B5 失败注入已通过；T2 最近复核仍在 Windows PowerShell 5.1 解析失败；S3 主流程、M6/M7 行为测试与 S5 真实恢复归档假根复测未完成。恢复第一步是只解析 T2 脚本，再按顺序完成 S3 假环境主流程。详情见 `plan/reviews/2026-12-06-安全复核.md`。
+- 本轮未改源码、未连软路由或 SSH、未运行救援工具、未提交推送、未清理 .bak。
+
 ### 前端复核 · 暂停收尾（2026-12-04 23:50）
 - 四态（静态复核 + build）：文件已出＝复核记录 `plan/reviews/2026-12-04-前端复核.md`（前端-0～16）；已接线＝Traffic、Campus、Diagnose、Wireless、LocalAdapters、FirstRun、System、SpeedTest、About、Connection 共 10 页＋DataMigration 服务级（总览/灵动岛此前里程碑已复核）；已 build＝Debug/Release 均 0 错误（32 警告，NU1903×2），最后三项复验 precheck EXIT 0；已被复核测过＝上述页面静态复核通过。前端-13「批量逐页显示」未测。
 - 未测/未完成：T1 桌面逐页显示（本会话模型不能读图，且 app.manifest 为 requireAdministrator 使 UIA 被提权阻断）；网卡远端线路收口复核（前端尚未接线）。无写到一半的文件。
@@ -843,3 +904,11 @@ tools/precheck.sh 未运行，该脚本固定写 /tmp/precheck.out。未连接�
 - B5 失败回滚处理必须改，失败仍返回 0 且删除恢复快照；T2 的 field-test.ps1 在 Windows PowerShell 5.1 解析失败，均已记录文件和行号。
 - S3 候选函数三类假数据已测，主流程未测。原离线救援入口在当前工作树中删除，SSH 入口为新增替代文件。
 - 恢复点和未完成项见 plan/reviews/2026-12-04-安全复核.md。未连接软路由或 SSH，未运行救援工具，未提交推送，未清理 .bak。
+
+### 审核 · 2026-12-05 复核 / 2026-12-06 暂停收尾
+- 新增 `plan/reviews/S7-救援链复核.md`：五种情形（面板崩了 / 状态文件丢了 / 软路由连不上 / 更新装坏了 / 分流改坏了）逐条给出路与文件:行；未连软路由、未在本机运行救援工具、未改源码。
+- 填 `plan/reviews/放行核对.md` 7 条：按现有证据先填，全部「未核」，冻结后在 rc 构建复测改判。
+- 预演证据（停写前，仅参考）：Debug 0 错误 / 19 警告、Release 0 错误 / 36 警告、`tools/test-ctl-validate.sh` 82/82、`dotnet test` 56/56（CampusViewModel 编译阻断已解除）、`bash tools/precheck.sh` EXIT 0。
+- 必改 S7-必改-1：`tools/make_release.py:100-101` 把救援工具复制到发布根，而 `Windowsfile/src/Views/SystemView.xaml.cs:51-57` 找同级 `rescue/`，发布包「打开救援工具文件夹」必失败；建议复制到 `rescue/` 子目录并补一次打包冒烟。
+- 如实报告 S7-如实报告-1：1.51.4 嵌入包不含 `grayrouter-rollback.sh` / `grayrouter-restore-scripts.sh`，rc.1 版本化脚本回退不成立，随 1.52.x 脚本包交付；DEPLOY §5.3/§6 与发布说明须写明。
+- 中断点 / 恢复第一步：冻结后在 rc 发布构建上重跑 Debug/Release build + test-ctl + dotnet test + precheck，复核 S7-必改-1 修复并补打包冒烟，再逐条改判放行核对。本线无写到一半的文件；未提交、未推送、未连软路由、未清理 .bak。

@@ -9,29 +9,29 @@
     WindowStartupLocation="CenterOwner"
     ShowInTaskbar="False"
     ResizeMode="NoResize"
-    Background="#FFF7F9FC"
+    Background="{DynamicResource BgCanvas}"
     FontFamily="Microsoft YaHei UI"
-    FontSize="13">
+    FontSize="{DynamicResource FontBody}">
     <!--
       三段确认对话框（03-组件规范 §11）：影响 → 确认（必须勾选）→ 执行。
       第 1 步默认焦点/回车 = 取消，Esc 退出；第 2 步勾选后才能执行；
       第 3 步可关窗、后台继续；失败显示三段式并给 [重试][去诊断]。
-      颜色用 App.xaml 既有键（TextT1/T2/T3、BtnPrimary/BtnSecondary/BtnDanger）；外观 v2 后统一。
+      颜色用 App.xaml 既有键（TextPrimary/T2/T3、BtnPrimary/BtnSecondary/BtnDanger）；外观 v2 后统一。
     -->
     <StackPanel Margin="20">
-        <TextBlock x:Name="TxtTitle" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextT1}" Text="确认操作" />
-        <TextBlock x:Name="TxtImpact" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextT2}" Text="" />
+        <TextBlock x:Name="TxtTitle" FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Text="确认操作" />
+        <TextBlock x:Name="TxtImpact" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Text="" />
 
         <StackPanel x:Name="PnlStep2" Margin="0,12,0,0" Visibility="Collapsed">
-            <CheckBox x:Name="ChkConfirm" Foreground="{StaticResource TextT1}" Content="我知道这会断开网络 30–60 秒"
+            <CheckBox x:Name="ChkConfirm" Foreground="{StaticResource TextPrimary}" Content="我知道这会断开网络 30–60 秒"
                       Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
         </StackPanel>
 
-        <Border x:Name="BdStatus" Margin="0,12,0,0" Padding="10" CornerRadius="6" Background="#FFFBEFEF" Visibility="Collapsed">
-            <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Foreground="{StaticResource StatusErrorText}" />
+        <Border x:Name="BdStatus" Margin="0,12,0,0" Padding="10" CornerRadius="{StaticResource RadiusSm}" Background="{DynamicResource DangerSoft}" Visibility="Collapsed">
+            <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Foreground="{StaticResource DangerText}" />
         </Border>
 
-        <TextBlock x:Name="TxtStepHint" Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource TextT3}" />
+        <TextBlock x:Name="TxtStepHint" Margin="0,8,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{StaticResource TextTertiary}" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="BtnBack" Content="上一步" Style="{StaticResource BtnSecondary}" Height="32" Padding="16,0" Margin="0,0,8,0" Visibility="Collapsed" Click="OnBack" />

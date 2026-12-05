@@ -41,3 +41,13 @@
 - C1/C2 核对：`CanReachInternetVia` 的调用由 `Task.Run` 执行；`OnResetRoutes` 的 netsh、状态文件、基础重置和恢复操作均在后台；`OnApplySplitRoute` 与 `OnResetRoutes` 的 `async void` 入口有异常兜底和 `finally` 忙碌状态释放，本项未改写这些已有路径。
 - 验证：`dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 0 错误；`bash tools/precheck.sh` 通过（退出码 0）。
 - 待测：前端复核查看行内标记、置灰状态、空配置显示、A 类确认及全局锁接线；不连软路由或真机。页面仍未目视。
+
+## 2026-12-05 收口验证（前端设计师）
+
+- 核对 C1：`OnApplySplitRoute` 内 `CanReachInternetVia` 两次调用均为 `await Task.Run(...)`（`MainWindow.xaml.cs` 约 3010、3014），不再占用 UI 线程；`CanReachInternetVia` 内临时路由的 finally 删除与失败检查保留。
+- 核对 C2：`OnResetRoutes` 的 `LoadRouteDivState`、`netsh -f` 快照回放、`SoftResetNetwork`、`schtasksDeleteDnsGuard` 均已 `await Task.Run(...)`（约 3261、3274、3278、3279、3287、3318、3325、3338），状态文件/快照/基础重置恢复顺序不变。
+- 核对 C3：`OnApplySplitRoute` 与 `OnResetRoutes` 两个 `async void` 均有整段 `catch`（异常写日志 + 三段式提示）与 `finally` 复位 `_netBusy`/按钮。
+- 本机网卡启停：`LocalAdaptersViewModel.ToggleAdapterAsync` 先 `_confirm`（`MainWindow` 接 `DangerConfirm.AskA` 三段确认）再 `_runNetwork`（接 `NetworkGate.RunAsync` 全局锁）；`LocalAdapterService` 走 `StatusGather`/`AdapterOps`，支持取消令牌。
+- 线路单接口禁用/启用：`RenderWanRows` 保持置灰并显示行内「接口未接入」，未绑定 `wanfail-set`；`LoadWanFailCoreAsync` 空配置不再填固定示例 IP/网关。
+- 验证（2026-12-05）：`dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 0 错误、4 警告（NU1903 SSH.NET ×2）；`bash tools/precheck.sh` 全部 OK、EXIT 0（含 test-ctl-validate、Debug build）。未跑 `dotnet test`（测试归复核）；未连软路由/真机，页面视觉仍「未目视」。
+- 结论：网卡远端线路收口代码侧已完成并通过 build+precheck，可通知总指挥宣布功能冻结；待前端复核做桌面目视与 A 类/全局锁接线确认。

@@ -7,17 +7,27 @@
 # ============================================================
 set -uo pipefail
 WANT="${1:-}"; CH="${2:-}"
-CON="Gray-Router"
-IF="wlp2s0"
+GR_ETC=${GR_ETC:-/etc/grayrouter}
+GR_OPT=${GR_OPT:-/opt/grayrouter}
 DIR="/root/grayrouter-backup"
 SET="$DIR/settings.txt"
-BK="$DIR/Gray-Router.good.nmconnection"
-PANIC="/usr/local/bin/grayrouter-panic.sh"
+BK="$DIR/profile.good.nmconnection"
+PANIC="$GR_OPT/bin/grayrouter-panic.sh"
 SELF=$(cd "$(dirname "$0")" && pwd)
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "需要管理员权限，正在提权…"
   exec sudo bash "$0" "$@"
+fi
+
+[ -r "$GR_ETC/config.env" ] && . "$GR_ETC/config.env"
+CON=${LAN_CON:-}
+IF=${LAN_IF:-}
+if [ -z "$CON" ] || [ -z "$IF" ]; then
+  echo "现象：无法确定无线热点连接和接口。"
+  echo "可能原因：$GR_ETC/config.env 缺少有效的 LAN_CON 或 LAN_IF。"
+  echo "解决办法：在小主机本地终端检查安装配置后重试。"
+  exit 1
 fi
 
 case "$WANT" in

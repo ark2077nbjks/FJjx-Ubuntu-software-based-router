@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 #  grayrouter-beacon-watch.sh —— AP 信标自愈（rtw88 假在线）
-#  用法：grayrouter-beacon-watch.sh（由 grayrrouter-beacon.timer 每 5 分钟触发）
+#  用法：grayrouter-beacon-watch.sh（由 grayrouter-beacon.timer 每 5 分钟触发）
 #  依赖：iw、NetworkManager
 #  退出码：0=正常或已自愈
 #  注：双判据才动手；1 小时最多自愈 1 次；会重启 AP 连接（WiFi 会短暂断）

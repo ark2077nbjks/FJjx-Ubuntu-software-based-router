@@ -97,8 +97,10 @@ def main() -> None:
         if not executable.is_file():
             raise SystemExit(f"dotnet publish did not create {executable}.")
 
+        rescue_directory = staging / "rescue"
+        rescue_directory.mkdir()
         for rescue_file in rescue_files:
-            shutil.copy2(rescue_file, staging / rescue_file.name)
+            shutil.copy2(rescue_file, rescue_directory / rescue_file.name)
 
         data_readme = staging / "data" / "README.md"
         data_readme.parent.mkdir(parents=True)

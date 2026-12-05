@@ -214,7 +214,7 @@ curl -s -m 6 -o /dev/null -w '%{http_code}\n' https://www.baidu.com
 
 ## 5. 本地终端救网（Q7）
 
-适用：面板打不开、SSH 不通、刚改完就断网。全部在小主机本机终端用普通账号 `sudo` 执行。
+适用：面板打不开、SSH 不通、刚改完就断网。全部在小主机本机终端用普通账号 `sudo` 执行。远程通道不可用时，需在现场接键盘和显示器登录小主机。
 
 ### 5.1 第一步：先跑 rescue
 
@@ -236,9 +236,9 @@ sudo grayrouter-rescue.sh
 sudo grayrouter-panic.sh manual
 ```
 
-预期：打印目标 `band=bg channel=6`（或备份里的值），依次尝试 L1 nmcli 改参数、L2 备份 profile 覆盖、L3 重启 NetworkManager；成功打印「✅ L1/L2/L3 成功，已回到 2.4GHz」，退出码 0；全失败打印「❌ 前三层都没成功。最后一招：重启这台机器」，退出码 3。
+预期：从 `/etc/grayrouter/config.env` 读取 LAN/AP 连接名和接口，并打印目标频段与信道（或备份里的值）。依次尝试 L1 nmcli 改参数、L2 备份 profile 覆盖、L3 重启 NetworkManager。成功打印「✅ L1/L2/L3 成功，已回到 2.4GHz」，退出码 0；全失败打印本地键盘、显示器兜底说明和重启命令，退出码 3。
 
-失败时看哪里：`/var/log/grayrouter-panic.log`；备份参数在 `/root/grayrouter-backup/settings.txt`，profile 备份在 `/root/grayrouter-backup/Gray-Router.good.nmconnection`；退出码 3 就按提示 `sudo reboot`（netplan 开机会重建 2.4G 配置）。
+失败时看哪里：`/var/log/grayrouter-panic.log`；备份参数在 `/root/grayrouter-backup/settings.txt`，profile 备份在 `/root/grayrouter-backup/profile.good.nmconnection`；退出码 3 时在小主机本地终端按提示执行 `sudo reboot`。
 
 注意：panic 会短暂断网，只能在本地终端做，不要隔着 SSH 执行。
 

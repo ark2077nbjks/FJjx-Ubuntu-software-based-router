@@ -125,7 +125,7 @@ confirm() {
 }
 
 fire() {
-  local id="${1:-}" kind undo snapshot route
+  local id="${1:-}" kind undo snapshot route code=0 manual
   [ -f "$STATE" ] || exit 0
   local cur; cur="$(sed -n 's/^id=//p' "$STATE")"
   [ "$cur" = "$id" ] || { log "旧守卫 $id 已作废（当前 $cur）"; exit 0; }
@@ -139,35 +139,57 @@ fire() {
   kind="$(sed -n 's/^kind=//p' "$STATE")"
   local undo; undo="$(sed -n 's/^undo=//p' "$STATE")"
   log "守卫 $id 超时未确认 → 执行回滚 $kind"
-  rm -f "$STATE"
   case "$kind" in
-    router|hotspot) [ -n "$undo" ] && bash "$undo" >> "$LOG" 2>&1; code=$? ;;
-    roles)
-      restore_file "$snapshot/roles.env" "$ROLE_CONF"; code=$? ;;
+    router|hotspot)
+      [ -n "$undo" ] && bash "$undo" >> "$LOG" 2>&1 || code=$? ;;
+    roles) restore_file "$snapshot/roles.env" "$ROLE_CONF" || code=$? ;;
     wan)
-      restore_file "$snapshot/wanfail.env" "$WAN_CONF"; code=$?
+      restore_file "$snapshot/wanfail.env" "$WAN_CONF" || code=1
       restore_file "$snapshot/wanfail.state" "$WAN_STATE" || code=1
-      ip -4 route flush default >> "$LOG" 2>&1
-      while IFS= read -r route; do
-        local -a route_args
-        read -r -a route_args <<< "$route"
-        [ "${#route_args[@]}" -gt 0 ] && ip -4 route add "${route_args[@]}" >> "$LOG" 2>&1 || code=1
-      done < "$snapshot/default.routes" ;;
+      if [ -r "$snapshot/default.routes" ]; then
+        ip -4 route flush default >> "$LOG" 2>&1 || code=1
+        while IFS= read -r route; do
+          local -a route_args
+          read -r -a route_args <<< "$route"
+          if [ "${#route_args[@]}" -gt 0 ]; then
+            ip -4 route add "${route_args[@]}" >> "$LOG" 2>&1 || code=1
+          fi
+        done < "$snapshot/default.routes"
+      else
+        code=1
+      fi ;;
     band)
-      [ -n "$WIFI_CON" ] || { log "守卫 $id 缺少 LAN_CON，无法恢复无线频段"; code=1; rm -f "$RUN/guard-$id.ok"; rm -rf "$snapshot"; log "回滚结束 exit=$code"; exit "$code"; }
-      local band channel
-      band="$(cat "$snapshot/band")"; channel="$(cat "$snapshot/channel")"
-      if nmcli connection modify "$WIFI_CON" 802-11-wireless.band "$band" 802-11-wireless.channel "$channel" >> "$LOG" 2>&1; then
-        nmcli connection down "$WIFI_CON" >> "$LOG" 2>&1 || true
-        nmcli connection up "$WIFI_CON" >> "$LOG" 2>&1
-        code=$?
-      else code=$?; fi
-      restore_file "$snapshot/band.env" "$BAND_CONF" || code=1 ;;
+      if [ -z "$WIFI_CON" ] || [ ! -r "$snapshot/band" ] || [ ! -r "$snapshot/channel" ]; then
+        log "守卫 $id 缺少无线配置或快照，无法恢复无线频段"
+        code=1
+      else
+        local band channel
+        band="$(cat "$snapshot/band")"; channel="$(cat "$snapshot/channel")"
+        if nmcli connection modify "$WIFI_CON" 802-11-wireless.band "$band" 802-11-wireless.channel "$channel" >> "$LOG" 2>&1; then
+          nmcli connection down "$WIFI_CON" >> "$LOG" 2>&1 || true
+          nmcli connection up "$WIFI_CON" >> "$LOG" 2>&1 || code=1
+        else code=$?; fi
+        restore_file "$snapshot/band.env" "$BAND_CONF" || code=1
+      fi ;;
     *) log "守卫 $id 撤销类型无效"; code=1 ;;
   esac
-  rm -f "$RUN/guard-$id.ok"
+  if [ "$code" -ne 0 ]; then
+    manual="sudo bash /usr/local/bin/grayrouter-guard.sh fire $id"
+    if { sed '/^status=/d; /^manual=/d' "$STATE"; printf 'status=rollback_failed\nmanual=%s\n' "$manual"; } > "$STATE.tmp" &&
+       mv -f "$STATE.tmp" "$STATE"; then
+      :
+    else
+      rm -f "$STATE.tmp"
+      log "守卫 $id 无法写回失败状态"
+    fi
+    printf '回滚失败，状态与快照已保留。手动恢复：%s\n' "$manual" >> "$snapshot/recovery.txt"
+    log "回滚结束 exit=$code；状态与快照保留；手动恢复：$manual"
+    echo "{\"ok\":false,\"msg\":\"回滚失败，状态与快照已保留；手动恢复：$manual\"}"
+    return "$code"
+  fi
+  rm -f "$STATE" "$RUN/guard-$id.ok"
   rm -rf "$snapshot"
-  log "回滚结束 exit=${code:-0}"
+  log "回滚结束 exit=0"
 }
 
 case "${1:-status}" in

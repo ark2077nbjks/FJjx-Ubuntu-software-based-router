@@ -7,7 +7,7 @@
 #  注：租约文件 root 600，必须 root 跑；面板经 ctl 以 root 调用；只读不改任何东西
 # ============================================================
 # 列出 NetworkManager(dnsmasq) 当前的 DHCP 租约：到期时间 IP MAC 主机名
-# 租约文件是 root 600，必须由 root 跑（面板通过 grayrrouter-ctl 以 root 调）
+# 租约文件是 root 600，必须由 root 跑（面板通过 grayrouter-ctl 以 root 调）
 set -u
 FILES=$(ls /var/lib/NetworkManager/*.leases /var/lib/misc/*.leases 2>/dev/null)
 if [ -z "$FILES" ]; then echo "没有租约文件"; exit 0; fi

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $apply = $false
 foreach ($argument in $args) {
@@ -167,8 +167,7 @@ function Invoke-ApplyResult {
                 Write-Result $Id $Name '通过' $Evidence
                 return $true
             }
-        }
-        catch {
+        } catch {
             Write-Host "执行失败：$($_.Exception.Message)" -ForegroundColor Red
         }
         Write-Result $Id $Name '失败' '操作失败或执行后外网/DNS 检查失败；已停止后续改动'
@@ -215,22 +214,17 @@ if ($apply) {
 
 if (-not $script:RescueFilesReady) {
     Write-Result '4' '一键恢复网络与软路由 rescue 通道' '失败' '独立恢复工具、恢复脚本或救援目标探测文件缺失'
-}
-elseif (-not $rescueChannelReady) {
+} elseif (-not $rescueChannelReady) {
     if ($apply) {
         Write-Result '4' '一键恢复网络与软路由 rescue 通道' '阻断' 'StrictHostKeyChecking SSH 只读检查未能确认软路由救援入口'
-    }
-    else {
+    } else {
         Write-Result '4' '一键恢复网络与软路由 rescue 通道' '跳过' '本机工具存在；未配置可验证的 SSH rescue 通道'
     }
-}
-elseif (-not $apply) {
+} elseif (-not $apply) {
     Write-Result '4' '一键恢复网络与软路由 rescue 通道' '跳过' '独立恢复工具和 SSH rescue 可达；默认未执行'
-}
-elseif (-not $applyGateReady) {
+} elseif (-not $applyGateReady) {
     Write-Result '4' '一键恢复网络与软路由 rescue 通道' '阻断' '--apply 门槛未通过，未执行恢复工具'
-}
-else {
+} else {
     $continueApply = Invoke-ApplyResult '4' '运行 Windows 一键恢复网络工具' '恢复工具退出码为 0，随后外网与 DNS 验证通过' {
         $process = Start-Process -FilePath $script:BatchFile -Wait -PassThru -ErrorAction Stop
         if ($process.ExitCode -ne 0) { throw "恢复工具退出码为 $($process.ExitCode)。" }
@@ -239,20 +233,15 @@ else {
 
 if (-not $script:DataDirectory) {
     Write-Result '5' 'routediv.json 丢失后的 netsh 快照恢复' '阻断' '面板 data 目录不可定位'
-}
-elseif (-not $snapshotExists) {
+} elseif (-not $snapshotExists) {
     Write-Result '5' 'routediv.json 丢失后的 netsh 快照恢复' '跳过' '未发现待回放的分流前网络快照'
-}
-elseif (-not $apply) {
+} elseif (-not $apply) {
     Write-Result '5' 'routediv.json 丢失后的 netsh 快照恢复' '跳过' '快照存在；默认未回放网络配置'
-}
-elseif (-not $applyGateReady) {
+} elseif (-not $applyGateReady) {
     Write-Result '5' 'routediv.json 丢失后的 netsh 快照恢复' '阻断' '救援通道门槛未通过，未回放网络配置'
-}
-elseif ($continueApply -eq $false) {
+} elseif ($continueApply -eq $false) {
     Write-Result '5' 'routediv.json 丢失后的 netsh 快照恢复' '阻断' '前项失败，为保护连接已停止后续改动'
-}
-else {
+} else {
     $continueApply = Invoke-ApplyResult '5' '用 netsh 回放分流前全网配置快照' 'netsh 回放成功，随后外网与 DNS 验证通过' {
         & netsh.exe -f $script:SnapshotFile *> $null
         if ($LASTEXITCODE -ne 0) { throw "netsh 退出码为 $LASTEXITCODE。" }
@@ -261,30 +250,23 @@ else {
 
 if (-not $resetAvailable) {
     Write-Result '5' '无恢复记录时的三级基础重置' '失败' '未找到 NetPanel 基础重置入口'
-}
-elseif (-not $apply) {
+} elseif (-not $apply) {
     Write-Result '5' '无恢复记录时的三级基础重置' '跳过' '源码包含基础重置入口；脚本无法安全代替面板确认流程'
-}
-else {
+} else {
     Write-Result '5' '无恢复记录时的三级基础重置' '跳过' '基础重置须由 NetPanel 交互确认后执行，本脚本不代替面板触发'
 }
 
 if (-not $scheduledTask) {
     Write-Result '6' '计划任务自愈' '失败' 'NetPanel-DnsLeakGuard 未注册'
-}
-elseif ($scheduledTask.State -eq 'Disabled') {
+} elseif ($scheduledTask.State -eq 'Disabled') {
     Write-Result '6' '计划任务自愈' '失败' 'NetPanel-DnsLeakGuard 已禁用'
-}
-elseif (-not $apply) {
+} elseif (-not $apply) {
     Write-Result '6' '计划任务自愈' '跳过' '任务已注册且未禁用；默认未触发'
-}
-elseif (-not $applyGateReady) {
+} elseif (-not $applyGateReady) {
     Write-Result '6' '计划任务自愈' '阻断' '救援通道门槛未通过，未触发计划任务'
-}
-elseif ($continueApply -eq $false) {
+} elseif ($continueApply -eq $false) {
     Write-Result '6' '计划任务自愈' '阻断' '前项失败，为保护连接已停止后续改动'
-}
-else {
+} else {
     $continueApply = Invoke-ApplyResult '6' '手动触发 NetPanel-DnsLeakGuard' '计划任务已启动，随后外网与 DNS 验证通过' {
         Start-ScheduledTask -InputObject $scheduledTask -ErrorAction Stop
     }

@@ -150,11 +150,11 @@ public partial class App : Application
         }
 
         // 没有 StartupUri，窗口在这里手动开，第二个实例就不会闪一下窗口
-        MainWindow = new MainWindow();
-        MainWindow.Show();
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             AppPaths.Log("未处理异常(域): " + args.ExceptionObject);
+        MainWindow = new MainWindow();
+        MainWindow.Show();
     }
 
     private void OnUnhandled(object? sender, DispatcherUnhandledExceptionEventArgs e)

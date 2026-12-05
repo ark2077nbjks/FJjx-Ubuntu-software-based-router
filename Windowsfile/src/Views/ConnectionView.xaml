@@ -9,7 +9,7 @@
             <Setter Property="Background" Value="{DynamicResource BgSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}" />
             <Setter Property="Padding" Value="16" />
         </Style>
     </UserControl.Resources>
@@ -22,7 +22,7 @@
             </Grid.RowDefinitions>
             <Grid Grid.Row="0" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="连接" />
+                    <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="连接" />
                     <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="连接软路由并部署" />
                 </StackPanel>
                 <Button HorizontalAlignment="Right" Command="{Binding RefreshCommand}" Content="刷新状态" Style="{DynamicResource BtnSecondary}" />
@@ -35,7 +35,7 @@
                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="远端地址" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Text="远端地址" />
                             <TextBlock Margin="0,4,0,12" Foreground="{DynamicResource TextTertiary}" Text="地址可用逗号分隔，自动探测只检查本机已知候选。" />
                             <TextBlock Foreground="{DynamicResource TextSecondary}" Text="地址" />
                             <Grid Margin="0,4,0,10">
@@ -61,14 +61,14 @@
                             <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
                                 <Button Margin="0,0,8,0" Command="{Binding TestCommand}" Content="测试 SSH" Style="{DynamicResource BtnSecondary}" />
                                 <Button Command="{Binding OpenTerminalCommand}" Content="打开终端" Style="{DynamicResource BtnSecondary}" />
-                                <Border Margin="12,0,0,0" Padding="8,3" Background="{DynamicResource SuccessSoft}" CornerRadius="12">
+                                <Border Margin="12,0,0,0" Padding="8,3" Background="{DynamicResource SuccessSoft}" CornerRadius="{StaticResource RadiusFull}">
                                     <TextBlock Foreground="{DynamicResource SuccessText}" Text="{Binding AuthText}" />
                                 </Border>
                             </StackPanel>
                             <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" />
                         </StackPanel>
                     </Border>
-                    <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                    <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
                             <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
@@ -80,12 +80,12 @@
                 <StackPanel Grid.Column="1">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="远程部署" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Text="远程部署" />
                             <TextBlock Margin="0,4,0,12" Foreground="{DynamicResource TextTertiary}" Text="选择部署包，上传和一键部署由现有部署流程执行。" />
                             <TextBlock Foreground="{DynamicResource TextSecondary}" Text="部署包" />
                             <Grid Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" IsReadOnly="True" Text="{Binding PackagePath}" />
+                                <TextBox Grid.Column="0" IsReadOnly="True" Text="{Binding PackagePath, Mode=OneWay}" />
                                 <Button Grid.Column="1" Margin="8,0,0,0" Click="OnChoosePackage" Content="选择" Style="{DynamicResource BtnSecondary}" />
                             </Grid>
                             <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
@@ -99,14 +99,14 @@
                             <TextBlock Margin="0,12,0,4" FontWeight="SemiBold" Text="最近日志" />
                             <ItemsControl ItemsSource="{Binding Logs}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate><TextBlock FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondary}" Text="{Binding}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                                    <DataTemplate><TextBlock FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}" Text="{Binding}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
                     </Border>
                     <Border Margin="0,12,0,0" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="密码与安全" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Text="密码与安全" />
                             <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="密码只在本机内存，不落盘、不进日志。" />
                             <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="部署中途断线属正常，连上新热点再继续。" />
                         </StackPanel>

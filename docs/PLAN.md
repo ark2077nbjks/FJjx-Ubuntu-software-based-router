@@ -478,3 +478,5 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 - 能按本节答的，直接答，不转问所有者。
 - 本节没覆盖、且属于 C 级的，才挂 item；同类问题合并成一个，一次问完。
 - 每答一个新问题，就把答案加进本节，同类问题不再重复出现。
+
+- 2026-12-05 决定(B类,总指挥)：目录整理(拆 MainWindow.xaml.cs、独立窗口挪 Views/Dialogs、清仓库根 tmp 与旧 zip)放 rc 通过之后单独一批，发布前不动。液态玻璃：rc 前保持 Mica+磨砂令牌；rc 后只在灵动岛与侧栏试做着色器折射(参考 WPF-Liquid-Glass-Effect)，必须带不透明兜底与开关，由 UI设计出规格、前端设计师实现。第三方 WPF skill 不装(wpf-ui-shell 依赖 CommunityToolkit.Mvvm 与 .NET8，与本项目不加 NuGet 的规则冲突)。

@@ -287,7 +287,7 @@ ensure_usb_net() {
   done
 }
 
-## 一轮健康检查（由 grayrrouter-wanfail.timer 每 15 秒调用）
+## 一轮健康检查（由 grayrouter-wanfail.timer 每 15 秒调用）
 ## 逻辑：探活所有候选口 → 当前出口连续 FAIL_N 次失败就切备
 ##      → 更高优先级的线连续 OK_N 次成功再切回（防抖）
 ## 副作用：**可能切换出口（断几秒）**；探测本身只发包

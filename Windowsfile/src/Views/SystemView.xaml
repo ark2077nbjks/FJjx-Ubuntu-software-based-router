@@ -11,11 +11,11 @@
         </Style>
         <Style x:Key="DangerLinkButton" TargetType="Button" BasedOn="{StaticResource BtnGhost}">
             <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
-            <Setter Property="Height" Value="28" />
+            <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
         </Style>
         <Style x:Key="SmallSecondaryButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
-            <Setter Property="Height" Value="28" />
+            <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
         </Style>
     </UserControl.Resources>
@@ -29,11 +29,11 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="系统" />
-                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextT3}" Text="救援、更新与备份" />
+                        <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="系统" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextTertiary}" Text="救援、更新与备份" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextT3}" Text="{Binding StatusText}" />
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusText}" />
                         <Button Command="{Binding CheckCommand}" Content="检查" Style="{StaticResource SmallSecondaryButton}" />
                         <Button Margin="8,0,0,0" Command="{Binding CancelCommand}" Content="取消" Style="{StaticResource SmallSecondaryButton}" />
                     </StackPanel>
@@ -46,13 +46,13 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="救援" />
-                            <Border Grid.Column="1" Padding="9,3" Background="{DynamicResource WarningSoft}" CornerRadius="10">
-                                <TextBlock FontSize="11.5" Foreground="{DynamicResource WarningText}" Text="离线仍可用" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="救援" />
+                        <Border Grid.Column="1" Padding="9,3" Background="{DynamicResource WarningSoft}" CornerRadius="{StaticResource RadiusFull}">
+                                <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}" Text="离线仍可用" />
                             </Border>
                         </Grid>
 
-                        <Border Margin="0,12,0,0" Padding="12,10" Background="{DynamicResource BgSubtle}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="8">
+                        <Border Margin="0,12,0,0" Padding="12,10" Background="{DynamicResource BgSubtle}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusMd}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -60,16 +60,16 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="救援工具在 " />
-                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding RescueFolderDisplay}" />
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="救援工具在 " />
+                                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding RescueFolderDisplay}" />
                                     </StackPanel>
-                                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextT3}" Text="断网时可直接打开所在文件夹运行本机工具。" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextTertiary}" Text="断网时可直接打开所在文件夹运行本机工具。" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button Grid.Column="1" Margin="12,0,0,0" Command="{Binding OpenRescueFolderCommand}" Content="打开所在文件夹" Style="{StaticResource SmallSecondaryButton}" />
                             </Grid>
                         </Border>
 
-                        <TextBlock Margin="0,14,0,4" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextT3}" Text="软路由侧命令" />
+                        <TextBlock Margin="0,14,0,4" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="软路由侧命令" />
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -80,41 +80,41 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Row="0" Grid.ColumnSpan="2" BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
+                            <Border Grid.Row="0" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Foreground="{DynamicResource TextT1}" Text="一键救网" />
-                                        <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextT3}" Text="rescue · 恢复基础网络状态" />
+                                        <TextBlock Foreground="{DynamicResource TextPrimary}" Text="一键救网" />
+                                        <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="rescue · 恢复基础网络状态" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Rescue}" Content="救网" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="rescue" />
                                 </Grid>
                             </Border>
-                            <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
+                            <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Foreground="{DynamicResource TextT1}" Text="紧急止损" />
-                                        <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextT3}" Text="panic · 处理无线或网络无法恢复的情形" />
+                                        <TextBlock Foreground="{DynamicResource TextPrimary}" Text="紧急止损" />
+                                        <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="panic · 处理无线或网络无法恢复的情形" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Panic}" Content="止损" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="panic" />
                                 </Grid>
                             </Border>
-                            <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                            <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Foreground="{DynamicResource TextT1}" Text="恢复脚本" />
-                                        <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextT3}" Text="restore-scripts · 回到上一版脚本" />
+                                        <TextBlock Foreground="{DynamicResource TextPrimary}" Text="恢复脚本" />
+                                        <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="restore-scripts · 回到上一版脚本" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.RestoreScripts}" Content="恢复脚本" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="restore-scripts" />
                                 </Grid>
@@ -130,7 +130,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="更新" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="更新" />
                             <Button Grid.Column="1" Command="{Binding CheckCommand}" Content="检查" Style="{StaticResource SmallSecondaryButton}" />
                         </Grid>
 
@@ -141,13 +141,13 @@
                                 <ColumnDefinition Width="1*" />
                                 <ColumnDefinition Width="2.4*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontSize="12" Foreground="{DynamicResource TextT3}" Text="部分" />
-                            <TextBlock Grid.Column="1" FontSize="12" Foreground="{DynamicResource TextT3}" Text="当前" />
-                            <TextBlock Grid.Column="2" FontSize="12" Foreground="{DynamicResource TextT3}" Text="可用" />
-                            <TextBlock Grid.Column="3" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource TextT3}" Text="操作" />
+                            <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="部分" />
+                            <TextBlock Grid.Column="1" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="当前" />
+                            <TextBlock Grid.Column="2" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="可用" />
+                            <TextBlock Grid.Column="3" HorizontalAlignment="Right" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="操作" />
                         </Grid>
 
-                        <Border Margin="0,4,0,0" BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
+                        <Border Margin="0,4,0,0" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.3*" />
@@ -156,11 +156,11 @@
                                     <ColumnDefinition Width="2.4*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Foreground="{DynamicResource TextT1}" Text="面板程序" />
-                                    <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="NetPanel 窗口" />
+                                    <TextBlock Foreground="{DynamicResource TextPrimary}" Text="面板程序" />
+                                    <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="NetPanel 窗口" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding PanelCurrent}" />
-                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding PanelAvailable}" />
+                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding PanelCurrent}" />
+                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding PanelAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
                                     <Button Command="{Binding UpdatePanelCommand}" Content="更新" Style="{StaticResource SmallSecondaryButton}" />
                                     <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding PanelVersions}">
@@ -172,7 +172,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Margin="6,0,0,0" Orientation="Horizontal">
-                                                    <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="{Binding}" />
+                                                    <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding}" />
                                                     <Button Command="{Binding DataContext.SwitchPanelVersionCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="切换" Style="{StaticResource SmallSecondaryButton}" ToolTip="切换旧目录" />
                                                 </StackPanel>
                                             </DataTemplate>
@@ -182,7 +182,7 @@
                             </Grid>
                         </Border>
 
-                        <Border BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
+                        <Border BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.3*" />
@@ -191,11 +191,11 @@
                                     <ColumnDefinition Width="2.4*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Foreground="{DynamicResource TextT1}" Text="软路由脚本包" />
-                                    <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="Ubuntuflie 脚本与服务" />
+                                    <TextBlock Foreground="{DynamicResource TextPrimary}" Text="软路由脚本包" />
+                                    <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="Ubuntuflie 脚本与服务" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding ScriptPackCurrent}" />
-                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding ScriptPackAvailable}" />
+                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding ScriptPackCurrent}" />
+                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding ScriptPackAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
                                     <Button Command="{Binding PreviewScriptPackCommand}" Content="预览" Style="{StaticResource SmallSecondaryButton}" />
                                     <Button Margin="6,0,0,0" Command="{Binding ApplyScriptPackCommand}" Content="更新" Style="{StaticResource DangerLinkButton}" />
@@ -204,9 +204,9 @@
                             </Grid>
                         </Border>
 
-                        <Border Margin="0,0,0,4" Padding="12,10" Background="{DynamicResource BgSubtle}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="8" Visibility="{Binding IsPreviewVisible, Converter={StaticResource BoolToVisibility}}">
+                        <Border Margin="0,0,0,4" Padding="12,10" Background="{DynamicResource BgSubtle}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding IsPreviewVisible, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel>
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="预演变更 ChangedFiles" />
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="预演变更 ChangedFiles" />
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -216,26 +216,26 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Margin="0,0,10,4" Foreground="{DynamicResource TextT3}" Text="版本变化" />
+                                    <TextBlock Margin="0,0,10,4" Foreground="{DynamicResource TextTertiary}" Text="版本变化" />
                                     <StackPanel Grid.Column="1" Margin="0,0,0,4" Orientation="Horizontal">
-                                        <TextBlock FontFamily="Consolas" Foreground="{DynamicResource TextT2}" Text="{Binding ScriptPackPreviewFromVersion}" />
-                                        <TextBlock Margin="8,0" Foreground="{DynamicResource TextT3}" Text="→" />
-                                        <TextBlock FontFamily="Consolas" Foreground="{DynamicResource TextT2}" Text="{Binding ScriptPackPreviewToVersion}" />
+                                        <TextBlock FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding ScriptPackPreviewFromVersion}" />
+                                        <TextBlock Margin="8,0" Foreground="{DynamicResource TextTertiary}" Text="→" />
+                                        <TextBlock FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding ScriptPackPreviewToVersion}" />
                                     </StackPanel>
-                                    <TextBlock Grid.Row="1" Margin="0,0,10,4" Foreground="{DynamicResource TextT3}" Text="路由影响" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,4" Foreground="{DynamicResource TextT2}" Text="{Binding RoutesAffectedText}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="1" Margin="0,0,10,4" Foreground="{DynamicResource TextTertiary}" Text="路由影响" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,4" Foreground="{DynamicResource TextSecondary}" Text="{Binding RoutesAffectedText}" TextWrapping="Wrap" />
                                 </Grid>
                                 <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding ChangedFiles}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Margin="0,2,0,0" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextT2}" Text="{Binding}" />
+                                            <TextBlock Margin="0,2,0,0" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}" Text="{Binding}" />
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
 
-                        <Border BorderBrush="{DynamicResource LineHair}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                        <Border BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.3*" />
@@ -244,14 +244,14 @@
                                     <ColumnDefinition Width="2.4*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Foreground="{DynamicResource TextT1}" Text="数据与设置" />
-                                    <TextBlock Margin="0,2,0,0" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="data 文件夹" />
+                                    <TextBlock Foreground="{DynamicResource TextPrimary}" Text="数据与设置" />
+                                    <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="data 文件夹" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding DataCurrent}" />
-                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextT1}" Text="{Binding DataAvailable}" />
+                                <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding DataCurrent}" />
+                                <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding DataAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
                                     <Button Content="更新" IsEnabled="False" Style="{StaticResource SmallSecondaryButton}" ToolTip="接口未接入。TODO：等待后端另立数据更新契约" />
-                                    <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="接口未接入" />
+                                    <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="接口未接入" />
                                     <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding DataBackups}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -261,7 +261,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Margin="6,0,0,0" Orientation="Horizontal">
-                                                    <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="{Binding}" />
+                                                    <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding}" />
                                                     <Button Command="{Binding DataContext.RestoreDataBackupCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="恢复" Style="{StaticResource DangerLinkButton}" ToolTip="恢复前先备份当前 data" />
                                                 </StackPanel>
                                             </DataTemplate>
@@ -271,15 +271,15 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Margin="0,12,0,0" FontSize="11.5" Foreground="{DynamicResource TextT3}" Text="面板、脚本包和数据互不影响。未知版本显示“未知”，旧目录和 data.bak 由服务层保留。" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,12,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="面板、脚本包和数据互不影响。未知版本显示“未知”，旧目录和 data.bak 由服务层保留。" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 
-                <Border Padding="10,8" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                <Border Padding="10,8" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
                         <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
-                        <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
-                        <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorSolution}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>

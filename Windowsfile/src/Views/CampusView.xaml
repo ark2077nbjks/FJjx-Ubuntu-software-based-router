@@ -21,7 +21,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel>
-            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="校园网" />
+            <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="校园网" />
             <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="登录与注销校园网" />
         </StackPanel>
 
@@ -31,27 +31,27 @@
                 <ColumnDefinition Width="0.85*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+            <Border Grid.Column="0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                 <Grid Margin="20">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="认证设置" />
+                    <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="认证设置" />
 
                     <StackPanel Grid.Row="1" Margin="0,18,0,0">
                         <TextBlock Foreground="{DynamicResource TextSecondary}" Text="账号" />
                         <TextBox Margin="0,6,0,0" Height="36" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="校园网账号" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
 
                         <TextBlock Margin="0,14,0,0" Foreground="{DynamicResource TextSecondary}" Text="密码" />
-                        <Border Margin="0,6,0,0" Height="36" Padding="8,0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="6">
+                        <Border Margin="0,6,0,0" Height="36" Padding="8,0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusSm}">
                             <PasswordBox x:Name="CampusPassword" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimary}" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="校园网密码" PasswordChanged="OnPasswordChanged" />
                         </Border>
-                        <TextBlock Margin="0,5,0,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="只在本机加密保存" />
+                        <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="只在本机加密保存" />
 
                         <TextBlock Margin="0,14,0,0" Foreground="{DynamicResource TextSecondary}" Text="运营商" />
                         <ComboBox Margin="0,6,0,0" Height="36" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Providers}" SelectedIndex="{Binding ProviderIndex}" AutomationProperties.Name="校园网运营商" />
-                        <TextBlock Margin="0,5,0,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="选择办理校园网时使用的运营商" />
+                        <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="选择办理校园网时使用的运营商" />
 
                         <StackPanel Margin="0,10,0,0" Visibility="{Binding IsCustomProvider, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Foreground="{DynamicResource TextSecondary}" Text="自定义运营商" />
@@ -69,35 +69,35 @@
             </Border>
 
             <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                <Border Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+                <Border Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                     <StackPanel Margin="20">
                         <DockPanel LastChildFill="False">
-                            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="当前状态" />
-                            <Border Margin="10,0,0,0" Padding="8,3" Background="{DynamicResource WarningSoft}" CornerRadius="10" DockPanel.Dock="Right" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock FontSize="11" Foreground="{DynamicResource WarningText}" Text="数据过期" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="当前状态" />
+                            <Border Margin="10,0,0,0" Padding="8,3" Background="{DynamicResource WarningSoft}" CornerRadius="{StaticResource RadiusFull}" DockPanel.Dock="Right" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}" Text="数据过期" />
                             </Border>
-                            <Border Margin="10,0,0,0" Padding="8,3" Background="{DynamicResource InfoSoft}" CornerRadius="10" DockPanel.Dock="Right" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock FontSize="11" Foreground="{DynamicResource InfoText}" Text="更新中" />
+                            <Border Margin="10,0,0,0" Padding="8,3" Background="{DynamicResource InfoSoft}" CornerRadius="{StaticResource RadiusFull}" DockPanel.Dock="Right" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource InfoText}" Text="更新中" />
                             </Border>
                         </DockPanel>
 
                         <Grid Margin="0,16,0,0" MinHeight="92">
                             <StackPanel Visibility="{Binding IsFirstLoad, Converter={StaticResource BoolToVisibility}}">
-                                <Border Height="18" Width="132" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="6" />
-                                <Border Margin="0,12,0,0" Height="12" Width="220" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="6" />
-                                <Border Margin="0,8,0,0" Height="12" Width="176" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="6" />
+                                <Border Height="18" Width="132" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusSm}" />
+                                <Border Margin="0,12,0,0" Height="12" Width="220" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusSm}" />
+                                <Border Margin="0,8,0,0" Height="12" Width="176" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusSm}" />
                             </StackPanel>
                             <StackPanel Style="{StaticResource StatusDetails}">
-                                <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding StatusTitle}" />
+                        <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding StatusTitle}" />
                                 <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusDetails}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
                         <DockPanel Margin="0,12,0,0" LastChildFill="False">
-                            <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="上次查询" />
-                            <TextBlock Margin="5,0,0,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusUpdatedAt}" />
+                            <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="上次查询" />
+                            <TextBlock Margin="5,0,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusUpdatedAt}" />
                         </DockPanel>
 
-                        <Border Margin="0,14,0,0" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                        <Border Margin="0,14,0,0" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" TextWrapping="Wrap" />
                                 <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
@@ -107,9 +107,9 @@
                     </StackPanel>
                 </Border>
 
-                <Border Margin="0,16,0,0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+                <Border Margin="0,16,0,0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                     <StackPanel Margin="20">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="一号一设备" />
+                        <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="一号一设备" />
                         <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource TextSecondary}" Text="两台设备同时在线会互相踢下线。切到软路由前，先在主力机注销。" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>

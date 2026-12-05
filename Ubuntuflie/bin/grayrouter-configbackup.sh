@@ -512,7 +512,7 @@ do_restore() {
   fi
   say ""
   say "提示：还原只写了文件，没有重启服务。需要生效请自己决定："
-  say "  sudo systemctl restart grayrrouter-<服务名>.service"
+  say "  sudo systemctl restart grayrouter-<服务名>.service"
   say "  注意：重启网络相关服务会短暂断网。"
   return 0
 }

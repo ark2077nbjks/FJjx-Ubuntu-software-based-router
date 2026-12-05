@@ -78,6 +78,8 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(new Action(() => new SnapshotDiffWindow { Owner = this }.ShowDialog()));
 
         InitializeComponent();
+        UpdateAppearance();
+        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
         _overviewVm = new NetPanel.ViewModels.OverviewViewModel(_overviewService, _lifeCts.Token);
         _deviceVm = new NetPanel.ViewModels.DeviceViewModel(_deviceService, RemoteConfig.Load, _lifeCts.Token);
         _localAdaptersVm = new NetPanel.ViewModels.LocalAdaptersViewModel(
@@ -243,9 +245,63 @@ public partial class MainWindow : Window
         Closing += OnClosingToTray;
         Closed += (_, _) =>
         {
+            SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
             _tray?.Dispose();
             AppPaths.Log("窗口关闭");
         };
+    }
+
+    private void OnSystemPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(UpdateAppearance, DispatcherPriority.Normal);
+    }
+
+    private void UpdateAppearance()
+    {
+        var resources = Application.Current.Resources;
+        var lightTokens = resources.MergedDictionaries[0];
+        var isLightTheme = IsLightTheme();
+        var isOpaque = SystemParameters.HighContrast || !IsTransparencyEnabled();
+        resources["MotionEnabled"] = SystemParameters.ClientAreaAnimation;
+
+        if (isOpaque)
+        {
+            resources["color.light.glass.chrome"] = lightTokens["BgSurface"];
+            resources["color.light.glass.nav"] = isLightTheme
+                ? lightTokens["BgSurface"]
+                : lightTokens["color.light.nav.bg"];
+            resources["color.light.glass.overlay"] = lightTokens["BgSurface"];
+        }
+        else
+        {
+            resources.Remove("color.light.glass.chrome");
+            resources.Remove("color.light.glass.nav");
+            resources.Remove("color.light.glass.overlay");
+        }
+
+        resources["color.light.nav.bg"] = isLightTheme
+            ? isOpaque ? lightTokens["BgSurface"] : lightTokens["color.light.glass.chrome"]
+            : isOpaque ? lightTokens["color.light.nav.bg"] : lightTokens["color.light.glass.nav"];
+        resources["color.light.nav.text"] = lightTokens[isLightTheme ? "TextSecondary" : "color.light.nav.text"];
+        resources["color.light.nav.textDim"] = lightTokens[isLightTheme ? "TextTertiary" : "color.light.nav.textDim"];
+        resources["color.light.nav.textStrong"] = lightTokens[isLightTheme ? "TextPrimary" : "color.light.nav.textStrong"];
+        resources["color.light.nav.active"] = lightTokens[isLightTheme ? "BgSelected" : "color.light.nav.active"];
+        resources["color.light.nav.hover"] = lightTokens[isLightTheme ? "OverlayHover" : "color.light.nav.hover"];
+        resources["color.light.nav.indicator"] = lightTokens[isLightTheme ? "AccentFill" : "color.light.nav.indicator"];
+    }
+
+    private static bool IsLightTheme()
+    {
+        using var personalize = Registry.CurrentUser.OpenSubKey(
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return personalize?.GetValue("AppsUseLightTheme") is not int enabled || enabled != 0;
+    }
+
+    private static bool IsTransparencyEnabled()
+    {
+        using var personalize = Registry.CurrentUser.OpenSubKey(
+            @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return personalize?.GetValue("EnableTransparency") is int enabled && enabled != 0;
     }
 
     // ---------------- 状态圆点 ----------------

@@ -26,7 +26,7 @@
             </Style>
             <Style x:Key="AdapterEnableButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
                 <Setter Property="MinWidth" Value="64" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Height" Value="32" />
                 <Setter Property="Padding" Value="8,0" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding CanEnable}" Value="False">
@@ -39,7 +39,7 @@
             </Style>
             <Style x:Key="AdapterDisableButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
                 <Setter Property="MinWidth" Value="64" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Height" Value="32" />
                 <Setter Property="Padding" Value="8,0" />
                 <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
                 <Style.Triggers>
@@ -68,14 +68,14 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="本机网卡" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="本机网卡" />
                 <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="Windows" />
             </StackPanel>
             <TextBlock Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
-            <Button Grid.Column="2" MinWidth="84" Height="28" Padding="10,0" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
+            <Button Grid.Column="2" MinWidth="84" Height="32" Padding="10,0" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
         </Grid>
 
-        <Border Grid.Row="1" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+        <Border Grid.Row="1" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -98,7 +98,7 @@
                         <ItemsControl ItemsSource="{Binding Adapters}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource LineHair}" BorderThickness="0,0,0,1" Padding="0,9">
+                                    <Border BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,0,0,1" Padding="0,9">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="2.2*" />
@@ -108,7 +108,7 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
-                                                <TextBlock Margin="0,2,8,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding Ip}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gateway}" />
+                                                <TextBlock Margin="0,2,8,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Ip}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gateway}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding LinkSpeed}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AdapterStatus}" Text="{Binding StatusText}" />
@@ -123,7 +123,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVisibility}}">
-                        <ProgressBar Width="96" Height="2" IsIndeterminate="True" />
+                        <ProgressBar Width="96" Height="2" IsIndeterminate="{DynamicResource MotionEnabled}" />
                         <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="正在读取本机网卡" />
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
@@ -134,9 +134,9 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="2" Margin="0,8,0,0" Padding="10,8" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+        <Border Grid.Row="2" Margin="0,8,0,0" Padding="10,8" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource StatusErrorText}" Text="{Binding ErrorReason}" />
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
                 <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" />
                 <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" />
             </StackPanel>

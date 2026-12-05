@@ -6,16 +6,26 @@
 #  用法：sudo grayrouter-panic.sh [auto|manual]
 # ============================================================
 set -uo pipefail
-CON="Gray-Router"
-IF="wlp2s0"
+GR_ETC=${GR_ETC:-/etc/grayrouter}
 DIR="/root/grayrouter-backup"
 SET="$DIR/settings.txt"
-BK="$DIR/Gray-Router.good.nmconnection"
+BK="$DIR/profile.good.nmconnection"
 LOG="/var/log/grayrouter-panic.log"
 WHY="${1:-manual}"
 
 if [ "$(id -u)" -ne 0 ]; then
   exec sudo bash "$0" "$@"
+fi
+
+[ -r "$GR_ETC/config.env" ] && . "$GR_ETC/config.env"
+CON=${LAN_CON:-}
+IF=${LAN_IF:-}
+if [ -z "$CON" ] || [ -z "$IF" ] || [ ! -d "/sys/class/net/$IF" ] ||
+   ! nmcli -g 802-11-wireless.ssid connection show "$CON" >/dev/null 2>&1; then
+  echo "现象：无法确定无线热点连接和接口。"
+  echo "可能原因：$GR_ETC/config.env 缺少有效的 LAN_CON 或 LAN_IF，或 LAN_CON 不是无线连接。"
+  echo "解决办法：在小主机本地终端检查配置后重试，不要猜测接口名。"
+  exit 1
 fi
 
 echo "===== $(date '+%F %T') 回滚到 2.4GHz（触发：$WHY）=====" | tee -a "$LOG"
@@ -64,5 +74,6 @@ if ok; then echo "✅ L3 成功，已回到 2.4GHz" | tee -a "$LOG"; exit 0; fi
 # ---- L4 ----
 echo "❌ 前三层都没成功。最后一招：重启这台机器" | tee -a "$LOG"
 echo "   这个 AP 配置由 netplan 生成，开机会重新建成 2.4GHz，所以重启必然恢复。" | tee -a "$LOG"
+echo "   远程连接不可用时，请到小主机现场接键盘和显示器，在本地终端登录后执行重启。" | tee -a "$LOG"
 echo "   命令：sudo reboot    （或长按电源键）" | tee -a "$LOG"
 exit 3

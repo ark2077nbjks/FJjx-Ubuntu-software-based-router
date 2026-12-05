@@ -11,7 +11,8 @@
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
             <Style x:Key="DiagnoseSubTabItem" TargetType="TabItem">
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
+                <Setter Property="Height" Value="32" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabItem">
@@ -48,9 +49,9 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="诊断" />
-                <TextBlock Margin="0,3,0,0" FontSize="13" Foreground="{DynamicResource TextSecondary}" Text="逐层查出断在哪里" />
-                <TextBlock Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusText}" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="诊断" />
+                <TextBlock Margin="0,3,0,0" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextSecondary}" Text="逐层查出断在哪里" />
+                <TextBlock Margin="0,3,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusText}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Height="32" Margin="0,0,8,0" Padding="12,0" Command="{Binding CancelCommand}" Content="取消">
@@ -73,12 +74,12 @@
         </Grid>
 
         <Border Grid.Row="1" Margin="0,8,0,8" Padding="10,7" Background="{DynamicResource AccentSoft}"
-                CornerRadius="8" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
+                CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Foreground="{DynamicResource AccentText}" Text="正在更新 · 仍显示上次结果" />
         </Border>
 
         <Border Grid.Row="2" Margin="0,0,0,8" Padding="12,9" Background="{DynamicResource DangerSoft}"
-                CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
                 <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
@@ -152,9 +153,9 @@
                                                         <ColumnDefinition Width="52" />
                                                         <ColumnDefinition Width="64" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="22" Height="22" HorizontalAlignment="Left" CornerRadius="11">
+                                                    <Border Width="22" Height="22" HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusFull}">
                                                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Consolas"
-                                                                   FontSize="11" Text="{Binding Index}">
+                                                                   FontSize="{DynamicResource FontCaption}" Text="{Binding Index}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
@@ -177,14 +178,14 @@
                                                             </Style>
                                                         </Border.Style>
                                                     </Border>
-                                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextPrimary}" Text="{Binding Name}" TextWrapping="Wrap" />
-                                                    <TextBlock Grid.Column="2" Margin="8,0" VerticalAlignment="Center" FontSize="12"
+                                                    <TextBlock Grid.Column="2" Margin="8,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}"
                                                                Foreground="{DynamicResource TextSecondary}" Text="{Binding Detail}" TextWrapping="Wrap" />
-                                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11"
+                                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}"
                                                                Foreground="{DynamicResource TextTertiary}" Text="{Binding StateLabel}" />
                                                     <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas"
-                                                               FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding Elapsed}" />
+                                                               FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Elapsed}" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -198,7 +199,7 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource CardTitleStyle}" Text="诊断结论" />
-                <Border HorizontalAlignment="Right" Padding="10,4" CornerRadius="12">
+                <Border HorizontalAlignment="Right" Padding="10,4" CornerRadius="{StaticResource RadiusLg}">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="{DynamicResource BgChip}" />
@@ -210,20 +211,20 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock FontSize="12" Text="{Binding ConclusionLabel}" />
+                                    <TextBlock FontSize="{DynamicResource FontCaption}" Text="{Binding ConclusionLabel}" />
                                 </Border>
                             </StackPanel>
                             <StackPanel Margin="0,12,0,0">
-                                <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                                <TextBlock FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
                                            Text="{Binding Conclusion}" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,12,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="现象" />
-                                <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                <TextBlock Margin="0,12,0,0" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="现象" />
+                                <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}"
                                            Text="{Binding Observation}" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,12,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="可能原因" />
-                                <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                <TextBlock Margin="0,12,0,0" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="可能原因" />
+                                <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}"
                                            Text="{Binding PossibleCause}" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,12,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="怎么解决" />
-                                <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                <TextBlock Margin="0,12,0,0" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiary}" Text="怎么解决" />
+                                <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}"
                                            Text="{Binding SuggestedAction}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Button DockPanel.Dock="Bottom" Margin="0,14,0,0" Padding="14,0" Height="34"
@@ -268,7 +269,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Margin="0,0,8,7" Padding="10,0" Height="28" Click="OnSelectSiteGroup"
+                                <Button Margin="0,0,8,7" Padding="10,0" Height="32" Click="OnSelectSiteGroup"
                                         Content="{Binding Name}" Style="{StaticResource BtnSecondary}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -320,7 +321,7 @@
             <TabItem Header="代理与出口" Style="{StaticResource DiagnoseSubTabItem}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Margin="0,0,0,10" FontSize="13" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProxySummary}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,0,0,10" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProxySummary}" TextWrapping="Wrap" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -331,7 +332,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource CardStyle}">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="30" Click="OnCopyProxyLocal"
+                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="32" Click="OnCopyProxyLocal"
                                             Content="复制本段" Style="{StaticResource BtnSecondary}" />
                                     <StackPanel><TextBlock Style="{StaticResource CardTitleStyle}" Text="本机代理" />
                                         <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProxyLocalText}" TextWrapping="Wrap" />
@@ -340,7 +341,7 @@
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="30" Click="OnCopyProxyRemote"
+                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="32" Click="OnCopyProxyRemote"
                                             Content="复制本段" Style="{StaticResource BtnSecondary}" />
                                     <StackPanel><TextBlock Style="{StaticResource CardTitleStyle}" Text="出口身份" />
                                         <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProxyRemoteText}" TextWrapping="Wrap" />
@@ -349,7 +350,7 @@
                             </Border>
                             <Border Grid.Column="4" Style="{StaticResource CardStyle}">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="30" Click="OnCopyProxyLatency"
+                                    <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,0" Height="32" Click="OnCopyProxyLatency"
                                             Content="复制本段" Style="{StaticResource BtnSecondary}" />
                                     <StackPanel><TextBlock Style="{StaticResource CardTitleStyle}" Text="延迟基准" />
                                         <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ProxyLatencyText}" TextWrapping="Wrap" />
@@ -400,26 +401,26 @@
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource CardCompactStyle}">
                                 <StackPanel><TextBlock Foreground="{DynamicResource TextTertiary}" Text="平均延迟" />
-                                    <TextBlock Margin="0,5,0,0" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameAverage}" />
+                                    <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameAverage}" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource CardCompactStyle}">
                                 <StackPanel><TextBlock Foreground="{DynamicResource TextTertiary}" Text="抖动" />
-                                    <TextBlock Margin="0,5,0,0" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameJitter}" />
+                                    <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameJitter}" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="4" Style="{StaticResource CardCompactStyle}">
                                 <StackPanel><TextBlock Foreground="{DynamicResource TextTertiary}" Text="丢包" />
-                                    <TextBlock Margin="0,5,0,0" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameLoss}" />
+                                    <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding GameLoss}" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="6" Style="{StaticResource CardCompactStyle}">
                                 <StackPanel><TextBlock Foreground="{DynamicResource TextTertiary}" Text="评级" />
-                                    <TextBlock Margin="0,5,0,0" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Text="{Binding GameGrade}" />
+                                    <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Text="{Binding GameGrade}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
-                        <TextBlock Margin="2,12,2,0" FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                        <TextBlock Margin="2,12,2,0" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextSecondary}"
                                    Text="{Binding GameVerdict}" TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>

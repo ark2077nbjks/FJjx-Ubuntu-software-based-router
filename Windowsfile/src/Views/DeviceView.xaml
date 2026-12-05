@@ -6,10 +6,10 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="DeviceState" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextT2}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="在线">
-                    <Setter Property="Foreground" Value="{DynamicResource StatusOkText}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -26,8 +26,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,18">
-            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="设备" />
-            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextT2}" Text="扫描本机网段并查看发现的设备" />
+            <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="设备" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="扫描本机网段并查看发现的设备" />
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,16">
@@ -38,27 +38,27 @@
                 <ColumnDefinition Width="10" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+            <Border Grid.Column="0" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                 <StackPanel>
-                    <TextBlock Foreground="{DynamicResource TextT2}" Text="已发现设备" />
-                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding DeviceCount}" />
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="已发现设备" />
+                    <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding DeviceCount}" />
                 </StackPanel>
             </Border>
-            <Border Grid.Column="2" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+            <Border Grid.Column="2" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                 <StackPanel>
-                    <TextBlock Foreground="{DynamicResource TextT2}" Text="在线设备" />
-                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource StatusOkText}" Text="{Binding OnlineCount}" />
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="在线设备" />
+                    <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessText}" Text="{Binding OnlineCount}" />
                 </StackPanel>
             </Border>
-            <Border Grid.Column="4" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+            <Border Grid.Column="4" Padding="16,12" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                 <StackPanel>
-                    <TextBlock Foreground="{DynamicResource TextT2}" Text="固定租约" />
-                    <TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding PinCount}" />
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="固定租约" />
+                    <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding PinCount}" />
                 </StackPanel>
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Margin="0,0,0,12" Padding="12,8" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource LineHair}" BorderThickness="1" CornerRadius="10">
+        <Border Grid.Row="2" Margin="0,0,0,12" Padding="12,8" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -67,22 +67,22 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="本机网段" />
+                <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="本机网段" />
                 <TextBox Grid.Column="1" Height="32" Padding="8,4" VerticalContentAlignment="Center" Text="{Binding ScanCidr, UpdateSourceTrigger=PropertyChanged}" ToolTip="可输入多个网段，以逗号分隔" />
                 <Button Grid.Column="2" Margin="8,0,0,0" Padding="14,0" Height="32" Command="{Binding ScanCommand}" Content="扫描" Cursor="Hand" Style="{StaticResource BtnPrimary}" />
-                <Button Grid.Column="3" Margin="6,0,0,0" Padding="12,0" Height="28" Command="{Binding StopScanCommand}" Content="停止" Cursor="Hand" Style="{StaticResource BtnSecondary}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+                <Button Grid.Column="3" Margin="6,0,0,0" Padding="12,0" Height="32" Command="{Binding StopScanCommand}" Content="停止" Cursor="Hand" Style="{StaticResource BtnSecondary}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
                 <StackPanel Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource StatusWarnText}" Text="数据可能已过期" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningText}" Text="数据可能已过期" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Margin="0,0,0,12" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+        <Border Grid.Row="3" Margin="0,0,0,12" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource StatusErrorText}" Text="{Binding ErrorReason}" />
-                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorPossibleCause}" />
-                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextT2}" Text="{Binding ErrorSolution}" />
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorPossibleCause}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" />
             </StackPanel>
         </Border>
 
@@ -107,8 +107,8 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock FontSize="11" Foreground="{DynamicResource TextT3}" Text="{Binding Mac}" />
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Mac}" />
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -123,7 +123,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Button
-                                    Height="28"
+                                    Height="32"
                                     Padding="8,0"
                                     Content="操作"
                                     IsEnabled="{Binding DataContext.ActionsReady, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -134,14 +134,14 @@
                 </DataGrid.Columns>
             </DataGrid>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextT1}" Text="尚无设备数据" />
-                <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextT2}" Text="检测到本机网段后扫描，或手动填写网段" />
+                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="尚无设备数据" />
+                <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="检测到本机网段后扫描，或手动填写网段" />
             </StackPanel>
         </Grid>
 
         <DockPanel Grid.Row="5" Margin="0,10,0,0">
-            <TextBlock Foreground="{DynamicResource TextT2}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
-            <Button DockPanel.Dock="Right" Margin="12,0,0,0" Padding="10,0" Height="28" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />
+            <TextBlock Foreground="{DynamicResource TextSecondary}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
+            <Button DockPanel.Dock="Right" Margin="12,0,0,0" Padding="10,0" Height="32" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />
         </DockPanel>
     </Grid>
 </UserControl>

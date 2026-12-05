@@ -33,9 +33,16 @@ save_snapshot() {
   for file in \
     /usr/local/bin/grayrouter-* \
     /opt/grayrouter/bin/grayrouter-* \
+    /etc/grayrouter/*.conf \
+    /etc/grayrouter/ua3f.yaml \
+    /opt/grayrouter/etc/*.conf \
+    /opt/grayrouter/etc/ua3f.yaml \
     /etc/systemd/system/grayrouter-* \
+    /etc/systemd/system/grayrouter-*/*.conf \
     /etc/systemd/system/ua3f.service \
-    /etc/tmpfiles.d/60-grayrouter.conf; do
+    /etc/systemd/system/ua3f.service.d/*.conf \
+    /etc/sysctl.d/*grayrouter*.conf \
+    /etc/tmpfiles.d/*grayrouter*.conf; do
     [ -f "$file" ] || [ -L "$file" ] || continue
     files+=("$file")
   done

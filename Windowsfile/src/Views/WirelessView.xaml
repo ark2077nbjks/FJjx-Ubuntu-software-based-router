@@ -9,11 +9,11 @@
             <Setter Property="Background" Value="{DynamicResource BgSurface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}" />
             <Setter Property="Padding" Value="16" />
         </Style>
         <Style x:Key="SmallLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontSize" Value="{DynamicResource FontCaption}" />
             <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
         </Style>
         <Style x:Key="ApSectionVisibility" TargetType="{x:Type FrameworkElement}">
@@ -66,7 +66,7 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="无线" />
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="无线" />
                 <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="AP 射频与客户端" />
             </StackPanel>
             <Button HorizontalAlignment="Right" Command="{Binding RefreshCommand}" Content="刷新" Style="{DynamicResource BtnSecondary}" />
@@ -87,22 +87,22 @@
 
         <UniformGrid Grid.Row="2" Columns="6" Margin="0,0,0,12" Style="{StaticResource ApSectionVisibility}">
             <Border Margin="0,0,8,0" Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="频段" /><TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Text="{Binding CurrentBand}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="频段" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Text="{Binding CurrentBand}" /></StackPanel>
             </Border>
             <Border Margin="0,0,8,0" Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="信道" /><TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Text="{Binding CurrentChannel}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="信道" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Text="{Binding CurrentChannel}" /></StackPanel>
             </Border>
             <Border Margin="0,0,8,0" Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="带宽" /><TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Text="{Binding CurrentWidth}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="带宽" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Text="{Binding CurrentWidth}" /></StackPanel>
             </Border>
             <Border Margin="0,0,8,0" Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="发射功率" /><TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Text="{Binding CurrentPower}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="发射功率" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Text="{Binding CurrentPower}" /></StackPanel>
             </Border>
             <Border Margin="0,0,8,0" Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="SSID" /><TextBlock Margin="0,6,0,0" FontSize="15" TextTrimming="CharacterEllipsis" Text="{Binding CurrentSsid}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="SSID" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontBody}" TextTrimming="CharacterEllipsis" Text="{Binding CurrentSsid}" /></StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
-                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="客户端" /><TextBlock Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" Text="{Binding CurrentClientCount}" /></StackPanel>
+                <StackPanel><TextBlock Style="{StaticResource SmallLabel}" Text="客户端" /><TextBlock Margin="0,6,0,0" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold" Text="{Binding CurrentClientCount}" /></StackPanel>
             </Border>
         </UniformGrid>
 
@@ -118,7 +118,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="已连接客户端" />
+                        <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="已连接客户端" />
                         <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource SuccessText}" Text="{Binding StatusText}" />
                     </DockPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -152,7 +152,7 @@
                         <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="还没有客户端连上" />
                         <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource TextSecondary}" Text="手机连上 Gray-Router 后会出现在这里" />
                     </StackPanel>
-                    <ProgressBar Width="120" Height="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsIndeterminate="True" Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVisibility}}" />
+                    <ProgressBar Width="120" Height="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsIndeterminate="{DynamicResource MotionEnabled}" Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
             </Border>
 
@@ -160,14 +160,14 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <DockPanel>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="切换频段与信道" />
+                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="切换频段与信道" />
                             <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource TextSecondary}" Text="{Binding SelectedTarget}" />
                         </DockPanel>
                         <TextBlock Margin="0,12,0,4" Style="{StaticResource SmallLabel}" Text="频段" />
                         <ComboBox ItemsSource="{Binding Bands}" SelectedItem="{Binding SelectedBand, Mode=TwoWay}" />
                         <TextBlock Margin="0,10,0,4" Style="{StaticResource SmallLabel}" Text="信道" />
                         <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel, Mode=TwoWay}" />
-                        <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource WarningSoft}" CornerRadius="8">
+                        <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource WarningSoft}" CornerRadius="{StaticResource RadiusMd}">
                             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningText}" Text="切换会断开无线客户端约 30–60 秒；5G 起不来会在 150 秒内自动回滚。" />
                         </Border>
                         <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
@@ -178,7 +178,7 @@
                         <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding PreviewText}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
-                <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                <Border Margin="0,12,0,0" Padding="10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
                         <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
                         <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorCause}" TextWrapping="Wrap" />
@@ -190,7 +190,7 @@
 
         <Grid Grid.Row="3" Style="{StaticResource ClientSectionVisibility}">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="周边 AP 扫描" />
+            <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="周边 AP 扫描" />
             <TextBlock Width="360" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Text="当前 Service 只提供 AP 客户端状态，没有周边 AP 扫描接口。" />
           </StackPanel>
         </Grid>

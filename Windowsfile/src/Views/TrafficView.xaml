@@ -12,12 +12,13 @@
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
             <Style x:Key="TrafficMetric" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="Consolas" />
-                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontSize" Value="{DynamicResource FontMetric}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             </Style>
             <Style x:Key="TrafficPeriod" TargetType="RadioButton">
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Setter Property="Height" Value="32" />
                 <Setter Property="Padding" Value="12,6" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -25,10 +26,10 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
                             <Grid>
-                                <Border x:Name="Surface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <Border x:Name="Surface" Background="Transparent" CornerRadius="{StaticResource RadiusSm}" Padding="{TemplateBinding Padding}">
                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <Border x:Name="FocusRing" Margin="-2" BorderBrush="{DynamicResource AccentFill}" BorderThickness="2" CornerRadius="8" Visibility="Collapsed" />
+                                <Border x:Name="FocusRing" Margin="-2" BorderBrush="{DynamicResource AccentFill}" BorderThickness="2" CornerRadius="{StaticResource RadiusMd}" Visibility="Collapsed" />
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
@@ -61,16 +62,16 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="流量" />
+                    <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="流量" />
                     <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="今天、昨天与近 7 天的本机用量" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusText}" ToolTip="{Binding LastUpdatedText}" />
-                    <Border Margin="0,0,8,0" Padding="9,3" Background="{DynamicResource WarningSoft}" CornerRadius="12" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock FontSize="12" Foreground="{DynamicResource WarningText}" Text="数据可能已过期" />
+                    <Border Margin="0,0,8,0" Padding="9,3" Background="{DynamicResource WarningSoft}" CornerRadius="{StaticResource RadiusFull}" Visibility="{Binding IsStale, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}" Text="数据可能已过期" />
                     </Border>
-                    <Border Margin="0,0,8,0" Padding="9,3" Background="{DynamicResource AccentSoft}" CornerRadius="12" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock FontSize="12" Foreground="{DynamicResource AccentText}" Text="更新中" />
+                    <Border Margin="0,0,8,0" Padding="9,3" Background="{DynamicResource AccentSoft}" CornerRadius="{StaticResource RadiusFull}" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource AccentText}" Text="更新中" />
                     </Border>
                     <Button Margin="0,0,8,0" Padding="12,0" Height="32" AutomationProperties.Name="导出本机流量记录" Command="{Binding ExportCommand}" Content="导出" Style="{StaticResource BtnSecondary}" />
                     <Button Margin="0,0,8,0" Padding="12,0" Height="32" AutomationProperties.Name="刷新流量" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
@@ -78,7 +79,7 @@
                 </StackPanel>
             </Grid>
 
-            <Border Margin="0,0,0,16" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="8" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <Border Margin="0,0,0,16" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -101,18 +102,18 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border Margin="0,0,16,0" Style="{StaticResource CardStyle}">
-                        <StackPanel VerticalAlignment="Center"><Border Width="72" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /><Border Width="126" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /></StackPanel>
+                        <StackPanel VerticalAlignment="Center"><Border Width="72" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /><Border Width="126" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /></StackPanel>
                     </Border>
                     <Border Grid.Column="1" Margin="0,0,16,0" Style="{StaticResource CardStyle}">
-                        <StackPanel VerticalAlignment="Center"><Border Width="72" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /><Border Width="126" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /></StackPanel>
+                        <StackPanel VerticalAlignment="Center"><Border Width="72" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /><Border Width="126" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /></StackPanel>
                     </Border>
                     <Border Grid.Column="2" Style="{StaticResource CardStyle}">
-                        <StackPanel VerticalAlignment="Center"><Border Width="96" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /><Border Width="160" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" /></StackPanel>
+                        <StackPanel VerticalAlignment="Center"><Border Width="96" Height="12" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /><Border Width="160" Height="22" Margin="0,10,0,0" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" /></StackPanel>
                     </Border>
                 </Grid>
                 <Border Height="252" Margin="0,16,0,0" Style="{StaticResource CardStyle}">
                     <StackPanel VerticalAlignment="Center">
-                        <Border Width="140" Height="14" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="4" />
+                        <Border Width="140" Height="14" HorizontalAlignment="Left" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}" />
                         <Border Height="1" Margin="0,28,0,0" Background="{DynamicResource BorderHair}" />
                         <Border Height="1" Margin="0,28,0,0" Background="{DynamicResource BorderHair}" />
                         <Border Height="1" Margin="0,28,0,0" Background="{DynamicResource BorderHair}" />
@@ -120,17 +121,17 @@
                 </Border>
             </StackPanel>
 
-            <Border Margin="0,0,0,16" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="12" Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
+            <Border Margin="0,0,0,16" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}" Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel HorizontalAlignment="Center" Margin="0,20">
-                    <TextBlock HorizontalAlignment="Center" FontSize="28" Foreground="{DynamicResource TextTertiary}" Text="—" />
+                    <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontMetricLg}" Foreground="{DynamicResource TextTertiary}" Text="—" />
                     <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Text="还没有本机流量记录" />
                     <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="流量页打开后开始采样；空闲时段不会补画为零" />
                 </StackPanel>
             </Border>
 
-            <Border Margin="0,0,0,16" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="12" Visibility="{Binding ShowUnavailableState, Converter={StaticResource BoolToVisibility}}">
+            <Border Margin="0,0,0,16" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}" Visibility="{Binding ShowUnavailableState, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel HorizontalAlignment="Center" Margin="0,20">
-                    <TextBlock HorizontalAlignment="Center" FontSize="28" Foreground="{DynamicResource TextTertiary}" Text="—" />
+                    <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontMetricLg}" Foreground="{DynamicResource TextTertiary}" Text="—" />
                     <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Text="暂时无法显示流量数据" />
                     <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="查看上方错误信息并重试" />
                 </StackPanel>
@@ -173,11 +174,11 @@
                                     <DataTemplate>
                                         <Grid Margin="0,2">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="76" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
-                                            <TextBlock VerticalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextTertiary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                            <Border Grid.Column="1" Height="6" Margin="6,0" VerticalAlignment="Center" Background="{DynamicResource BgChip}" CornerRadius="3">
-                                                <Border Width="{Binding ShareWidth}" HorizontalAlignment="Left" Background="{DynamicResource ChartDown}" CornerRadius="3" />
+                                            <TextBlock VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                            <Border Grid.Column="1" Height="6" Margin="6,0" VerticalAlignment="Center" Background="{DynamicResource BgChip}" CornerRadius="{StaticResource RadiusXs}">
+                                                <Border Width="{Binding ShareWidth}" HorizontalAlignment="Left" Background="{DynamicResource ChartDown}" CornerRadius="{StaticResource RadiusXs}" />
                                             </Border>
-                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondary}" Text="{Binding ShareText}" TextAlignment="Right" />
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}" Text="{Binding ShareText}" TextAlignment="Right" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -187,7 +188,7 @@
                     </Border>
                 </Grid>
 
-                <Border Margin="0,16,0,0" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="12">
+                <Border Margin="0,16,0,0" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -198,7 +199,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource CardTitleStyle}" Text="每小时用量" />
-                                <TextBlock Margin="8,2,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextTertiary}" Text="下行 / 上行" />
+                                <TextBlock Margin="8,2,0,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="下行 / 上行" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <StackPanel Margin="0,0,16,0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -207,7 +208,7 @@
                                     <TextBlock Margin="0,0,4,0" FontWeight="SemiBold" Foreground="{DynamicResource ChartUp}" Text="↑" />
                                     <TextBlock Foreground="{DynamicResource TextSecondary}" Text="上行" />
                                 </StackPanel>
-                                <Border Padding="3" Background="{DynamicResource BgSubtle}" CornerRadius="8">
+                                <Border Padding="3" Background="{DynamicResource BgSubtle}" CornerRadius="{StaticResource RadiusMd}">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton Content="今天" GroupName="TrafficPeriod" IsChecked="{Binding IsToday}" Style="{StaticResource TrafficPeriod}" Tag="Today" Checked="OnPeriodChecked" />
                                         <RadioButton Content="昨天" GroupName="TrafficPeriod" IsChecked="{Binding IsYesterday}" Style="{StaticResource TrafficPeriod}" Tag="Yesterday" Checked="OnPeriodChecked" />
@@ -231,8 +232,8 @@
                                     <DataTemplate>
                                         <Grid Height="148" VerticalAlignment="Bottom" ToolTip="{Binding TooltipText}">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-                                                <Border Width="7" Height="{Binding DownHeight}" Background="{DynamicResource ChartDown}" CornerRadius="2,2,0,0" Visibility="{Binding HasDown, Converter={StaticResource BoolToVisibility}}" />
-                                                <Border Width="7" Height="{Binding UpHeight}" Margin="2,0,0,0" Background="{DynamicResource ChartUp}" CornerRadius="2,2,0,0" Visibility="{Binding HasUp, Converter={StaticResource BoolToVisibility}}" />
+                                                <Border Width="7" Height="{Binding DownHeight}" Background="{DynamicResource ChartDown}" CornerRadius="{StaticResource RadiusXs}" Visibility="{Binding HasDown, Converter={StaticResource BoolToVisibility}}" />
+                                                <Border Width="7" Height="{Binding UpHeight}" Margin="2,0,0,0" Background="{DynamicResource ChartUp}" CornerRadius="{StaticResource RadiusXs}" Visibility="{Binding HasUp, Converter={StaticResource BoolToVisibility}}" />
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>
@@ -244,7 +245,7 @@
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock HorizontalAlignment="Center" FontFamily="Consolas" FontSize="10" Foreground="{DynamicResource TextTertiary}" Text="{Binding HourLabel}" Visibility="{Binding ShowHourLabel, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock HorizontalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding HourLabel}" Visibility="{Binding ShowHourLabel, Converter={StaticResource BoolToVisibility}}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -252,7 +253,7 @@
                 </Border>
             </StackPanel>
 
-            <Border Margin="0,16,0,0" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="12">
+            <Border Margin="0,16,0,0" Padding="20" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitleStyle}" Text="设备流量" />
                     <ScrollViewer Margin="0,12,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -262,7 +263,7 @@
                                 <ColumnDefinition Width="300" /><ColumnDefinition Width="76" /><ColumnDefinition Width="140" /><ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="100" /><ColumnDefinition Width="96" /><ColumnDefinition Width="96" /><ColumnDefinition Width="116" />
                             </Grid.ColumnDefinitions>
-                            <Border Grid.ColumnSpan="8" Background="{DynamicResource BgSubtle}" CornerRadius="6" />
+                            <Border Grid.ColumnSpan="8" Background="{DynamicResource BgSubtle}" CornerRadius="{StaticResource RadiusSm}" />
                             <TextBlock Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="设备" />
                             <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="状态" />
                             <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="占比（今日下行）" />
@@ -272,7 +273,7 @@
                             <TextBlock Grid.Column="6" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="近 30 天 ↓" TextAlignment="Right" />
                             <TextBlock Grid.Column="7" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="最后在线" TextAlignment="Right" />
                             <StackPanel Grid.Row="1" Grid.ColumnSpan="8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
-                                <TextBlock HorizontalAlignment="Center" FontSize="24" Foreground="{DynamicResource TextTertiary}" Text="—" />
+                                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontTitle}" Foreground="{DynamicResource TextTertiary}" Text="—" />
                                 <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Text="没有可用的设备流量记录" />
                                 <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="当前 Service 只提供本机网卡计数器，软路由设备数据接口未迁入" />
                             </StackPanel>

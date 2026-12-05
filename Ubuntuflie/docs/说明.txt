@@ -24,7 +24,7 @@ GrayRouter 1.35 · 一键把 Ubuntu 变成软路由
   2. 双击「GrayRouter 安装」→ 图形向导：
        选接法 → 填 WiFi 名/密码 → 填网关 → 问要不要 TTL 伪装 → 确认
        中途弹一次系统密码框（授权安装），输密码即可
-  3. 装完窗口里能看到结果，日志存到家目录 grayrrouter-install-*.log
+  3. 装完窗口里能看到结果，日志存到家目录 grayrouter-install-*.log
   4. 双击「GrayRouter 卸载」可图形化回滚
   5. 双击「GrayRouter 体检」是只读检查，随时可跑
 

@@ -41,7 +41,7 @@
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Bg" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                    CornerRadius="{StaticResource RadiusMd}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -66,10 +66,10 @@
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,6,0"
                                  VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
-                        <TextBlock x:Name="Title" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock x:Name="Title" Text="{Binding Title}" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                    <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                Margin="14,2,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <DataTemplate.Triggers>
@@ -92,14 +92,14 @@
             <DataTemplate x:Key="KpiItemTemplate">
                 <Border Style="{DynamicResource CardCompactStyle}" Height="100" Margin="0,0,16,0">
                     <StackPanel>
-                        <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource TextTertiary}" />
+                        <TextBlock Text="{Binding Label}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="26" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="{DynamicResource FontMetric}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimary}" />
-                            <TextBlock Text="{Binding Unit}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                            <TextBlock Text="{Binding Unit}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                        Margin="6,0,0,6" VerticalAlignment="Bottom" />
                         </StackPanel>
-                        <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                        <TextBlock Text="{Binding Hint}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                    Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>
@@ -112,8 +112,8 @@
                         <ColumnDefinition Width="Auto" MinWidth="72" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource TextTertiary}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontFamily="Consolas"
+                    <TextBlock Text="{Binding Label}" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="{DynamicResource FontBody}" FontFamily="Consolas"
                                HorizontalAlignment="Right" Foreground="{DynamicResource TextPrimary}"
                                TextTrimming="CharacterEllipsis" />
                 </Grid>
@@ -138,29 +138,29 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="总览" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="总览" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                 <TextBlock Text="软路由与本机状态一览"
-                           FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0" />
+                           FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="上次刷新" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                <TextBlock Text="上次刷新" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                            VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding LastRefreshText}" FontSize="12" FontFamily="Consolas"
+                <TextBlock Text="{Binding LastRefreshText}" FontSize="{DynamicResource FontCaption}" FontFamily="Consolas"
                            Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <Button Content="刷新" Style="{StaticResource HeaderButtonStyle}" Command="{Binding RefreshCommand}" />
             </StackPanel>
         </Grid>
 
         <!-- 1. 错误条（三段式，仅出错时显示） -->
-        <Border Grid.Row="1" Margin="0,12,0,0" Padding="12" CornerRadius="8"
+        <Border Grid.Row="1" Margin="0,12,0,0" Padding="12" CornerRadius="{StaticResource RadiusMd}"
                 Background="{DynamicResource DangerSoft}" BorderBrush="{DynamicResource DangerFill}" BorderThickness="3,0,0,0"
                 Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
             <StackPanel>
-                <TextBlock Text="{Binding ErrorReason}" FontSize="13" FontWeight="SemiBold"
+                <TextBlock Text="{Binding ErrorReason}" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold"
                            Foreground="{DynamicResource DangerText}" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding ErrorPossibleCause}" FontSize="12" Foreground="{DynamicResource DangerText}"
+                <TextBlock Text="{Binding ErrorPossibleCause}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource DangerText}"
                            Margin="0,4,0,0" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding ErrorSolution}" FontSize="12" Foreground="{DynamicResource DangerText}"
+                <TextBlock Text="{Binding ErrorSolution}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource DangerText}"
                            Margin="0,2,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -179,7 +179,7 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-                <Button Grid.Column="1" Content="恢复上网" Height="28" Padding="12,0" Margin="12,0,0,0"
+                <Button Grid.Column="1" Content="恢复上网" Height="32" Padding="12,0" Margin="12,0,0,0"
                         VerticalAlignment="Center" Cursor="Hand" Click="OnRescueClick"
                         ToolTip="兜底重置：关自动切换、删临时路由、重连、校园网重认证（外网异常时用）">
                     <Button.Style>
@@ -219,8 +219,8 @@
                     <TextBlock Text="实时速率" Style="{DynamicResource CardTitleStyle}" />
                     <TextBlock Text="实时速率曲线将在接入流量数据后显示。"
                                Style="{DynamicResource CardSubtitleStyle}" TextWrapping="Wrap" />
-                    <Border Height="200" Margin="0,12,0,0" CornerRadius="8" Background="{DynamicResource BgSubtle}">
-                        <TextBlock Text="暂无实时速率数据" FontSize="13"
+                    <Border Height="200" Margin="0,12,0,0" CornerRadius="{StaticResource RadiusMd}" Background="{DynamicResource BgSubtle}">
+                        <TextBlock Text="暂无实时速率数据" FontSize="{DynamicResource FontBody}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextTertiary}" />
                     </Border>
@@ -234,7 +234,7 @@
                         <ItemsControl ItemsSource="{Binding RemoteRows}" ItemTemplate="{StaticResource RemoteRowTemplate}"
                                       Margin="0,8,0,0" />
                         <TextBlock Text="运行模式、最近事件待接线（见交付差异）。"
-                                   FontSize="12" Foreground="{DynamicResource TextTertiary}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                                   FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -245,7 +245,7 @@
                     <StackPanel>
                         <Grid>
                             <TextBlock Text="本机与守护" Style="{DynamicResource CardTitleStyle}" />
-                            <TextBlock Text="只读摘要" FontSize="12" Foreground="{DynamicResource TextTertiary}"
+                            <TextBlock Text="只读摘要" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                         <Grid Margin="0,10,0,0" ToolTip="接线后可跳转 系统 › 远端守护">
@@ -256,10 +256,10 @@
                             </Grid.ColumnDefinitions>
                             <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <TextBlock Text="看门狗" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <TextBlock Text="—（待接守护状态）" FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                                <TextBlock Text="看门狗" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="—（待接守护状态）" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Text="›" FontSize="16" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="›" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
                         </Grid>
                         <Grid Margin="0,8,0,0" ToolTip="接线后可跳转 系统 › 本机资源">
                             <Grid.ColumnDefinitions>
@@ -269,10 +269,10 @@
                             </Grid.ColumnDefinitions>
                             <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <TextBlock Text="本机内存" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <TextBlock Text="—（待接本机内存）" FontSize="13" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                                <TextBlock Text="本机内存" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="—（待接本机内存）" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Text="›" FontSize="16" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="›" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -280,14 +280,17 @@
                 <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
                     <StackPanel>
                         <TextBlock Text="运行模式" Style="{DynamicResource CardTitleStyle}" />
-                        <TextBlock Text="{Binding ModeText}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                        <TextBlock Text="{Binding ModeText}" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextSecondary}"
                                    Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="切换会断网约 30 秒；120 秒内未确认将自动回滚。"
+                                   FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}"
+                                   Margin="0,6,0,0" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Button Content="切到软路由" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                            <Button Content="切到软路由" Style="{StaticResource HeaderButtonStyle}" Height="32" Padding="10,0"
                                     Margin="0,0,8,0" Click="OnModeRouterClick" ToolTip="切到软路由模式（会断开本机，需先注销校园网）" />
-                            <Button Content="回滚热点" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                            <Button Content="回滚热点" Style="{StaticResource HeaderButtonStyle}" Height="32" Padding="10,0"
                                     Margin="0,0,8,0" Click="OnModeHotspotClick" ToolTip="回滚到热点模式（需先开好手机热点）" />
-                            <Button Content="加固伪装" Style="{StaticResource HeaderButtonStyle}" Height="28" Padding="10,0"
+                            <Button Content="加固伪装" Style="{StaticResource HeaderButtonStyle}" Height="32" Padding="10,0"
                                     Click="OnHardenClick" ToolTip="加固伪装（不断网，会重启相关服务）" />
                         </StackPanel>
                     </StackPanel>
@@ -309,10 +312,10 @@
                     </Style>
                 </Ellipse.Style>
             </Ellipse>
-            <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
-            <TextBlock Text="· 数据可能已过期" FontSize="12" Foreground="{DynamicResource WarningText}" VerticalAlignment="Center"
+            <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
+            <TextBlock Text="· 数据可能已过期" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}" VerticalAlignment="Center"
                        Margin="8,0,0,0" Visibility="{Binding IsStale, Converter={StaticResource BoolToVis}}" />
-            <TextBlock Text="加载中…" FontSize="12" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="12,0,0,0"
+            <TextBlock Text="加载中…" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="12,0,0,0"
                        Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
     </Grid>

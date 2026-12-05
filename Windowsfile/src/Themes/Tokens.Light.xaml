@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Themes/Tokens.Light.xaml —— 设计令牌·浅色（真实值）
-  来源：ui-design/tokens.json（v1.0，2026-11-28，UI设计）color.light 一节，逐项照抄。
-  键名：见 迁移清单.md「令牌键 ↔ tokens.json」对照；旧的 TextT1/AccentBrush 等同义键在
-        正式接入时映射到这里的 TextPrimary/AccentFill 等，App.xaml 不再各自硬编码颜色。
-  说明：本文件暂不并入 App.xaml 的 MergedDictionaries（App.xaml 里仍有旧同名键，且旧值不同）。
-        接入步骤：Styles.xaml 组件样式全部改用 {DynamicResource …} 引用本令牌 → 删除 App.xaml 里
-        被替代的旧画笔 → 在 App.xaml 合并本文件（并接切换器切到 Tokens.Dark）。
+  来源：ui-design/tokens.json（v1.3.0，UI设计）color.light 一节，逐项对照。
+  键名：设计令牌在 WPF 中以 BgSurface、TextPrimary、AccentFill 等资源键提供。
+  说明：本文件由 App.xaml 的 MergedDictionaries 合并，作为应用级浅色令牌来源。
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -23,11 +20,35 @@
     <SolidColorBrush x:Key="color.light.shell.micaTo" Color="#FFEDE7F1" />
     <sys:Double x:Key="effect.glassBlur">24</sys:Double>
 
+    <!-- 字号键名沿用 Styles.xaml，数值按冻结需求统一。 -->
+    <sys:Double x:Key="FontCaption">12</sys:Double>
+    <sys:Double x:Key="FontLabel">13</sys:Double>
+    <sys:Double x:Key="FontBody">13</sys:Double>
+    <sys:Double x:Key="FontSubtitle">22</sys:Double>
+    <sys:Double x:Key="FontTitle">28</sys:Double>
+    <sys:Double x:Key="FontMetric">26</sys:Double>
+    <sys:Double x:Key="FontMetricLg">32</sys:Double>
+
+    <CornerRadius x:Key="RadiusXs">4</CornerRadius>
+    <CornerRadius x:Key="RadiusSm">6</CornerRadius>
+    <CornerRadius x:Key="RadiusMd">8</CornerRadius>
+    <CornerRadius x:Key="RadiusLg">12</CornerRadius>
+    <CornerRadius x:Key="RadiusXl">16</CornerRadius>
+    <CornerRadius x:Key="RadiusFull">999</CornerRadius>
+
+    <SolidColorBrush x:Key="color.light.nav.bg" Color="#FF101828" />
+    <SolidColorBrush x:Key="color.light.nav.text" Color="#FFC0C8D4" />
+    <SolidColorBrush x:Key="color.light.nav.textDim" Color="#FF8A94A6" />
+    <SolidColorBrush x:Key="color.light.nav.active" Color="#FF1F2A3C" />
+    <SolidColorBrush x:Key="color.light.nav.indicator" Color="#FF6EA8FF" />
+    <SolidColorBrush x:Key="color.light.nav.textStrong" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="color.light.nav.hover" Color="#14FFFFFF" />
+
     <!-- 背景 -->
-    <SolidColorBrush x:Key="BgCanvas" Color="#F6F8FC" />
+    <SolidColorBrush x:Key="BgCanvas" Color="#F5F7FA" />
     <SolidColorBrush x:Key="BgSurface" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="BgSubtle" Color="#EEF3FA" />
-    <SolidColorBrush x:Key="BgChip" Color="#E9EFF7" />
+    <SolidColorBrush x:Key="BgSubtle" Color="#F2F4F7" />
+    <SolidColorBrush x:Key="BgChip" Color="#EAECF0" />
     <SolidColorBrush x:Key="BgSelected" Color="#E7F0FE" />
 
     <!-- 交互叠色（带透明度，tokens.json: rgba(...)） -->
@@ -35,15 +56,15 @@
     <SolidColorBrush x:Key="OverlayPress" Color="#1A16202E" />
 
     <!-- 边框 -->
-    <SolidColorBrush x:Key="BorderHair" Color="#DCE6F2" />
-    <SolidColorBrush x:Key="BorderStrong" Color="#C8D6E8" />
+    <SolidColorBrush x:Key="BorderHair" Color="#E4E7EC" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#D0D5DD" />
     <!-- 输入框悬停加粗一档；来源：03-组件规范 §2（tokens.json 未给，按规范补充） -->
     <SolidColorBrush x:Key="BorderStrongHover" Color="#BCCBE0" />
 
     <!-- 文字 -->
-    <SolidColorBrush x:Key="TextPrimary" Color="#16202E" />
-    <SolidColorBrush x:Key="TextSecondary" Color="#46536B" />
-    <SolidColorBrush x:Key="TextTertiary" Color="#616F87" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#101828" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#475467" />
+    <SolidColorBrush x:Key="TextTertiary" Color="#5D6B82" />
     <SolidColorBrush x:Key="TextDisabled" Color="#8A94A6" />
     <SolidColorBrush x:Key="TextOnAccent" Color="#FFFFFF" />
 
@@ -51,6 +72,7 @@
     <SolidColorBrush x:Key="AccentFill" Color="#1F6FEB" />
     <SolidColorBrush x:Key="AccentText" Color="#0B5BC4" />
     <SolidColorBrush x:Key="AccentSoft" Color="#E7F0FE" />
+    <SolidColorBrush x:Key="BrandLogoFrom" Color="#2D8CFF" />
 
     <!-- 成功 / 警告 / 危险 / 信息 -->
     <SolidColorBrush x:Key="SuccessText" Color="#067A52" />
@@ -65,6 +87,7 @@
     <SolidColorBrush x:Key="DangerFill" Color="#D93A3A" />
     <SolidColorBrush x:Key="DangerSolid" Color="#B3261E" />
     <SolidColorBrush x:Key="DangerSoft" Color="#FDECEA" />
+    <SolidColorBrush x:Key="DangerBorder" Color="#F4B4AE" />
 
     <SolidColorBrush x:Key="InfoText" Color="#0B5BC4" />
     <SolidColorBrush x:Key="InfoFill" Color="#1F6FEB" />
@@ -74,5 +97,5 @@
     <SolidColorBrush x:Key="Idle" Color="#8A94A6" />
     <SolidColorBrush x:Key="ChartDown" Color="#067A52" />
     <SolidColorBrush x:Key="ChartUp" Color="#1F6FEB" />
-    <SolidColorBrush x:Key="ChartGrid" Color="#E6EEF8" />
+    <SolidColorBrush x:Key="ChartGrid" Color="#EEF0F3" />
 </ResourceDictionary>
