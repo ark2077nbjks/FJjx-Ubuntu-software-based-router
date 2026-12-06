@@ -480,3 +480,24 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 - 每答一个新问题，就把答案加进本节，同类问题不再重复出现。
 
 - 2026-12-05 决定(B类,总指挥)：目录整理(拆 MainWindow.xaml.cs、独立窗口挪 Views/Dialogs、清仓库根 tmp 与旧 zip)放 rc 通过之后单独一批，发布前不动。液态玻璃：rc 前保持 Mica+磨砂令牌；rc 后只在灵动岛与侧栏试做着色器折射(参考 WPF-Liquid-Glass-Effect)，必须带不透明兜底与开关，由 UI设计出规格、前端设计师实现。第三方 WPF skill 不装(wpf-ui-shell 依赖 CommunityToolkit.Mvvm 与 .NET8，与本项目不加 NuGet 的规则冲突)。
+
+## 20. rc 之后：工程整理批次（2026-12-06 所有者同意）
+
+依据：对照 FlClash（chen08209/FlClash，lib 按 views/widgets/models/providers/manager/common/core/l10n 分层，tool/package 打包，CHANGELOG、lint、CI、test 齐备）与成熟 WPF MVVM 项目。我们分层骨架已符合，要整理的是拆大文件、归位、补工程配置。
+
+**前提**：rc.1 过 §18.3 放行标准、所有者放行后才开始；整理期间不加功能，每步 Debug build + precheck，行为不变（只挪位置，不改逻辑）。
+
+| ID | 内容 | 负责 | 验收 |
+|---|---|---|---|
+| G1 | 拆 `MainWindow.xaml.cs`（现 3918 行）：每页一个宿主/导航外壳，目标 < 1500 行 | 前端设计师（唯一写者） | build 0 错误；13 页 T1 重跑与整理前截图一致 |
+| G2 | 独立窗口与对话框（DeployWindow、DiagnoseWindow、GuardWindow、*Dialog.cs、LeasesWindow、SnapshotDiffWindow 等）归到 `Views/Dialogs` 或 `Views/Windows` | 前端设计师 | 根目录 src 只剩 App、MainWindow、csproj、manifest |
+| G3 | 加 `.editorconfig`（编码 UTF-8、换行、缩进）与 `.gitattributes`；`.ps1` 固定带 BOM | GPT代码 | 全仓文件编码一致，PS5.1 解析 0 错误 |
+| G4 | 仓库根整理：`tmp/` 清理、`ubunutu serverfiles` 改名或移出、`Ubuntuflie/GrayRouter-*.zip` 旧版移出仓库（只留当前嵌入版，旧包走 GitHub Releases）、`.bak` 清理（逐批先列清单经所有者同意） | 总指挥提清单，所有者同意后执行 | 删除前列清单，不误删 |
+| G5 | 加最小 CI（`.github/workflows`：dotnet build + dotnet test + `bash tools/precheck.sh`） | GPT代码 | 推送后 CI 绿 |
+| G6 | 补测试薄弱处：B8 的 7 个服务（目前无调用点无测试）先补调用点再补测试 | GPT代码 + 前端 | dotnet test 条数上升，覆盖列表写进 HANDOFF |
+| G7 | 字符串资源化（Resources.resx）：**不做**，除非所有者确定要多语言；现在只在 ARCHITECTURE 记一笔 | — | — |
+| G8 | 液态玻璃折射试做（灵动岛、侧栏），带不透明兜底与开关；UI设计出规格，前端实现 | UI设计 + 前端设计师 | 开关关闭时与现有外观一致 |
+| G9 | v2 页面稿字号重出（跟令牌 1.4.0） | UI设计 | 13 张稿与令牌一致 |
+| G10 | 线路单接口禁用/启用：后端补白名单命令与限时回滚后，再接前端 | GPT代码 → 前端设计师 | 假环境测试通过，rc 后单独评审 |
+
+顺序：G3 → G1/G2（同一人串行）→ G4 → G5 → G6 → G8/G9/G10。G1 不得与其他前端改动并发。
