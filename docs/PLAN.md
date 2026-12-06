@@ -529,3 +529,5 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 - 防回归：冻结基线已提交并打标签 `rc-baseline-20261206`（提交 d10c67b），代码审核在独立工作树 `..\connectinternetplan-baseline` 上跑 rc 预检，不受整理影响；整理在主工作树进行。整理是「只挪位置、行为不变」，用整理前 T1 截图(基线构建)与整理后截图逐页对照，行不变才算过。
 - 单写者：`MainWindow.xaml.cs` 与 Views 文件挪动只有前端设计师；Themes 令牌级(FlClash 一期)可由子代理只改 `Themes/*.xaml`，不碰 Views。
 - 交付顺序：整理完成 → Debug/Release 全量 + 复核 → rc.2(最终候选，重建) → 所有者放行 → 生成 `Claudx net` 三个文件夹。
+
+**20.2 优先级（2026-12-06 所有者：其他的放后面）**：当前只做「可用、无 bug、结构成熟」：G2→G1(前端)、field-test 编号→G3→G5→G6(后端)、基线预检与复核。放后面：FlClash v3(含一期令牌规格)、G8、G9、G10、`export_layout.py` 与 `Claudx net` 三文件夹生成（交付时才做）。
