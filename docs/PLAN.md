@@ -515,3 +515,11 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 | `3-本机使用\` | 立刻可用的软件：NetPanel.exe 自包含版 + rescue\ + data\ + versions.json，双击即用，不含源码 |
 
 规则：复制不移动，桌面旧版目录与现有工作区原样保留；由 `tools/export_layout.py` 一条命令生成(GPT代码)，内容来自已提交版本与 rc 构建，不手工拼；rc 通过、所有者放行后才生成；不推送。
+
+**21.1 本机使用版自动带入配置数据（2026-12-06 所有者新指示，取代此前「数据不复制、手动填」）**
+- 来源：`D:\Users\adminzyfy\Desktop\connectinternet\shuju\data\`（只读，不改不删）。
+- 只复制配置白名单：`campus.json`、`remote.json`、`settings.ini`、`devnames.json`、`devlast.json`、`window.json`。**不复制**：`app.log`、`last-status.txt`、`net-before-split.txt`、`reg-before-split.reg`、`fix-dns-leak.ps1`、`tmp`、`_old_test_backup`、各类 csv 历史（含个人网络信息或属一次性快照）。
+- 只写入 `3-本机使用\data\`。**绝不**进入 `1-源代码\`、`2-GitHub\`、仓库、提交、文档或日志（`.gitignore` 已含 `data/`；导出脚本对这两个目录做「含 data 即失败」自检）。
+- 不读不打印文件内容；校园网密码是 Windows DPAPI 加密，同一 Windows 用户下可直接用，换用户则向导重新询问，这是正常行为。
+- 不手写 `schema.version`：首次启动由 DataMigration(M2) 迁移并自动备份 `data.bak-<日期>`，复制后的版本识别与迁移结果由复核验证。
+- 导出脚本 `tools/export_layout.py` 加 `--import-data <旧 data 目录>` 选项实现上述白名单复制，并在结尾列出「已复制文件名」(只列名字，不列内容)。
