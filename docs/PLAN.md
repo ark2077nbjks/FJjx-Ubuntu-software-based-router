@@ -523,3 +523,9 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 - 不读不打印文件内容；校园网密码是 Windows DPAPI 加密，同一 Windows 用户下可直接用，换用户则向导重新询问，这是正常行为。
 - 不手写 `schema.version`：首次启动由 DataMigration(M2) 迁移并自动备份 `data.bak-<日期>`，复制后的版本识别与迁移结果由复核验证。
 - 导出脚本 `tools/export_layout.py` 加 `--import-data <旧 data 目录>` 选项实现上述白名单复制，并在结尾列出「已复制文件名」(只列名字，不列内容)。
+
+**20.1 顺序调整（2026-12-06 所有者指示：先做到完全能正常使用、无 bug、代码与文件分布符合成熟做法，再交付）**
+- G1、G2、G3、G5、G6 **提到交付之前**做，不再等 rc 通过；G8、G9、G10 与 FlClash 版式级(v3 二期)仍在其后。
+- 防回归：冻结基线已提交并打标签 `rc-baseline-20261206`（提交 d10c67b），代码审核在独立工作树 `..\connectinternetplan-baseline` 上跑 rc 预检，不受整理影响；整理在主工作树进行。整理是「只挪位置、行为不变」，用整理前 T1 截图(基线构建)与整理后截图逐页对照，行不变才算过。
+- 单写者：`MainWindow.xaml.cs` 与 Views 文件挪动只有前端设计师；Themes 令牌级(FlClash 一期)可由子代理只改 `Themes/*.xaml`，不碰 Views。
+- 交付顺序：整理完成 → Debug/Release 全量 + 复核 → rc.2(最终候选，重建) → 所有者放行 → 生成 `Claudx net` 三个文件夹。
