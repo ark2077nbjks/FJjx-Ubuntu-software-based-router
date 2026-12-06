@@ -833,7 +833,7 @@ public partial class MainWindow : Window
                 Padding = new Thickness(4, 0, 4, 0),
                 Margin = new Thickness(6, 0, 0, 0),
                 IsEnabled = false,
-                ToolTip = "线路单接口禁用/启用尚未接入后端接口和安全回滚能力",
+                ToolTip = "线路单接口禁用/启用暂不可用",
             };
 
             line.Children.Add(up); line.Children.Add(dn); line.Children.Add(sw); line.Children.Add(disable);

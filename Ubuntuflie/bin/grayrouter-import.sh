@@ -251,7 +251,7 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/grayrouter-import.XXXXXX") || {
   exit 1
 }
 
-if ! python3 - "$ARCHIVE" "$TMP/intent.valid.json" "$TMP/static-leases.conf" "$TMP/report" 2>/dev/null <<'PY'
+if ! python3 - "$ARCHIVE" "$TMP/intent.valid.json" "$TMP/static-leases.conf" "$TMP/report" <<'PY'
 import json
 import re
 import sys
@@ -448,7 +448,7 @@ with package:
 Path(intent_out).write_text(json.dumps(intent, ensure_ascii=True, separators=(",", ":")), encoding="utf-8")
 Path(report_out).write_text("".join(line + "\n" for line in reports), encoding="utf-8")
 if lease_found and Path(leases_out).is_file():
-    Path(leases_out + ".present").write_text("1\n", encoding="ascii")
+    Path(str(leases_out) + ".present").write_text("1\n", encoding="ascii")
 PY
 then
   error3 "导入未开始。" "导出包损坏或无法读取。" "重新从 backup-export 导出包后重试。"
@@ -459,8 +459,10 @@ if ! build_ua3f_config 2>/dev/null; then
   exit 1
 fi
 
-printf '需要在新面板里重新输入。\n'
-if [ -s "$TMP/report" ]; then cat "$TMP/report"; fi
+if [ -s "$TMP/report" ]; then
+  printf '以下项目跳过：\n'
+  cat "$TMP/report"
+fi
 python3 - "$TMP/intent.valid.json" <<'PY' > "$TMP/summary"
 import json
 import sys

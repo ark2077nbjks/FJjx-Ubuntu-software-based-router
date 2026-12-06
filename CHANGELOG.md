@@ -1,5 +1,14 @@
 ## 未发布 · 2026-11-28
 
+### 前端 — 前端-19 修复（2026-12-06）
+- 修 `Windowsfile/src/Views/DiagnoseView.xaml.cs:125` 诊断子页签指示条动画：ControlTemplate 内联的 `TranslateTransform` 会被 WPF 冻结，原先直接 `BeginAnimation` 会在运行期抛「对象已冻结」异常；改为先读取当前 X，再用新的 `TranslateTransform` 实例承接动画（改前备份 `DiagnoseView.xaml.cs.bak_frontend19_20261206_210619`）。
+- 全仓自查同类：仅此一处对 XAML/模板内联变换做 `BeginAnimation`；`Controls/Spinner.cs` 与 `Views/UiMotion.cs` 的变换均在代码中新建实例，`Views/NetworkGateIslandView.xaml.cs` 动画目标是 `FrameworkElement.WidthProperty`，均不受冻结影响。
+- 外观收尾核对（沿用 00:40 保存点已落盘、本轮未再改）：`Themes/Tokens.Light.xaml` 9 个旧值与 tokens.json 1.3 一致；`App.xaml` 已无 `TextT1/TextT2/TextT3/LineHair/SurfaceSoft/SurfaceChip/AccentBrush/Status*` 旧键与重复色值定义；Views 字号全部改用 `Font*` 令牌（caption 12 / label·body 13 / subtitle 22 / title 28）。
+- 验证：`dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 0 错误 / 36 警告；`bash tools/precheck.sh` 通过（含 `test-ctl-validate`、Debug build）。按要求未跑 GUI/未跑 dotnet test、未连软路由、未提交。
+- 删除总览页 `Views/OverviewView.xaml:236` 用户可见的「运行模式、最近事件待接线（见交付差异）」开发占位文字（备份 `OverviewView.xaml.bak_placeholder_20261206_211237`）；复跑 `dotnet build -c Debug` 0 错误/36 警告、`bash tools/precheck.sh` 通过。
+- 清理用户可见开发残留文案：OverviewView（「待接守护/本机内存」、接线后可跳转 tooltip）、DeviceView（B4 接口就绪 tooltip）、SystemView（TODO 那句）、TrafficView（Service/迁入说明与 tooltip）、WirelessView（Service 说明）、MainWindow.xaml.cs（网卡线路禁用按钮提示）改为用户表述；全仓 Views 再扫无可疑开发文案。备份 `*.bak_devcopy_20261206_211857`、`MainWindow.xaml.cs.bak_devcopy_20261206_212116`。
+- 旧窗口令牌化：UI设计 已按 `ui-design/旧窗口令牌化键值表-N4-2026-12-06.md` 把 `DeployWindow.xaml` / `DiagnoseWindow.xaml` 并入令牌（零硬编码色、零字面字号，主色 #2F6FED 统一到 `AccentFill`，新增 `DeployLogBg/DeployLogText`）；复跑 Debug build 0 错误、`bash tools/precheck.sh` 通过，已复核：CornerRadius 字面 8/6 改为 RadiusMd/RadiusSm 令牌；Tokens.Dark 补齐 DeployLogBg(#111827)/DeployLogText(#94A3B8)，两窗口所用动态令牌在 Light/Dark 均存在；Debug build 0 错误、precheck 通过。
+
 ### 后端 · 暂停收尾（2026-12-06）
 - 已停止本轮源码改动。dotnet build Windowsfile/src/NetPanel.csproj --no-restore -v:minimal 退出码 0，0 错误、17 警告。
 - 未运行测试；恢复后先处理 B8 NetworkHealthService.ReadAsync 单项异常隔离和定向测试，再运行 tools/precheck.sh。未提交、未推送。

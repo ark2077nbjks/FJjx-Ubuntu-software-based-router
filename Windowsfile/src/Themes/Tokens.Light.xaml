@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Themes/Tokens.Light.xaml —— 设计令牌·浅色（真实值）
-  来源：ui-design/tokens.json（v1.3.0，UI设计）color.light 一节，逐项对照。
+  来源：ui-design/tokens.json（v1.4.0，UI设计）color.light 一节，逐项对照。
   键名：设计令牌在 WPF 中以 BgSurface、TextPrimary、AccentFill 等资源键提供。
   说明：本文件由 App.xaml 的 MergedDictionaries 合并，作为应用级浅色令牌来源。
 -->
@@ -98,4 +98,8 @@
     <SolidColorBrush x:Key="ChartDown" Color="#067A52" />
     <SolidColorBrush x:Key="ChartUp" Color="#1F6FEB" />
     <SolidColorBrush x:Key="ChartGrid" Color="#EEF0F3" />
+
+    <!-- 独立窗口专用（DeployWindow / DiagnoseWindow 的深色日志区；其余色值复用上层令牌） -->
+    <SolidColorBrush x:Key="DeployLogBg" Color="#0F1723" />
+    <SolidColorBrush x:Key="DeployLogText" Color="#B9C6D8" />
 </ResourceDictionary>

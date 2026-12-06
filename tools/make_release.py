@@ -123,7 +123,7 @@ def main() -> None:
     print(f"Package created at {output}")
     print(f"Panel version: {panel_version}")
     print("Embedded script package version: 1.51.4")
-    print("Rescue tools are beside NetPanel.exe; data contains only an empty-directory note.")
+    print("Rescue tools are in rescue/; data contains only an empty-directory note.")
 
 
 if __name__ == "__main__":

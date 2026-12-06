@@ -108,19 +108,19 @@ test_ctl_validation() {
 test_offline_installer_probe() {
   local temp_dir output verify_rc
   if [ "$(id -u)" -ne 0 ]; then
-    report 10 '安装器离线 curl 自检' '跳过' 'install.sh --verify 需要 root；未执行任何安装步骤'
+    report 9 '安装器离线 curl 自检' '跳过' 'install.sh --verify 需要 root；未执行任何安装步骤'
     return
   fi
   if [ ! -r "$INSTALL" ]; then
-    report 10 '安装器离线 curl 自检' '失败' '找不到仓库 Ubuntuflie/install.sh'
+    report 9 '安装器离线 curl 自检' '失败' '找不到仓库 Ubuntuflie/install.sh'
     return
   fi
   if [ ! -d "$RUN_DIR" ]; then
-    report 10 '安装器离线 curl 自检' '跳过' '运行目录不存在；未在系统临时目录写入故障替身'
+    report 9 '安装器离线 curl 自检' '跳过' '运行目录不存在；未在系统临时目录写入故障替身'
     return
   fi
   temp_dir=$(mktemp -d "$RUN_DIR/field-test.XXXXXX" 2>/dev/null) || {
-    report 10 '安装器离线 curl 自检' '失败' '无法创建短期 curl 故障替身'
+    report 9 '安装器离线 curl 自检' '失败' '无法创建短期 curl 故障替身'
     return
   }
   printf '#!/bin/sh\nexit 7\n' > "$temp_dir/curl"
@@ -129,9 +129,9 @@ test_offline_installer_probe() {
   verify_rc=$?
   rm -rf -- "$temp_dir"
   if printf '%s' "$output" | grep -Fq 'CHECK|出口连通|fail|HTTP 000'; then
-    report 10 '安装器离线 curl 自检' '通过' "隔离的 curl 失败被 --verify 识别，退出码 $verify_rc"
+    report 9 '安装器离线 curl 自检' '通过' "隔离的 curl 失败被 --verify 识别，退出码 $verify_rc"
   else
-    report 10 '安装器离线 curl 自检' '失败' '离线替身未触发安装器预期的出口失败结果'
+    report 9 '安装器离线 curl 自检' '失败' '离线替身未触发安装器预期的出口失败结果'
   fi
 }
 
@@ -182,9 +182,9 @@ fi
 
 if [ "$APPLY" -eq 0 ]; then
   if [ "$rescue_ready" -eq 1 ]; then
-    report 9 'rescue / panic / restore-scripts' '跳过' '三个入口均存在；默认只读，未执行'
+    report 8 'rescue / panic / restore-scripts' '跳过' '三个入口均存在；默认只读，未执行'
   else
-    report 9 'rescue / panic / restore-scripts' '失败' '一个或多个救援入口缺失或不可执行'
+    report 8 'rescue / panic / restore-scripts' '失败' '一个或多个救援入口缺失或不可执行'
   fi
 elif [ "$apply_gate" -eq 0 ]; then
   if [ "$guard_ready" -eq 1 ]; then

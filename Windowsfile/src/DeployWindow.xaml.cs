@@ -13,8 +13,8 @@ public partial class DeployWindow : Window
         InitializeComponent();
         TxtHost.Text = host;
         TxtUser.Text = string.IsNullOrWhiteSpace(user) ? "" : user;
-        TxtSsid.Text = "Gray-Router";
-        TxtLanIp.Text = "192.168.50.1";
+        TxtSsid.ToolTip = "留空则沿用远端现有配置；首次安装按设备 MAC 后四位生成 GrayRouter 热点名。";
+        TxtLanIp.ToolTip = "留空则沿用远端现有配置；首次安装自动选择 LAN 网关。";
         CmbTopo.SelectedIndex = 0;
     }
 

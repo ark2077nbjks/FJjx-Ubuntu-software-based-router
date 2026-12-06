@@ -43,7 +43,7 @@
 
 ## 3. 字体与字号
 
-- 全局 `FontFamily = Microsoft YaHei UI`，正文 14；现有 10.5/11/11.5/12.5 全部收敛到 12 起（设计令牌第 2 节）。
+- 全局 `FontFamily = Microsoft YaHei UI`，正文 13（tokens 1.4.0，2026-12-06 定案；页标题 28、次级 22、小字 12）；现有 10.5/11/11.5/12.5 全部收敛到 12 起（设计令牌第 2 节）。
 - 数字（速率、延迟、IP、MAC、时间、版本、百分比）用 `Consolas`，并开
   `TextOptions.TextFormattingMode="Display"`、`UseLayoutRounding="True"`，避免 12px 字发虚。
 - 中文不用人工加字间距；英文与数字不用 `CharacterSpacing`。

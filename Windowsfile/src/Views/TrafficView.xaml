@@ -75,7 +75,7 @@
                     </Border>
                     <Button Margin="0,0,8,0" Padding="12,0" Height="32" AutomationProperties.Name="导出本机流量记录" Command="{Binding ExportCommand}" Content="导出" Style="{StaticResource BtnSecondary}" />
                     <Button Margin="0,0,8,0" Padding="12,0" Height="32" AutomationProperties.Name="刷新流量" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
-                    <Button Padding="12,0" Height="32" AutomationProperties.Name="清空流量历史" Command="{Binding ClearHistoryCommand}" Content="清空历史" Foreground="{DynamicResource DangerText}" Style="{StaticResource BtnGhost}" ToolTip="软路由设备流量 Service 尚未迁入" />
+                    <Button Padding="12,0" Height="32" AutomationProperties.Name="清空流量历史" Command="{Binding ClearHistoryCommand}" Content="清空历史" Foreground="{DynamicResource DangerText}" Style="{StaticResource BtnGhost}" />
                 </StackPanel>
             </Grid>
 
@@ -273,9 +273,8 @@
                             <TextBlock Grid.Column="6" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="近 30 天 ↓" TextAlignment="Right" />
                             <TextBlock Grid.Column="7" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="最后在线" TextAlignment="Right" />
                             <StackPanel Grid.Row="1" Grid.ColumnSpan="8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
-                                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontTitle}" Foreground="{DynamicResource TextTertiary}" Text="—" />
+                                <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontSubtitle}" Foreground="{DynamicResource TextTertiary}" Text="—" />
                                 <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Text="没有可用的设备流量记录" />
-                                <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="当前 Service 只提供本机网卡计数器，软路由设备数据接口未迁入" />
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

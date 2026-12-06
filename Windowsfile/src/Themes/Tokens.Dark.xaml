@@ -77,4 +77,7 @@
     <SolidColorBrush x:Key="ChartDown" Color="#34D399" />
     <SolidColorBrush x:Key="ChartUp" Color="#4C9AFF" />
     <SolidColorBrush x:Key="ChartGrid" Color="#22303E" />
+    <!-- 独立窗口专用（DeployWindow / DiagnoseWindow 的深色日志区；浅色值见 Tokens.Light） -->
+    <SolidColorBrush x:Key="DeployLogBg" Color="#111827" />
+    <SolidColorBrush x:Key="DeployLogText" Color="#94A3B8" />
 </ResourceDictionary>

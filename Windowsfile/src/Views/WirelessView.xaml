@@ -191,7 +191,7 @@
         <Grid Grid.Row="3" Style="{StaticResource ClientSectionVisibility}">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock HorizontalAlignment="Center" FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="周边 AP 扫描" />
-            <TextBlock Width="360" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Text="当前 Service 只提供 AP 客户端状态，没有周边 AP 扫描接口。" />
+            <TextBlock Width="360" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Text="暂无可用的周边 AP 扫描结果。" />
           </StackPanel>
         </Grid>
 

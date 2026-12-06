@@ -250,7 +250,7 @@
                                 <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding DataCurrent}" />
                                 <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding DataAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
-                                    <Button Content="更新" IsEnabled="False" Style="{StaticResource SmallSecondaryButton}" ToolTip="接口未接入。TODO：等待后端另立数据更新契约" />
+                                    <Button Content="更新" IsEnabled="False" Style="{StaticResource SmallSecondaryButton}" ToolTip="接口未接入" />
                                     <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="接口未接入" />
                                     <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding DataBackups}">
                                         <ItemsControl.ItemsPanel>

@@ -126,8 +126,7 @@
                                     Height="32"
                                     Padding="8,0"
                                     Content="操作"
-                                    IsEnabled="{Binding DataContext.ActionsReady, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    ToolTip="设备动作等待 B4 接口就绪" />
+                                    IsEnabled="{Binding DataContext.ActionsReady, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

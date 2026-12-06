@@ -122,9 +122,13 @@ public partial class DiagnoseView : UserControl
         var position = selected.TransformToAncestor(tabs).Transform(new Point());
         var duration = UiMotion.AnimationEnabled ? TimeSpan.FromMilliseconds(150) : TimeSpan.Zero;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var translate = (TranslateTransform)indicator.RenderTransform;
+        // 指示条来自 ControlTemplate，模板内联的 TranslateTransform 会被 WPF 冻结，
+        // 直接对它 BeginAnimation 会在运行期抛「对象已冻结」异常。这里改用新的实例承接动画。
+        var currentX = (indicator.RenderTransform as TranslateTransform)?.X ?? 0;
+        var translate = new TranslateTransform(currentX, 0);
+        indicator.RenderTransform = translate;
         translate.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(translate.X, position.X, duration) { EasingFunction = ease });
+            new DoubleAnimation(currentX, position.X, duration) { EasingFunction = ease });
         indicator.BeginAnimation(FrameworkElement.WidthProperty,
             new DoubleAnimation(indicator.ActualWidth, selected.ActualWidth, duration) { EasingFunction = ease });
     }

@@ -13,6 +13,8 @@ public sealed class SystemUpdateService : ISystemUpdateService
     private const string RemotePackageZip = "/tmp/grayrouter-m6-package.zip";
     private const string RemotePackageDirectory = "/tmp/grayrouter-m6";
 
+    private sealed record ExtractedScriptPackage(string SourceDirectory, string TemporaryDirectory);
+
     public async Task<Result<SystemVersions>> GetVersionsAsync(CancellationToken cancellationToken)
     {
         try
@@ -177,17 +179,12 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
     public async Task<Result<ScriptPackPreview>> PreviewScriptPackAsync(CancellationToken cancellationToken)
     {
+        ExtractedScriptPackage? package = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var sourceDirectory = FindUbuntuflieDirectory();
-            if (sourceDirectory is null)
-            {
-                return Failure<ScriptPackPreview>(
-                    "找不到软路由脚本包。",
-                    "当前运行目录没有 Ubuntuflie/VERSION 和安装脚本。",
-                    "从包含 Ubuntuflie 脚本包的项目目录运行面板。");
-            }
+            package = await ExtractEmbeddedScriptPackageAsync(cancellationToken).ConfigureAwait(false);
+            var sourceDirectory = package.SourceDirectory;
 
             var toVersion = await ReadVersionFileAsync(Path.Combine(sourceDirectory, "VERSION"), cancellationToken)
                 .ConfigureAwait(false);
@@ -235,6 +232,10 @@ public sealed class SystemUpdateService : ISystemUpdateService
                 "软路由脚本包预演失败。",
                 exception.Message,
                 "检查软路由连接、脚本包文件和磁盘空间后重试。");
+        }
+        finally
+        {
+            if (package is not null) DeleteTemporaryScriptPackage(package);
         }
     }
 
@@ -503,11 +504,17 @@ public sealed class SystemUpdateService : ISystemUpdateService
 
     private static async Task<string?> ReadLocalScriptVersionAsync(CancellationToken cancellationToken)
     {
-        var sourceDirectory = FindUbuntuflieDirectory();
-        if (sourceDirectory is null) return null;
-        var version = await ReadVersionFileAsync(Path.Combine(sourceDirectory, "VERSION"), cancellationToken)
-            .ConfigureAwait(false);
-        return NormalizeVersion(version);
+        var package = await ExtractEmbeddedScriptPackageAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var version = await ReadVersionFileAsync(
+                Path.Combine(package.SourceDirectory, "VERSION"), cancellationToken).ConfigureAwait(false);
+            return NormalizeVersion(version);
+        }
+        finally
+        {
+            DeleteTemporaryScriptPackage(package);
+        }
     }
 
     private static async Task<string> ReadRemoteScriptVersionAsync(CancellationToken cancellationToken)
@@ -542,22 +549,40 @@ public sealed class SystemUpdateService : ISystemUpdateService
     private static async Task<string> ReadVersionFileAsync(string path, CancellationToken cancellationToken) =>
         (await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)).Trim();
 
-    private static string? FindUbuntuflieDirectory()
+    private static Task<ExtractedScriptPackage> ExtractEmbeddedScriptPackageAsync(
+        CancellationToken cancellationToken) => Task.Run(() =>
     {
-        var starts = new[] { AppContext.BaseDirectory, Environment.CurrentDirectory };
-        foreach (var start in starts)
-        {
-            var directory = new DirectoryInfo(start);
-            while (directory is not null)
-            {
-                var candidate = Path.Combine(directory.FullName, "Ubuntuflie");
-                if (File.Exists(Path.Combine(candidate, "VERSION")) && File.Exists(Path.Combine(candidate, "install.sh")))
-                    return candidate;
-                directory = directory.Parent;
-            }
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(AppPaths.TmpDir);
+        var temporaryDirectory = Path.Combine(
+            AppPaths.TmpDir, $"grayrouter-m6-source-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(temporaryDirectory);
 
-        return null;
+        try
+        {
+            using var stream = typeof(SystemUpdateService).Assembly.GetManifestResourceStream("deploy.zip")
+                ?? throw new FileNotFoundException("程序里没有内置软路由脚本包。");
+            ZipFile.ExtractToDirectory(stream, temporaryDirectory);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var sourceDirectory = Directory.EnumerateDirectories(temporaryDirectory, "GrayRouter-*")
+                .FirstOrDefault(directory => File.Exists(Path.Combine(directory, "VERSION"))
+                    && File.Exists(Path.Combine(directory, "install.sh")));
+            if (sourceDirectory is null)
+                throw new InvalidDataException("内置软路由脚本包缺少版本文件或 install.sh。");
+
+            return new ExtractedScriptPackage(sourceDirectory, temporaryDirectory);
+        }
+        catch
+        {
+            try { Directory.Delete(temporaryDirectory, recursive: true); } catch { }
+            throw;
+        }
+    }, cancellationToken);
+
+    private static void DeleteTemporaryScriptPackage(ExtractedScriptPackage package)
+    {
+        try { Directory.Delete(package.TemporaryDirectory, recursive: true); } catch { }
     }
 
     private static async Task StageScriptPackageAsync(

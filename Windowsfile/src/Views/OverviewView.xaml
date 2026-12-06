@@ -233,8 +233,6 @@
                         <TextBlock Text="远端软路由" Style="{DynamicResource CardTitleStyle}" />
                         <ItemsControl ItemsSource="{Binding RemoteRows}" ItemTemplate="{StaticResource RemoteRowTemplate}"
                                       Margin="0,8,0,0" />
-                        <TextBlock Text="运行模式、最近事件待接线（见交付差异）。"
-                                   FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" TextWrapping="Wrap" Margin="0,12,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -248,7 +246,7 @@
                             <TextBlock Text="只读摘要" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
-                        <Grid Margin="0,10,0,0" ToolTip="接线后可跳转 系统 › 远端守护">
+                        <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -257,11 +255,11 @@
                             <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="看门狗" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <TextBlock Text="—（待接守护状态）" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                                <TextBlock Text="—" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
                             </StackPanel>
                             <TextBlock Grid.Column="2" Text="›" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
                         </Grid>
-                        <Grid Margin="0,8,0,0" ToolTip="接线后可跳转 系统 › 本机资源">
+                        <Grid Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -270,7 +268,7 @@
                             <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource Idle}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="本机内存" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
-                                <TextBlock Text="—（待接本机内存）" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
+                                <TextBlock Text="—" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" Margin="8,0,0,0" />
                             </StackPanel>
                             <TextBlock Grid.Column="2" Text="›" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" />
                         </Grid>
