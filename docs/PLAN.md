@@ -501,3 +501,17 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 | G10 | 线路单接口禁用/启用：后端补白名单命令与限时回滚后，再接前端 | GPT代码 → 前端设计师 | 假环境测试通过，rc 后单独评审 |
 
 顺序：G3 → G1/G2（同一人串行）→ G4 → G5 → G6 → G8/G9/G10。G1 不得与其他前端改动并发。
+
+## 21. 交付位置与前端风格（2026-12-06 所有者新指示）
+
+**前端风格**：所有者要 FlClash 那种前端（Material You 配苹果式交互、侧栏导航、Dashboard 卡片网格、连续圆角）。UI设计 先出 `ui-design/v3-FlClash风格方向.md`，分两期：rc 前只做令牌/Themes 级低风险改动，版式级放 rc 之后（避免让已做的复核作废）。v2 稿保留作对照，不删。
+
+**交付位置**：完成后放 `D:\Users\adminzyfy\Desktop\Claudx net\`，三个文件夹：
+
+| 文件夹 | 内容 |
+|---|---|
+| `1-源代码\` | 完整源码工作副本：Windowsfile/src、Ubuntuflie、tools、docs、ui-design、tests；不含 bin/obj/.bak/tmp/release-test |
+| `2-GitHub\` | 要推 GitHub 的内容：`source\`(仓库源码，干净、可直接推送)与 `release\`(发布版 zip + SHA256SUMS + 变更记录)，同一个文件夹，所有者用推送 bat 推送 |
+| `3-本机使用\` | 立刻可用的软件：NetPanel.exe 自包含版 + rescue\ + data\ + versions.json，双击即用，不含源码 |
+
+规则：复制不移动，桌面旧版目录与现有工作区原样保留；由 `tools/export_layout.py` 一条命令生成(GPT代码)，内容来自已提交版本与 rc 构建，不手工拼；rc 通过、所有者放行后才生成；不推送。
