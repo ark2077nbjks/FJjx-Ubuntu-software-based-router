@@ -481,7 +481,7 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 
 - 2026-12-05 决定(B类,总指挥)：目录整理(拆 MainWindow.xaml.cs、独立窗口挪 Views/Dialogs、清仓库根 tmp 与旧 zip)放 rc 通过之后单独一批，发布前不动。液态玻璃：rc 前保持 Mica+磨砂令牌；rc 后只在灵动岛与侧栏试做着色器折射(参考 WPF-Liquid-Glass-Effect)，必须带不透明兜底与开关，由 UI设计出规格、前端设计师实现。第三方 WPF skill 不装(wpf-ui-shell 依赖 CommunityToolkit.Mvvm 与 .NET8，与本项目不加 NuGet 的规则冲突)。
 
-## 20. rc 之后：工程整理批次（2026-12-06 所有者同意）
+## 20. 工程整理批次（2026-12-06 所有者同意；已改为交付前做，执行顺序以本文件末尾 20.4 为唯一准则，20.1–20.3 在第 21 节之后）
 
 依据：对照 FlClash（chen08209/FlClash，lib 按 views/widgets/models/providers/manager/common/core/l10n 分层，tool/package 打包，CHANGELOG、lint、CI、test 齐备）与成熟 WPF MVVM 项目。我们分层骨架已符合，要整理的是拆大文件、归位、补工程配置。
 
@@ -533,3 +533,5 @@ v2 方向已确认，图标保留 Lucide；数据不复制，所有者手动填�
 **20.2 优先级（2026-12-06 所有者：其他的放后面）**：当前只做「可用、无 bug、结构成熟」：G2→G1(前端)、field-test 编号→G3→G5→G6(后端)、基线预检与复核。放后面：FlClash v3(含一期令牌规格)、G8、G9、G10、`export_layout.py` 与 `Claudx net` 三文件夹生成（交付时才做）。
 
 **20.3 决定 M5-2（B类，总指挥，2026-12-06）**：`grayrouter-import.sh` 本轮不做面板入口(owner:其他放后面)。导入作为软路由本机命令，由 `docs/DEPLOY.md` 写明手动步骤：Windows 导出包拷到软路由后在本地终端执行；面板入口留到真机验证之后。已知局限如实写进 HANDOFF 已知问题，不算阻塞放行。
+
+**20.4 执行顺序（唯一准则，2026-12-06）**：G2→G1(前端，已完成并提交 7abb2e6) → field-test 编号统一 → G3 → G5 → G6(后端) → 在基线外重建 rc.2 并全量复核 → 所有者放行 → `tools/export_layout.py` 与 `Claudx net` 三文件夹生成。`export_layout.py` **排在 G3/G5/G6 之后**，只在交付时执行。第 20 节表里的 G4/G8/G9/G10 与 FlClash v3 均在其后。本条与其他条冲突时以本条为准。
