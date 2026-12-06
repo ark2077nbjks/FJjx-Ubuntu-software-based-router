@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 using NetPanel.Services;
 using NetPanel.ViewModels;
+using NetPanel.Views.Windows;
 
 namespace NetPanel.Views;
 

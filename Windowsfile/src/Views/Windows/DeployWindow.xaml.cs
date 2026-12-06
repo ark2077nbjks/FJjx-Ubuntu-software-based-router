@@ -1,7 +1,7 @@
 using System.Windows;
 using NetPanel.Services;
 
-namespace NetPanel;
+namespace NetPanel.Views.Windows;
 
 public partial class DeployWindow : Window
 {

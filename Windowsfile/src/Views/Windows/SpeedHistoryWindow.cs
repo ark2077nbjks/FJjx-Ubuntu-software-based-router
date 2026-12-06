@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using NetPanel.Services;
 
-namespace NetPanel
+namespace NetPanel.Views.Windows
 {
     /// <summary>测速历史（对标 UniFi Insights / 爱快测速记录）：横条趋势 + 明细。</summary>
     public sealed class SpeedHistoryWindow : Window

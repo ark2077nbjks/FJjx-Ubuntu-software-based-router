@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NetPanel;
+namespace NetPanel.Views.Dialogs;
 
 /// <summary>极简的 WiFi 密码输入框（WPF 没有内置 InputBox）</summary>
 public sealed class PasswordDialog : Window

@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using NetPanel.Services;
 
-namespace NetPanel;
+namespace NetPanel.Views.Windows;
 
 /// <summary>快照对比：选两份快照，逐文件看差异（只读）。参照 OPNsense 的配置历史对比。</summary>
 public sealed class SnapshotDiffWindow : Window

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NetPanel;
+namespace NetPanel.Views.Dialogs;
 
 /// <summary>每设备下行限速（对标 UniFi / 爱快「终端限速」）。填 0 或留空 = 取消限速。</summary>
 public sealed class LimitDialog : Window

@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NetPanel;
+namespace NetPanel.Views.Dialogs;
 
 /// <summary>单行文本输入框（设备改名等用）。</summary>
 public sealed class TextPromptDialog : Window

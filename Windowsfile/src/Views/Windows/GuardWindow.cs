@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Threading.Tasks;
 
-namespace NetPanel;
+namespace NetPanel.Views.Windows;
 
 /// <summary>切模式后的“120 秒内确认”窗口；不确认由远端守卫自动回滚。</summary>
 public sealed class GuardWindow : Window

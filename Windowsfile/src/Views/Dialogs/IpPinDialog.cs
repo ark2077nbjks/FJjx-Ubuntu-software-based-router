@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NetPanel;
+namespace NetPanel.Views.Dialogs;
 
 /// <summary>把某台设备的 IP 钉死（写 dnsmasq 静态租约）</summary>
 public sealed class IpPinDialog : Window

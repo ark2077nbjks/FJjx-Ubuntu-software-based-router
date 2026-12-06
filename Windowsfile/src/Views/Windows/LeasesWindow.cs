@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NetPanel;
+namespace NetPanel.Views.Windows;
 
 /// <summary>DHCP 租约（对标爱快「终端监控 · 租约」）：IP / MAC / 名字 / 到期时间。</summary>
 public sealed class LeasesWindow : Window

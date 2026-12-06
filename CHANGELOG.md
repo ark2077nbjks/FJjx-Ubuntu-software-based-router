@@ -1,5 +1,15 @@
 ## 未发布 · 2026-11-28
 
+### 后端 · M5、B6、SU-1、T4 与 field-test 编号收尾（2026-12-06）
+- M5：修复静态租约标记文件的 Path/字符串拼接；保留解析器错误输出；仅在有跳过项时输出报告标题。
+- B6：部署窗口的热点名与 LAN 网关保持空白并提示留空含义；SshDeploy 读取远端 config.env，远端无值时交由 install.sh 生成 GrayRouter-设备 MAC 后四位热点名并自动选 LAN 网关。
+- SU-1：脚本包更新改用程序集内嵌 deploy.zip，提取到应用 data/tmp，预演和版本读取完成后清理。
+- T4：在冻结基线 d10c67b 运行 python3 tools/make_release.py 1，成功生成 release-test/NetPanel-1.52.0-rc.1。versions.json 为面板 1.52.0-rc.1、嵌入包 1.51.4；程序集文件版本为 1.52.0.0。救援文件位于 rescue/ 共 5 个，data/ 仅有 README，未打入 Ubuntuflie、bin 或 obj。包已移入主工作树。Ubuntuflie/SHA256SUMS 已有 1.51.4 条目，哈希与内嵌包一致。
+- 冻结基线缺少 Ubuntuflie/GrayRouter-1.51.4.zip，本次临时从相同哈希的 Windowsfile/src/assets/GrayRouter.zip 补齐给打包脚本使用，构建后移除。构建退出码为 0，输出含 SSH.NET NU1903、nullable 与 WFO0003 警告。
+- field-test 编号对照 PLAN 第 15 节与 HANDOFF 第 4 节后：1/2/3/7/8/9 属软路由脚本；4/5/6/10 属 Windows 脚本；5 的二级、三级恢复共用 ID；install.sh --verify 离线自检归 ID 9。field-test.ps1 原编号已符合映射且 UTF-8 BOM 保留。未运行 field-test、测试套件或解析器。
+- 已知限制：1.51.4 嵌入包缺 grayrouter-rollback.sh 与 grayrouter-restore-scripts.sh，RC.1 的脚本版本化回退不可用。
+
+
 ### 前端 — 前端-19 修复（2026-12-06）
 - 修 `Windowsfile/src/Views/DiagnoseView.xaml.cs:125` 诊断子页签指示条动画：ControlTemplate 内联的 `TranslateTransform` 会被 WPF 冻结，原先直接 `BeginAnimation` 会在运行期抛「对象已冻结」异常；改为先读取当前 X，再用新的 `TranslateTransform` 实例承接动画（改前备份 `DiagnoseView.xaml.cs.bak_frontend19_20261206_210619`）。
 - 全仓自查同类：仅此一处对 XAML/模板内联变换做 `BeginAnimation`；`Controls/Spinner.cs` 与 `Views/UiMotion.cs` 的变换均在代码中新建实例，`Views/NetworkGateIslandView.xaml.cs` 动画目标是 `FrameworkElement.WidthProperty`，均不受冻结影响。

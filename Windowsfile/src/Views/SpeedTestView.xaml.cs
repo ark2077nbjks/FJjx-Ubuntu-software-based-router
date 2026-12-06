@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Microsoft.Win32;
 using NetPanel.ViewModels;
+using NetPanel.Views.Windows;
 
 namespace NetPanel.Views;
 

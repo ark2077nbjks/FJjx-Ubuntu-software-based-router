@@ -8,7 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using NetPanel.Services;
 
-namespace NetPanel;
+namespace NetPanel.Views.Windows;
 
 public partial class DiagnoseWindow : Window
 {

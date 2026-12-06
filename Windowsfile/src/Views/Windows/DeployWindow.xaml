@@ -1,4 +1,4 @@
-<Window x:Class="NetPanel.DeployWindow"
+<Window x:Class="NetPanel.Views.Windows.DeployWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="一键部署"
