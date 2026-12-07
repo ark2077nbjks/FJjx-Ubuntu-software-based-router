@@ -2,6 +2,28 @@ param(
   [string]$Snap = "C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-verify-20261206",
   [string]$Seed = "C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-t1-20261206\data"
 )
+if (-not ("NpConsoleGuard" -as [type])) {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NpConsoleGuard {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+}
+"@
+}
+$consoleHandle = [NpConsoleGuard]::GetConsoleWindow()
+if ($consoleHandle -ne [IntPtr]::Zero -and [NpConsoleGuard]::IsWindowVisible($consoleHandle) -and [Environment]::CommandLine -match '(?i)(^|\s)-File(\s|$)') {
+  [void][NpConsoleGuard]::ShowWindow($consoleHandle, 0)
+}
+$script:StartedPids = New-Object System.Collections.Generic.List[int]
+function Stop-StartedApps {
+  foreach ($startedId in @($script:StartedPids)) {
+    Stop-Process -Id $startedId -Force -ErrorAction SilentlyContinue
+  }
+  $script:StartedPids.Clear()
+}
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 
@@ -60,6 +82,7 @@ function Get-AppPid { (Get-Process NetPanel -ErrorAction SilentlyContinue | Wher
 
 function LaunchAndWait([string]$page) {
   $proc = Start-Process -FilePath $exe -ArgumentList '--multi',("--page=" + $page) -WorkingDirectory $Snap -PassThru
+  $script:StartedPids.Add([int]$proc.Id)
   $t = 0
   while ($t -lt 60) {
     $alive = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
@@ -235,23 +258,29 @@ function Run-Mode([string]$mode) {
   Write-Output ("DONE-MODE|" + $mode + "|alive=" + $aliveEnd + "|exc_before=" + $exc0 + "|exc_after=" + $exc1)
   Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
   Start-Sleep -Milliseconds 600
+  Stop-StartedApps
 }
 
 # ---------------- light ----------------
-Run-Mode "light"
-
-# ---------------- dark ----------------
-$key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-$old = (Get-ItemProperty -Path $key -Name AppsUseLightTheme -ErrorAction SilentlyContinue).AppsUseLightTheme
-if ($null -eq $old) { $old = 1 }
 try {
-  Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value 0 -Type DWord
-  Start-Sleep -Milliseconds 500
-  Write-Output ("REG|set AppsUseLightTheme=0 (was " + $old + ")")
-  Run-Mode "dark"
+  Run-Mode "light"
+
+  # ---------------- dark ----------------
+  $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+  $old = (Get-ItemProperty -Path $key -Name AppsUseLightTheme -ErrorAction SilentlyContinue).AppsUseLightTheme
+  if ($null -eq $old) { $old = 1 }
+  try {
+    Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value 0 -Type DWord
+    Start-Sleep -Milliseconds 500
+    Write-Output ("REG|set AppsUseLightTheme=0 (was " + $old + ")")
+    Run-Mode "dark"
+  }
+  finally {
+    Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $old -Type DWord
+    Write-Output ("REG|restored AppsUseLightTheme=" + $old)
+  }
+  Write-Output "ALLDONE"
 }
 finally {
-  Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $old -Type DWord
-  Write-Output ("REG|restored AppsUseLightTheme=" + $old)
+  Stop-StartedApps
 }
-Write-Output "ALLDONE"

@@ -86,6 +86,31 @@ public sealed class LocalAdaptersViewModelTests
         Assert.Equal("检查权限后重试", viewModel.ErrorSolution);
     }
 
+    [Theory]
+    [InlineData("虚拟")]
+    [InlineData("隧道")]
+    public async Task NonPhysicalAdaptersRemainVisibleAndCannotBeToggled(string kind)
+    {
+        var adapter = CreateAdapter("Adapter", "Up") with { Kind = kind };
+        var service = new FakeLocalAdapterService();
+        service.ReadResult = Result<IReadOnlyList<LocalAdapterInfo>>.Success([adapter]);
+        var gateCalls = 0;
+        var viewModel = CreateViewModel(service, gate: (_, _, _) =>
+        {
+            gateCalls++;
+            return Task.FromResult(new NetworkGateOutcome(true, true, ""));
+        });
+
+        await viewModel.RefreshAsync();
+        await viewModel.ToggleAdapterAsync(adapter, enable: false);
+
+        Assert.Single(viewModel.Adapters);
+        Assert.Equal(kind, viewModel.Adapters[0].Kind);
+        Assert.False(adapter.CanDisable);
+        Assert.Equal(0, gateCalls);
+        Assert.Null(service.LastChangedName);
+    }
+
     [Fact]
     public async Task DisableRequiresConfirmationAndRunsThroughGlobalGate()
     {

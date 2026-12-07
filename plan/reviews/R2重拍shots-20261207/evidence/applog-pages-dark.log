@@ -1,0 +1,5 @@
+2026-12-07 16:51:15  === NetPanel 启动 ===
+2026-12-07 16:51:15  窗口创建  v1.52  数据目录=C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-reshoot-r2-20261207\data
+2026-12-07 16:51:15  [启动] --page=status 匹配=True
+2026-12-07 16:51:15  [窗口] 背景材质：已请求 Mica（内容区实色，D3 后可见）
+2026-12-07 16:51:26  出口地址探测失败：The request was canceled due to the configured HttpClient.Timeout of 5 seconds elapsing.

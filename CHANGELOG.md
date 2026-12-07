@@ -1,5 +1,18 @@
 ## 1.52.0 (rc) · 2026-11-28
 
+### 后端 · AdapterKindRules 与扫描网段门禁（2026-12-07）
+
+- AdapterKindRules 先按 HardwareInterface=true 判物理，保留 Tunnelvision 的原期望，新增 HardwareInterface=false、Ethernet、Tunnel 名称判隧道的反例。
+- 按总指挥追加的 PLAN 20.6 要求，显式排除 198.18.0.0/15 和 169.254.0.0/16，扫描仅接受 /16 到 /30，并记录多网卡默认路由跃点读取失败。补充 172.16/172.31、链路本地单网卡、前缀边界和非法掩码测试。
+- 改前原分类测试 7/8，新增用例后的定向测试 24/28。改后定向 28/28，最终 dotnet test Windowsfile/tests/NetPanel.Tests 为 99/99，Debug 和 Release 构建均为 0 错误，分别为 4、17 个警告，三条最终命令退出码均为 0。验证日志在 tmp/adapter-kind-rules/。
+- 代码审核 17:47 独立门禁为 dotnet test 99/99、Debug/Release 各 0 错误及 32 个警告、precheck 退出码 0、test-ctl-validate 82/82。记录见 plan/reviews/2026-12-07-门禁.md。保留既有 SSH.NET NU1903 等警告，实际网卡与网段行为待真机验证。
+- 源码与测试改前备份在对应文件同目录，后缀为 .bak_physical-priority_20261207_171443 或 .bak_physical-priority_20261207_172512。本次文档改前备份后缀为 .bak_adapter-kind-gate_20261207_175611。
+
+### 后端 · 交付目录个人标识清理（2026-12-07）
+- 两份说明文档中的本机用户目录改为通用占位。shellcheck-baseline.sh 使用脚本相对默认目录及 TMPDIR/TEMP，export_layout.py 改用通用路径变量并排除 plan/reviews。
+- 临时源布局自检覆盖两个源代码副本，6 个文本命中为零，8 个复核记录路径未进入副本。bash tools/precheck.sh 退出码 0，4 份本地复核原件保留。
+- 正式交付目录未重建。导出器读取 HEAD，本轮遵守不提交规则。未修改数据文件，未提交或推送。
+
 ### 前端 · 视觉终审 V1–V14 与冻结期收尾（2026-12-06）
 - 四道并行完成视觉终审：道1 Themes/App.xaml/app.manifest（按钮三档、字号区块、深色玻璃/标题栏 tokens 1.4.1、Per-Monitor DPI）；道2 总览/流量/网卡（V3/V4/V5/V9/V12/V13）；道3 设备/诊断/校园网/系统（V8/V10/V11、诊断列宽）；道4 MainWindow 外壳（V1 版本单一来源、V6 测速胶囊、V7 顶栏、V8 间距、旧设备 UI 清理）。
 - 合并去重收尾：Overview/Traffic/Diagnose/LocalAdapters 去掉局部 Tokens.Light；DeviceView DataGrid 补令牌背景/前景；WindowBackdrop 用 DWMWA_USE_IMMERSIVE_DARK_MODE(20) 随系统深浅切换标题栏；诊断站点表列宽 160/90/210/60/60。
@@ -7,6 +20,14 @@
 - 未提交、未推送、未连软路由、未清理 .bak。
 
 面板版本 1.52.0（候选 1.52.0-rc.N）；发布包嵌入软路由脚本包冻结 1.51.4，新脚本包 1.52.x 在复核通过后另做（PLAN item 29）。
+
+### 后端 · 阶段性收工（2026-12-07）
+- 主工作树 HEAD 为 `962fb8b`。Debug 构建 `dotnet build Windowsfile/src/NetPanel.csproj --configuration Debug --no-restore -v:minimal` 退出码 0、0 错误、2 条 SSH.NET NU1903 警告。
+- 发布目录 SHA256SUMS 任务仍在进行中，`tools/make_release.py` 本轮未修改，暂停发生在该任务备份和源码写入之前。下次先核对主树与 V2 分支，再按任务要求备份发布脚本和届时最新的 HANDOFF，只修改这两份文件，生成并打印清单，保留内嵌包哈希强校验顺序与失败行为；完成静态复核后通知 V2 负责人接续。
+- V2 独立工作树未合入主树。定向 4/4、全量 60/60、WPF build 0 错误为协作者报告，本轮未复跑。
+- 本轮未运行 `dotnet test`、`bash tools/precheck.sh` 或发布脚本，未提交、未推送、未连接软路由。
+- 本次文档改前备份：`docs/HANDOFF.md.bak_wrapup_20261207_155033`、`CHANGELOG.md.bak_wrapup_20261207_155033`、`plan/reviews/2026-12-04-GPT代码-暂停点.md.bak_wrapup_20261207_155033`。
+
 
 ### 后端脚本复核 · 暂停收尾（2026-12-07）
 - B6 安装默认：通过（`bash -n` 3 脚本 rc=0 + 假环境三情形：冲突网段选候选 / 全冲突拒绝 / 无固定接口回退并按 MAC 派生热点名；`install.sh --dry-run` 本机如实报依赖缺失，真装未跑）。

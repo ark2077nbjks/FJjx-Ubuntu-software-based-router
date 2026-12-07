@@ -1,0 +1,18 @@
+重拍构建来源（2026-12-07）
+
+提交：12ddad43e33a856dd696be55d53a7d55e546028a
+标签：visual-fixes-20261207
+提交时间：2026-12-07 15:47:37 +0800
+提交标题：保存点：视觉终审 4 道并行修复 + 深色主题接入 + G3/G5/G6 + 导出脚本
+
+干净检出方式（仓库外，不污染工作树）：
+  git -C "E:\Ai laptop work\Orca workplace\ruanluyou\connectinternetplan" archive --format=zip --output="<temp>\12ddad4.zip" 12ddad4
+  Expand-Archive 到 <temp>\src
+  说明：git archive 只含该提交已跟踪文件，不含 .bak/obj/bin，等价于该提交的干净树。
+
+构建命令：
+  dotnet build "<temp>\src\Windowsfile\src\NetPanel.csproj" -c Debug -p:NoAdmin=true -o "<temp>\app-debug"
+结果：0 错误，30 警告（既有 NU1903/可空性等），构建输出 NetPanel.exe 时间 2026-12-07 15:53:27。
+NoAdmin=true 不嵌入 app.manifest，进程以普通权限运行，便于 UIA 抓取。
+
+<temp> = C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-reshoot-20261207

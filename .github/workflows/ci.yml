@@ -19,6 +19,8 @@ jobs:
         run: dotnet build Windowsfile/src/NetPanel.csproj
       - name: Test
         run: dotnet test Windowsfile/tests/NetPanel.Tests/NetPanel.Tests.csproj
+      - name: Campus data security tests
+        run: dotnet test Windowsfile/tests/CampusDataSecurity.Tests/CampusDataSecurity.Tests.csproj
       - name: Precheck
         shell: bash
         run: bash tools/precheck.sh

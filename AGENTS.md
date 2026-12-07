@@ -2,6 +2,20 @@
 
 给进入本仓库的 AI 代理和人。先读本文件，再读 `docs/PLAN.md`（制作计划：任务、负责人、顺序、验收）、`docs/ARCHITECTURE.md`（结构）和 `docs/HANDOFF.md`（当前进度、未决事项）。
 
+## 接手第一步（2026-12-07 起，最优先）
+
+1. 先读 **`docs/RESUME-GUIDE.md` 顶部**的「最新暂停点」：当前做到哪、恢复后按什么顺序做、所有者当前的明确要求。
+2. 再读 `docs/README.md`（文档地图：每份文档的用途、谁写、更新时机）与 `plan/reviews/待决.md`（需要所有者决定的事）。
+3. 只认**主工作树** `E:\Ai laptop work\Orca workplace\ruanluyou\connectinternetplan`：门禁、复核、提交、发布都以它为准；别的工作树（如 `connectinternetplan/seasnake`、`adapter-kind-rules`）的成果必须合并进主工作树才算数。
+
+**红线速查（违反即停手并告诉总指挥）**
+- 不连软路由，不在本机跑救援工具，不推送，不提交（保存点提交只有总指挥做）。
+- 未经所有者明确同意，不启动 NetPanel、不操作桌面/窗口/对话框、不运行 UIA/截图/点击脚本；系统文件对话框一律取消，不点其中的「新建文件夹」。
+- 不在桌面或仓库外新建文件夹；临时物只放 `tmp/<任务名>/` 或 `E:\Ai laptop work\Orca workplace\_scratch\<任务名>\`；备份放 `tmp/backup-<任务>-<时间>/`，不再往源码目录放 `.bak`/`.pre-*`。详见 `docs/ARCHITECTURE.md` §7。
+- 脚本调用 PowerShell 一律 `-NoProfile -NonInteractive -WindowStyle Hidden`，不用 `-NoExit`，不开可见终端。
+- 给所有者的话、报告、文档一律中文。
+- 发给另一个 bot 的消息，若它的原会话卡在失败状态会被自动开成**新会话**；要停止或改口径，须用 `--chat <会话 id>` 直接发给仍在 working 的会话，并用 `orca worktree ps` 核对。
+
 ## 项目是什么
 
 GrayRouter：把一台 Ubuntu 小主机做成共享校园网的软路由，加一个 Windows 桌面面板 NetPanel 来管理它。

@@ -202,8 +202,15 @@ public partial class MainWindow : Window
         _campusVm = new NetPanel.ViewModels.CampusViewModel(
             new CampusService(),
             _lifeCts.Token,
-            () => Task.FromResult(NetPanel.Views.DangerConfirm.AskB(this, "校园网注销", "注销会影响共享设备的外网连接。")),
-            (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken));
+            () => Task.FromResult(NetPanel.Views.DangerConfirm.AskA(
+                this,
+                "校园网注销",
+                "注销会中断校园网认证，可能影响共享设备的外网连接。",
+                "可能暂时中断外网，持续时间取决于校园网响应。",
+                "我知道注销会中断校园网连接")),
+            (label, action, cancellationToken) => NetPanel.ViewModels.NetworkGate.RunAsync(label, action, cancellationToken),
+            confirmLogin: () => Task.FromResult(NetPanel.Views.DangerConfirm.AskB(
+                this, "校园网登录", "登录会向校园网认证服务提交当前账号信息。")));
         CampusHost.Content = new NetPanel.Views.CampusView(_campusVm);
 
         if (App.StartPage is string spRaw)

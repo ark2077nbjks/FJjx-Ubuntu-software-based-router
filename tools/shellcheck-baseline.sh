@@ -14,11 +14,15 @@
 # ============================================================
 set -uo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+TMP_DIR=${TMPDIR:-${TEMP:-/tmp}}
 MODE=${1:-check}
-DIR=${2:-/d/Users/adminzyfy/Desktop/connectinternetplan/Ubuntuflie/bin}
-BASE=${3:-/tmp/shellcheck-baseline.txt}
+DIR=${2:-"$PROJECT_ROOT/Ubuntuflie/bin"}
+BASE=${3:-"$TMP_DIR/shellcheck-baseline.txt"}
+NOW="$TMP_DIR/shellcheck-now.txt"
 
-[ -d "$DIR" ] || { echo "目录不存在：$DIR"; exit 2; }
+[ -d "$DIR" ] || { echo "目录不存在：请检查传入目录"; exit 2; }
 
 # 剥离注释和空行，只留可执行代码（粗粒度但足够证明"代码没动"）
 code_fingerprint() {
@@ -44,22 +48,22 @@ case "$MODE" in
       [ -f "$f" ] || continue
       run_one "$f" >> "$BASE"
     done
-    echo "✓ 基线已保存：$BASE（$(wc -l < "$BASE") 个脚本）"
+    echo "✓ 基线已保存（$(wc -l < "$BASE") 个脚本）"
     ;;
   check)
     [ -f "$BASE" ] || { echo "先跑 save 建基线"; exit 2; }
-    : > /tmp/shellcheck-now.txt
+    : > "$NOW"
     for f in "$DIR"/grayrouter-*.sh; do
       [ -f "$f" ] || continue
-      run_one "$f" >> /tmp/shellcheck-now.txt
+      run_one "$f" >> "$NOW"
     done
 
     echo "=== 语法检查 ==="
-    if grep -q '|FAIL|' /tmp/shellcheck-now.txt; then
+    if grep -q '|FAIL|' "$NOW"; then
       echo "✗ 有脚本语法错误："
-      grep '|FAIL|' /tmp/shellcheck-now.txt
+      grep '|FAIL|' "$NOW"
     else
-      echo "✓ 全部通过（$(wc -l < /tmp/shellcheck-now.txt) 个）"
+      echo "✓ 全部通过（$(wc -l < "$NOW") 个）"
     fi
 
     echo ""
@@ -71,7 +75,7 @@ case "$MODE" in
         echo "  ⚠ $name：代码有变化（不只是注释）"
         CHANGED=$((CHANGED+1))
       fi
-    done < /tmp/shellcheck-now.txt
+    done < "$NOW"
     if [ "$CHANGED" -eq 0 ]; then
       echo "✓ 全部一致：注释之外的可执行代码没有任何改动"
     else

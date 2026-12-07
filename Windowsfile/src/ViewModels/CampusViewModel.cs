@@ -9,6 +9,7 @@ public sealed class CampusViewModel : ViewModelBase
     private readonly ICampusService _service;
     private readonly CancellationToken _lifetime;
     private readonly Func<Task<bool>> _confirmLogout;
+    private readonly Func<Task<bool>> _confirmLogin;
     private readonly Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>> _runNetwork;
     private CancellationTokenSource? _pageCts;
     private CancellationTokenSource? _statusCts;
@@ -36,11 +37,13 @@ public sealed class CampusViewModel : ViewModelBase
         ICampusService service,
         CancellationToken lifetime,
         Func<Task<bool>> confirmLogout,
-        Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>> runNetwork)
+        Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>> runNetwork,
+        Func<Task<bool>>? confirmLogin = null)
     {
         _service = ResolveService(service ?? throw new ArgumentNullException(nameof(service)));
         _lifetime = lifetime;
         _confirmLogout = confirmLogout ?? throw new ArgumentNullException(nameof(confirmLogout));
+        _confirmLogin = confirmLogin ?? (() => Task.FromResult(false));
         _runNetwork = runNetwork ?? throw new ArgumentNullException(nameof(runNetwork));
 
         LoginCommand = new AsyncCommand(LoginAsync, () => !IsLoading, label: "校园网登录");
@@ -201,6 +204,11 @@ public sealed class CampusViewModel : ViewModelBase
         if (password.Length == 0)
         {
             ShowError("登录未开始", "密码尚未填写。", "填写密码后重试。");
+            return;
+        }
+        if (!await _confirmLogin())
+        {
+            OperationText = "登录已取消";
             return;
         }
 

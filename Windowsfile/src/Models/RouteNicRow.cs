@@ -13,5 +13,6 @@ namespace NetPanel.Models
             public string Prefix = "";   // 真实网段，形如 192.168.60.0/24（由 IP + 掩码算出）
             public int IfIndex = -1;     // 接口索引：route add ... if <n> 必须用它（会漂移，不能持久化）
             public string Guid = "";     // 网卡 GUID：重启/换卡都不变，状态文件用它做键
+            public string Kind = "";     // 物理 / 虚拟 / 隧道
         }
 }

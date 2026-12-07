@@ -26,3 +26,7 @@ Windowsfile/publish*/
 data/
 **/data/
 release-test/
+tmp/
+Windowsfile/**/bin/
+Windowsfile/**/obj/
+*.pre-*

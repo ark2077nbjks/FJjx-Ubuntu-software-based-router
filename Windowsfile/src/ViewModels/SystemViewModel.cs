@@ -192,7 +192,7 @@ namespace NetPanel.ViewModels
             private set => SetProperty(ref _errorSolution, value);
         }
 
-        public string RescueFolderDisplay => "Windowsfile/rescue/";
+        public string RescueFolderDisplay => "发布目录旁的 rescue 文件夹";
 
         public async Task LoadAsync()
         {

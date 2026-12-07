@@ -810,18 +810,25 @@ public static class StatusGather
     }
 
     public static async Task<List<AdapterInfo>> GetPhysicalAdaptersAsync(
+        CancellationToken cancellationToken = default) =>
+        (await GetAdapterInventoryAsync(cancellationToken)).Adapters
+            .Where(adapter => adapter.IsPhysical).ToList();
+
+    public static async Task<AdapterInventory> GetAdapterInventoryAsync(
         CancellationToken cancellationToken = default)
     {
         var list = new List<AdapterInfo>();
 
-        // 一趟 PowerShell 同时拿「物理网卡清单」和「设备管理器里被禁用的网卡」：
+        // 同一趟查询保留全部网卡，并以 -Physical 集合作为物理网卡的唯一判据。
         // 被禁用的设备 Get-NetAdapter 只报 Not Present，真信号是 PnP 的 Status=Error(ProblemCode 22)
         const string ps =
-            "$a=@(Get-NetAdapter -Physical | Select-Object Name,InterfaceDescription," +
-            "@{n='Status';e={[string]$_.Status}},LinkSpeed,MacAddress); " +
+            "$a=@(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Select-Object Name,InterfaceDescription," +
+            "@{n='Status';e={[string]$_.Status}},LinkSpeed,MacAddress," +
+            "@{n='IfType';e={[int]$_.ifType}}); " +
+            "$p=@(Get-NetAdapter -IncludeHidden -Physical -ErrorAction Stop | Select-Object -ExpandProperty Name); " +
             "$d=@(Get-PnpDevice -Class Net -ErrorAction SilentlyContinue | Where-Object {$_.Status -eq 'Error'} | " +
             "Select-Object -ExpandProperty FriendlyName); " +
-            "[pscustomobject]@{adapters=$a;disabled=$d} | ConvertTo-Json -Depth 4 -Compress";
+            "[pscustomobject]@{adapters=$a;physical=$p;disabled=$d} | ConvertTo-Json -Depth 4 -Compress";
 
         var (rc, outText) = await Proc.CmdAsync(
             "powershell -NoProfile -NonInteractive -Command \"" + ps + "\"",
@@ -831,33 +838,45 @@ public static class StatusGather
         {
             var first = (outText ?? "").Split('\n').FirstOrDefault(x => x.Trim() != "") ?? "";
             AppPaths.Log($"[网卡] 查询失败 rc={rc} 输出长度={(outText ?? "").Length} 首行={first.Trim()}");
-            return list;
+            return GetManagedAdapterInventory();
         }
 
         try
         {
             using var doc = JsonDocument.Parse(outText.Trim());
             var root = doc.RootElement;
+            if (!root.TryGetProperty("physical", out var physical) || physical.ValueKind == JsonValueKind.Null)
+                return GetManagedAdapterInventory();
 
-            if (root.TryGetProperty("adapters", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            var physicalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in EnumerateJson(physical))
+                if (name.ValueKind == JsonValueKind.String && name.GetString() is { } text)
+                    physicalNames.Add(text);
+
+            if (!root.TryGetProperty("adapters", out var arr) || arr.ValueKind == JsonValueKind.Null)
+                return GetManagedAdapterInventory();
+
+            foreach (var el in EnumerateJson(arr))
             {
-                foreach (var el in arr.EnumerateArray())
+                list.Add(new AdapterInfo
                 {
-                    list.Add(new AdapterInfo
-                    {
-                        Name = SafeStr(el, "Name"),
-                        Description = SafeStr(el, "InterfaceDescription"),
-                        Status = SafeStr(el, "Status"),
-                        LinkSpeed = SafeStr(el, "LinkSpeed"),
-                        Mac = SafeStr(el, "MacAddress"),
-                    });
-                }
+                    Name = SafeStr(el, "Name"),
+                    Description = SafeStr(el, "InterfaceDescription"),
+                    Status = SafeStr(el, "Status"),
+                    LinkSpeed = SafeStr(el, "LinkSpeed"),
+                    Mac = SafeStr(el, "MacAddress"),
+                    IsPhysical = physicalNames.Contains(SafeStr(el, "Name")),
+                    Kind = AdapterKindRules.Classify(
+                        physicalNames.Contains(SafeStr(el, "Name")),
+                        int.TryParse(SafeStr(el, "IfType"), out var ifType) ? ifType : 0,
+                        SafeStr(el, "Name"), SafeStr(el, "InterfaceDescription")),
+                });
             }
 
-            if (root.TryGetProperty("disabled", out var dis) && dis.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("disabled", out var dis) && dis.ValueKind != JsonValueKind.Null)
             {
                 var errNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var el in dis.EnumerateArray())
+                foreach (var el in EnumerateJson(dis))
                 {
                     if (el.ValueKind != JsonValueKind.String) continue;
                     var n = el.GetString();
@@ -868,12 +887,16 @@ public static class StatusGather
                         a.IsDisabled = true;
             }
         }
-        catch (Exception ex) { AppPaths.Log("解析网卡 JSON 失败: " + ex.Message + " | 原文: " + outText); }
+        catch (Exception ex)
+        {
+            AppPaths.Log("解析网卡 JSON 失败: " + ex.Message);
+            return GetManagedAdapterInventory();
+        }
 
         // 回填 IP / 网关（NetworkInterface 按名称对应）
         var nets = NetworkInterface.GetAllNetworkInterfaces()
-            .GroupBy(x => x.Name)
-            .ToDictionary(g => g.Key, g => g.First());
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         foreach (var a in list)
         {
             if (!nets.TryGetValue(a.Name, out var ni)) continue;
@@ -889,7 +912,52 @@ public static class StatusGather
                 .FirstOrDefault() ?? "-";
         }
 
-        return list;
+        return new AdapterInventory(true, list);
+    }
+
+    private static IEnumerable<JsonElement> EnumerateJson(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in value.EnumerateArray()) yield return item;
+        }
+        else if (value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            yield return value;
+        }
+    }
+
+    private static AdapterInventory GetManagedAdapterInventory()
+    {
+        var adapters = new List<AdapterInfo>();
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            var kind = AdapterKindRules.Classify(
+                null, (int)ni.NetworkInterfaceType, ni.Name, ni.Description);
+            var adapter = new AdapterInfo
+            {
+                Name = ni.Name,
+                Description = ni.Description,
+                Status = ni.OperationalStatus == OperationalStatus.Up ? "Up" : "Disconnected",
+                Mac = ni.GetPhysicalAddress().ToString(),
+                IsPhysical = ni.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                    kind == AdapterKindRules.Physical,
+                Kind = kind,
+            };
+            try
+            {
+                var properties = ni.GetIPProperties();
+                adapter.Ip = string.Join(", ", properties.UnicastAddresses
+                    .Where(address => address.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(address => address.Address.ToString()));
+                adapter.Gateway = properties.GatewayAddresses
+                    .Where(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(gateway => gateway.Address.ToString()).FirstOrDefault() ?? "-";
+            }
+            catch (NetworkInformationException) { }
+            adapters.Add(adapter);
+        }
+        return new AdapterInventory(false, adapters);
     }
 
     public static async Task<List<WifiProfile>> GetWifiProfilesAsync(
@@ -943,8 +1011,11 @@ public static class StatusGather
     }
 }
 
+public sealed record AdapterInventory(bool QuerySucceeded, List<AdapterInfo> Adapters);
+
 public sealed class AdapterInfo
 {
+    public bool IsPhysical { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
     public string Status { get; set; } = "";
@@ -952,6 +1023,7 @@ public sealed class AdapterInfo
     public string Mac { get; set; } = "";
     public string Ip { get; set; } = "";
     public string Gateway { get; set; } = "";
+    public string Kind { get; set; } = "";
 
     /// <summary>网卡处于禁用状态：Status=Disabled，或被设备管理器禁用（PnP ProblemCode=22，Get-NetAdapter 只报 Not Present）</summary>
     public bool IsDisabled { get; set; } = false;

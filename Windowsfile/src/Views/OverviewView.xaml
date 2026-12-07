@@ -120,13 +120,13 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Margin="24">
+    <Grid Style="{StaticResource PageContent}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -177,17 +177,91 @@
                             <UniformGrid Columns="4" VerticalAlignment="Center" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsInternetOk}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Health.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
                 </ItemsControl>
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="网络未就绪，可尝试恢复上网。" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsOnline}" Value="True" />
+                                        <Condition Binding="{Binding IsInternetOk}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding Health.Count}" Value="0">
+                                    <Setter Property="Text" Value="尚未取得网络状态，刷新后查看。" />
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <Button Grid.Column="1" Content="恢复上网" Height="32" Padding="12,0" Margin="12,0,0,0"
-                        VerticalAlignment="Center" Cursor="Hand" Click="OnRescueClick"
+                        VerticalAlignment="Center" Click="OnRescueClick"
                         ToolTip="兜底重置：关自动切换、删临时路由、重连、校园网重认证（外网异常时用）">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource HeaderButtonStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsOnline}" Value="True" />
+                                        <Condition Binding="{Binding IsInternetOk}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding Health.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Grid.Column="1" Content="恢复上网" Height="32" Padding="12,0" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Click="OnRescueClick"
+                        ToolTip="兜底重置：关自动切换、删临时路由、重连、校园网重认证（外网异常时用）">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsInternetOk}" Value="False">
-                                    <Setter Property="Background" Value="{DynamicResource DangerSolid}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerSolid}" />
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Health.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Grid.Column="1" Content="刷新" Height="32" Padding="12,0" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Command="{Binding RefreshCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Health.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -215,7 +289,7 @@
 
             <Border Grid.Column="0" Style="{DynamicResource CardStyle}">
                 <StackPanel>
-                    <TextBlock Text="实时速率" Style="{DynamicResource CardTitleStyle}" />
+                    <TextBlock Text="实时速率" FontSize="{DynamicResource FontLabel}" Style="{DynamicResource CardTitleStyle}" />
                     <TextBlock Text="实时速率曲线将在接入流量数据后显示。"
                                Style="{DynamicResource CardSubtitleStyle}" TextWrapping="Wrap" />
                     <Border Height="200" Margin="0,12,0,0" CornerRadius="{StaticResource RadiusMd}" Background="{DynamicResource BgSubtle}">
@@ -229,9 +303,31 @@
             <StackPanel Grid.Column="2">
                 <Border Style="{DynamicResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Text="远端软路由" Style="{DynamicResource CardTitleStyle}" />
+                        <TextBlock Text="远端软路由" FontSize="{DynamicResource FontLabel}" Style="{DynamicResource CardTitleStyle}" />
                         <ItemsControl ItemsSource="{Binding RemoteRows}" ItemTemplate="{StaticResource RemoteRowTemplate}"
-                                      Margin="0,8,0,0" />
+                                      Margin="0,8,0,0">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                        </ItemsControl>
+                        <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource TextSecondary}" Text="软路由状态暂不可用，连接后再查看。" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
 
@@ -241,7 +337,7 @@
                 <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
                     <StackPanel>
                         <Grid>
-                            <TextBlock Text="本机与守护" Style="{DynamicResource CardTitleStyle}" />
+                            <TextBlock Text="本机与守护" FontSize="{DynamicResource FontLabel}" Style="{DynamicResource CardTitleStyle}" />
                             <TextBlock Text="只读摘要" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
@@ -276,7 +372,7 @@
 
                 <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
                     <StackPanel>
-                        <TextBlock Text="运行模式" Style="{DynamicResource CardTitleStyle}" />
+                        <TextBlock Text="运行模式" FontSize="{DynamicResource FontLabel}" Style="{DynamicResource CardTitleStyle}" />
                         <TextBlock Text="{Binding ModeText}" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource TextSecondary}"
                                    Margin="0,8,0,0" TextWrapping="Wrap" />
                         <TextBlock Text="切换会断网约 30 秒；120 秒内未确认将自动回滚。"

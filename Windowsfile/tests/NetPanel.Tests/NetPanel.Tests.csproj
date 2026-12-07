@@ -32,6 +32,8 @@
     <Compile Include="..\..\src\ViewModels\CampusViewModel.cs" Link="ViewModels\CampusViewModel.cs" />
     <Compile Include="..\..\src\Services\CampusNetworkRules.cs" Link="Services\CampusNetworkRules.cs" />
     <Compile Include="..\..\src\Services\DeviceAddressRules.cs" Link="Services\DeviceAddressRules.cs" />
+    <Compile Include="..\..\src\Services\AdapterKindRules.cs" Link="Services\AdapterKindRules.cs" />
+    <Compile Include="..\..\src\Services\LanScanSubnetSelector.cs" Link="Services\LanScanSubnetSelector.cs" />
     <Compile Include="..\..\src\Services\ILogService.cs" Link="Services\ILogService.cs" />
     <Compile Include="..\..\src\Services\ILocalAdapterService.cs" Link="Services\ILocalAdapterService.cs" />
     <Compile Include="..\..\src\Services\ICampusService.cs" Link="Services\ICampusService.cs" />

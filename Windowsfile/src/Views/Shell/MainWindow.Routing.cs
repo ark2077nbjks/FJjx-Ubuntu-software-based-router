@@ -555,7 +555,7 @@ public partial class MainWindow
     private static int _netBusy = 0;
 
     /// <summary>
-    /// 实时枚举在线网卡（不依赖 GUI 刷新）。
+    /// 实时枚举所有网卡（不依赖 GUI 刷新）。
     /// 为什么需要：`_routeNicsCache` 只在点「刷新」后才有值；
     /// 如果用户启动面板直接点恢复，cache 是空的，所有兜底循环会空转。
     /// </summary>
@@ -564,14 +564,13 @@ public partial class MainWindow
         var list = new List<RouteNicRow>();
         try
         {
+            var adapterKinds = StatusGather.GetAdapterInventoryAsync().GetAwaiter().GetResult().Adapters
+                .ToDictionary(adapter => adapter.Name, adapter => adapter.Kind, StringComparer.OrdinalIgnoreCase);
             foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
                 var props = ni.GetIPProperties();
                 var v4 = props.UnicastAddresses.FirstOrDefault(
                     a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
-                if (v4 == null) continue;
                 var gw = props.GatewayAddresses.FirstOrDefault(
                     a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
                 var ifIdx = -1;
@@ -579,11 +578,13 @@ public partial class MainWindow
                 list.Add(new RouteNicRow
                 {
                     Name = ni.Name,
-                    Ip = v4.Address.ToString(),
+                    Ip = v4?.Address.ToString() ?? "",
                     Gw = gw?.Address.ToString() ?? "",
                     IfIndex = ifIdx,
                     Guid = ni.Id ?? "",
-                    Prefix = CalcPrefix(v4.Address, v4.IPv4Mask),
+                    Prefix = v4 is null ? "" : CalcPrefix(v4.Address, v4.IPv4Mask),
+                    Kind = adapterKinds.TryGetValue(ni.Name, out var kind) ? kind :
+                        AdapterKindRules.Classify(null, (int)ni.NetworkInterfaceType, ni.Name, ni.Description),
                 });
             }
         }
@@ -816,17 +817,16 @@ public partial class MainWindow
             // ReadNicMetrics 内部要起 netsh 进程读 metric（约 100-300ms），
             // 放后台线程，别让「刷新」这一下也卡界面
             var metrics = await Task.Run(() => ReadNicMetrics());
+            var inventory = await StatusGather.GetAdapterInventoryAsync();
+            var adapterKinds = inventory.Adapters.ToDictionary(
+                adapter => adapter.Name, adapter => adapter.Kind, StringComparer.OrdinalIgnoreCase);
             var list = new List<RouteNicRow>();
             foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
                 var props = ni.GetIPProperties();
                 var v4 = props.UnicastAddresses.FirstOrDefault(
                     a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
-                if (v4 == null) continue;
-                var ipStr = v4.Address.ToString();
-                if (ipStr.StartsWith("169.254.")) continue;   // APIPA：没拿到 DHCP，非真实网卡
-                if (ni.Name.Contains("本地连接*")) continue;    // Wi-Fi Direct 虚拟适配器
+                var ipStr = v4?.Address.ToString() ?? "";
                 var gw = props.GatewayAddresses.FirstOrDefault(
                     a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
                 var ifIdx = -1;
@@ -837,14 +837,19 @@ public partial class MainWindow
                     Ip = ipStr,
                     Gw = gw?.Address.ToString() ?? "",
                     Metric = metrics.TryGetValue(ifIdx, out var met) ? met : 0,
-                    Prefix = CalcPrefix(v4.Address, v4.IPv4Mask),
+                    Prefix = v4 is null ? "" : CalcPrefix(v4.Address, v4.IPv4Mask),
                     State = ni.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
                         ? "已连接" : "未连接",
                     IfIndex = ifIdx,
                     Guid = ni.Id ?? "",
+                    Kind = adapterKinds.TryGetValue(ni.Name, out var kind) ? kind :
+                        AdapterKindRules.Classify(null, (int)ni.NetworkInterfaceType, ni.Name, ni.Description),
                 });
             }
-            _routeNics = list.OrderBy(x => x.Metric).ToList();
+            _routeNics = list
+                .OrderBy(x => x.Kind == AdapterKindRules.Physical ? 0 : 1)
+                .ThenBy(x => x.Metric)
+                .ToList();
             _routeNicsCache = _routeNics;
             RenderRouteRows();
             FillRouteCombos();
@@ -866,7 +871,6 @@ public partial class MainWindow
             AppPaths.Log("[路由] 刷新异常: " + ex.Message);
             TxtMultiRouteInfo.Text = "读取失败：" + ex.Message;
         }
-        await Task.CompletedTask;
     }
 
     private void RenderRouteRows()
@@ -907,7 +911,10 @@ public partial class MainWindow
                 g.Children.Add(tb);
             }
 
-            Add(0, n.Name, null, FontWeights.SemiBold);
+            var name = string.IsNullOrEmpty(n.Kind) ? n.Name : $"{n.Name} · {n.Kind}";
+            Add(0, name, null, FontWeights.SemiBold);
+            if (n.Kind != AdapterKindRules.Physical && g.Children[0] is TextBlock nameText)
+                nameText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             Add(1, n.Ip);
             Add(2, string.IsNullOrEmpty(n.Gw) ? "（无）" : n.Gw);
             Add(3, n.Metric.ToString());

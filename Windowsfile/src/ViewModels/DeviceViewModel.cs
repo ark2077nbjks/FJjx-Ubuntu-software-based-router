@@ -60,7 +60,7 @@ public sealed class DeviceViewModel : ViewModelBase
             if (_hasError && _errorReason == "未检测到本机网段" && !string.IsNullOrWhiteSpace(value))
             {
                 HasError = false;
-                StatusText = "待扫描";
+                StatusText = "扫描：未扫描";
                 OnPropertyChanged(nameof(IsEmpty));
             }
         }
@@ -87,8 +87,11 @@ public sealed class DeviceViewModel : ViewModelBase
     public int OnlineCount => Devices.Count(d => d.State == "在线");
     public int PinCount => Pins.Count;
 
-    private string _statusText = "尚未扫描";
+    private string _statusText = "扫描：未扫描";
     public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
+
+    private string _pinsStatusText = "";
+    public string PinsStatusText { get => _pinsStatusText; private set => SetProperty(ref _pinsStatusText, value); }
 
     private bool _hasError;
     public bool HasError { get => _hasError; private set => SetProperty(ref _hasError, value); }
@@ -129,7 +132,10 @@ public sealed class DeviceViewModel : ViewModelBase
     {
         ScanCidr = cidr ?? "";
         if (string.IsNullOrWhiteSpace(ScanCidr))
+        {
+            StatusText = "扫描：未扫描";
             ShowError("未检测到本机网段", "当前网卡没有可用的 IPv4 网段", "连接到网络后重试，或手动输入本机网段");
+        }
     }
 
     public async Task LoadTimelineAsync(
@@ -228,19 +234,21 @@ public sealed class DeviceViewModel : ViewModelBase
                 OnPropertyChanged(nameof(DeviceCount));
                 OnPropertyChanged(nameof(OnlineCount));
                 OnPropertyChanged(nameof(IsEmpty));
-                StatusText = $"已发现 {Devices.Count} 台";
+                StatusText = "扫描：成功";
                 if (result.Value.NetworkMismatch)
                     StatusText += "（网段与本机网卡不一致，见提示）";
             }
             else
             {
+                StatusText = "扫描：失败";
                 ShowError(result.Reason, result.PossibleCause, result.Solution);
             }
         }
-        catch (OperationCanceledException) { StatusText = "扫描已停止"; }
+        catch (OperationCanceledException) { StatusText = "扫描：未扫描"; }
         catch (Exception ex)
         {
             AppPaths.Log("[设备] 扫描异常: " + ex.GetType().Name + ": " + ex.Message);
+            StatusText = "扫描：失败";
             ShowError("设备扫描异常", "扫描过程中出现未预期错误", "请重试；若持续出现，到「日志」页查看错误详情");
         }
         finally
@@ -253,6 +261,7 @@ public sealed class DeviceViewModel : ViewModelBase
 
     private async Task LoadPinsAsync()
     {
+        PinsStatusText = "正在读取固定租约…";
         try
         {
             var cancellationToken = _lifetime;
@@ -265,28 +274,30 @@ public sealed class DeviceViewModel : ViewModelBase
                 Pins.Clear();
                 foreach (var kv in result.Value) Pins.Add(new KeyValueItem { Label = kv.Key, Value = kv.Value });
                 OnPropertyChanged(nameof(PinCount));
+                PinsStatusText = "";
             }
             else
             {
-                ShowError(result.Reason, result.PossibleCause, result.Solution);
+                PinsStatusText = "读取固定租约失败";
+                ShowError(result.Reason, result.PossibleCause, result.Solution, markStale: false);
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { PinsStatusText = ""; }
         catch (Exception ex)
         {
             AppPaths.Log("[设备] 固定租约读取异常: " + ex.GetType().Name + ": " + ex.Message);
-            ShowError("读取固定租约异常", "读取过程中出现未预期错误", "请重试");
+            PinsStatusText = "读取固定租约失败";
+            ShowError("读取固定租约失败", "读取过程中出现未预期错误", "请重试", markStale: false);
         }
     }
 
-    private void ShowError(string reason, string possibleCause, string solution)
+    private void ShowError(string reason, string possibleCause, string solution, bool markStale = true)
     {
         HasError = true;
-        IsStale = Devices.Count > 0;
+        if (markStale) IsStale = Devices.Count > 0;
         ErrorReason = string.IsNullOrWhiteSpace(reason) ? "操作失败" : reason;
         ErrorPossibleCause = string.IsNullOrWhiteSpace(possibleCause) ? "未知" : possibleCause;
         ErrorSolution = string.IsNullOrWhiteSpace(solution) ? "请重试" : solution;
-        StatusText = "失败";
         OnPropertyChanged(nameof(IsEmpty));
     }
 }

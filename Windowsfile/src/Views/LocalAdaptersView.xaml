@@ -24,7 +24,7 @@
                 </Style.Triggers>
             </Style>
             <Style x:Key="AdapterEnableButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
-                <Setter Property="MinWidth" Value="64" />
+                <Setter Property="MinWidth" Value="48" />
                 <Setter Property="Height" Value="32" />
                 <Setter Property="Padding" Value="8,0" />
                 <Style.Triggers>
@@ -37,7 +37,7 @@
                 </Style.Triggers>
             </Style>
             <Style x:Key="AdapterDisableButton" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
-                <Setter Property="MinWidth" Value="64" />
+                <Setter Property="MinWidth" Value="48" />
                 <Setter Property="Height" Value="32" />
                 <Setter Property="Padding" Value="8,0" />
                 <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
@@ -64,55 +64,71 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="本机网卡" />
-                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="Windows" />
+            <StackPanel VerticalAlignment="Center">
+                <WrapPanel>
+                    <Border Style="{StaticResource CardAccent}" />
+                    <TextBlock FontSize="{DynamicResource FontLabel}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="本机网卡" />
+                    <TextBlock Margin="8,0,0,0" FontSize="{DynamicResource FontCaption}" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="Windows" />
+                </WrapPanel>
+                <TextBlock Margin="0,4,8,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextWrapping="Wrap" />
             </StackPanel>
-            <TextBlock Grid.Column="1" MinWidth="100" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="None" />
-            <Button Grid.Column="2" MinWidth="84" Height="32" Padding="10,0" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
+            <Button Grid.Column="1" MinWidth="64" Height="32" Padding="10,0" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
         </Grid>
 
         <Border Grid.Row="1" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource BorderHair}" BorderThickness="1" CornerRadius="{StaticResource RadiusLg}">
-            <Grid>
+            <Grid Margin="16,10,16,8">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Margin="16,10,16,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2.2*" MinWidth="108" />
-                        <ColumnDefinition Width="0.9*" MinWidth="70" />
-                        <ColumnDefinition Width="1*" MinWidth="76" />
-                        <ColumnDefinition Width="136" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Foreground="{DynamicResource TextSecondary}" Text="网卡" />
-                    <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="速率" />
-                    <TextBlock Grid.Column="2" Foreground="{DynamicResource TextSecondary}" Text="状态" />
-                    <TextBlock Grid.Column="3" Foreground="{DynamicResource TextSecondary}" Text="操作" />
-                </Grid>
-                <Grid Grid.Row="1" Margin="16,6,16,8">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Adapters}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.8*" />
+                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="104" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Foreground="{DynamicResource TextSecondary}" Text="网卡" />
+                            <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}" Text="速率" />
+                            <TextBlock Grid.Column="2" Foreground="{DynamicResource TextSecondary}" Text="状态" />
+                            <TextBlock Grid.Column="3" Foreground="{DynamicResource TextSecondary}" Text="操作" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding VisibleAdapters}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,0,0,1" Padding="0,9">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="2.2*" MinWidth="108" />
-                                                <ColumnDefinition Width="0.9*" MinWidth="70" />
-                                                <ColumnDefinition Width="1*" MinWidth="76" />
-                                                <ColumnDefinition Width="136" />
+                                                <ColumnDefinition Width="1.8*" />
+                                                <ColumnDefinition Width="1.2*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="104" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                                                <TextBlock Margin="0,2,8,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextSecondary}" Text="{Binding Kind}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="物理">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Margin="0,2,8,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Ip}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gateway}" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding LinkSpeed}" TextWrapping="NoWrap" TextTrimming="None" />
-                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AdapterStatus}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="None" />
+                                            <TextBlock Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding LinkSpeed}" TextWrapping="Wrap" ToolTip="{Binding LinkSpeed}" />
+                                            <TextBlock Grid.Column="2" Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource AdapterStatus}" Text="{Binding StatusText}" TextWrapping="Wrap" />
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Margin="0,0,6,0" Content="启用" Tag="enable" Click="OnToggleAdapter" AutomationProperties.Name="启用网卡" Style="{StaticResource AdapterEnableButton}" />
+                                                <Button Margin="0,0,8,0" Content="启用" Tag="enable" Click="OnToggleAdapter" AutomationProperties.Name="启用网卡" Style="{StaticResource AdapterEnableButton}" />
                                                 <Button Content="禁用" Tag="disable" Click="OnToggleAdapter" AutomationProperties.Name="禁用网卡" Style="{StaticResource AdapterDisableButton}" />
                                             </StackPanel>
                                         </Grid>
@@ -120,17 +136,25 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVisibility}}">
-                        <ProgressBar Width="96" Height="2" IsIndeterminate="{DynamicResource MotionEnabled}" />
-                        <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="正在读取本机网卡" />
                     </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding StatusText}" />
-                        <TextBlock Margin="0,5,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="刷新后查看本机物理网卡" />
-                        <Button Margin="0,16,0,0" Padding="16,0" HorizontalAlignment="Center" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新网卡" Style="{StaticResource BtnPrimary}" />
-                    </StackPanel>
-                </Grid>
+                </ScrollViewer>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsInitialLoading, Converter={StaticResource BoolToVisibility}}">
+                    <ProgressBar Width="96" Height="2" IsIndeterminate="{DynamicResource MotionEnabled}" />
+                    <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="正在读取本机网卡" />
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding StatusText}" />
+                    <TextBlock Margin="0,5,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="刷新后查看本机网卡" />
+                    <Button Margin="0,16,0,0" Padding="16,0" HorizontalAlignment="Center" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新网卡" Style="{StaticResource BtnPrimary}" />
+                </StackPanel>
+                <WrapPanel Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding HasSystemAdapters, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}"
+                               Foreground="{DynamicResource TextSecondary}" Text="{Binding SystemAdaptersText}" />
+                    <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontSize="{DynamicResource FontCaption}"
+                               Foreground="{DynamicResource TextTertiary}" Text="·" />
+                    <CheckBox Content="显示" VerticalAlignment="Center" IsChecked="{Binding ShowSystemAdapters, Mode=TwoWay}"
+                              AutomationProperties.Name="显示系统适配器" />
+                </WrapPanel>
             </Grid>
         </Border>
 

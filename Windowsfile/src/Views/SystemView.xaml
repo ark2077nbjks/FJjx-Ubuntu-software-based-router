@@ -2,7 +2,9 @@
     x:Class="NetPanel.Views.SystemView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:services="clr-namespace:NetPanel.Services">
+    xmlns:services="clr-namespace:NetPanel.Services"
+    FontFamily="Segoe UI Variable Text, Microsoft YaHei UI"
+    TextOptions.TextRenderingMode="Grayscale">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="SystemCardBorder" TargetType="Border" BasedOn="{StaticResource CardBorder}">
@@ -28,7 +30,7 @@
 
     <Grid Background="{DynamicResource BgCanvas}">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24">
+            <StackPanel Style="{StaticResource PageContent}">
                 <Grid Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -52,7 +54,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="救援" />
+                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="救援" />
                         <Border Grid.Column="1" Padding="9,3" Background="{DynamicResource WarningSoft}" CornerRadius="{StaticResource RadiusFull}">
                                 <TextBlock FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource WarningText}" Text="离线仍可用" />
                             </Border>
@@ -136,7 +138,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="更新" />
+                            <TextBlock Style="{StaticResource CardTitleStyle}" Text="更新" />
                             <Button Grid.Column="1" Command="{Binding CheckCommand}" Content="检查" Style="{StaticResource SmallSecondaryButton}" />
                         </Grid>
 

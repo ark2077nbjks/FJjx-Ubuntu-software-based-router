@@ -9,7 +9,7 @@
     颜色一律 {DynamicResource <令牌键>}（在 Tokens.Light/Dark.xaml），尺寸用本文件 StaticResource。
   进度：首批 6 类已写；表格 DataGrid、对话框 Dialog（含三段确认）、Toast 为下一批。
   注意：
-    1) 本文件暂未并入 App.xaml 的 MergedDictionaries（阶段A 只做骨架；接线在页面迁移时做）。
+    1) 本文件已并入 App.xaml 的 MergedDictionaries，位于 Tokens.Light.xaml 之后。
     2) 焦点环不用 FocusVisualStyle 虚线框，改为模板内 Border（BorderBrush=AccentFill、2px、Margin=-2）。
     3) 深色白块坑见 06 §2：所有模板显式给 Background，不依赖系统默认。
 -->
@@ -68,7 +68,7 @@
         <Setter Property="Padding" Value="{StaticResource Space3}" />
     </Style>
     <Style x:Key="CardTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{StaticResource FontSubtitle}" />
+        <Setter Property="FontSize" Value="{StaticResource FontLabel}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>

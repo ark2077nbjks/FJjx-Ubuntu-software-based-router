@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Models\Result.cs" Link="Models\Result.cs" />
+    <Compile Include="..\..\src\Services\CampusLogin.cs" Link="Services\CampusLogin.cs" />
+    <Compile Include="..\..\src\Services\CampusNetworkRules.cs" Link="Services\CampusNetworkRules.cs" />
+    <Compile Include="..\..\src\Services\DataMigration.cs" Link="Services\DataMigration.cs" />
+    <Compile Include="..\..\src\Services\Proc.cs" Link="Services\Proc.cs" />
+    <Compile Include="..\..\src\Services\Remote.cs" Link="Services\Remote.cs" />
+  </ItemGroup>
+
+</Project>

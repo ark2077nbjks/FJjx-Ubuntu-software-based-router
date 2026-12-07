@@ -1,0 +1,11 @@
+﻿R2 重拍构建来源（2026-12-07 16:42）
+
+未提交工作树快照（robocopy 仓库外，排除 bin/obj/_release/*.bak）：
+  源: E:\Ai laptop work\Orca workplace\ruanluyou\connectinternetplan
+  快照: C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-reshoot-r2-20261207\src
+构建:
+  dotnet build <snapshot>\Windowsfile\src\NetPanel.csproj -c Debug -p:NoAdmin=true -o <root>\app-debug
+结果: 0 错误 / 30 警告（既有 NU1903、可空性等），NetPanel.exe 16:42:47。
+
+说明：本轮 R2 改动尚未提交，故不用 git archive 的提交树，直接复制当前工作树（含未跟踪的
+AdapterKindRules.cs / LanScanSubnetSelector.cs），等价于本轮合并后的实际源码。未改源码。

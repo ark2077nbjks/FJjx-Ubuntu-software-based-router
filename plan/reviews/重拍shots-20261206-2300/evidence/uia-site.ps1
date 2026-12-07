@@ -1,4 +1,26 @@
 param([string]$Snap = "C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-verify-20261206")
+if (-not ("NpConsoleGuard" -as [type])) {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NpConsoleGuard {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+}
+"@
+}
+$consoleHandle = [NpConsoleGuard]::GetConsoleWindow()
+if ($consoleHandle -ne [IntPtr]::Zero -and [NpConsoleGuard]::IsWindowVisible($consoleHandle) -and [Environment]::CommandLine -match '(?i)(^|\s)-File(\s|$)') {
+  [void][NpConsoleGuard]::ShowWindow($consoleHandle, 0)
+}
+$script:StartedPids = New-Object System.Collections.Generic.List[int]
+function Stop-StartedApps {
+  foreach ($startedId in @($script:StartedPids)) {
+    Stop-Process -Id $startedId -Force -ErrorAction SilentlyContinue
+  }
+  $script:StartedPids.Clear()
+}
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 Add-Type -AssemblyName UIAutomationClient
@@ -16,6 +38,7 @@ public class Win32U {
 function C([int[]]$codes) { -join ($codes | ForEach-Object { [char]$_ }) }
 $exe = Join-Path $Snap "app-debug\NetPanel.exe"
 $dataDir = Join-Path $Snap "data"
+try {
 if (Test-Path $dataDir) { Remove-Item $dataDir -Recurse -Force }
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 $seed = "C:\Users\adminzyfy\AppData\Local\Temp\opencode\np-t1-20261206\data"
@@ -24,6 +47,7 @@ New-Item -ItemType Directory -Force (Join-Path $dataDir "tmp") | Out-Null
 $diag = C @(0x8BCA,0x65AD)
 $site = C @(0x7AD9,0x70B9,0x8FDE,0x901A)
 $proc = Start-Process -FilePath $exe -ArgumentList '--multi',("--page=" + $diag) -WorkingDirectory $Snap -PassThru
+$script:StartedPids.Add([int]$proc.Id)
 $t=0; while ($t -lt 60) { $a=Get-Process -Id $proc.Id -ErrorAction SilentlyContinue; if (-not $a) { Write-Output "DEAD"; exit 1 }; if ($a.MainWindowHandle -ne 0) { break }; Start-Sleep -Milliseconds 250; $t++ }
 $hwnd=[IntPtr]$a.MainWindowHandle
 [void][Win32U]::SetWindowPos($hwnd,[IntPtr]::Zero,0,0,1000,640,0x16)
@@ -50,3 +74,7 @@ foreach($e in $all){
 }
 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 Write-Output "DONE"
+}
+finally {
+  Stop-StartedApps
+}

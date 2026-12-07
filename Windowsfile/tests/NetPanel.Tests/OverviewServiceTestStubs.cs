@@ -42,6 +42,18 @@ public static class StatusGather
 
     public static Task<Snapshot> CollectAsync(CancellationToken cancellationToken) =>
         Collector(cancellationToken);
+
+    public static Task<AdapterInventory> GetAdapterInventoryAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new AdapterInventory(false, new List<AdapterInfo>()));
+}
+
+public sealed record AdapterInventory(bool QuerySucceeded, List<AdapterInfo> Adapters);
+
+public sealed class AdapterInfo
+{
+    public bool IsPhysical { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
 }
 
 public static class AppPaths

@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows.Input;
 using NetPanel.Models;
 using NetPanel.Services;
@@ -16,6 +18,7 @@ public sealed class LocalAdaptersViewModel : ViewModelBase
     private bool _isToggling;
     private bool _hasError;
     private bool _hasLoaded;
+    private bool _showSystemAdapters;
     private string _statusText = "尚未读取";
     private string _errorReason = "";
     private string _errorCause = "";
@@ -35,7 +38,21 @@ public sealed class LocalAdaptersViewModel : ViewModelBase
     }
 
     public ObservableCollection<LocalAdapterInfo> Adapters { get; } = new();
+    public ObservableCollection<LocalAdapterInfo> VisibleAdapters { get; } = new();
     public ICommand RefreshCommand { get; }
+
+    public bool ShowSystemAdapters
+    {
+        get => _showSystemAdapters;
+        set
+        {
+            if (SetProperty(ref _showSystemAdapters, value)) UpdateVisibleAdapters();
+        }
+    }
+
+    public int SystemAdapterCount => Adapters.Count(IsSystemAdapter);
+    public bool HasSystemAdapters => SystemAdapterCount > 0;
+    public string SystemAdaptersText => $"{(ShowSystemAdapters ? "已显示" : "已隐藏")} {SystemAdapterCount} 块";
 
     public bool IsRefreshing
     {
@@ -169,11 +186,12 @@ public sealed class LocalAdaptersViewModel : ViewModelBase
 
             Adapters.Clear();
             foreach (var adapter in result.Value) Adapters.Add(adapter);
+            UpdateVisibleAdapters();
             _hasLoaded = true;
             OnPropertyChanged(nameof(HasAdapters));
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(IsInitialLoading));
-            StatusText = Adapters.Count == 0 ? "未发现本机物理网卡" : $"已发现 {Adapters.Count} 块网卡";
+            StatusText = Adapters.Count == 0 ? "未发现本机网卡" : $"已发现 {Adapters.Count} 块网卡";
         }
         catch (OperationCanceledException)
         {
@@ -193,6 +211,33 @@ public sealed class LocalAdaptersViewModel : ViewModelBase
             _refreshCts?.Dispose();
             _refreshCts = null;
         }
+    }
+
+    private void UpdateVisibleAdapters()
+    {
+        VisibleAdapters.Clear();
+        foreach (var adapter in Adapters
+            .Where(adapter => ShowSystemAdapters || !IsSystemAdapter(adapter))
+            .OrderBy(adapter => adapter.Kind == "物理" ? 0 : 1))
+            VisibleAdapters.Add(adapter);
+
+        OnPropertyChanged(nameof(SystemAdapterCount));
+        OnPropertyChanged(nameof(HasSystemAdapters));
+        OnPropertyChanged(nameof(SystemAdaptersText));
+    }
+
+    private static bool IsSystemAdapter(LocalAdapterInfo adapter)
+    {
+        var isWifiDirect = adapter.Name.Contains("Microsoft Wi-Fi Direct Virtual Adapter", StringComparison.OrdinalIgnoreCase) ||
+            adapter.Description.Contains("Microsoft Wi-Fi Direct Virtual Adapter", StringComparison.OrdinalIgnoreCase);
+        if (isWifiDirect) return true;
+
+        if (!adapter.Name.Contains("本地连接*", StringComparison.OrdinalIgnoreCase)) return false;
+
+        var hasIpv4 = adapter.Ip.Split(new[] { ',', ';', ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Any(value => IPAddress.TryParse(value, out var address) &&
+                address.AddressFamily == AddressFamily.InterNetwork && !address.Equals(IPAddress.Any));
+        return !adapter.IsConnected || !hasIpv4;
     }
 
     private void ShowError(string reason, string cause, string solution)

@@ -16,7 +16,7 @@ public partial class MainWindow
     /// <summary>按当前网络重新检测扫描网段，交给新版设备页（换网后校正，不写死网段）。</summary>
     private async Task RefreshScanCidrAsync()
     {
-        var cidr = await Task.Run(LanScan.GuessLocalCidrAsync);
+        var cidr = await Task.Run(() => LanScan.GuessLocalCidrAsync());
         _deviceVm.SetDetectedScanCidr(cidr);
     }
 

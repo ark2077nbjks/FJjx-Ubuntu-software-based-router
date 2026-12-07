@@ -8,10 +8,10 @@ public sealed class LocalAdapterService : ILocalAdapterService
     {
         try
         {
-            var adapters = await Task.Run(
-                () => StatusGather.GetPhysicalAdaptersAsync(cancellationToken),
+            var inventory = await Task.Run(
+                () => StatusGather.GetAdapterInventoryAsync(cancellationToken),
                 cancellationToken);
-            IReadOnlyList<LocalAdapterInfo> result = adapters
+            IReadOnlyList<LocalAdapterInfo> result = inventory.Adapters
                 .Select(adapter => new LocalAdapterInfo(
                     adapter.Name,
                     adapter.Description,
@@ -20,7 +20,8 @@ public sealed class LocalAdapterService : ILocalAdapterService
                     adapter.Mac,
                     adapter.Ip,
                     adapter.Gateway,
-                    adapter.IsDisabled))
+                    adapter.IsDisabled,
+                    adapter.Kind))
                 .ToArray();
             return Result<IReadOnlyList<LocalAdapterInfo>>.Success(result);
         }

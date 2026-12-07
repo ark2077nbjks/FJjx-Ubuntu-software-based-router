@@ -1,6 +1,8 @@
 using System.IO;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using NetPanel.Models;
 
 namespace NetPanel.Services;
@@ -55,8 +57,11 @@ public static class DataMigration
                     "使用支持该数据版本的程序启动，避免降级迁移。");
             }
 
+            await SanitizeHistoricalBackupsAsync(dataDirectory, cancellationToken);
+
             if (version == CurrentVersion)
             {
+                await MigrateLegacyCampusPasswordAsync(dataDirectory, cancellationToken);
                 return Result<int>.Success(CurrentVersion);
             }
 
@@ -69,8 +74,21 @@ public static class DataMigration
                     "稍后重新启动程序以使用新的备份名称。");
             }
 
-            await CopyDirectoryAsync(dataDirectory, backupDirectory, cancellationToken);
-            backupComplete = true;
+            var temporaryBackupDirectory = backupDirectory + $".tmp-{Guid.NewGuid():N}";
+            try
+            {
+                await CopyDirectoryAsync(dataDirectory, temporaryBackupDirectory, cancellationToken);
+                await MigrateLegacyCampusPasswordAsync(temporaryBackupDirectory, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                Directory.Move(temporaryBackupDirectory, backupDirectory);
+                backupComplete = true;
+            }
+            finally
+            {
+                DeletePartialBackup(temporaryBackupDirectory);
+            }
+
+            await MigrateLegacyCampusPasswordAsync(dataDirectory, cancellationToken);
 
             for (var fromVersion = version; fromVersion < CurrentVersion; fromVersion++)
             {
@@ -141,6 +159,154 @@ public static class DataMigration
         }
     }
 
+    private static async Task MigrateLegacyCampusPasswordAsync(
+        string dataDirectory,
+        CancellationToken cancellationToken)
+    {
+        var campusFile = Path.Combine(dataDirectory, "campus.json");
+        if (!File.Exists(campusFile))
+        {
+            return;
+        }
+
+        JsonObject campus;
+        try
+        {
+            var text = await File.ReadAllTextAsync(campusFile, cancellationToken);
+            campus = JsonNode.Parse(text) as JsonObject
+                ?? throw new InvalidDataException("campus.json 必须是 JSON 对象。");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("campus.json 格式无效。", exception);
+        }
+
+        var legacyPasswordNames = campus
+            .Select(property => property.Key)
+            .Where(property => string.Equals(property, "Password", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (legacyPasswordNames.Length == 0)
+        {
+            return;
+        }
+
+        var legacyPassword = ReadLegacyPassword(campus, legacyPasswordNames[0]);
+        foreach (var legacyPasswordName in legacyPasswordNames.Skip(1))
+        {
+            var duplicatePassword = ReadLegacyPassword(campus, legacyPasswordName);
+            if (!string.Equals(legacyPassword, duplicatePassword, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("campus.json 包含值不一致的重复旧密码字段。");
+            }
+        }
+
+        var passwordEncName = campus
+            .Select(property => property.Key)
+            .FirstOrDefault(property => string.Equals(property, "PasswordEnc", StringComparison.OrdinalIgnoreCase));
+        if (passwordEncName is null)
+        {
+            passwordEncName = "PasswordEnc";
+            campus[passwordEncName] = ProtectLegacyPassword(legacyPassword);
+        }
+        else if (!HasValidCiphertext(campus[passwordEncName], legacyPassword))
+        {
+            campus[passwordEncName] = ProtectLegacyPassword(legacyPassword);
+        }
+
+        foreach (var legacyPasswordName in legacyPasswordNames)
+        {
+            campus.Remove(legacyPasswordName);
+        }
+        await WriteJsonAtomicallyAsync(campusFile, campus, cancellationToken);
+    }
+
+    private static string ReadLegacyPassword(JsonObject campus, string propertyName)
+    {
+        var value = campus[propertyName];
+        if (value is null)
+        {
+            return string.Empty;
+        }
+
+        if (value is JsonValue jsonValue
+            && jsonValue.TryGetValue<string>(out var password)
+            && password is not null)
+        {
+            return password;
+        }
+
+        throw new InvalidDataException("campus.json 的旧密码字段格式无效。");
+    }
+
+    private static bool HasValidCiphertext(JsonNode? value, string expectedPassword)
+    {
+        if (value is JsonValue jsonValue
+            && jsonValue.TryGetValue<string>(out var ciphertext)
+            && !string.IsNullOrWhiteSpace(ciphertext))
+        {
+            try
+            {
+                return string.Equals(Dpapi.Unprotect(ciphertext), expectedPassword, StringComparison.Ordinal);
+            }
+            catch
+            {
+            }
+        }
+
+        return false;
+    }
+
+    private static string ProtectLegacyPassword(string password)
+    {
+        if (string.IsNullOrEmpty(password))
+        {
+            return string.Empty;
+        }
+
+        var ciphertext = Dpapi.Protect(password);
+        if (string.IsNullOrEmpty(ciphertext))
+        {
+            throw new InvalidOperationException("无法使用 Windows DPAPI 加密校园网密码。");
+        }
+
+        return ciphertext;
+    }
+
+    private static async Task WriteJsonAtomicallyAsync(
+        string destinationPath,
+        JsonObject value,
+        CancellationToken cancellationToken)
+    {
+        var temporaryPath = destinationPath + $".dpapi-{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (var stream = new FileStream(
+                temporaryPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true))
+            {
+                await JsonSerializer.SerializeAsync(
+                    stream,
+                    value,
+                    new JsonSerializerOptions { WriteIndented = true },
+                    cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+                stream.Flush(flushToDisk: true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporaryPath); }
+            catch { }
+        }
+    }
+
     private static async Task<int> ReadVersionAsync(string versionFile, CancellationToken cancellationToken)
     {
         if (!File.Exists(versionFile))
@@ -160,6 +326,35 @@ public static class DataMigration
         var directoryName = Path.GetFileName(dataDirectory);
         var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         return Path.Combine(parentDirectory, $"{directoryName}.bak-{timestamp}");
+    }
+
+    private static async Task SanitizeHistoricalBackupsAsync(
+        string dataDirectory,
+        CancellationToken cancellationToken)
+    {
+        var parentDirectory = Path.GetDirectoryName(dataDirectory);
+        var directoryName = Path.GetFileName(dataDirectory);
+        if (parentDirectory is null || !Directory.Exists(parentDirectory))
+        {
+            return;
+        }
+
+        var prefix = directoryName + ".bak-";
+        foreach (var candidate in Directory.EnumerateDirectories(parentDirectory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Path.GetFileName(candidate).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if ((File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException("历史数据备份包含无法安全处理的重解析点。");
+            }
+
+            await MigrateLegacyCampusPasswordAsync(candidate, cancellationToken);
+        }
     }
 
     private static void ApplyMigrationStep(int fromVersion)
@@ -222,12 +417,38 @@ public static class DataMigration
 
     private static async Task RestoreDirectoryAsync(string backupDirectory, string dataDirectory)
     {
-        if (Directory.Exists(dataDirectory))
+        var stagedDirectory = dataDirectory + $".rollback-{Guid.NewGuid():N}";
+        var displacedDirectory = dataDirectory + $".rollback-old-{Guid.NewGuid():N}";
+        var activeWasDisplaced = false;
+        try
         {
-            Directory.Delete(dataDirectory, recursive: true);
-        }
+            await CopyDirectoryAsync(backupDirectory, stagedDirectory, CancellationToken.None);
 
-        await CopyDirectoryAsync(backupDirectory, dataDirectory, CancellationToken.None);
+            if (Directory.Exists(dataDirectory))
+            {
+                Directory.Move(dataDirectory, displacedDirectory);
+                activeWasDisplaced = true;
+            }
+
+            Directory.Move(stagedDirectory, dataDirectory);
+            stagedDirectory = string.Empty;
+            if (activeWasDisplaced)
+            {
+                DeletePartialBackup(displacedDirectory);
+            }
+        }
+        catch
+        {
+            DeletePartialBackup(stagedDirectory);
+            if (activeWasDisplaced
+                && !Directory.Exists(dataDirectory)
+                && Directory.Exists(displacedDirectory))
+            {
+                Directory.Move(displacedDirectory, dataDirectory);
+            }
+
+            throw;
+        }
     }
 
     private static void DeletePartialBackup(string backupDirectory)

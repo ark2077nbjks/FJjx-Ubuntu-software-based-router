@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace NetPanel.Services;
@@ -172,43 +173,121 @@ public static class LanScan
         return res.Distinct().ToList();
     }
 
-    public static Task<string> GuessLocalCidrAsync()
+    public static Task<string> GuessLocalCidrAsync() => GuessLocalCidrAsync(CancellationToken.None);
+
+    public static async Task<string> GuessLocalCidrAsync(CancellationToken cancellationToken)
     {
+        var inventory = await StatusGather.GetAdapterInventoryAsync(cancellationToken);
+        var physicalNames = inventory.Adapters
+            .Where(adapter => adapter.IsPhysical)
+            .Select(adapter => adapter.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var routeMetrics = await ReadDefaultRouteMetricsAsync(cancellationToken);
+        var candidates = new List<LanScanSubnetCandidate>();
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
         {
-            if (ni.OperationalStatus != OperationalStatus.Up) continue;
-            if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
-            var p = ni.GetIPProperties();
-            var hasGw = p.GatewayAddresses.Any(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
-                                                    && !g.Address.Equals(IPAddress.Any));
-            var u = p.UnicastAddresses.FirstOrDefault(a =>
-                a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-                !IPAddress.IsLoopback(a.Address) &&
-                !a.Address.ToString().StartsWith("169.254."));
-            if (u == null) continue;
-            var mask = u.IPv4Mask;
-            if (mask == null) continue;
-            var ipb = u.Address.GetAddressBytes();
-            var mb = mask.GetAddressBytes();
-            var net = new byte[4];
-            int ones = 0;
-            for (int i = 0; i < 4; i++) { net[i] = (byte)(ipb[i] & mb[i]); ones += System.Numerics.BitOperations.PopCount(mb[i]); }
-            // 优先带默认网关的那张（就是真正上网用的）
-            var cidr = $"{net[0]}.{net[1]}.{net[2]}.{net[3]}/{ones}";
-            if (hasGw) return Task.FromResult(cidr);
+            try
+            {
+                var properties = ni.GetIPProperties();
+                var hasDefaultGateway = properties.GatewayAddresses.Any(gateway =>
+                    gateway.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                    !gateway.Address.Equals(IPAddress.Any));
+                var interfaceIndex = properties.GetIPv4Properties()?.Index ?? -1;
+                long? routeMetric = routeMetrics is not null &&
+                    routeMetrics.TryGetValue(interfaceIndex, out var metric) ? metric : null;
+
+                foreach (var unicast in properties.UnicastAddresses)
+                {
+                    if (unicast.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+                        unicast.IPv4Mask is null) continue;
+
+                    candidates.Add(new LanScanSubnetCandidate(
+                        ni.Name,
+                        ni.Description,
+                        ni.NetworkInterfaceType,
+                        ni.OperationalStatus,
+                        inventory.QuerySucceeded ? physicalNames.Contains(ni.Name) : null,
+                        hasDefaultGateway,
+                        routeMetric,
+                        unicast.Address,
+                        unicast.IPv4Mask));
+                }
+            }
+            catch (NetworkInformationException)
+            {
+                continue;
+            }
         }
-        // 兜底：找一张 up 的
-        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+
+        if (routeMetrics is null && candidates.Select(candidate => candidate.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            AppPaths.Log("[网段] 多网卡默认路由跃点读取失败，无法安全选择网段");
+
+        return LanScanSubnetSelector.Select(candidates);
+    }
+
+    private static async Task<Dictionary<int, long>?> ReadDefaultRouteMetricsAsync(
+        CancellationToken cancellationToken)
+    {
+        const string ps =
+            "$r=@(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -State Active -ErrorAction Stop | " +
+            "Select-Object InterfaceIndex,RouteMetric,NextHop); " +
+            "$i=@(Get-NetIPInterface -AddressFamily IPv4 -ErrorAction Stop | " +
+            "Select-Object InterfaceIndex,InterfaceMetric); " +
+            "[pscustomobject]@{routes=$r;interfaces=$i} | ConvertTo-Json -Depth 3 -Compress";
+        var (code, output) = await Proc.CmdAsync(
+            "powershell -NoProfile -NonInteractive -Command \"" + ps + "\"", 30, cancellationToken);
+        if (code != 0 || string.IsNullOrWhiteSpace(output)) return null;
+
+        try
         {
-            if (ni.OperationalStatus != OperationalStatus.Up) continue;
-            var u = ni.GetIPProperties().UnicastAddresses.FirstOrDefault(a =>
-                a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
-                !IPAddress.IsLoopback(a.Address) && !a.Address.ToString().StartsWith("169.254."));
-            if (u == null) continue;
-            var b = u.Address.GetAddressBytes();
-            return Task.FromResult($"{b[0]}.{b[1]}.{b[2]}.0/24");
+            using var document = JsonDocument.Parse(output.Trim());
+            if (!document.RootElement.TryGetProperty("routes", out var routes) ||
+                routes.ValueKind == JsonValueKind.Null ||
+                !document.RootElement.TryGetProperty("interfaces", out var interfaces) ||
+                interfaces.ValueKind == JsonValueKind.Null) return null;
+
+            var interfaceMetrics = new Dictionary<int, long>();
+            foreach (var item in EnumerateJson(interfaces))
+            {
+                if (!item.TryGetProperty("InterfaceIndex", out var indexValue) ||
+                    !item.TryGetProperty("InterfaceMetric", out var metricValue) ||
+                    !int.TryParse(indexValue.ToString(), out var index) ||
+                    !long.TryParse(metricValue.ToString(), out var metric)) continue;
+                interfaceMetrics[index] = metric;
+            }
+
+            var metrics = new Dictionary<int, long>();
+            foreach (var route in EnumerateJson(routes))
+            {
+                if (!route.TryGetProperty("InterfaceIndex", out var indexValue) ||
+                    !route.TryGetProperty("RouteMetric", out var routeValue) ||
+                    !int.TryParse(indexValue.ToString(), out var index) ||
+                    !long.TryParse(routeValue.ToString(), out var routeMetric) ||
+                    !interfaceMetrics.TryGetValue(index, out var interfaceMetric)) continue;
+
+                var metric = routeMetric + interfaceMetric;
+                if (!metrics.TryGetValue(index, out var previous) || metric < previous)
+                    metrics[index] = metric;
+            }
+            return metrics;
         }
-        return Task.FromResult("");
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<JsonElement> EnumerateJson(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in value.EnumerateArray()) yield return item;
+        }
+        else if (value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            yield return value;
+        }
     }
 
     /// <summary>扫网段。progress 用来往界面上报进度。</summary>

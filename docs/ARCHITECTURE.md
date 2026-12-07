@@ -34,7 +34,9 @@ Windows 面板 NetPanel (WPF)  --SSH-->  Ubuntu 软路由
 | 设备 | `Views/DeviceView` | `ViewModels/DeviceViewModel` | `IDeviceService`（扫描和静态租约） | 已接入扫描、设备列表、在线计数和静态租约；扫描任务后台运行并支持停止/生命周期取消；B4 动作 `ActionsReady=false` 占位（2026-12-02）；v2 视觉未目视 |
 | 日志 | `Views/LogView` | `ViewModels/LogViewModel` | `ILogService` | `LogHost` 只挂载 `LogView`；归档/删除确认与导出使用 ViewModel 命令，异常显示三段式错误；旧日志控件和 code-behind 事件已移除（2026-12-02）；v2 视觉未目视 |
 
-其余页（网卡与分流、流量、校园网、诊断、系统、无线、连接、测速、关于）仍是旧写法：界面和业务都在 `MainWindow.xaml(.cs)`。逐页清单和行号见 `Windowsfile/src/迁移清单.md`。
+**2026-12-07 更新（以此为准）**：上表只列了早期三页。现在 13 个页面都已是 View + ViewModel 并接进主窗口：总览、设备、流量、校园网、诊断、无线、网卡与分流、测速、连接、日志、系统、关于，另有首次设置向导；`MainWindow` 已按 PLAN §20 的 G1/G2 拆成 `Views/Shell/MainWindow.*.cs`（分页宿主），窗口与对话框归入 `Views/Dialogs`、`Views/Windows`。网卡类型判定在 `Services/AdapterKindRules.cs`（物理/虚拟/隧道，物理判据以 `Get-NetAdapter -Physical` 为准），设备扫描网段选择在 `Services/LanScan.cs` + `LanScanSubnetSelector.cs`（PLAN 20.6）。下面「旧写法」那句是 2026-12-02 的历史描述，已过期；逐页行号清单 `迁移清单.md` 也是历史。
+
+~~其余页（网卡与分流、流量、校园网、诊断、系统、无线、连接、测速、关于）仍是旧写法：界面和业务都在 `MainWindow.xaml(.cs)`。逐页清单和行号见 `Windowsfile/src/迁移清单.md`。~~（2026-12-02，已过期）
 
 ## 3. 公共约定
 
@@ -87,3 +89,18 @@ Ubuntuflie/
 - 版本号：`Ubuntuflie/VERSION` 与安装包 zip 名应一致。截至 2026-11-28 两者不一致（zip 到 1.51.7，VERSION 写 1.51.9），发布前要核对。
 - `tools/make_release.py` 打包；`tools/push_state.py` 用 REST 接口上传已提交的 HEAD（不是工作树）。
 - 面板可发布为自包含单文件（带运行时，双击即开）。所有者要求：不覆盖桌面上正在用的旧版，发布到单独文件夹，数据目录复制而不是指向原件。时机是总览和设备页迁完并通过审核之后。
+
+## 7. 目录约定（2026-12-07，所有者要求按成熟做法收口）
+
+原则：源码树只放源码和文档；构建产物、临时文件、缓存、备份统一进一个被忽略的目录，备份靠 git 而不是散落副本。
+
+| 位置 | 允许放什么 |
+|---|---|
+| 仓库内 `Windowsfile/src`、`Windowsfile/tests`、`Windowsfile/rescue`、`Ubuntuflie`、`tools`、`docs`、`plan`、`ui-design`、`.github` | 受 git 跟踪的源码、脚本、文档、设计稿、复核记录 |
+| 仓库内 `tmp/<任务名>/` | 本任务的临时文件、缓存、测试输出、脚本草稿；整个 `tmp/` 必须被 `.gitignore` 忽略 |
+| 仓库内 `tmp/backup-<任务>-<时间>/` | 改文件前的备份；不再往源码目录旁放 `.bak_*`、`.pre-*` 副本 |
+| 仓库内 `plan/reviews/<类别>shots-<日期>/` | 正式的复核截图，按类别和日期命名 |
+| 仓库外 `E:\Ai laptop work\Orca workplace\_scratch\<任务名>\` | 需要放仓库外的临时物（发布干跑输出、NuGet 缓存等）；不要在工作区上级另建目录 |
+| 桌面 `Claudx net\` | 只在所有者放行后由 `tools/export_layout.py` 生成三文件夹；其它 bot 不得在桌面新建任何文件或文件夹 |
+
+提交前检查：`git status` 不应出现 `tmp/`、测试项目 `bin/obj`、`*.pre-*`；删除任何非构建产物的文件须先列清单经所有者同意（PLAN §19.4）。**注意**：被跟踪的 `Ubuntuflie/bin` 与 `Windowsfile/rescue/bin` 是功能脚本目录，不是 .NET 构建目录，忽略规则不得误伤。

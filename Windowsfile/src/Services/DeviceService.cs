@@ -244,7 +244,7 @@ public sealed class DeviceService : IDeviceService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var cidr = await Task.Run(() => LanScan.GuessLocalCidrAsync(), cancellationToken);
+            var cidr = await Task.Run(() => LanScan.GuessLocalCidrAsync(cancellationToken), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (DeviceAddressRules.IsSupportedCidr(cidr))
                 return Result<string>.Success(cidr);

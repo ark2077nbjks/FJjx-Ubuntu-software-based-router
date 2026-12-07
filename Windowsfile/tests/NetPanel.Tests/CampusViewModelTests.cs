@@ -47,7 +47,8 @@ public sealed class CampusViewModelTests
                 gateCalls++;
                 var result = await action(cancellationToken);
                 return new NetworkGateOutcome(true, result.Ok, result.Detail);
-            });
+            },
+            confirmLogin: () => Task.FromResult(true));
 
         await viewModel.InitializeAsync();
         viewModel.LoginCommand.Execute(null);
@@ -92,7 +93,8 @@ public sealed class CampusViewModelTests
     private static CampusViewModel CreateViewModel(
         FakeCampusService service,
         Func<Task<bool>>? confirmLogout = null,
-        Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>>? gate = null)
+        Func<string, Func<CancellationToken, Task<(bool Ok, string Detail)>>, CancellationToken, Task<NetworkGateOutcome>>? gate = null,
+        Func<Task<bool>>? confirmLogin = null)
         => new(
             service,
             CancellationToken.None,
@@ -101,7 +103,8 @@ public sealed class CampusViewModelTests
             {
                 var result = await action(cancellationToken);
                 return new NetworkGateOutcome(true, result.Ok, result.Detail);
-            }));
+            }),
+            confirmLogin);
 
     private sealed class FakeCampusService : ICampusService
     {

@@ -7,9 +7,16 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Tokens.Light.xaml" />
+                <ResourceDictionary Source="Themes/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+        <Thickness x:Key="Space6">24</Thickness>
+        <Style x:Key="PageContent" TargetType="{x:Type FrameworkElement}">
+            <Setter Property="Margin" Value="{StaticResource Space6}" />
+        </Style>
         <Style x:Key="{x:Type TextBlock}" TargetType="{x:Type TextBlock}">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Microsoft YaHei UI" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
         </Style>
         <Style x:Key="{x:Type TabItem}" TargetType="{x:Type TabItem}">
             <Setter Property="Control.Padding" Value="18,8" />
@@ -42,6 +49,8 @@
         <Style TargetType="{x:Type Button}">
             <Setter Property="Background" Value="{DynamicResource BgSurface}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Microsoft YaHei UI" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="14,0" />
@@ -63,7 +72,13 @@
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
+                                              RecognizesAccessKey="True">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                        <Setter Property="TextElement.Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -76,7 +91,7 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgChip}" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderHair}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextDisabled}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                                 <Setter TargetName="Hover" Property="Opacity" Value="0" />
                                 <Setter Property="Cursor" Value="Arrow" />
                             </Trigger>
@@ -445,7 +460,7 @@
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Background" Value="{DynamicResource BgChip}" />
-                    <Setter Property="Foreground" Value="{DynamicResource TextDisabled}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
                 </Trigger>
             </Style.Triggers>
@@ -462,7 +477,7 @@
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Background" Value="{DynamicResource BgChip}" />
-                    <Setter Property="Foreground" Value="{DynamicResource TextDisabled}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
                 </Trigger>
             </Style.Triggers>
@@ -486,7 +501,7 @@
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Background" Value="{DynamicResource BgChip}" />
-                    <Setter Property="Foreground" Value="{DynamicResource TextDisabled}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource BorderHair}" />
                 </Trigger>
             </Style.Triggers>
@@ -648,6 +663,8 @@
         <Style x:Key="NavText" TargetType="{x:Type TextBlock}">
             <Setter Property="TextElement.FontSize" Value="{DynamicResource FontBody}" />
             <Setter Property="FrameworkElement.VerticalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Microsoft YaHei UI" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
             <Setter Property="TextElement.Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
         </Style>
         <Style x:Key="NavTab" TargetType="{x:Type TabItem}">

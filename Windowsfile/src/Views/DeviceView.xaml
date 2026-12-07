@@ -15,7 +15,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="24">
+    <Grid Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -145,9 +145,16 @@
             </StackPanel>
         </Grid>
 
-        <DockPanel Grid.Row="5" Margin="0,10,0,0">
-            <TextBlock Foreground="{DynamicResource TextSecondary}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
-            <Button DockPanel.Dock="Right" Margin="12,0,0,0" Padding="10,0" Height="32" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />
-        </DockPanel>
+        <Grid Grid.Row="5" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningText}" Text="{Binding PinsStatusText}" />
+                <Button Padding="10,0" Height="32" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>
