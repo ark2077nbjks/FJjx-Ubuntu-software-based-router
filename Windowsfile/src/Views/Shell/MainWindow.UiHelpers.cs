@@ -97,13 +97,6 @@ public partial class MainWindow
     /// <summary>右下角轻提示（成功/失败），3 秒自动消失。</summary>
     private void Toast(string text, bool ok = true, int seconds = 3) => UiFeedback.Toast(this, text, ok, seconds);
 
-    private void UpdateDevEmpty()
-    {
-        if (TxtDevEmpty == null) return;
-        TxtDevEmpty.Visibility = (_devices == null || _devices.Count == 0)
-            ? Visibility.Visible : Visibility.Collapsed;
-    }
-
 
 
 

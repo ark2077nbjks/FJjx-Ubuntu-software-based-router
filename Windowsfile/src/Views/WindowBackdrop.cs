@@ -11,12 +11,29 @@ namespace NetPanel.Views;
 /// </summary>
 public static class WindowBackdrop
 {
+    private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaSystemBackdropType = 38;
     private const int DwmSbtMainWindow = 2;   // Mica
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    /// <summary>按系统外观同步标题栏深色模式。DWM 不支持或调用失败时静默返回。</summary>
+    public static void ApplyTitleBarTheme(Window window, bool isLightTheme)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero) return;
+
+            var enabled = isLightTheme ? 0 : 1;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref enabled, sizeof(int));
+        }
+        catch
+        {
+            // 标题栏外观失败不应影响窗口启动或主题切换。
+        }
+    }
     /// <summary>尝试给窗口加 Mica。成功返回 true；Win10/不支持返回 false（调用方用实色）。</summary>
     public static bool TryApplyMica(Window window)
     {

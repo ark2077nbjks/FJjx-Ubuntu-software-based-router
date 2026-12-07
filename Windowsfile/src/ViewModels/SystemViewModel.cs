@@ -14,8 +14,10 @@ namespace NetPanel.ViewModels
     public sealed class SystemViewModel : ViewModelBase
     {
         private readonly ISystemUpdateService _service;
+        private readonly IAuthWatchdogStatusService _authWatchdogStatusService;
         private readonly CancellationToken _lifetime;
         private CancellationTokenSource? _operationCts;
+        private AuthWatchdogStatus? _authWatchdogStatus;
 
         private bool _isBusy;
         private bool _hasError;
@@ -38,9 +40,12 @@ namespace NetPanel.ViewModels
 
         public SystemViewModel(
             ISystemUpdateService? service = null,
-            CancellationToken lifetime = default)
+            CancellationToken lifetime = default,
+            IAuthWatchdogStatusService? authWatchdogStatusService = null)
         {
             _service = service ?? SystemUpdateServiceDefaults.Create();
+            _authWatchdogStatusService = authWatchdogStatusService
+                ?? new AuthWatchdogStatusService(new LogService());
             _lifetime = lifetime;
 
             CheckCommand = new AsyncCommand(CheckAsync, () => !IsBusy, label: "检查系统版本");
@@ -60,6 +65,11 @@ namespace NetPanel.ViewModels
         public ObservableCollection<string> PanelVersions { get; } = new();
         public ObservableCollection<string> DataBackups { get; } = new();
         public ObservableCollection<string> ChangedFiles { get; } = new();
+        public AuthWatchdogStatus? AuthWatchdogStatus
+        {
+            get => _authWatchdogStatus;
+            private set => SetProperty(ref _authWatchdogStatus, value);
+        }
 
         public ICommand CheckCommand { get; }
         public ICommand PreviewScriptPackCommand { get; }
@@ -184,7 +194,19 @@ namespace NetPanel.ViewModels
 
         public string RescueFolderDisplay => "Windowsfile/rescue/";
 
-        public Task LoadAsync() => CheckAsync();
+        public async Task LoadAsync()
+        {
+            await CheckAsync();
+            try
+            {
+                var result = await _authWatchdogStatusService.ReadAsync(_lifetime);
+                if (result.IsSuccess && result.Value is not null)
+                    AuthWatchdogStatus = result.Value;
+            }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+            {
+            }
+        }
 
         private async Task CheckAsync()
         {

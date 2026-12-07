@@ -19,19 +19,19 @@
       颜色用 App.xaml 既有键（TextPrimary/T2/T3、BtnPrimary/BtnSecondary/BtnDanger）；外观 v2 后统一。
     -->
     <StackPanel Margin="20">
-        <TextBlock x:Name="TxtTitle" FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Text="确认操作" />
-        <TextBlock x:Name="TxtImpact" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Text="" />
+        <TextBlock x:Name="TxtTitle" FontSize="{DynamicResource FontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="确认操作" />
+        <TextBlock x:Name="TxtImpact" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Text="" />
 
         <StackPanel x:Name="PnlStep2" Margin="0,12,0,0" Visibility="Collapsed">
-            <CheckBox x:Name="ChkConfirm" Foreground="{StaticResource TextPrimary}" Content="我知道这会断开网络 30–60 秒"
+            <CheckBox x:Name="ChkConfirm" Foreground="{DynamicResource TextPrimary}" Content="我知道这会断开网络 30–60 秒"
                       Checked="OnCheckChanged" Unchecked="OnCheckChanged" />
         </StackPanel>
 
         <Border x:Name="BdStatus" Margin="0,12,0,0" Padding="10" CornerRadius="{StaticResource RadiusSm}" Background="{DynamicResource DangerSoft}" Visibility="Collapsed">
-            <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Foreground="{StaticResource DangerText}" />
+            <TextBlock x:Name="TxtStatus" TextWrapping="Wrap" Foreground="{DynamicResource DangerText}" />
         </Border>
 
-        <TextBlock x:Name="TxtStepHint" Margin="0,8,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{StaticResource TextTertiary}" />
+        <TextBlock x:Name="TxtStepHint" Margin="0,8,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="BtnBack" Content="上一步" Style="{StaticResource BtnSecondary}" Height="32" Padding="16,0" Margin="0,0,8,0" Visibility="Collapsed" Click="OnBack" />

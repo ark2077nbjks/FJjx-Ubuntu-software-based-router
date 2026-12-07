@@ -1,4 +1,4 @@
-Unhandled exception. System.InvalidOperationException: ÎŞ·¨¶Ô¡°NetPanel.ViewModels.NetworkGateIslandViewModel¡±ÀàĞÍµÄÖ»¶ÁÊôĞÔ¡°LastOperationName¡±½øĞĞ TwoWay »ò OneWayToSource °ó¶¨¡£
+Unhandled exception. System.InvalidOperationException: æ— æ³•å¯¹â€œNetPanel.ViewModels.NetworkGateIslandViewModelâ€ç±»å‹çš„åªè¯»å±æ€§â€œLastOperationNameâ€è¿›è¡Œ TwoWay æˆ– OneWayToSource ç»‘å®šã€‚
    at MS.Internal.Data.PropertyPathWorker.CheckReadOnly(Object item, Object info)
    at MS.Internal.Data.PropertyPathWorker.ReplaceItem(Int32 k, Object newO, Object parent)
    at MS.Internal.Data.PropertyPathWorker.UpdateSourceValueState(Int32 k, ICollectionView collectionView, Object newValue, Boolean isASubPropertyChange)

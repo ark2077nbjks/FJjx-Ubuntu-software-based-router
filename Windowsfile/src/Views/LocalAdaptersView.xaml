@@ -6,7 +6,6 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/NetPanel;component/Themes/Tokens.Light.xaml" />
                 <ResourceDictionary Source="/NetPanel;component/Themes/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -71,7 +70,7 @@
                 <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="本机网卡" />
                 <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="Windows" />
             </StackPanel>
-            <TextBlock Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" MinWidth="100" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="None" />
             <Button Grid.Column="2" MinWidth="84" Height="32" Padding="10,0" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新" Style="{StaticResource BtnSecondary}" />
         </Grid>
 
@@ -83,9 +82,9 @@
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0" Margin="16,10,16,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2.2*" />
-                        <ColumnDefinition Width="0.8*" />
-                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="2.2*" MinWidth="108" />
+                        <ColumnDefinition Width="0.9*" MinWidth="70" />
+                        <ColumnDefinition Width="1*" MinWidth="76" />
                         <ColumnDefinition Width="136" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Foreground="{DynamicResource TextSecondary}" Text="网卡" />
@@ -101,17 +100,17 @@
                                     <Border BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,0,0,1" Padding="0,9">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="2.2*" />
-                                                <ColumnDefinition Width="0.8*" />
-                                                <ColumnDefinition Width="0.9*" />
+                                                <ColumnDefinition Width="2.2*" MinWidth="108" />
+                                                <ColumnDefinition Width="0.9*" MinWidth="70" />
+                                                <ColumnDefinition Width="1*" MinWidth="76" />
                                                 <ColumnDefinition Width="136" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
                                                 <TextBlock Margin="0,2,8,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding Ip}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Gateway}" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding LinkSpeed}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AdapterStatus}" Text="{Binding StatusText}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource TextSecondary}" Text="{Binding LinkSpeed}" TextWrapping="NoWrap" TextTrimming="None" />
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AdapterStatus}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="None" />
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Button Margin="0,0,6,0" Content="启用" Tag="enable" Click="OnToggleAdapter" AutomationProperties.Name="启用网卡" Style="{StaticResource AdapterEnableButton}" />
                                                 <Button Content="禁用" Tag="disable" Click="OnToggleAdapter" AutomationProperties.Name="禁用网卡" Style="{StaticResource AdapterDisableButton}" />
@@ -129,6 +128,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="{Binding StatusText}" />
                         <TextBlock Margin="0,5,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="刷新后查看本机物理网卡" />
+                        <Button Margin="0,16,0,0" Padding="16,0" HorizontalAlignment="Center" AutomationProperties.Name="刷新本机网卡" Command="{Binding RefreshCommand}" Content="刷新网卡" Style="{StaticResource BtnPrimary}" />
                     </StackPanel>
                 </Grid>
             </Grid>

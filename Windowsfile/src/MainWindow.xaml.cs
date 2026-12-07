@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -29,12 +30,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _sqmStatPoll = new() { Interval = TimeSpan.FromSeconds(2) };
     private long _sqmUpPrev = -1, _sqmDownPrev = -1;
     private DateTime _sqmPrevAt = DateTime.MinValue;
-    private readonly DispatcherTimer _devTick = new() { Interval = TimeSpan.FromSeconds(3) };   // 设备页实时速率（只在页面可见时跑）
-    private readonly Dictionary<string, (long Up, long Down, DateTime At)> _devRatePrev = new();
-    private readonly Dictionary<string, bool> _onlinePrev = new(StringComparer.OrdinalIgnoreCase);
-    private bool _eventDirty;
-    private bool _devRateBusy;
-    private DateTime _rateLogAt = DateTime.MinValue;
     private bool _wanLoading;
 
     // ---- 托盘常驻 ----
@@ -116,21 +111,22 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) =>
         {
             var mica = NetPanel.Views.WindowBackdrop.TryApplyMica(this);
+            NetPanel.Views.WindowBackdrop.ApplyTitleBarTheme(this, IsLightTheme());
             // 内容区目前是实色，Mica 在下面看不见；如实记录，别让人以为已可见（审核 S1）。
             AppPaths.Log("[窗口] 背景材质：" + (mica ? "已请求 Mica（内容区实色，D3 后可见）" : "实色（Win10/不支持，降级）"));
         };
         AppPaths.Ensure();
         RestoreWindowState();          // 记住上次大小/位置
-        TxtBadge.Text = $"{Ver.Text()} · 网段自适应";   // 版本号跟着程序集走，不再写死
+        TxtBadge.Text = $"v{Updater.CurrentVersion()} · 网段自适应";   // 版本号跟着程序集走，不再写死
         AppPaths.Log($"窗口创建  {Ver.Text()}  数据目录={AppPaths.DataDir}");
 
 
         Loaded += async (_, _) =>
         {
+            UpdateDisplayedVersions();
                         TxtFoot.Text = "正在初始化…";
             TxtFoot.ToolTip = $"数据目录：{AppPaths.DataDir}";
             await RefreshAsync();
-            await Task.Run(LoadDevNames);
             if (CurrentPage == "总览") _timer.Start();
 
             if (App.DeployWin != null)   // --deploywin=主机：直接开部署窗口（截图/自测）
@@ -144,7 +140,6 @@ public partial class MainWindow : Window
         _timer.Tick += async (_, _) => { _timer.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(15)); await RefreshAsync(); };
         _wanPoll.Tick += async (_, _) => { _wanPoll.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(10)); await LoadWanFailAsync(); };
         _sqmStatPoll.Tick += async (_, _) => await TickSqmStatAsync();
-        _devTick.Tick += async (_, _) => { _devTick.Interval = RouterCtl.Backoff(TimeSpan.FromSeconds(3), 60); await PollDevRateAsync(); };
         _pageTick.Tick += async (_, _) => await PageTickAsync();
         _pageTick.Start();
 
@@ -158,7 +153,7 @@ public partial class MainWindow : Window
             ResumeTicksForPage();
             if (CurrentPage == "总览" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
                 _ = WatchNicsAsync();
-            if (CurrentPage == "设备") _ = RefreshScanCidrAsync(false);   // 换网回来顺手校正
+            if (CurrentPage == "设备") _ = RefreshScanCidrAsync();   // 换网回来顺手校正
         };
 #if DEBUG
         _trafficVm = new NetPanel.ViewModels.TrafficViewModel(_lifeCts.Token, useDesignTimeData: true);
@@ -243,6 +238,7 @@ public partial class MainWindow : Window
             AppPaths.Log($"[启动] --page={spRaw} 匹配={matched}");
         }
         InitDeviceTab();
+        ApplyPageSurfaceBackground();
         InitTray();
         Closing += OnClosingToTray;
         Closed += (_, _) =>
@@ -258,21 +254,87 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(UpdateAppearance, DispatcherPriority.Normal);
     }
 
+    private void ApplyPageSurfaceBackground()
+    {
+        var canvas = Application.Current.FindResource("BgCanvas") as Brush;
+
+        foreach (var item in NavTabs.Items)
+        {
+            if (item is not TabItem tab || tab.Content is not ContentControl host || host.Content is not Control page)
+                continue;
+
+            page.SetResourceReference(Control.BackgroundProperty, "BgSurface");
+            if (page is ContentControl contentPage && contentPage.Content is Panel panel && canvas != null && Equals(panel.Background, canvas))
+                panel.SetResourceReference(Panel.BackgroundProperty, "BgSurface");
+        }
+    }
+
+    private void UpdateDisplayedVersions()
+    {
+        var version = Updater.CurrentVersion();
+        var pending = new Stack<DependencyObject>();
+        pending.Push(this);
+
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            if (element is TextBlock textBlock)
+            {
+                var bindingPath = BindingOperations.GetBinding(textBlock, TextBlock.TextProperty)?.Path?.Path;
+                if (bindingPath == nameof(NetPanel.ViewModels.AboutViewModel.CurrentVersion))
+                {
+                    textBlock.SetCurrentValue(TextBlock.TextProperty, "v" + version);
+                }
+                else if (bindingPath == nameof(NetPanel.ViewModels.SystemViewModel.PanelCurrent))
+                {
+                    textBlock.SetCurrentValue(TextBlock.TextProperty, version);
+                }
+                else if (textBlock.Text.Length > 1 && textBlock.Text[0] == 'v' && Version.TryParse(textBlock.Text.AsSpan(1), out _))
+                {
+                    textBlock.SetCurrentValue(TextBlock.TextProperty, "v" + version);
+                }
+            }
+
+            if (element is not Visual) continue;
+            for (var index = VisualTreeHelper.GetChildrenCount(element) - 1; index >= 0; index--)
+                pending.Push(VisualTreeHelper.GetChild(element, index));
+        }
+    }
+
+    // 深色主题：按系统外观在运行时替换合并字典第 0 项（App.xaml 默认合并 Tokens.Light）。
+    // 视图与全局样式里的颜色都已改为 DynamicResource，替换字典后会自动重新解析。
+    private static readonly Uri LightTokensUri = new("pack://application:,,,/NetPanel;component/Themes/Tokens.Light.xaml", UriKind.Absolute);
+    private static readonly Uri DarkTokensUri = new("pack://application:,,,/NetPanel;component/Themes/Tokens.Dark.xaml", UriKind.Absolute);
+    private bool _appliedDarkTheme;   // App.xaml 默认合并的是 Light，故初始为 false
+
     private void UpdateAppearance()
     {
         var resources = Application.Current.Resources;
-        var lightTokens = resources.MergedDictionaries[0];
         var isLightTheme = IsLightTheme();
+        NetPanel.Views.WindowBackdrop.ApplyTitleBarTheme(this, isLightTheme);
         var isOpaque = SystemParameters.HighContrast || !IsTransparencyEnabled();
         resources["MotionEnabled"] = SystemParameters.ClientAreaAnimation;
 
+        // 先按系统外观整套切换令牌字典（浅色/深色），再在其上做侧栏/玻璃的运行时微调。
+        if (_appliedDarkTheme != !isLightTheme)
+        {
+            var dict = new ResourceDictionary { Source = isLightTheme ? LightTokensUri : DarkTokensUri };
+            if (resources.MergedDictionaries.Count == 0)
+                resources.MergedDictionaries.Add(dict);
+            else
+                resources.MergedDictionaries[0] = dict;
+            _appliedDarkTheme = !isLightTheme;
+        }
+
+        var tokens = resources.MergedDictionaries[0];
+
         if (isOpaque)
         {
-            resources["color.light.glass.chrome"] = lightTokens["BgSurface"];
+            resources["color.light.glass.chrome"] = tokens["BgSurface"];
             resources["color.light.glass.nav"] = isLightTheme
-                ? lightTokens["BgSurface"]
-                : lightTokens["color.light.nav.bg"];
-            resources["color.light.glass.overlay"] = lightTokens["BgSurface"];
+                ? tokens["BgSurface"]
+                : tokens["color.light.nav.bg"];
+            resources["color.light.glass.overlay"] = tokens["BgSurface"];
         }
         else
         {
@@ -282,14 +344,14 @@ public partial class MainWindow : Window
         }
 
         resources["color.light.nav.bg"] = isLightTheme
-            ? isOpaque ? lightTokens["BgSurface"] : lightTokens["color.light.glass.chrome"]
-            : isOpaque ? lightTokens["color.light.nav.bg"] : lightTokens["color.light.glass.nav"];
-        resources["color.light.nav.text"] = lightTokens[isLightTheme ? "TextSecondary" : "color.light.nav.text"];
-        resources["color.light.nav.textDim"] = lightTokens[isLightTheme ? "TextTertiary" : "color.light.nav.textDim"];
-        resources["color.light.nav.textStrong"] = lightTokens[isLightTheme ? "TextPrimary" : "color.light.nav.textStrong"];
-        resources["color.light.nav.active"] = lightTokens[isLightTheme ? "BgSelected" : "color.light.nav.active"];
-        resources["color.light.nav.hover"] = lightTokens[isLightTheme ? "OverlayHover" : "color.light.nav.hover"];
-        resources["color.light.nav.indicator"] = lightTokens[isLightTheme ? "AccentFill" : "color.light.nav.indicator"];
+            ? isOpaque ? tokens["BgSurface"] : tokens["color.light.glass.chrome"]
+            : isOpaque ? tokens["color.light.nav.bg"] : tokens["color.light.glass.nav"];
+        resources["color.light.nav.text"] = tokens[isLightTheme ? "TextSecondary" : "color.light.nav.text"];
+        resources["color.light.nav.textDim"] = tokens[isLightTheme ? "TextTertiary" : "color.light.nav.textDim"];
+        resources["color.light.nav.textStrong"] = tokens[isLightTheme ? "TextPrimary" : "color.light.nav.textStrong"];
+        resources["color.light.nav.active"] = tokens[isLightTheme ? "BgSelected" : "color.light.nav.active"];
+        resources["color.light.nav.hover"] = tokens[isLightTheme ? "OverlayHover" : "color.light.nav.hover"];
+        resources["color.light.nav.indicator"] = tokens[isLightTheme ? "AccentFill" : "color.light.nav.indicator"];
     }
 
     private static bool IsLightTheme()
@@ -439,43 +501,6 @@ public partial class MainWindow : Window
     }
 
 
-
-    private static readonly Dictionary<string, string> _devNames = new(StringComparer.OrdinalIgnoreCase);
-    private static bool _devNamesLoaded;
-
-
-
-    private string DevNamesFile => System.IO.Path.Combine(AppPaths.DataDir, "devnames.json");
-
-    private void LoadDevNames()
-    {
-        if (_devNamesLoaded) return;
-        _devNamesLoaded = true;
-        try
-        {
-            var f = DevNamesFile;
-            if (!File.Exists(f)) return;
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
-            foreach (var p in doc.RootElement.EnumerateObject())
-            {
-                var v = p.Value.GetString();
-                if (!string.IsNullOrWhiteSpace(v)) _devNames[p.Name] = v!;
-            }
-        }
-        catch { }
-    }
-
-    private void SaveDevNames()
-    {
-        try
-        {
-            var dict = _devNames.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
-                                .ToDictionary(x => x.Key, x => x.Value);
-            File.WriteAllText(DevNamesFile, System.Text.Json.JsonSerializer.Serialize(dict,
-                new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch { }
-    }
 
     // ---------------- 网口角色（WAN / LAN）----------------
 
@@ -647,6 +672,7 @@ public partial class MainWindow : Window
     {
         if (!ReferenceEquals(e.Source, NavTabs)) return;   // 子页签（诊断/无线）也会冒泡，必须只认导航栏
         var page = CurrentPage;
+        Dispatcher.BeginInvoke(UpdateDisplayedVersions, DispatcherPriority.Loaded);
 
         // 状态页：切进来顺手查一次远端网口（一次 ssh，不常驻）
         if (page == "总览" && (DateTime.Now - _lastNicProbe).TotalSeconds > 25)
@@ -661,14 +687,12 @@ public partial class MainWindow : Window
         // 无线页 · AP 设置 子页签：进页开始 2 秒热检测，离页立刻停
 
 
-        // 设备页：进来按当前网络重填扫描网段（换过网就不会再扫旧网段），并开始实时速率
+        // 设备页：进来按当前网络重填扫描网段（换过网就不会再扫旧网段），并读取固定租约
         if (page == "设备")
         {
-            _devRatePrev.Clear();
-            _ = RefreshScanCidrAsync(false);
+            _ = RefreshScanCidrAsync();
             _deviceVm.LoadPinsCommand.Execute(null);
         }
-        else { _devTick.Stop(); _devRatePrev.Clear(); }
 
         // 网卡页：只在看得见时做热插拔轮询（8 秒一次本地查询），切走立刻停
         _wanPoll.Stop();

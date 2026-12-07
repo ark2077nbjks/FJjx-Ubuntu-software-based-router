@@ -21,6 +21,12 @@
     <Compile Include="..\..\src\ViewModels\NetworkGateIslandViewModel.cs" Link="ViewModels\NetworkGateIslandViewModel.cs" />
     <Compile Include="..\..\src\ViewModels\ViewModelBase.cs" Link="ViewModels\ViewModelBase.cs" />
     <Compile Include="..\..\src\ViewModels\AsyncCommand.cs" Link="ViewModels\AsyncCommand.cs" />
+    <Compile Include="..\..\src\ViewModels\OverviewItems.cs" Link="ViewModels\OverviewItems.cs" />
+    <Compile Include="..\..\src\ViewModels\OverviewViewModel.cs" Link="ViewModels\OverviewViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\DesignTimeOverviewService.cs" Link="ViewModels\DesignTimeOverviewService.cs" />
+    <Compile Include="..\..\src\ViewModels\DeviceViewModel.cs" Link="ViewModels\DeviceViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\TrafficViewModel.cs" Link="ViewModels\TrafficViewModel.cs" />
+    <Compile Include="..\..\src\ViewModels\SystemViewModel.cs" Link="ViewModels\SystemViewModel.cs" />
     <Compile Include="..\..\src\ViewModels\LogViewModel.cs" Link="ViewModels\LogViewModel.cs" />
     <Compile Include="..\..\src\ViewModels\LocalAdaptersViewModel.cs" Link="ViewModels\LocalAdaptersViewModel.cs" />
     <Compile Include="..\..\src\ViewModels\CampusViewModel.cs" Link="ViewModels\CampusViewModel.cs" />
@@ -29,11 +35,27 @@
     <Compile Include="..\..\src\Services\ILogService.cs" Link="Services\ILogService.cs" />
     <Compile Include="..\..\src\Services\ILocalAdapterService.cs" Link="Services\ILocalAdapterService.cs" />
     <Compile Include="..\..\src\Services\ICampusService.cs" Link="Services\ICampusService.cs" />
+    <Compile Include="..\..\src\Services\IDeviceService.cs" Link="Services\IDeviceService.cs" />
     <Compile Include="..\..\src\Models\LogEntry.cs" Link="Models\LogEntry.cs" />
     <Compile Include="..\..\src\Models\LocalAdapterInfo.cs" Link="Models\LocalAdapterInfo.cs" />
+    <Compile Include="..\..\src\Models\DeviceScanResult.cs" Link="Models\DeviceScanResult.cs" />
     <Compile Include="..\..\src\Services\IOverviewService.cs" Link="Services\IOverviewService.cs" />
     <Compile Include="..\..\src\Services\OverviewService.cs" Link="Services\OverviewService.cs" />
     <Compile Include="..\..\src\Services\NetworkHealthService.cs" Link="Services\NetworkHealthService.cs" />
+    <Compile Include="..\..\src\Services\EventStreamService.cs" Link="Services\EventStreamService.cs" />
+    <Compile Include="..\..\src\Services\DeviceTimelineService.cs" Link="Services\DeviceTimelineService.cs" />
+    <Compile Include="..\..\src\Services\DeviceStateService.cs" Link="Services\DeviceStateService.cs" />
+    <Compile Include="..\..\src\Services\DeviceIdentityService.cs" Link="Services\DeviceIdentityService.cs" />
+    <Compile Include="..\..\src\Services\AuthWatchdogStatusService.cs" Link="Services\AuthWatchdogStatusService.cs" />
+    <Compile Include="..\..\src\Services\TrafficHourService.cs" Link="Services\TrafficHourService.cs" />
+    <Compile Include="..\..\src\Services\CommandIndexService.cs" Link="Services\CommandIndexService.cs" />
+    <Compile Include="..\..\src\Services\DeviceEvents.cs" Link="Services\DeviceEvents.cs" />
+    <Compile Include="..\..\src\Services\LanScan.cs" Link="Services\LanScan.cs" />
+    <Compile Include="..\..\src\Services\DeviceType.cs" Link="Services\DeviceType.cs" />
+    <Compile Include="..\..\src\Services\Remote.cs" Link="Services\Remote.cs" />
+    <Compile Include="..\..\src\Services\Proc.cs" Link="Services\Proc.cs" />
+    <Compile Include="..\..\src\Services\Traffic.cs" Link="Services\Traffic.cs" />
+    <Compile Include="..\..\src\Services\ISystemUpdateService.cs" Link="Services\ISystemUpdateService.cs" />
   </ItemGroup>
 
 </Project>

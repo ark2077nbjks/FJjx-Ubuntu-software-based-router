@@ -14,7 +14,7 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="24,20">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -25,7 +25,7 @@
             <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="登录与注销校园网" />
         </StackPanel>
 
-        <Grid Grid.Row="1" Margin="0,18,0,0">
+        <Grid Grid.Row="1" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.35*" />
                 <ColumnDefinition Width="0.85*" />

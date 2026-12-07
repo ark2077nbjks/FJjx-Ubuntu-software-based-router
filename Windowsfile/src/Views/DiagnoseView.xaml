@@ -5,7 +5,6 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/NetPanel;component/Themes/Tokens.Light.xaml" />
                 <ResourceDictionary Source="/NetPanel;component/Themes/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -35,7 +34,7 @@
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid x:Name="RootLayout" Margin="24,18" SizeChanged="OnDiagnoseViewSizeChanged">
+    <Grid x:Name="RootLayout" Margin="24" SizeChanged="OnDiagnoseViewSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -43,7 +42,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,12">
+        <Grid Grid.Row="0" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -289,11 +288,11 @@
                                       ScrollViewer.VerticalScrollBarVisibility="Auto">
                                 <ListView.View>
                                     <GridView>
-                                        <GridViewColumn Width="190" Header="站点" DisplayMemberBinding="{Binding Host}" />
-                                        <GridViewColumn Width="150" Header="结果" DisplayMemberBinding="{Binding Status}" />
-                                        <GridViewColumn Width="260" Header="各段耗时" DisplayMemberBinding="{Binding Timing}" />
-                                        <GridViewColumn Width="100" Header="首字节" DisplayMemberBinding="{Binding FirstByte}" />
-                                        <GridViewColumn Width="90" Header="总计" DisplayMemberBinding="{Binding Total}" />
+                                        <GridViewColumn Width="160" Header="站点" DisplayMemberBinding="{Binding Host}" />
+                                        <GridViewColumn Width="90" Header="结果" DisplayMemberBinding="{Binding Status}" />
+                                        <GridViewColumn Width="210" Header="各段耗时" DisplayMemberBinding="{Binding Timing}" />
+                                        <GridViewColumn Width="60" Header="首字节" DisplayMemberBinding="{Binding FirstByte}" />
+                                        <GridViewColumn Width="60" Header="总计" DisplayMemberBinding="{Binding Total}" />
                                     </GridView>
                                 </ListView.View>
                             </ListView>

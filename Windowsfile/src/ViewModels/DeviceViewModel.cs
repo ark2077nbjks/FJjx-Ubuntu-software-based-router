@@ -12,21 +12,36 @@ public enum DeviceActionKind { Block, Unblock, Pin, Unpin, Limit, Wake, Rename }
 public sealed record DeviceActionRequest(DeviceActionKind Kind, LanDevice Device, string? Arg = null);
 
 /// <summary>
-/// 设备页 ViewModel（F5）。第一期只用现有 IDeviceService（ScanAsync / LoadPinsAsync）：
-/// 扫描 + 列表 + 静态租约展示。拉黑/解除/固定IP/租约/唤醒/下行限速等动作，
+/// 设备页 ViewModel（F5）。通过 IDeviceService 扫描设备并读取静态租约，通过 B8 服务补充身份、派生状态、时间线与命令索引。
+/// 拉黑/解除/固定IP/租约/唤醒/下行限速等动作，
 /// 等 GPT代码 把对应接口落到 IDeviceService 后再接（不在 VM 里直接调 LanScan/RouterCtl）。
 /// 不写死网段：默认网段接口 LoadDefaultScanCidrsAsync 未就绪前，由宿主传入 ScanCidr；空则走 Service 的失败三段式。
 /// </summary>
 public sealed class DeviceViewModel : ViewModelBase
 {
     private readonly IDeviceService _service;
+    private readonly IDeviceStateService _deviceStateService;
+    private readonly IDeviceIdentityService _deviceIdentityService;
+    private readonly IDeviceTimelineService _deviceTimelineService;
+    private readonly ICommandIndexService _commandIndexService;
     private readonly Func<RemoteConfig> _config;
     private readonly CancellationToken _lifetime;
     private CancellationTokenSource? _scanCts;
 
-    public DeviceViewModel(IDeviceService service, Func<RemoteConfig> configProvider, CancellationToken lifetimeToken = default)
+    public DeviceViewModel(
+        IDeviceService service,
+        Func<RemoteConfig> configProvider,
+        CancellationToken lifetimeToken = default,
+        IDeviceStateService? deviceStateService = null,
+        IDeviceIdentityService? deviceIdentityService = null,
+        IDeviceTimelineService? deviceTimelineService = null,
+        ICommandIndexService? commandIndexService = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
+        _deviceStateService = deviceStateService ?? new DeviceStateService();
+        _deviceIdentityService = deviceIdentityService ?? new DeviceIdentityService();
+        _deviceTimelineService = deviceTimelineService ?? new DeviceTimelineService();
+        _commandIndexService = commandIndexService ?? new CommandIndexService();
         _config = configProvider ?? throw new ArgumentNullException(nameof(configProvider));
         _lifetime = lifetimeToken;
 
@@ -87,6 +102,9 @@ public sealed class DeviceViewModel : ViewModelBase
 
     public ObservableCollection<LanDevice> Devices { get; } = new();
     public ObservableCollection<KeyValueItem> Pins { get; } = new();
+    public ObservableCollection<DerivedDeviceStatus> DeviceStates { get; } = new();
+    public ObservableCollection<DeviceTimelineEvent> TimelineEvents { get; } = new();
+    public ObservableCollection<CommandIndexItem> CommandIndexItems { get; } = new();
 
     public ICommand ScanCommand { get; }
     public ICommand StopScanCommand { get; }
@@ -105,13 +123,26 @@ public sealed class DeviceViewModel : ViewModelBase
 
     /// <summary>动作区占位说明（B4 未就绪时给 View 显示）。</summary>
     public string ActionsHint =>
-        "设备动作（拉黑/解除、固定 IP、限速、唤醒、改名）等后端 B4 接口；当前版本设备页只读。";
+        "当前仅可查看设备信息；设备操作将在后续版本提供。";
 
     public void SetDetectedScanCidr(string? cidr)
     {
         ScanCidr = cidr ?? "";
         if (string.IsNullOrWhiteSpace(ScanCidr))
             ShowError("未检测到本机网段", "当前网卡没有可用的 IPv4 网段", "连接到网络后重试，或手动输入本机网段");
+    }
+
+    public async Task LoadTimelineAsync(
+        string mac,
+        DateTime? since = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, cancellationToken);
+        var result = await _deviceTimelineService.ReadAsync(mac, since, linked.Token);
+        if (!result.IsSuccess || result.Value is null) return;
+
+        TimelineEvents.Clear();
+        foreach (var item in result.Value) TimelineEvents.Add(item);
     }
 
     /// <summary>
@@ -150,8 +181,49 @@ public sealed class DeviceViewModel : ViewModelBase
                 cancellationToken);
             if (result.IsSuccess && result.Value is not null)
             {
+                var devices = result.Value.Devices;
+                foreach (var device in devices)
+                {
+                    var identity = await _deviceIdentityService.ResolveAsync(
+                        device.Mac,
+                        device.Name,
+                        device.Conn,
+                        device.Ip,
+                        manualType: null,
+                        cancellationToken: cancellationToken);
+                    if (!identity.IsSuccess || identity.Value is null) continue;
+                    device.Vendor = identity.Value.Vendor;
+                    device.TypeLabel = identity.Value.Type;
+                }
+
+                var stateResult = await _deviceStateService.DeriveAsync(
+                    devices.Select(device => new DeviceStateInput(
+                        device.Mac,
+                        device.State == "在线",
+                        device.Blocked,
+                        device.Source == "本机",
+                        ZeroTrafficSince: null)).ToArray(),
+                    cancellationToken);
+                if (stateResult.IsSuccess && stateResult.Value is not null)
+                {
+                    DeviceStates.Clear();
+                    foreach (var state in stateResult.Value) DeviceStates.Add(state);
+                }
+
+                var commandIndex = await _commandIndexService.ReadAsync(
+                    devices.Select(device => new CommandDevice(
+                        device.Mac,
+                        device.Name,
+                        string.IsNullOrWhiteSpace(device.Ip) ? device.Conn : device.Ip)).ToArray(),
+                    cancellationToken);
+                if (commandIndex.IsSuccess && commandIndex.Value is not null)
+                {
+                    CommandIndexItems.Clear();
+                    foreach (var item in commandIndex.Value) CommandIndexItems.Add(item);
+                }
+
                 Devices.Clear();
-                foreach (var d in result.Value.Devices) Devices.Add(d);
+                foreach (var d in devices) Devices.Add(d);
                 IsStale = false;
                 OnPropertyChanged(nameof(DeviceCount));
                 OnPropertyChanged(nameof(OnlineCount));

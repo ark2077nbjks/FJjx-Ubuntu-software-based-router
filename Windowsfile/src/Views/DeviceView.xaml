@@ -15,7 +15,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -25,7 +25,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="设备" />
             <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="扫描本机网段并查看发现的设备" />
         </StackPanel>
@@ -90,6 +90,13 @@
             <DataGrid
                 x:Name="DeviceGrid"
                 AutoGenerateColumns="False"
+                Background="{DynamicResource BgSurface}"
+                BorderBrush="{DynamicResource BorderHair}"
+                Foreground="{DynamicResource TextPrimary}"
+                RowBackground="{DynamicResource BgSurface}"
+                AlternatingRowBackground="{DynamicResource BgSubtle}"
+                HorizontalGridLinesBrush="{DynamicResource BorderHair}"
+                VerticalGridLinesBrush="{DynamicResource BorderHair}"
                 CanUserAddRows="False"
                 EnableRowVirtualization="True"
                 HeadersVisibility="Column"

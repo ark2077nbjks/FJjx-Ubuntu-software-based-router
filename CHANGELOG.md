@@ -1,4 +1,21 @@
-## 未发布 · 2026-11-28
+## 1.52.0 (rc) · 2026-11-28
+
+### 前端 · 视觉终审 V1–V14 与冻结期收尾（2026-12-06）
+- 四道并行完成视觉终审：道1 Themes/App.xaml/app.manifest（按钮三档、字号区块、深色玻璃/标题栏 tokens 1.4.1、Per-Monitor DPI）；道2 总览/流量/网卡（V3/V4/V5/V9/V12/V13）；道3 设备/诊断/校园网/系统（V8/V10/V11、诊断列宽）；道4 MainWindow 外壳（V1 版本单一来源、V6 测速胶囊、V7 顶栏、V8 间距、旧设备 UI 清理）。
+- 合并去重收尾：Overview/Traffic/Diagnose/LocalAdapters 去掉局部 Tokens.Light；DeviceView DataGrid 补令牌背景/前景；WindowBackdrop 用 DWMWA_USE_IMMERSIVE_DARK_MODE(20) 随系统深浅切换标题栏；诊断站点表列宽 160/90/210/60/60。
+- 验证：Debug/Release dotnet build 0 错误、bash tools/precheck.sh EXIT 0；未目视、未截图。V2 后端探测在独立分支 v2-scan-subnet（测试 60/60）待集成；FlClash v3 一期等设计规格，版式级放 rc 后。
+- 未提交、未推送、未连软路由、未清理 .bak。
+
+面板版本 1.52.0（候选 1.52.0-rc.N）；发布包嵌入软路由脚本包冻结 1.51.4，新脚本包 1.52.x 在复核通过后另做（PLAN item 29）。
+
+### 后端脚本复核 · 暂停收尾（2026-12-07）
+- B6 安装默认：通过（`bash -n` 3 脚本 rc=0 + 假环境三情形：冲突网段选候选 / 全冲突拒绝 / 无固定接口回退并按 MAC 派生热点名；`install.sh --dry-run` 本机如实报依赖缺失，真装未跑）。
+- B7 流量脚本：通过（`python3 -m py_compile` rc=0；假 CSV 缺日补零、跨月累计、IP 桶归并、`days7` 七项升序、`today` 字节与当日一致）。
+- B2 校园网：204/重定向/超时/默认路由四条路径源码静态核对通过；C# 单元随 `dotnet test` 56/56 覆盖。
+- 辅助验证：S7 `rollback_snapshots` 只认 `scripts-<版本>` 与 `scripts-<时间>_pre-{install,update-N}` 两类文件名；`bash tools/precheck.sh` EXIT 0；Debug build（增量）0 错误 / 4 警告（既有 NU1903 SSH.NET）。
+- 记录落盘：`plan/reviews/2026-12-04-后端脚本复核.md` 与 `plan/reviews/2026-12-06-后端脚本复核.md`。
+- 未由本线改源码：M6 SystemUpdateService.cs 两项问题（ApplyScriptPackAsync 干跑写版本标记；FindChangedScriptFilesAsync 13 个非 grayrouter- 前缀脚本误报）仅记文件:行与改法，未修改。
+- 边界：未连软路由、未真跑救援工具、未提交、未推送、未清理 `.bak`。
 
 ### 后端 · M5、B6、SU-1、T4 与 field-test 编号收尾（2026-12-06）
 - M5：修复静态租约标记文件的 Path/字符串拼接；保留解析器错误输出；仅在有跳过项时输出报告标题。
@@ -8,6 +25,14 @@
 - 冻结基线缺少 Ubuntuflie/GrayRouter-1.51.4.zip，本次临时从相同哈希的 Windowsfile/src/assets/GrayRouter.zip 补齐给打包脚本使用，构建后移除。构建退出码为 0，输出含 SSH.NET NU1903、nullable 与 WFO0003 警告。
 - field-test 编号对照 PLAN 第 15 节与 HANDOFF 第 4 节后：1/2/3/7/8/9 属软路由脚本；4/5/6/10 属 Windows 脚本；5 的二级、三级恢复共用 ID；install.sh --verify 离线自检归 ID 9。field-test.ps1 原编号已符合映射且 UTF-8 BOM 保留。未运行 field-test、测试套件或解析器。
 - 已知限制：1.51.4 嵌入包缺 grayrouter-rollback.sh 与 grayrouter-restore-scripts.sh，RC.1 的脚本版本化回退不可用。
+
+### 后端 · export_layout.py 白名单 dry-run（2026-12-06）
+- 新增 tools/export_layout.py，定义 1-源代码、2-GitHub（source + release）和 3-本机使用三种布局；源码从已提交 HEAD 导出，1/2 检查 data 目录与白名单文件。
+- --import-data 只允许 campus.json、remote.json、settings.ini、devnames.json、devlast.json、window.json，旧目录按固定白名单检查/复制；不遍历、打开或打印其他旧 data 内容。
+- GitHub release ZIP 不含 data/ 标记目录或白名单配置；本机使用版保留 RC 的 data/README.md，并将白名单配置放入 3-本机使用/data。
+- 唯一自检：python3 tools/export_layout.py --dry-run --import-data。stdout 仅为 campus.json、remote.json、settings.ini、devnames.json、devlast.json、window.json。目标根目录原已存在，三个布局目录前后均不存在；未实际生成任何目标文件夹。
+- tools/export_layout.py 原先不存在，没有既有源文件可备份；实现调整备份为 tools/export_layout.py.bak_github-data-guard_20261206_222708 与 tools/export_layout.py.bak_cleanup_20261206_222855。
+
 
 
 ### 前端 — 前端-19 修复（2026-12-06）
@@ -22,6 +47,12 @@
 ### 后端 · 暂停收尾（2026-12-06）
 - 已停止本轮源码改动。dotnet build Windowsfile/src/NetPanel.csproj --no-restore -v:minimal 退出码 0，0 错误、17 警告。
 - 未运行测试；恢复后先处理 B8 NetworkHealthService.ReadAsync 单项异常隔离和定向测试，再运行 tools/precheck.sh。未提交、未推送。
+
+### 前端复核 · 阶段性收工（2026-12-07）
+- 本会话无在写文件。复核 `dotnet build Windowsfile/src/NetPanel.csproj -c Debug`：退出码 0、0 错误 / 4 警告（NU1903×2，增量构建）。
+- 前端-19 已闭环：前端修复后 12 页 T1 重跑可开、诊断页不再弹「出错了」（`plan/reviews/2026-12-06-前端复核.md`）。
+- 视觉终审 道1～道4 由前端设计师落盘（Themes/App/MainWindow/Overview/Traffic/LocalAdapters），未做统一 build；待前端复核按 `视觉终审-待办.md` 第 2 步重拍浅/深/1000×640 三套截图复核。
+- 未提交、未推送、未连软路由、未清理 .bak。
 
 ### 前端复核 · 暂停收尾（2026-12-06）
 - 四态（截至暂停，静态复核 + build）：文件已出＝`plan/reviews/2026-12-04-前端复核.md`（前端-0～19）与 `plan/reviews/T1-桌面自检.md`；已接线＝A 队列 Traffic、Campus、Diagnose、Wireless、LocalAdapters、FirstRun、System、SpeedTest、About、Connection 共 10 页＋DataMigration 服务级；已 build＝2026-12-06 暂停时 `dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 退出码 0、0 错误 / 4 警告（NU1903×2，增量构建）；已被复核测过＝上述页面静态复核通过。
@@ -224,6 +255,101 @@
 - 将审核通过的安装器 `-x` → `-f` 修复和非执行位回归测试应用到主工作区；保留看门狗按 660 自建 `mode.request` 的既有逻辑。
 - `Windowsfile/src/Services/Diagnose.cs` 仅把三处用户可见的「状态」页改为「总览」页，未改逻辑。
 - 主工作区验证：相关 `bash -n` 通过；`bash tools/test-ctl-validate.sh` 71/71；`dotnet build Windowsfile/src/NetPanel.csproj` 0 错误、34 个警告（SSH.NET `NU1903`、既有 C# 与 WFO0003）；`dotnet test Windowsfile/tests/NetPanel.Tests` 16/16。未连接软路由，未做真机安装。
+
+### 后端 · S2/S3 Windows 救援工具移入与通用化（2026-12-03）
+
+- 新增 `Windowsfile/rescue/` 离线救援入口、配置/网关/ARP 候选读取与本机网络恢复脚本。离线入口读取 `remote.json` 的地址、账号和端口，再列出本机网关、ARP 邻居及同段 `.1` 候选；操作员选定并确认一个目标后才执行单条白名单命令，不会对其他候选自动连接或认证。
+- 本机恢复只处理到已配置软路由的活动网卡和网关指向它的持久路由。每步成功才输出成功标记，失败单独报告；原生命令检查退出码，修改前备份 `netsh dump` 并打印回滚命令，最后保留 TCP 与 HTTP 204 连通检查。
+- 未执行救援脚本、PowerShell 解析、测试或构建。未做真机探测、未连接软路由；代码审核待安排。
+### 后端 · B2 校园网检测通用化（2026-12-03）
+
+- `CampusLogin` 复用 `CampusNetworkRules` 校验可选校园网段；空规则表示不限制。默认路由接口取自软路由 IPv4 默认路由，保存的接口仅在默认路由接口列表中时优先使用，不再回退到固定网口。
+- 新增可选 `campus.json` 字段 `ProbeUrl`，旧配置或空值使用现有公共 204 地址；HTTP 204 表示已直连，HTTP 200 和 3xx 门户响应区分报告并给出门户地址，超时/异常给三段式提示。状态预检只读，不自动认证；原有登录动作保留显式调用。
+- Debug 构建命令 `dotnet build Windowsfile/src/NetPanel.csproj --configuration Debug --no-restore` 已执行并退出码 0，0 错误、32 警告。未新增或运行测试，未解析或执行救援脚本，未做真机网络探测或 SSH 连接；以上项目等待代码审核及所有者验收。
+### 审核 · 2026-12-03/04 独立基线复核与阻断上报
+- 复核口径：只读 + 假环境，未连软路由、未真跑救援工具、未提交未推送。工作区 `E:/Ai laptop work/Orca workplace/ruanluyou/connectinternetplan`，大量改动未提交。
+- 构建：`dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 退出码 0、0 错误 / 4 警告，4 条均为既有 NU1903（SSH.NET 2025.1.0）。注：此前「34 警告」含 WPF 临时工程 wpftmp 重复计入，口径不同。
+- 单测：`dotnet test Windowsfile/tests/NetPanel.Tests` 退出码 0、51/51 通过、0 失败（含 B2 CampusNetworkRulesTests、S6 锁内核）。该工程为 net10.0 子集，不含 WPF 视图，不能替代主编译结论。
+- 脚本：`Ubuntuflie` + `tools` 下全部 `*.sh` 共 64 个 `bash -n` 0 语法错；`bash tools/test-ctl-validate.sh` 80/80 全过（EXIT=0）。换行统计 CRLF=0，全部纯 LF，此前「断言因 CRLF 失败」的假设证伪。
+- 后端逐项：B2 单元测试通过（含在 51/51）；B5 grayrroutter-guard.sh `bash -n` rc=0；B7 grayrroutter-traffic.py `py_compile` rc=0（Python 3.12.10）；B6 install.sh/router-up.sh/router-down.sh `bash -n` rc=0。
+- R9：**白名单未实现**。`grayrouter-restore.sh:314-318` 仍整体 `cp -a "$TMP/dnsmasq-shared.d/."`，无逐行指令白名单，`dhcp-script`/`conf-file`/`log-facility` 注入仍成立，必须改。
+- 阻断：当前 Debug 与 Release 均编译失败，`Windowsfile/src/Views/ConnectionView.xaml.cs:30`、`:37` 使用 `RemoteConfig`，文件头只有 `using NetPanel.ViewModels;`，缺 `using NetPanel.Services;`。修法：文件头补一行。修好前不能出包。
+- 前端新页只查文件与假数据入口：Traffic/Campus/Diagnose/Wireless/Connection/SpeedTest/About/LocalAdapters 的 View 与 ViewModel 全部存在；这 8 页无 `#if DEBUG` 设计时数据，无参构造直接 new 真实 Service。视觉全部「未目视」。
+- 恢复点：① 补 ConnectionView 的 using 让 Debug/Release 回到 0 错误；② 复核警告计数（34 vs 32 口径）；③ R9 白名单是后端唯一未实现项，优先做；④ R1-b/R8 最终状态需重跑并补 fake `/usr/local/bin` 符号链接入口用例；⑤ F6 日志页独立复核未产出。未提交、未推送、未清理 .bak。
+
+#### 四态（文件已出 / 已接线 / 已 build / 已被代码审核测过）
+- 后端 shell（R1-b 白名单除外）：已出 / 已接线 / build（bash -n 64/64）通过 / 已测（test-ctl-validate 80/80）——已测项。
+- R9 dnsmasq 白名单：已出（尚未有白名单实现）/ 未接线（restore 仍整体 cp -a）/ 未测——未完成，必须改。
+- 前端 8 页（Traffic/Campus/Diagnose/Wireless/Connection/SpeedTest/About/LocalAdapters）：已出 / 未接线确认 / 未 build（ConnectionView 编译失败阻断）/ 未测 / 视觉未目视——未完成。
+- F6 日志页：已出 / 已接线 / build 已过 / test 24-24 有记录但独立复核未产出——待独立复核。
+### 后端 · 2026-12-04 收尾状态（暂停点）
+
+- B4 文件已写入：Windowsfile/src/Services/IDeviceService.cs、Windowsfile/src/Services/DeviceService.cs、Windowsfile/src/Services/RouterCtl.cs、Ubuntuflie/bin/grayrouter-ctl.sh、Ubuntuflie/bin/grayrouter-limit.sh。五个文件均有 .bak_B4_20261203_234410 同目录备份。
+- B4 已实现设备动作、租约、WoL 接口和 IFB 上行 + LAN egress 下行限速，但尚未 build、接线或运行测试。代码审核只读发现三项必须处理：grayrouter-ctl.sh 对旧 lease-set MAC IP name 调用不兼容；grayrouter-limit.sh 不接受既有 set IP kbit 调用格式；DeviceService 写静态租约后未自动 apply。审核未通过，恢复时先修这三项并再次复核。
+- R1-b/R8 已保存 Ubuntuflie/bin/grayrouter-configbackup.sh、tools/test-ctl-validate.sh、docs/HANDOFF.md、CHANGELOG.md 修订及其备份。当前没有最终测试证据，第二轮独立审核未返回结论；恢复时从真实导出路径夹具和 MSYS 符号链接入口复验，另记录已有非本范围 limit-set valid IP 用例失败。
+- 四态记录：B4/R1-b/R8 文件已出；B4/R1-b/R8 尚未接线；B4/R1-b/R8 未 build；B4 仅有未通过的只读审核，R1-b/R8 独立审核未完成。
+- 依赖状态：B8 等 B4 修复并审核通过；M5 等 R1-b/R8 和 B4 审核通过；M6/M7 尚未开始。
+- 本批未运行测试、脚本验证或 build，未连接软路由/SSH，未提交或推送。所有 .bak 保留。
+
+### 后端 · 2026-12-04 待审核测试队列与四态
+
+- B4（五个设备服务/ctl/限速文件）：文件已出；后端内链已接、DeviceViewModel 未接；未 build；只读审核发现 3 项必须修复，未运行测试。
+- R1-b/R8（configbackup、restore 夹具）：文件已出；导出/恢复脚本内链已接；未 build；最新修订尚无复审结论、未运行验证。
+- B5（grayrouter-guard.sh、grayrouter-ctl.sh）：文件已出；ctl 到 guard 已接、前端 F9 未接；未 build/测试/独立复核。
+- B6（install.sh、router-up/down、watch、SshDeploy）：文件已出；安装/配置读取路径已接，DeployWindow 尚有旧默认值；未 build/测试/独立复核。
+- B7（traffic.py、ITrafficService、TrafficService）：文件已出；脚本与 Service 已接，前端页面接线状态未核实；未 build/测试/独立复核。
+- 已通过审核的 S2/S3、B2、R9 不列入待测队列。按总指挥新规，待测项超过 5 条时停止开新线，先由代码审核处理队列。
+- 备份：docs/HANDOFF.md 与 CHANGELOG.md 已各自保存 .bak_reviewqueue_20261204_164505；未删除任何 .bak。
+
+
+### 后端 · B8 健康检查复核与收尾暂停（2026-12-04）
+
+- 核对 NetworkHealthService 的单项映射异常由整组 catch 转成整体 Failure。新增定向回归用例与测试 stub，并把服务源文件加入测试项目。旧实现下两项定向用例均失败，当前修复未写入。
+- 已保存 NetworkHealthService.cs、OverviewServiceTestStubs.cs、OverviewServiceTests.cs、NetPanel.Tests.csproj 的 B8health 备份。恢复位置和验证结果记录在 plan/reviews/2026-12-04-GPT代码-暂停点.md。
+- M6、M7、S5 已由各 worker 报告文件落盘与后端命令接线。build、全量测试和独立复核仍待执行，前端系统页接线仍待完成。M5 继续等待 R1-b/R8 复核通过。
+- T4 的 RC 脚本扩展尚未开始。已有 make_release.py 仍输出稳定版目录，尚无 RC 参数、versions.json、空 data 说明或 exe 同级救援文件。本轮未构建发布包。
+- 按关机要求暂停源码与发布工作。未连接路由或 SSH，未提交或推送，未清理备份。
+
+## 1.51.18 · 2026-11-28
+
+### 通用化第 3 批：WAN fail 静态回退
+
+- WAN fail 的静态回退地址默认留空。配置未提供时按所选接口现有 IPv4 地址和网关推导，推导失败输出三段式错误并跳过静态回退。
+- 删除固定地址比较，改为比较当前接口真实地址；`staticip` 与 `staticgw` 支持清空以恢复自动推导。
+- 同步修复 WAN fail 自身接口列表的 glob 展开问题。测试静态回退默认、网关推导入口、失败提示和清空配置，脚本测试 59/59 通过，`bash -n`、`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在。
+
+## 1.51.17 · 2026-11-28
+
+### 通用化第 2 批：看门狗活动连接
+
+- Ubuntu 看门狗按 AP/角色接口查询 NetworkManager 活动连接，依次使用设备连接、默认路由接口和活动连接列表，最后读取现有配置中的 `LAN_CON`。
+- 面板内嵌看门狗脚本同步采用相同检测和配置回退逻辑，找不到连接时停止并输出现象、可能原因、解决方法三段式提示。
+- 测试加入固定连接名扫描和无连接运行用例。静态脚本测试 51/51，通过 `bash -n`；`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在，SSH.NET 未升级。
+
+## 1.51.16 · 2026-11-28
+
+### 通用化第 1 批：备份导出账号
+
+- `grayrouter-configbackup.sh` 从 `ctl.conf` 解析 `GR_USER`，无效或缺失时按当前登录账号查询 `getent passwd`，仍找不到就报错退出。
+- 备份白名单的用户配置路径由解析出的家目录生成，导出默认目标同样使用该账号，不再回退到固定用户名。
+- `grayrouter-ctl.sh backup-export` 不再拼接固定账号参数。测试覆盖检测成功、账号缺失拒绝和静态无固定用户名检查，ctl 测试总计 44/44 通过。
+
+## 1.51.15 · 2026-11-28
+
+### M2：状态采集取消传播
+
+- `Proc.RunAsync`、`Proc.CmdAsync` 接受并传递 `CancellationToken`，主动取消会终止子进程并继续抛出取消异常，超时仍返回原有超时结果。
+- `StatusGather` 将令牌传入本机命令、校园网 HTTP、远端 SSH、网关 Ping 和网卡查询，取消异常不再被普通降级 catch 吞掉。
+- 前端 `OverviewViewModel` 与 `MainWindow.xaml.cs` 的令牌调用点仍由前端接线，后端没有修改已交接的 `MainWindow.xaml.cs`。
+
+## 1.51.14 · 2026-11-28
+
+### 复核修复：ctl 通道 R1-R3、R5
+
+- restore 恢复包继续排除会被 root 读取的配置文件，运行时权限统一由 `60-grayrouter.conf` 的 tmpfiles 模板创建，目录为 `0750`，面板账号主组可写文件为 `0660`。
+- 看门狗、设备管理器安装脚本和面板遥控安装器不再通过 `chmod 666/777` 补建 `/run/grayrouter`，统一使用同一份 tmpfiles 模板。面板嵌入资源改为引用仓库的 `60-grayrouter.conf`，删除重复模板。
+- ctl 的 `valid_iface_list` 改为数组读取并逐项校验，避免未引用展开造成 glob 绕过。
+- `tools/test-ctl-validate.sh` 增加全仓危险权限扫描并覆盖上述路径。静态校验 39/39 通过，脚本 `bash -n` 通过，`dotnet build` 0 错误，`dotnet test` 7/7 通过。构建仍报告既有 NU1903 与编译警告，SSH.NET 未升级。
 
 ## 1.51.13 · 2026-11-28
 
@@ -795,101 +921,6 @@
 - 校园网登录/注销（srun，运营商可选，密码走 Windows DPAPI）
 
 > 旧编号的 Release 和 tag 保持原样，不改写历史。
-## 1.51.14 · 2026-11-28
-
-### 复核修复：ctl 通道 R1-R3、R5
-
-- restore 恢复包继续排除会被 root 读取的配置文件，运行时权限统一由 `60-grayrouter.conf` 的 tmpfiles 模板创建，目录为 `0750`，面板账号主组可写文件为 `0660`。
-- 看门狗、设备管理器安装脚本和面板遥控安装器不再通过 `chmod 666/777` 补建 `/run/grayrouter`，统一使用同一份 tmpfiles 模板。面板嵌入资源改为引用仓库的 `60-grayrouter.conf`，删除重复模板。
-- ctl 的 `valid_iface_list` 改为数组读取并逐项校验，避免未引用展开造成 glob 绕过。
-- `tools/test-ctl-validate.sh` 增加全仓危险权限扫描并覆盖上述路径。静态校验 39/39 通过，脚本 `bash -n` 通过，`dotnet build` 0 错误，`dotnet test` 7/7 通过。构建仍报告既有 NU1903 与编译警告，SSH.NET 未升级。
-
-## 1.51.15 · 2026-11-28
-
-### M2：状态采集取消传播
-
-- `Proc.RunAsync`、`Proc.CmdAsync` 接受并传递 `CancellationToken`，主动取消会终止子进程并继续抛出取消异常，超时仍返回原有超时结果。
-- `StatusGather` 将令牌传入本机命令、校园网 HTTP、远端 SSH、网关 Ping 和网卡查询，取消异常不再被普通降级 catch 吞掉。
-- 前端 `OverviewViewModel` 与 `MainWindow.xaml.cs` 的令牌调用点仍由前端接线，后端没有修改已交接的 `MainWindow.xaml.cs`。
-
-## 1.51.16 · 2026-11-28
-
-### 通用化第 1 批：备份导出账号
-
-- `grayrouter-configbackup.sh` 从 `ctl.conf` 解析 `GR_USER`，无效或缺失时按当前登录账号查询 `getent passwd`，仍找不到就报错退出。
-- 备份白名单的用户配置路径由解析出的家目录生成，导出默认目标同样使用该账号，不再回退到固定用户名。
-- `grayrouter-ctl.sh backup-export` 不再拼接固定账号参数。测试覆盖检测成功、账号缺失拒绝和静态无固定用户名检查，ctl 测试总计 44/44 通过。
-
-## 1.51.17 · 2026-11-28
-
-### 通用化第 2 批：看门狗活动连接
-
-- Ubuntu 看门狗按 AP/角色接口查询 NetworkManager 活动连接，依次使用设备连接、默认路由接口和活动连接列表，最后读取现有配置中的 `LAN_CON`。
-- 面板内嵌看门狗脚本同步采用相同检测和配置回退逻辑，找不到连接时停止并输出现象、可能原因、解决方法三段式提示。
-- 测试加入固定连接名扫描和无连接运行用例。静态脚本测试 51/51，通过 `bash -n`；`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在，SSH.NET 未升级。
-
-## 1.51.18 · 2026-11-28
-
-### 通用化第 3 批：WAN fail 静态回退
-
-- WAN fail 的静态回退地址默认留空。配置未提供时按所选接口现有 IPv4 地址和网关推导，推导失败输出三段式错误并跳过静态回退。
-- 删除固定地址比较，改为比较当前接口真实地址；`staticip` 与 `staticgw` 支持清空以恢复自动推导。
-- 同步修复 WAN fail 自身接口列表的 glob 展开问题。测试静态回退默认、网关推导入口、失败提示和清空配置，脚本测试 59/59 通过，`bash -n`、`dotnet build` 0 错误，`dotnet test` 7/7。既有 NU1903 与编译警告仍存在。
-
-
-### 后端 · S2/S3 Windows 救援工具移入与通用化（2026-12-03）
-
-- 新增 `Windowsfile/rescue/` 离线救援入口、配置/网关/ARP 候选读取与本机网络恢复脚本。离线入口读取 `remote.json` 的地址、账号和端口，再列出本机网关、ARP 邻居及同段 `.1` 候选；操作员选定并确认一个目标后才执行单条白名单命令，不会对其他候选自动连接或认证。
-- 本机恢复只处理到已配置软路由的活动网卡和网关指向它的持久路由。每步成功才输出成功标记，失败单独报告；原生命令检查退出码，修改前备份 `netsh dump` 并打印回滚命令，最后保留 TCP 与 HTTP 204 连通检查。
-- 未执行救援脚本、PowerShell 解析、测试或构建。未做真机探测、未连接软路由；代码审核待安排。
-### 后端 · B2 校园网检测通用化（2026-12-03）
-
-- `CampusLogin` 复用 `CampusNetworkRules` 校验可选校园网段；空规则表示不限制。默认路由接口取自软路由 IPv4 默认路由，保存的接口仅在默认路由接口列表中时优先使用，不再回退到固定网口。
-- 新增可选 `campus.json` 字段 `ProbeUrl`，旧配置或空值使用现有公共 204 地址；HTTP 204 表示已直连，HTTP 200 和 3xx 门户响应区分报告并给出门户地址，超时/异常给三段式提示。状态预检只读，不自动认证；原有登录动作保留显式调用。
-- Debug 构建命令 `dotnet build Windowsfile/src/NetPanel.csproj --configuration Debug --no-restore` 已执行并退出码 0，0 错误、32 警告。未新增或运行测试，未解析或执行救援脚本，未做真机网络探测或 SSH 连接；以上项目等待代码审核及所有者验收。
-### 审核 · 2026-12-03/04 独立基线复核与阻断上报
-- 复核口径：只读 + 假环境，未连软路由、未真跑救援工具、未提交未推送。工作区 `E:/Ai laptop work/Orca workplace/ruanluyou/connectinternetplan`，大量改动未提交。
-- 构建：`dotnet build Windowsfile/src/NetPanel.csproj -c Debug` 退出码 0、0 错误 / 4 警告，4 条均为既有 NU1903（SSH.NET 2025.1.0）。注：此前「34 警告」含 WPF 临时工程 wpftmp 重复计入，口径不同。
-- 单测：`dotnet test Windowsfile/tests/NetPanel.Tests` 退出码 0、51/51 通过、0 失败（含 B2 CampusNetworkRulesTests、S6 锁内核）。该工程为 net10.0 子集，不含 WPF 视图，不能替代主编译结论。
-- 脚本：`Ubuntuflie` + `tools` 下全部 `*.sh` 共 64 个 `bash -n` 0 语法错；`bash tools/test-ctl-validate.sh` 80/80 全过（EXIT=0）。换行统计 CRLF=0，全部纯 LF，此前「断言因 CRLF 失败」的假设证伪。
-- 后端逐项：B2 单元测试通过（含在 51/51）；B5 grayrroutter-guard.sh `bash -n` rc=0；B7 grayrroutter-traffic.py `py_compile` rc=0（Python 3.12.10）；B6 install.sh/router-up.sh/router-down.sh `bash -n` rc=0。
-- R9：**白名单未实现**。`grayrouter-restore.sh:314-318` 仍整体 `cp -a "$TMP/dnsmasq-shared.d/."`，无逐行指令白名单，`dhcp-script`/`conf-file`/`log-facility` 注入仍成立，必须改。
-- 阻断：当前 Debug 与 Release 均编译失败，`Windowsfile/src/Views/ConnectionView.xaml.cs:30`、`:37` 使用 `RemoteConfig`，文件头只有 `using NetPanel.ViewModels;`，缺 `using NetPanel.Services;`。修法：文件头补一行。修好前不能出包。
-- 前端新页只查文件与假数据入口：Traffic/Campus/Diagnose/Wireless/Connection/SpeedTest/About/LocalAdapters 的 View 与 ViewModel 全部存在；这 8 页无 `#if DEBUG` 设计时数据，无参构造直接 new 真实 Service。视觉全部「未目视」。
-- 恢复点：① 补 ConnectionView 的 using 让 Debug/Release 回到 0 错误；② 复核警告计数（34 vs 32 口径）；③ R9 白名单是后端唯一未实现项，优先做；④ R1-b/R8 最终状态需重跑并补 fake `/usr/local/bin` 符号链接入口用例；⑤ F6 日志页独立复核未产出。未提交、未推送、未清理 .bak。
-
-#### 四态（文件已出 / 已接线 / 已 build / 已被代码审核测过）
-- 后端 shell（R1-b 白名单除外）：已出 / 已接线 / build（bash -n 64/64）通过 / 已测（test-ctl-validate 80/80）——已测项。
-- R9 dnsmasq 白名单：已出（尚未有白名单实现）/ 未接线（restore 仍整体 cp -a）/ 未测——未完成，必须改。
-- 前端 8 页（Traffic/Campus/Diagnose/Wireless/Connection/SpeedTest/About/LocalAdapters）：已出 / 未接线确认 / 未 build（ConnectionView 编译失败阻断）/ 未测 / 视觉未目视——未完成。
-- F6 日志页：已出 / 已接线 / build 已过 / test 24-24 有记录但独立复核未产出——待独立复核。
-### 后端 · 2026-12-04 收尾状态（暂停点）
-
-- B4 文件已写入：Windowsfile/src/Services/IDeviceService.cs、Windowsfile/src/Services/DeviceService.cs、Windowsfile/src/Services/RouterCtl.cs、Ubuntuflie/bin/grayrouter-ctl.sh、Ubuntuflie/bin/grayrouter-limit.sh。五个文件均有 .bak_B4_20261203_234410 同目录备份。
-- B4 已实现设备动作、租约、WoL 接口和 IFB 上行 + LAN egress 下行限速，但尚未 build、接线或运行测试。代码审核只读发现三项必须处理：grayrouter-ctl.sh 对旧 lease-set MAC IP name 调用不兼容；grayrouter-limit.sh 不接受既有 set IP kbit 调用格式；DeviceService 写静态租约后未自动 apply。审核未通过，恢复时先修这三项并再次复核。
-- R1-b/R8 已保存 Ubuntuflie/bin/grayrouter-configbackup.sh、tools/test-ctl-validate.sh、docs/HANDOFF.md、CHANGELOG.md 修订及其备份。当前没有最终测试证据，第二轮独立审核未返回结论；恢复时从真实导出路径夹具和 MSYS 符号链接入口复验，另记录已有非本范围 limit-set valid IP 用例失败。
-- 四态记录：B4/R1-b/R8 文件已出；B4/R1-b/R8 尚未接线；B4/R1-b/R8 未 build；B4 仅有未通过的只读审核，R1-b/R8 独立审核未完成。
-- 依赖状态：B8 等 B4 修复并审核通过；M5 等 R1-b/R8 和 B4 审核通过；M6/M7 尚未开始。
-- 本批未运行测试、脚本验证或 build，未连接软路由/SSH，未提交或推送。所有 .bak 保留。
-
-### 后端 · 2026-12-04 待审核测试队列与四态
-
-- B4（五个设备服务/ctl/限速文件）：文件已出；后端内链已接、DeviceViewModel 未接；未 build；只读审核发现 3 项必须修复，未运行测试。
-- R1-b/R8（configbackup、restore 夹具）：文件已出；导出/恢复脚本内链已接；未 build；最新修订尚无复审结论、未运行验证。
-- B5（grayrouter-guard.sh、grayrouter-ctl.sh）：文件已出；ctl 到 guard 已接、前端 F9 未接；未 build/测试/独立复核。
-- B6（install.sh、router-up/down、watch、SshDeploy）：文件已出；安装/配置读取路径已接，DeployWindow 尚有旧默认值；未 build/测试/独立复核。
-- B7（traffic.py、ITrafficService、TrafficService）：文件已出；脚本与 Service 已接，前端页面接线状态未核实；未 build/测试/独立复核。
-- 已通过审核的 S2/S3、B2、R9 不列入待测队列。按总指挥新规，待测项超过 5 条时停止开新线，先由代码审核处理队列。
-- 备份：docs/HANDOFF.md 与 CHANGELOG.md 已各自保存 .bak_reviewqueue_20261204_164505；未删除任何 .bak。
-
-
-### 后端 · B8 健康检查复核与收尾暂停（2026-12-04）
-
-- 核对 NetworkHealthService 的单项映射异常由整组 catch 转成整体 Failure。新增定向回归用例与测试 stub，并把服务源文件加入测试项目。旧实现下两项定向用例均失败，当前修复未写入。
-- 已保存 NetworkHealthService.cs、OverviewServiceTestStubs.cs、OverviewServiceTests.cs、NetPanel.Tests.csproj 的 B8health 备份。恢复位置和验证结果记录在 plan/reviews/2026-12-04-GPT代码-暂停点.md。
-- M6、M7、S5 已由各 worker 报告文件落盘与后端命令接线。build、全量测试和独立复核仍待执行，前端系统页接线仍待完成。M5 继续等待 R1-b/R8 复核通过。
-- T4 的 RC 脚本扩展尚未开始。已有 make_release.py 仍输出稳定版目录，尚无 RC 参数、versions.json、空 data 说明或 exe 同级救援文件。本轮未构建发布包。
-- 按关机要求暂停源码与发布工作。未连接路由或 SSH，未提交或推送，未清理备份。
 
 ## R1-b/R8 安全复核 · 2026-12-04
 
@@ -931,3 +962,17 @@ tools/precheck.sh 未运行，该脚本固定写 /tmp/precheck.out。未连接�
 - 必改 S7-必改-1：`tools/make_release.py:100-101` 把救援工具复制到发布根，而 `Windowsfile/src/Views/SystemView.xaml.cs:51-57` 找同级 `rescue/`，发布包「打开救援工具文件夹」必失败；建议复制到 `rescue/` 子目录并补一次打包冒烟。
 - 如实报告 S7-如实报告-1：1.51.4 嵌入包不含 `grayrouter-rollback.sh` / `grayrouter-restore-scripts.sh`，rc.1 版本化脚本回退不成立，随 1.52.x 脚本包交付；DEPLOY §5.3/§6 与发布说明须写明。
 - 中断点 / 恢复第一步：冻结后在 rc 发布构建上重跑 Debug/Release build + test-ctl + dotnet test + precheck，复核 S7-必改-1 修复并补打包冒烟，再逐条改判放行核对。本线无写到一半的文件；未提交、未推送、未连软路由、未清理 .bak。
+### 审核 · 2026-12-06 预览成品交付与收工
+- 预览成品交付到 D:/Users/adminzyfy/Desktop/Claudx net：1-源代码（HEAD 已提交源码 1306 文件，无 data/白名单文件/release-test）、2-GitHub（source + release，含 zip、SHA256SUMS、CHANGELOG）、3-本机使用（NetPanel.exe、versions.json、rescue/、data/ 六文件 + README、使用说明.txt）。
+- rc 产物：connectinternetplan-baseline/release-test/NetPanel-1.52.0-rc.2，基于 main 提交 962fb8b；NetPanel.exe 187,612,867 字节，SHA256 E99A7DF3…99434F；versions.json panel=1.52.0-rc.2、embeddedScriptPack=1.51.4；exe ProductVersion=1.52.0-rc.2+962fb8b；rescue 5 文件；data 仅 README；无 Ubuntuflie/bin/obj。
+- 冻结包 GrayRouter-1.51.4.zip 从主工作树复制，SHA256 与基线内嵌资源一致（B146D0D9…11327）。
+- rc 预检与打包都在基线工作树执行，主工作树未构建；预检通过（EXIT 0）。
+- Debug build（基线 962fb8b）：0 错误，全量 34 警告（含 wpftmp 重复 NU1903，增量口径 17）。
+- 偏差：tools/export_layout.py 在 HEAD 962fb8b 不存在（主工作树未提交文件），为生成目录从主工作树复制到基线工作树运行，未进入交付源码（源码走 git archive HEAD）。
+- 未双击运行 exe（需管理员）、未提交、未推送、未连软路由、未清理 .bak。
+- 下次第一步：按 plan/reviews/放行核对.md 逐条核（冻结后）；继续待测清单 B 队列（dotnet test 编译阻断待修、B2 补跑、B4 接线后测真实调用）。
+
+### 安全复核 · 暂停收尾（2026-12-07）
+
+- 本轮仅收尾并运行 Debug 增量构建。dotnet build Windowsfile/src/NetPanel.csproj -c Debug --no-restore -v q 退出码 0，0 错误、2 条既有 SSH.NET NU1903 警告。未新增安全用例。
+- 未完成：B4 专项 C# 行为测试、T2 的 Windows PowerShell 5.1 解析和阻断复测、S3 主流程假环境测试、M6/M7 行为测试及 S5 归档假根复测。下次先只解析 tools/field-test.ps1，再按队列继续。无进行中的源码改动。

@@ -6,13 +6,14 @@ using NetPanel.Services;
 namespace NetPanel.ViewModels;
 
 /// <summary>
-/// 总览页 ViewModel。只依赖 IOverviewService（Task&lt;Result&lt;Snapshot&gt;&gt;），不引用 WPF 控件。
+/// 总览页 ViewModel。依赖 IOverviewService 与 IEventStreamService，不引用 WPF 控件。
 /// 本期只做浅色；看门狗/内存优化的操作已移 系统 页（远端守护/本机资源），本页只放只读摘要 + 去处理入口（占位，待接线）。
-/// 尚未有的数据（实时速率曲线、最近事件、运行模式操作）需 Traffic/DeviceEvents/RouterCtl 或 05 号数据需求，本页先不接。
+/// 尚未有的数据（实时速率曲线、运行模式操作）需 Traffic/RouterCtl 或 05 号数据需求，本页先不接。
 /// </summary>
 public sealed class OverviewViewModel : ViewModelBase
 {
     private readonly IOverviewService _service;
+    private readonly IEventStreamService _eventStreamService;
     private readonly CancellationToken _lifetimeToken;
 
     private bool _isLoading;
@@ -62,12 +63,17 @@ public sealed class OverviewViewModel : ViewModelBase
     public ObservableCollection<HealthItem> Health { get; } = new();
     public ObservableCollection<KpiItem> Kpis { get; } = new();
     public ObservableCollection<KeyValueItem> RemoteRows { get; } = new();
+    public ObservableCollection<RouterEvent> RecentEvents { get; } = new();
 
     public ICommand RefreshCommand { get; }
 
-    public OverviewViewModel(IOverviewService service, CancellationToken lifetimeToken = default)
+    public OverviewViewModel(
+        IOverviewService service,
+        CancellationToken lifetimeToken = default,
+        IEventStreamService? eventStreamService = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
+        _eventStreamService = eventStreamService ?? new EventStreamService(new LogService());
         _lifetimeToken = lifetimeToken;
         RefreshCommand = new AsyncCommand(RefreshAsync);
     }
@@ -92,6 +98,7 @@ public sealed class OverviewViewModel : ViewModelBase
             if (result.IsSuccess && result.Value is not null)
             {
                 Apply(result.Value);
+                await RefreshEventsAsync(linked.Token);
                 IsStale = false;
                 StatusText = "采集成功";
             }
@@ -114,6 +121,17 @@ public sealed class OverviewViewModel : ViewModelBase
             IsLoading = false;
             LastRefreshText = DateTime.Now.ToString("HH:mm:ss");
         }
+    }
+
+    private async Task RefreshEventsAsync(CancellationToken cancellationToken)
+    {
+        var result = await _eventStreamService.ReadAsync(
+            lastSeen: null,
+            cancellationToken: cancellationToken);
+        if (!result.IsSuccess || result.Value is null) return;
+
+        RecentEvents.Clear();
+        foreach (var item in result.Value) RecentEvents.Add(item);
     }
 
     private void ShowError(string reason, string possibleCause, string solution)

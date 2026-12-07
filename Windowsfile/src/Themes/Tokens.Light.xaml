@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Themes/Tokens.Light.xaml —— 设计令牌·浅色（真实值）
-  来源：ui-design/tokens.json（v1.4.0，UI设计）color.light 一节，逐项对照。
+  来源：ui-design/tokens.json（v1.4.1，UI设计）color.light 一节，逐项对照。
   键名：设计令牌在 WPF 中以 BgSurface、TextPrimary、AccentFill 等资源键提供。
   说明：本文件由 App.xaml 的 MergedDictionaries 合并，作为应用级浅色令牌来源。
 -->
@@ -43,6 +43,8 @@
     <SolidColorBrush x:Key="color.light.nav.indicator" Color="#FF6EA8FF" />
     <SolidColorBrush x:Key="color.light.nav.textStrong" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="color.light.nav.hover" Color="#14FFFFFF" />
+    <!-- color.light.nav.press 来源于 tokens.json 1.4.1。 -->
+    <SolidColorBrush x:Key="color.light.nav.press" Color="#24FFFFFF" />
 
     <!-- 背景 -->
     <SolidColorBrush x:Key="BgCanvas" Color="#F5F7FA" />

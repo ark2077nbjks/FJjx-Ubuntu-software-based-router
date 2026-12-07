@@ -9,8 +9,14 @@
             <Setter Property="Padding" Value="20" />
             <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
-        <Style x:Key="DangerLinkButton" TargetType="Button" BasedOn="{StaticResource BtnGhost}">
-            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        <Style x:Key="SmallDangerButton" TargetType="Button" BasedOn="{StaticResource BtnDanger}">
+            <Setter Property="Background" Value="{DynamicResource DangerSolid}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+        <Style x:Key="SmallPrimaryButton" TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
         </Style>
@@ -22,7 +28,7 @@
 
     <Grid Background="{DynamicResource BgCanvas}">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,20,24,24">
+            <StackPanel Margin="24">
                 <Grid Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -30,7 +36,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="系统" />
-                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextTertiary}" Text="救援、更新与备份" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="救援、更新与备份" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" Text="{Binding StatusText}" />
@@ -90,7 +96,7 @@
                                         <TextBlock Foreground="{DynamicResource TextPrimary}" Text="一键救网" />
                                         <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="rescue · 恢复基础网络状态" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Rescue}" Content="救网" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="rescue" />
+                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Rescue}" Content="救网" Style="{StaticResource SmallDangerButton}" AutomationProperties.Name="rescue" />
                                 </Grid>
                             </Border>
                             <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,8">
@@ -103,7 +109,7 @@
                                         <TextBlock Foreground="{DynamicResource TextPrimary}" Text="紧急止损" />
                                         <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="panic · 处理无线或网络无法恢复的情形" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Panic}" Content="止损" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="panic" />
+                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.Panic}" Content="止损" Style="{StaticResource SmallDangerButton}" AutomationProperties.Name="panic" />
                                 </Grid>
                             </Border>
                             <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderHair}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
@@ -116,7 +122,7 @@
                                         <TextBlock Foreground="{DynamicResource TextPrimary}" Text="恢复脚本" />
                                         <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="restore-scripts · 回到上一版脚本" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.RestoreScripts}" Content="恢复脚本" Style="{StaticResource DangerLinkButton}" AutomationProperties.Name="restore-scripts" />
+                                    <Button Grid.Column="1" Command="{Binding RunRescueCommand}" CommandParameter="{x:Static services:RescueKind.RestoreScripts}" Content="恢复脚本" Style="{StaticResource SmallDangerButton}" AutomationProperties.Name="restore-scripts" />
                                 </Grid>
                             </Border>
                         </Grid>
@@ -162,7 +168,7 @@
                                 <TextBlock Grid.Column="1" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding PanelCurrent}" />
                                 <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding PanelAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
-                                    <Button Command="{Binding UpdatePanelCommand}" Content="更新" Style="{StaticResource SmallSecondaryButton}" />
+                                    <Button Command="{Binding UpdatePanelCommand}" Content="更新" Style="{StaticResource SmallPrimaryButton}" />
                                     <ItemsControl Margin="6,0,0,0" ItemsSource="{Binding PanelVersions}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -173,7 +179,7 @@
                                             <DataTemplate>
                                                 <StackPanel Margin="6,0,0,0" Orientation="Horizontal">
                                                     <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding}" />
-                                                    <Button Command="{Binding DataContext.SwitchPanelVersionCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="切换" Style="{StaticResource SmallSecondaryButton}" ToolTip="切换旧目录" />
+                                                    <Button Command="{Binding DataContext.SwitchPanelVersionCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="切换" Style="{StaticResource SmallDangerButton}" ToolTip="切换旧目录" />
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -198,8 +204,8 @@
                                 <TextBlock Grid.Column="2" FontFamily="Consolas" Foreground="{DynamicResource TextPrimary}" Text="{Binding ScriptPackAvailable}" />
                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" Orientation="Horizontal">
                                     <Button Command="{Binding PreviewScriptPackCommand}" Content="预览" Style="{StaticResource SmallSecondaryButton}" />
-                                    <Button Margin="6,0,0,0" Command="{Binding ApplyScriptPackCommand}" Content="更新" Style="{StaticResource DangerLinkButton}" />
-                                    <Button Margin="6,0,0,0" Command="{Binding RollbackScriptPackCommand}" CommandParameter="{Binding ScriptPackRollbackTargetVersion}" Content="回退" Style="{StaticResource DangerLinkButton}" ToolTip="{Binding ScriptPackRollbackTargetVersion}" />
+                                    <Button Margin="6,0,0,0" Command="{Binding ApplyScriptPackCommand}" Content="更新" Style="{StaticResource SmallDangerButton}" />
+                                    <Button Margin="6,0,0,0" Command="{Binding RollbackScriptPackCommand}" CommandParameter="{Binding ScriptPackRollbackTargetVersion}" Content="回退" Style="{StaticResource SmallDangerButton}" ToolTip="{Binding ScriptPackRollbackTargetVersion}" />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -262,7 +268,7 @@
                                             <DataTemplate>
                                                 <StackPanel Margin="6,0,0,0" Orientation="Horizontal">
                                                     <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="{DynamicResource FontCaption}" Foreground="{DynamicResource TextTertiary}" Text="{Binding}" />
-                                                    <Button Command="{Binding DataContext.RestoreDataBackupCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="恢复" Style="{StaticResource DangerLinkButton}" ToolTip="恢复前先备份当前 data" />
+                                                    <Button Command="{Binding DataContext.RestoreDataBackupCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" CommandParameter="{Binding}" Content="恢复" Style="{StaticResource SmallDangerButton}" ToolTip="恢复前先备份当前 data" />
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

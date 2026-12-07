@@ -13,6 +13,8 @@ public sealed class TrafficViewModel : ViewModelBase
     private readonly bool _useDesignTimeData;
 #endif
     private readonly CancellationToken _lifetimeToken;
+    private readonly ITrafficHourService _trafficHourService;
+    private IReadOnlyList<HourlyTrafficPoint> _todayHourlyPoints = Array.Empty<HourlyTrafficPoint>();
     private Func<Task<string?>>? _chooseExportPath;
     private AsyncCommand? _refreshCommand;
     private AsyncCommand? _exportCommand;
@@ -34,25 +36,34 @@ public sealed class TrafficViewModel : ViewModelBase
     private DateTime? _lastSuccessfulRefresh;
     private TrafficSnapshot _snapshot = TrafficSnapshot.Empty;
 
-    public TrafficViewModel(CancellationToken lifetimeToken = default)
-        : this(lifetimeToken, useDesignTimeData: false)
+    public TrafficViewModel(
+        CancellationToken lifetimeToken = default,
+        ITrafficHourService? trafficHourService = null)
+        : this(lifetimeToken, useDesignTimeData: false, trafficHourService: trafficHourService)
     {
     }
 
 #if DEBUG
     /// <summary>WPF 设计器入口：使用内存中的示例流量，不访问真实网卡或本机历史文件。</summary>
-    public TrafficViewModel() : this(default, useDesignTimeData: true)
+    public TrafficViewModel() : this(default, useDesignTimeData: true, trafficHourService: null)
     {
     }
 
 #endif
 #if DEBUG
-    public TrafficViewModel(CancellationToken lifetimeToken, bool useDesignTimeData)
+    public TrafficViewModel(
+        CancellationToken lifetimeToken,
+        bool useDesignTimeData,
+        ITrafficHourService? trafficHourService = null)
 #else
-    private TrafficViewModel(CancellationToken lifetimeToken, bool useDesignTimeData)
+    private TrafficViewModel(
+        CancellationToken lifetimeToken,
+        bool useDesignTimeData,
+        ITrafficHourService? trafficHourService = null)
 #endif
     {
         _lifetimeToken = lifetimeToken;
+        _trafficHourService = trafficHourService ?? new TrafficHourService();
 #if DEBUG
         _useDesignTimeData = useDesignTimeData;
 #endif
@@ -176,6 +187,9 @@ public sealed class TrafficViewModel : ViewModelBase
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeToken);
             var snapshot = await Task.Run(() => ReadSnapshot(linked.Token), linked.Token);
+            var hourlyResult = await _trafficHourService.ReadTodayAsync(linked.Token);
+            if (hourlyResult.IsSuccess && hourlyResult.Value is not null)
+                _todayHourlyPoints = hourlyResult.Value;
 
             Apply(snapshot);
             IsStale = false;
@@ -280,11 +294,23 @@ public sealed class TrafficViewModel : ViewModelBase
         };
         var buckets = new double[24][];
         for (var hour = 0; hour < buckets.Length; hour++) buckets[hour] = new double[2];
-        foreach (var row in rows)
+        if (_selectedPeriod == TrafficPeriod.Today && _todayHourlyPoints.Count > 0)
         {
-            var hour = row.Time.Hour;
-            buckets[hour][0] += row.DownKb / 1024.0;
-            buckets[hour][1] += row.UpKb / 1024.0;
+            foreach (var point in _todayHourlyPoints)
+            {
+                if (point.HourIndex < 0 || point.HourIndex >= buckets.Length) continue;
+                buckets[point.HourIndex][0] = point.DownMb;
+                buckets[point.HourIndex][1] = point.UpMb;
+            }
+        }
+        else
+        {
+            foreach (var row in rows)
+            {
+                var hour = row.Time.Hour;
+                buckets[hour][0] += row.DownKb / 1024.0;
+                buckets[hour][1] += row.UpKb / 1024.0;
+            }
         }
 
         var maximum = buckets.Max(bucket => Math.Max(bucket[0], bucket[1]));

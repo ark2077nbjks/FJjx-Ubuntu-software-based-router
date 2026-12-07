@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test-precheck:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Build
+        run: dotnet build Windowsfile/src/NetPanel.csproj
+      - name: Test
+        run: dotnet test Windowsfile/tests/NetPanel.Tests/NetPanel.Tests.csproj
+      - name: Precheck
+        shell: bash
+        run: bash tools/precheck.sh

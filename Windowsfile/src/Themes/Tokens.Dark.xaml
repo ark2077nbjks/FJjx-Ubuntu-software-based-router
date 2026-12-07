@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Themes/Tokens.Dark.xaml —— 设计令牌·深色（真实值）
-  来源：ui-design/tokens.json（v1.0，2026-11-28，UI设计）color.dark 一节，逐项照抄。
+  来源：ui-design/tokens.json（v1.4.1，2026-12-06，UI设计）color.dark，深色玻璃与标题栏值按该版本对照。
   键名与 Tokens.Light.xaml 完全一致（同名不同值），切换主题时整份替换即可。
   说明：暂不并入 App.xaml 的 MergedDictionaries，接入步骤见 Tokens.Light.xaml 顶部注释。
 -->
@@ -24,6 +24,25 @@
     <CornerRadius x:Key="RadiusLg">12</CornerRadius>
     <CornerRadius x:Key="RadiusXl">16</CornerRadius>
     <CornerRadius x:Key="RadiusFull">999</CornerRadius>
+
+    <!-- 深色玻璃与标题栏值来自 tokens.json 1.4.1。为兼容现有引用，XAML 键名保持不变。 -->
+    <SolidColorBrush x:Key="color.light.glass.chrome" Color="#B8161D26" />
+    <SolidColorBrush x:Key="color.light.glass.chromeBorder" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="color.light.glass.highlight" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="color.light.glass.nav" Color="#EB0F141B" />
+    <SolidColorBrush x:Key="color.light.glass.overlay" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="color.light.shell.micaFrom" Color="#FF0F141B" />
+    <SolidColorBrush x:Key="color.light.shell.micaTo" Color="#FF161D26" />
+    <sys:Double x:Key="effect.glassBlur">24</sys:Double>
+    <SolidColorBrush x:Key="color.light.nav.bg" Color="#FF101828" />
+    <SolidColorBrush x:Key="color.light.nav.hover" Color="#14FFFFFF" />
+    <!-- color.dark.nav.press 来源于 tokens.json 1.4.1，XAML 键名保持不变。 -->
+    <SolidColorBrush x:Key="color.light.nav.press" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="color.light.nav.indicator" Color="#FF4C9AFF" />
+    <SolidColorBrush x:Key="color.light.nav.text" Color="#FFE8EEF7" />
+    <SolidColorBrush x:Key="color.light.nav.textDim" Color="#FFA9B6C8" />
+    <SolidColorBrush x:Key="color.light.nav.textStrong" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="color.light.nav.active" Color="#FF1B2A3D" />
 
     <!-- 背景 -->
     <SolidColorBrush x:Key="BgCanvas" Color="#0F141B" />
@@ -53,6 +72,7 @@
     <SolidColorBrush x:Key="AccentFill" Color="#1F6FEB" />
     <SolidColorBrush x:Key="AccentText" Color="#7CB6FF" />
     <SolidColorBrush x:Key="AccentSoft" Color="#1B2A3D" />
+    <SolidColorBrush x:Key="BrandLogoFrom" Color="#FF2D8CFF" />
 
     <!-- 成功 / 警告 / 危险 / 信息 -->
     <SolidColorBrush x:Key="SuccessText" Color="#3DDC97" />
@@ -67,6 +87,7 @@
     <SolidColorBrush x:Key="DangerFill" Color="#FF6B6B" />
     <SolidColorBrush x:Key="DangerSolid" Color="#B3261E" />
     <SolidColorBrush x:Key="DangerSoft" Color="#3A1D1F" />
+    <SolidColorBrush x:Key="DangerBorder" Color="#FF5A3A3A" />
 
     <SolidColorBrush x:Key="InfoText" Color="#7CB6FF" />
     <SolidColorBrush x:Key="InfoFill" Color="#4C9AFF" />
