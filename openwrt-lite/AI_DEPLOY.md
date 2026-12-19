@@ -5,13 +5,14 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.3.1`，单独走 Release
-`openwrt-lite-v0.3.1`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
-`install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载）、`grayrouter-owrt` CLI（含 `component`
-组件管理）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
-另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/填账号/测试登录；0.3.1 起
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.4.0`，单独走 Release
+`openwrt-lite-v0.4.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告）、`grayrouter-owrt` CLI（含 `component`
+组件管理、`version`）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
+另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检；0.3.1 起
 精确检测目标是否为 OpenWrt——要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，
-不是 OpenWrt 则拒绝操作）与 `tools/srun-setup.ps1`（纯深澜填写助手），都不装进路由器。原 `Ubuntuflie/` 与 Windows 面板未改动。
+不是 OpenWrt 则拒绝操作；0.4.0 起操作前先做组件存在性预检与 overlay 空间预检，新增更新与配置体检）
+与 `tools/srun-setup.ps1`（纯深澜填写助手），都不装进路由器。原 `Ubuntuflie/` 与 Windows 面板未改动。
 
 组件划分：`base` 基础（总控/开机规则服务/配置）、`camo` 伪装（UA2F + TTL/IPID/NTP 规则）、
 `srun` 深澜认证（bitsrun + 值守服务 + srun.yaml）；`camo`/`srun` 依赖 `base`，安装时自动带上。
@@ -45,11 +46,11 @@ sh /tmp/gr-bootstrap.sh
 如果路由器访问 GitHub 慢，可把 Release 包放到局域网 HTTP 服务后指定地址：
 
 ```sh
-sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.3.1.tar.gz
+sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.4.0.tar.gz
 ```
 
-Release 包也已在仓库 Release `openwrt-lite-v0.3.1` 的 Assets 中：
-`grayrouter-openwrt-lite-0.3.1.tar.gz`（附 `.sha256`）。`bootstrap.sh` 与 `install.sh` 都支持
+Release 包也已在仓库 Release `openwrt-lite-v0.4.0` 的 Assets 中：
+`grayrouter-openwrt-lite-0.4.0.tar.gz`（附 `.sha256`）。`bootstrap.sh` 与 `install.sh` 都支持
 `--component all|camo|srun|base` 只安装指定组件（`--no-camo` 只装不开启伪装）。
 
 ## 部署前检查（AI 必须做）
@@ -75,9 +76,9 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
 
 期望结果：
 
-- `component status` 首行为 `COMPONENTS base=on camo=on camo_run=on srun=on srun_cfg=missing srun_auto=off watch=off mode=ap iface=eth0.2 has_ipv4=no online=unknown`
-  （新装且账号未填）；中文部分显示 `[基础组件] 已安装`、`[伪装组件] 已安装 | 运行中（camo on）`、
-  `[深澜认证组件] 已安装 | 账号未填完整（username 未填）` 以及运营商可选列表。
+- `component status` 首行为 `COMPONENTS base=on camo=on camo_run=on srun=on srun_cfg=missing srun_auto=off watch=off mode=ap iface=eth0.2 has_ipv4=no online=unknown ver=0.4.0`
+  （新装且账号未填）；中文部分显示 `组件状态（GrayRouter OpenWrt Lite 0.4.0）:`、`[基础组件] 已安装 | 程序版本 0.4.0`、`[伪装组件] 已安装 | 运行中（camo on）`、
+  `[深澜认证组件] 已安装 | 账号未填完整（username 未填）` 以及运营商可选列表；`/etc/grayrouter-owrt/version` 存在且为 `0.4.0`。
 - `UA2F(明文HTTP UA) : running | nft inet ua2f=yes`
 - `TTL 统一 : on (TTL=128)`
 - `IPID 随机化 : on`（未分片 IPv4 随机 IPID）
@@ -85,17 +86,20 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
 - `Flash Cookie 拦截 : 未实现`
 - `深澜(srun)认证: 程序 bitsrun ... | 配置 /etc/grayrouter-owrt/srun.yaml（未完成: username 未填）| auto=off`
   （新装时模板故意留空；只有填入学校账号后，经用户明确同意才可 `srun login` / `srun auto on`）
-- `srun check` 首行应为 `CHECK mode=ap iface=eth0.2 has_ipv4=no online=no-ip config=missing auto=off watch=off`
+- `srun check` 首行应为 `CHECK mode=ap iface=eth0.2 has_ipv4=no online=no-ip config=missing auto=off watch=off srun_ok=yes`
   （AP 模式新装）；末尾“建议”提示先填账号。填写账号优先让用户在电脑上双击 `组件管理器.cmd` 选 `6`
   （全中文、带运营商菜单），或运行 `powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps1 -Key <key>`
   （菜单 6 填账号；菜单 1/5 安装组件、4/9 卸载组件）；纯填写也可用
   `powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\srun-setup.ps1 -Key <key>`
   （交互输入，密码不回显）；AI 自动化可用路由器端 `grayrouter-owrt srun set --domain D --username U --user-type T --password-stdin`（密码从 stdin 送入，不要写进命令行或日志）。
-  `manage.ps1` 还提供 `-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag` 非交互入口。
+  `manage.ps1` 还提供 `-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag|check-config|update` 非交互入口。
+  0.4.0 新增：`-Action check-config`（配置体检；退出码 0=配置足够、1=不够，并列出缺项与修复建议）、
+  `-Action update -Yes`（把路由器端更新到本电脑安装包版本，保留 `srun.yaml`/`config`；版本一致时需再加 `-Force` 才重装）。
+  每个操作前会先检测所需组件是否已安装、overlay 空间是否够；缺组件时直接中文提示并以非 0 退出，不会硬执行报错。
   组件卸载：`grayrouter-owrt component remove camo|srun|base|all [--purge-config]`；`remove srun` 默认保留 `srun.yaml`，`--purge-config` 才删账号密码。
 - `nft list tables` 含 `inet ua2f`、`ip grayrouter_ttl`、`ip grayrouter_ipid`、`ip grayrouter_ntp`
 - 部署后 LuCI / SSH / 现有 AP 网络仍然可用（部署前后各 ping 一次 LAN 网关/电脑）。
-- overlay 剩余空间应大于 3 MB（0.3.0 装机后实测 4.3 MB free；overlay 已用约 4.5 MB）。
+- overlay 剩余空间应大于 3 MB（0.4.0 更新后实测剩余约 4.4 MB，已用约 4.5 MB，共 8.8 MB）；`grayrouter-owrt version` 应输出 `OpenWrt Lite 0.4.0`。
 
 ## 安全边界（不要做）
 
@@ -136,6 +140,9 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
   非 OpenWrt 拒绝分支仅在路由器 shell 上用伪造 release 文件核对，未接真实非 OpenWrt 设备做端到端验证；
   **交互式菜单未做人工逐项点击**（数字/字母选择、密码二次确认、确认提示），功能路径相同。
   安装组件时通过 Windows 自带 `tar.exe` + `ssh.exe` 上传约 3.4 MB 包到 `/tmp/gr-pkg`，需 `%TEMP%` 可写；卸载不上传包。
+- 0.4.0 的组件守卫、更新（`-Action update -Yes`，含 `-Force` 重装）、配置体检（`-Action check-config`）已用 `-Action` 非交互在 R4AC 实测；
+  **交互菜单的 `c`、`u` 未人工按键点击**；`update` 的“全新安装全部”“只装基础组件时只更新基础”分支未在真机走到；
+  overlay 空间不足的拒绝分支在调阈值前实测触发过一次（返回 1），之后未在真实低空间复测；`-Force` 降级保护未构造旧安装包实测。
 
 ## 常用管理命令
 
@@ -150,8 +157,9 @@ grayrouter-owrt srun check
 grayrouter-owrt srun set --domain D --username U [--user-type T] --password-stdin
 grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
 grayrouter-owrt srun auto on|off
+grayrouter-owrt version
 grayrouter-owrt component status
-grayrouter-owrt component install camo|srun|all
+grayrouter-owrt component install camo|srun|all|base
 grayrouter-owrt component remove camo|srun|base|all [--purge-config]
 grayrouter-owrt diag
 ```
@@ -159,7 +167,8 @@ grayrouter-owrt diag
 深澜配置路径：`/etc/grayrouter-owrt/srun.yaml`（权限 600，相当于原 Ubuntu 的 `~/Config.yaml`，
 可直接用已验证的 Ubuntu 配置覆盖；`srun set` 会把旧文件备份为 `srun.yaml.bak`）。
 电脑侧傻瓜式填写/组件管理：`powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps1 -Key <key>`
-（中文菜单：安装/修复/卸载伪装组件与深澜认证组件、填账号并选择运营商、测试登录、开关自动认证、看日志/诊断）；
+（中文菜单：安装/修复/卸载伪装组件与深澜认证组件、填账号并选择运营商、测试登录、开关自动认证、看日志/诊断，
+0.4.0 起还有 `c` 配置体检、`u` 更新 OpenWrt Lite，并在缺组件时直接中文提示而不是报错）；
 只做填账号也可用 `tools\srun-setup.ps1`。桌面 `组件管理器.cmd` 会自动带私钥调用 `manage.ps1`。
 
 更多说明见 [README.md](README.md)。

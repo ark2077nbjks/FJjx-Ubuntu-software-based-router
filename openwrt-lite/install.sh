@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件安装脚本（v0.3.1）
+#  GrayRouter OpenWrt Lite 组件安装脚本（v0.4.0）
 #  适用：小米路由器 4A 百兆版（R4AC / MT7628 / mipsel_24kc）
 #        已在 OpenWrt 25.12.6 上验证；其他 OpenWrt 版本需自行核对 ABI
 #  用法：把整个 openwrt-lite 目录传到路由器，以 root 执行
@@ -18,7 +18,12 @@ set -eu
 BASE_DIR=$(cd "$(dirname "$0")" && pwd)
 FILES="$BASE_DIR/files"
 DEPS="$BASE_DIR/deps"
+VERSION=unknown
+if [ -f "$BASE_DIR/VERSION" ]; then
+    VERSION=$(tr -d ' \t\r\n' < "$BASE_DIR/VERSION")
+fi
 GR_ETC=/etc/grayrouter-owrt
+GR_VERSION_FILE=$GR_ETC/version
 COMPONENT=all
 WANT_DEPS=0
 FORCE_ARCH=0
@@ -123,6 +128,20 @@ if [ "$WANT_CAMO" -eq 1 ] && ! check_libs; then
     fi
 fi
 
+# overlay 剩余空间提示（不足时只警告，不中断安装）
+NEED_KB=0
+[ "$WANT_BASE" -eq 1 ] && NEED_KB=$((NEED_KB + 100))
+[ "$WANT_CAMO" -eq 1 ] && NEED_KB=$((NEED_KB + 800))
+[ "$WANT_SRUN" -eq 1 ] && NEED_KB=$((NEED_KB + 3100))
+if [ -d /overlay ]; then
+    AVAIL_KB=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+    case "$AVAIL_KB" in ''|*[!0-9]*) AVAIL_KB=0 ;; esac
+    if [ "$AVAIL_KB" -gt 0 ] && [ "$AVAIL_KB" -lt "$NEED_KB" ]; then
+        echo "警告: overlay 剩余约 $((AVAIL_KB / 1024)) MB，本次安装约需 $((NEED_KB / 1024)) MB，可能空间不足。" >&2
+        echo "      可先卸载不用的组件，或清理旧备份后再试。" >&2
+    fi
+fi
+
 # 校验待安装组件的源文件
 [ "$WANT_BASE" -eq 1 ] && {
     [ -f "$FILES/usr/sbin/grayrouter-owrt" ] || { echo "错误: 缺少 files/usr/sbin/grayrouter-owrt" >&2; exit 1; }
@@ -141,7 +160,7 @@ fi
 ts=$(date '+%Y%m%d-%H%M%S')
 BKP="$GR_ETC/backup-install-$ts"
 BACKUP_LIST=""
-[ "$WANT_BASE" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt $GR_ETC/config"
+[ "$WANT_BASE" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt $GR_ETC/config $GR_ETC/version"
 [ "$WANT_CAMO" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /usr/bin/ua2f /etc/init.d/ua2f"
 [ "$WANT_SRUN" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /etc/init.d/grayrouter-srun $GR_ETC/srun.yaml"
 for p in $BACKUP_LIST; do
@@ -178,6 +197,11 @@ if [ "$WANT_BASE" -eq 1 ]; then
         chmod 0600 "$GR_ETC/config"
         echo "已写入默认配置: $GR_ETC/config"
     fi
+
+    # 记录路由器端程序版本（供组件管理器判断能否更新）
+    printf '%s\n' "$VERSION" > "$GR_VERSION_FILE"
+    chmod 0644 "$GR_VERSION_FILE"
+    echo "程序版本: $VERSION（已写入 $GR_VERSION_FILE）"
 fi
 
 # ---------- 伪装组件 ----------
@@ -211,7 +235,7 @@ fi
 
 cat <<EOF
 
-安装完成（组件: $COMPONENT，架构 $ARCH）。
+安装完成（组件: $COMPONENT，版本: $VERSION，架构 $ARCH）。
 EOF
 if [ "$WANT_BASE" -eq 1 ]; then
     cat <<EOF

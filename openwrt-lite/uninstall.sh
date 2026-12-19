@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件卸载脚本（v0.3.1）
+#  GrayRouter OpenWrt Lite 组件卸载脚本（v0.4.0）
 #  用法（root）：
 #    sh uninstall.sh                               # 整体卸载（等同 --component all）
 #    sh uninstall.sh --component camo              # 只卸载伪装组件（UA2F/规则）
@@ -74,7 +74,7 @@ fi
 # ---------- 兜底：总控脚本不存在（异常情况）或版本过旧 ----------
 if [ "$COMPONENT" != "all" ] && [ "$FORCE_ALL" -ne 1 ]; then
     echo "错误: 路由器上的 grayrouter-owrt 总控不存在或版本过旧（不支持组件管理）。" >&2
-    echo "      请先用 0.3.0 安装包执行 sh install.sh 更新，再卸载指定组件；" >&2
+    echo "      请先用当前安装包执行 sh install.sh 更新，再卸载指定组件；" >&2
     echo "      或加 --force-all 强制清理全部残留文件。" >&2
     exit 1
 fi
@@ -124,7 +124,7 @@ if [ "$PURGE" -eq 1 ]; then
     rm -rf "$GR_ETC"
     echo "已卸载 GrayRouter OpenWrt Lite 全部组件，并删除配置目录 $GR_ETC（含 srun.yaml 账号密码）。"
 else
-    rm -f "$GR_ETC/config" "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig" "$GR_ETC/mode" "$GR_ETC/srun_auto"
+    rm -f "$GR_ETC/config" "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig" "$GR_ETC/mode" "$GR_ETC/srun_auto" "$GR_ETC/version"
     if [ -f "$GR_ETC/srun.yaml" ]; then
         echo "注意：保留了深澜账号配置 $GR_ETC/srun.yaml（含密码，权限 600）。如需删除请加 --purge-config。"
     fi

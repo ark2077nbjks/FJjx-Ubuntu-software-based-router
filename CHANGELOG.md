@@ -1,3 +1,16 @@
+## OpenWrt Lite v0.4.0 · 2026-12-19
+
+### 组件管理器 · 组件存在性预检 + 更新功能 + 配置体检
+
+- **组件存在性预检**（防止缺组件硬执行报错）：
+  - 电脑端 `tools/manage.ps1`：`camo on/off`、卸载、`srun check/login/fill/auto`、`status`、`diag`、`logs` 等每个操作先检测所需组件是否已安装，缺组件时中文提示「× XX 组件未安装，无法执行…→ 请先选菜单 X 安装/修复」并返回 1（无需关闭/卸载的操作返回 0 并说明）；菜单里未安装组件的条目标注 `← 未安装（先选 1 / 5）`；卸载/重装时先判断“本来就未安装”。
+  - 路由器端 `grayrouter-owrt`：新增 `camo_installed`/`srun_installed` 守卫——`srun set/login/auto on` 在深澜组件缺失时中文报错退出 1；`srun auto off`、`camo off` 在组件缺失且无运行痕迹时提示“无需关闭”返回 0（避免误改 NTP 原值/清标记）；`srun check` 机读行新增 `srun_ok=yes|no`，中文体检显示「组件：未安装」并优先给出安装建议；`component remove srun` 在组件未安装时如实提示“本来就未安装”，仍支持 `--purge-config` 清理残留 `srun.yaml`；`component install` 支持 `base`。
+- **overlay 空间预检**：安装/更新前读取 `/overlay` 剩余空间，全新安装按组件估算（base 300KB / camo 1MB / srun 3.3MB / all 4.2MB）、覆盖更新按已安装组件 200KB 计，不足时中文提示并拒绝（返回 1）；路由器端 `install.sh` 增加空间偏紧警告（不中断）。
+- **更新功能**（菜单 `u` / `-Action update`）：路由器端 `install.sh` 把 `VERSION` 写入 `/etc/grayrouter-owrt/version`，`component status` 机读行末尾加 `ver=`、中文标题与基础组件行显示版本，新增 `grayrouter-owrt version`；电脑端 `Update-RouterLite` 比较路由器端与电脑安装包版本，只更新已安装的组件（全新未安装则安装全部），保留 `srun.yaml`/`config`，旧文件备份到 `backup-install-*`；版本一致需确认/`-Force` 才重装，电脑包更旧时警告并拒绝（除非 `-Force`）；更新后自动恢复此前在运行的伪装层并重启自动认证守护；横幅与体检均显示两边版本。
+- **配置体检**（菜单 `c` / `-Action check-config`）：逐项输出 `[通过]/[警告]/[不足]/[提示]` 与修复建议——系统、基础/伪装/深澜组件、深澜账号（门户是否示例值/学号/运营商/密码）、router 模式、认证接口 IPv4、联网状态、自动认证、overlay、内存、版本一致性；末尾结论「配置足够，可以登录校园网」或「配置还不够，共缺 N 项」；退出码 0=足够、1=不够。
+- 其他：`manage.ps1` 菜单/横幅/文档更新（`-Force` 参数、`-Action check-config|update`）；PowerShell 字符串内弯引号统一改为直角引号（避免 PS 5.1 解析歧义）；`VERSION`=0.4.0（`bootstrap.sh`、`install.sh`、`uninstall.sh` 头注释与打包名同步）；仓库与桌面文档同步。
+- 实测（R4AC，AP 模式，2026-12-19 23:29–23:45）：`-Action update -Yes` 由旧版（无版本记录）更新到 0.4.0（camo+srun，`srun.yaml` md5 不变、`config` 保留、camo 仍运行，`version` 输出 `OpenWrt Lite 0.4.0`、`ver=0.4.0`）；同版本 `update -Yes` 提示已是最新、加 `-Force` 重装成功；`check-config` 在模板/假账号/恢复后分别给出 3 项不足 / 账号通过+2 项不足 / 3 项不足；卸载 srun/camo 后电脑端与路由器端守卫均按预期提示并返回正确退出码；重装、清配置重装恢复模板、`camo on` 恢复 UA2F/4 表/NTP=1。未验证：交互菜单 `c`/`u` 未人工点击；update 的“全新安装全部”“仅基础组件”分支未真机走到；真实低空间拒绝分支仅调阈值前触发过一次；未构造旧安装包实测降级保护；真实学校门户登录与 router 模式切换仍未验证。
+
 ## OpenWrt Lite v0.3.1 · 2026-12-19
 
 ### 组件管理器 · 精确检测目标系统是否为 OpenWrt

@@ -11,13 +11,17 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.3.1`，GitHub Release：`openwrt-lite-v0.3.1`（资产 `grayrouter-openwrt-lite-0.3.1.tar.gz`）。
+当前版本：`0.4.0`，GitHub Release：`openwrt-lite-v0.4.0`（资产 `grayrouter-openwrt-lite-0.4.0.tar.gz`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
 并附带中文界面的电脑端“组件管理器”（`tools/manage.ps1`）。
 0.3.1 起组件管理器会精确检测目标系统是否为 OpenWrt（`/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`），
 横幅显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）`，不是 OpenWrt 则拒绝操作。
+0.4.0 起组件管理器新增：**组件存在性预检**（每个操作前先查所需组件是否已安装，缺组件直接中文提示，防止硬执行报错）、
+**overlay 空间预检**、**更新 OpenWrt Lite**（菜单 `u` / `-Action update`，把路由器端更新到本电脑安装包版本，保留账号与配置）、
+**配置体检**（菜单 `c` / `-Action check-config`，检测账号/模式/网口/空间/内存够不够并给出结论）；
+路由器端记录安装版本（`/etc/grayrouter-owrt/version`、`grayrouter-owrt version`、`component status` 的 `ver=`）。
 
 ## 一键部署
 
@@ -41,7 +45,7 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.3.1.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.4.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
 （也可加 `--component camo|srun|base` 只装某个组件；`bootstrap.sh` 同样支持 `--component`）。
 `bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
 
@@ -114,22 +118,37 @@ sh uninstall.sh --component srun [--purge-config]        # 卸载深澜组件，
 powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps1 -Key "D:\path\to\id_rsa_r4ac"
 ```
 
-- 自动探测路由器（AP `192.168.60.2` / router `192.168.168.1`），顶部中文摘要显示：当前模式、伪装组件（未安装 / 已安装·未开启 / 运行中）、
-  深澜认证组件（未安装 / 账号未填 / 账号已填）、自动认证开关、WAN 接口与在线探测；
+- 自动探测路由器（AP `192.168.60.2` / router `192.168.168.1`），顶部中文摘要显示：系统版本、**程序版本**（路由器端 / 电脑安装包，是否一致、能否更新）、
+  当前模式、伪装组件（未安装 / 已安装·未开启 / 运行中）、深澜认证组件（未安装 / 账号未填 / 账号已填）、自动认证开关、WAN 接口与在线探测；
 - **系统检测（0.3.1）**：探测时远程读取 `/etc/openwrt_release`，精确要求 `DISTRIB_ID='OpenWrt'` 才认定为 OpenWrt（不再只是 `grep OpenWrt`），
   横幅显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）    （检测通过：/etc/openwrt_release 中 DISTRIB_ID=OpenWrt）`；
   目标有响应但不是 OpenWrt 时直接拒绝操作（错误提示第 4 条说明），不会上传或改动任何文件；
+- **组件存在性预检（0.4.0）**：每个操作执行前先检测所需组件是否已安装（基础 / 伪装 / 深澜），缺组件时不硬执行，
+  直接中文提示「× XX 组件未安装，无法执行…→ 请先选菜单 X 安装/修复」；菜单中未安装组件的条目会标注 `← 未安装（先选 1 / 5）`。
+  路由器端同样加了守卫：组件缺失时 `camo on`、`srun set|login|auto on` 等给出中文错误并返回 1，`camo off`/`srun auto off` 提示“无需关闭”返回 0，
+  不会写出半截配置或清掉 NTP 原值；
+- **overlay 空间预检（0.4.0）**：安装/更新前读取 `/overlay` 剩余空间；全新安装按组件估算（基础 300KB / 伪装 1MB / 深澜 3.3MB / 全部 4.2MB），
+  覆盖更新只需少量余量（已安装组件按 200KB 计）；不够时拒绝并提示先卸载不用的组件（退出码 1）。路由器端 `install.sh` 在空间偏紧时也会打印警告；
 - 菜单（全中文）：
   - 【伪装组件】`1` 安装/修复，`2` 开启伪装（camo on），`3` 关闭伪装（camo off），`4` 卸载伪装组件；
   - 【深澜认证组件】`5` 安装/修复，`6` 填写/修改深澜账号，`7` 测试深澜登录，`8` 开启/关闭自动认证，`9` 卸载深澜认证组件；
-  - 【查看】`s` 全部状态，`l` 深澜日志（自动脱敏），`d` 诊断信息，`0` 退出；
+  - 【查看与维护】`s` 全部状态，`l` 深澜日志（自动脱敏），`d` 诊断信息，`c` **配置体检**，`u` **更新 OpenWrt Lite**，`0` 退出；
+- **配置体检 `c`（0.4.0）**：逐项给出 `[通过]/[警告]/[不足]/[提示]` 与修复建议——系统、基础/伪装/深澜组件、深澜账号（门户是否示例值 / 学号 / 运营商 / 密码）、
+  是否 router 模式、认证接口 IPv4、联网状态、自动认证、overlay、内存、版本一致性；末尾给出结论「配置足够，可以登录校园网」或「配置还不够，共缺 N 项：…」；
+  非交互 `-Action check-config` 退出码 0=足够、1=不够；
+- **更新 `u`（0.4.0）**：把路由器端更新到本电脑安装包版本（读 `openwrt-lite/VERSION`）。只更新已安装的组件（基础总在；已装 `camo`/`srun` 则覆盖，
+  全新未安装时安装全部），保留 `srun.yaml` 与 `config`，旧文件备份到 `/etc/grayrouter-owrt/backup-install-*`，不改网络/IP/Wi-Fi/模式；
+  版本一致时需再确认才重装/修复（非交互 `-Yes` 只确认、重装还需 `-Force`）；电脑安装包比路由器旧时警告并拒绝（除非 `-Force`）；
+  更新后此前在运行的伪装层会自动恢复（必要时补 `camo on`）、自动认证守护会重启；非交互 `-Action update -Yes`（重装加 `-Force`）；
+- 版本记录（0.4.0）：`install.sh` 把安装包 `VERSION` 写入 `/etc/grayrouter-owrt/version`；`component status` 机读行末尾 `ver=...`，
+  中文标题显示 `组件状态（GrayRouter OpenWrt Lite 0.4.0）`；新增 `grayrouter-owrt version` 命令；
 - 选 `6` 会先打印“深澜认证怎么用（照着做）”：接线 → `router on` → 填门户/学号/运营商/密码 → 测试登录 → 开自动认证，
   并显示**运营商选项**：`1) 中国移动 cmcc`、`2) 中国联通 cucc`、`3) 中国电信 ctcc`、`4) 其他（学校自定义值）`；
   密码不回显、输两次确认，经 SSH 标准输入写入，不进命令行、不在本地落盘；
-- 安装组件时把本地 `openwrt-lite` 打包上传到路由器 `/tmp/gr-pkg`，执行 `install.sh --component ... --install-deps` 后删除；
+- 安装/更新组件时把本地 `openwrt-lite` 打包上传到路由器 `/tmp/gr-pkg`，执行 `install.sh --component ... --install-deps` 后删除；
   卸载由路由器总控直接完成（不上传包）；
-- 非交互（供自动化/测试）：`-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag`；
-  `srun-fill` 配合 `-Domain -Username -UserType -Password` 写入；`remove-srun -PurgeConfig` 同时删除账号配置；
+- 非交互（供自动化/测试）：`-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag|check-config|update`；
+  `srun-fill` 配合 `-Domain -Username -UserType -Password` 写入；`remove-srun -PurgeConfig` 同时删除账号配置；`check-config` 退出码 0/1 表示配置够/不够；
 - 依赖：Windows 10/11 自带 `ssh.exe` 与 `tar.exe`（或 Git for Windows 的 tar）；私钥权限需仅当前用户（见下）。
 
 ### 依赖
@@ -167,8 +186,9 @@ grayrouter-owrt srun set --domain D --username U [--user-type T] --password-stdi
 grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
                                         # 手动认证一次（需 router 模式且 WAN 有 IPv4）
 grayrouter-owrt srun auto on|off        # 开机自动认证 + 掉线重登守护
-grayrouter-owrt component status        # 组件状态（基础/伪装/深澜；中文）
-grayrouter-owrt component install camo|srun|all   # 安装/修复组件（需本地安装包）
+grayrouter-owrt version                 # 显示路由器端 OpenWrt Lite 版本（0.4.0）
+grayrouter-owrt component status        # 组件状态（基础/伪装/深澜；含程序版本；中文）
+grayrouter-owrt component install camo|srun|all|base   # 安装/修复/更新组件（需本地安装包）
 grayrouter-owrt component remove camo|srun|base|all [--purge-config]  # 卸载组件
 grayrouter-owrt diag                    # 排障信息
 ```
@@ -289,7 +309,7 @@ grayrouter-owrt srun status
 | UA2F 进程 | RSS 约 1.1–2.1 MB，常驻 3 线程，监听 10110/tcp |
 | sysntpd（NTP 服务器） | RSS 约 1.4 MB |
 | UA2F 空闲 CPU | 启动后约 33 分钟累计 `utime=1, stime=4`（0.05 s），空闲接近 0 |
-| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB（0.1.0）；装入 bitsrun.gz 后已用 4.7 MB、剩余约 4.1 MB（0.2.0）；0.3.0 实测已用约 4.5 MB、剩余约 4.3 MB（只保留 1 份安装备份，组件增删后不变） |
+| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB（0.1.0）；装入 bitsrun.gz 后已用 4.7 MB、剩余约 4.1 MB（0.2.0）；0.3.0 实测已用约 4.5 MB、剩余约 4.3 MB（只保留 1 份安装备份，组件增删后不变）；0.4.0 更新后实测已用约 4.5 MB、剩余约 4.4 MB（多 1 个版本文件） |
 | 16 MB 明文 HTTP 下载（路由器发起，本机 100M 链路） | 绕过 UA2F：3 s / 3 s；经 UA2F：3 s / 4 s；UA2F 额外 CPU 约 0.28–1.0 s/16 MB |
 | bitsrun（深澜登录一次性执行） | 运行 RSS 约 8 MB；仅认证瞬间存在，约 6 秒内结束（失败路径实测）；`/tmp` 临时解压 9.4 MB |
 
@@ -384,12 +404,29 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
   探活输出 `GR_PROBE_OK` + `GR_OS=25.12.6,r33311-981c978eff,mipsel_24kc`；
   在路由器上用临时伪造的 release 文件（`DISTRIB_ID='NotOpenWrt'`）验证探测命令的拒绝分支输出 `GR_NOT_OPENWRT`（临时文件已删）；
   路由器端文件未改动，无需重新部署。
+- 0.4.0 组件预检 / 更新 / 配置体检（2026-12-19 23:29–23:45）：
+  `manage.ps1` 语法检查 0 错误；**更新**：`-Action update`（无 `-Yes`）返回 0 且不改动；`-Action update -Yes` 从旧版（无版本记录）
+  更新到 0.4.0（`camo` + `srun` 依次 `install.sh --component`，`srun.yaml` md5 保持 `bffbc756…`，`config` 保留，`camo` 运行中未中断）；
+  路由器端 `grayrouter-owrt version` 输出 `OpenWrt Lite 0.4.0`，`component status` 首行含 `ver=0.4.0`，`/etc/grayrouter-owrt/version` 为 `0.4.0`；
+  版本一致时 `-Action update -Yes` 不加 `-Force` 返回 0 且提示“已是最新”；加 `-Force` 强制重装成功（`camo` 仍在运行）；
+  更新时 overlay 预检曾误按全量估算拒绝（调为“覆盖更新只需约 200KB/组件”后通过）；
+  **配置体检**：`-Action check-config` 在 0.3.1 状态给出 3 项不足（账号未填 username / 不是 router 模式 / eth0.2 无 IPv4）退出 1；
+  `srun-fill` 写入假账号后显示「[通过] 深澜账号已填完整：门户 demo.srun.edu.cn / 学号 20240009 / 运营商 中国电信 (ctcc) / 密码已设置」，
+  仍因 AP 模式与无 IPv4 判 2 项不足退出 1；最终恢复模板后显示 3 项不足、overlay 余 4.4 MB、内存可用 17.1 MB；
+  **组件守卫**：卸载 `srun` 后 `-Action srun-auto-on / srun-check / srun-login / srun-fill` 均返回 1 并提示未安装，
+  `srun-auto-off` 返回 0 提示无需关闭，再次 `remove-srun` 提示本来就未安装；路由器端 `srun auto on`、`srun set`、`srun login` 返回 1 并输出中文未安装提示，
+  `srun check` 输出 `srun_ok=no` 与「组件：未安装」「建议：先安装深澜认证组件」；卸载 `camo` 后 `-Action camo-on` 返回 1、`camo-off` 返回 0，
+  路由器端 `camo off` 输出无需关闭、`camo on` 返回 1、`camo status` 显示未安装；重装并 `camo on` 后 UA2F running、4 张伪装表、`system.ntp.enable_server=1`；
+  `remove-srun -PurgeConfig` 删除 `srun.yaml` 后重装恢复模板（md5 `bffbc756…`）；测试后恢复：`camo on`、`srun.yaml` 模板、`auto=off`、`/tmp` 仅 ua2f 日志。
 
 未验证 / 已知限制：
 
 - **深澜认证真实登录成功未验证**（无学校门户/账号；仅在假门户上验证失败路径与封装逻辑）；
 - 组件管理器**交互菜单**未做人工逐项点击验证（数字/字母选择、密码二次确认、确认提示）；其调用的安装/卸载/填账号/体检函数已用 `-Action` 同路径非交互实测；
 - 系统检测的“非 OpenWrt 设备拒绝”分支仅在路由器 shell 上用伪造 release 文件核对过探测逻辑，未接真实非 OpenWrt 设备（如小米原厂固件）做 SSH 端到端验证；
+- 0.4.0 新增功能的未验证部分：`update`、`check-config` 与组件守卫均用 `-Action` 非交互实测，**交互菜单里的 `c`、`u` 未人工按键点击**；
+  `update` 的“全新安装全部（未安装任何组件时）”“只装基础组件时只更新基础”分支未在真机走到；overlay 空间不足的**拒绝分支**在调整阈值前实测触发过一次
+  （返回 1 并提示空间不够），阈值调低后未在真实低空间下复测；`-Force` 降级保护未构造旧安装包实测；
 - 真机 `router on/off/confirm` 流程及 180 秒自动回滚；
 - 真实重启后的开机规则恢复（仅模拟了 init 脚本 start；未实际重启）；
 - router 模式下下游客户端的 UA/TTL/IPID/NTP 劫持端到端效果；
