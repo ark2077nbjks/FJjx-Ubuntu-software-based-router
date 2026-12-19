@@ -168,6 +168,16 @@ EOF
 
 camo_status() {
     local ua_state=stopped ttl_state=off ipid_state=off ntp_state=off ntp_flag=0 scope
+    if [ ! -x /usr/bin/ua2f ] || [ ! -f /etc/init.d/ua2f ]; then
+        echo "  UA2F(明文HTTP UA) : 未安装（缺少 /usr/bin/ua2f 或 /etc/init.d/ua2f）"
+        echo "  TTL 统一          : 未安装"
+        echo "  IPID 随机化       : 未安装"
+        echo "  NTP 服务器/劫持   : 未安装"
+        echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
+        echo "  说明              : 伪装组件未安装；请用电脑端“组件管理器”安装，或执行："
+        echo "                      grayrouter-owrt component install camo"
+        return 0
+    fi
     if pidof ua2f >/dev/null 2>&1; then ua_state=running; fi
     table_exists ip grayrouter_ttl && ttl_state="on (TTL=$GR_TTL)"
     table_exists ip grayrouter_ipid && ipid_state="on (nft 随机 IPID，仅未分片包)"
@@ -192,8 +202,7 @@ camo_rules() {
 
 camo_on() {
     need_root
-    [ -x /usr/bin/ua2f ] || die "缺少 /usr/bin/ua2f，请先运行 install.sh"
-    [ -f /etc/init.d/ua2f ] || die "缺少 /etc/init.d/ua2f"
+    [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ] || die "伪装组件未安装（缺少 ua2f）。请用电脑端“组件管理器”安装伪装组件，或在安装包目录执行：sh install.sh --component camo"
     mkdir -p "$GR_ETC"
     write_ua2f_cfg
     if [ -x /etc/init.d/ua2f ]; then
@@ -601,10 +610,12 @@ srun_auto_off() {
 srun_status() {
     local miss="" auto=off svc=off iface ip last="暂无（本次开机未认证过）"
     echo "深澜(srun)认证:"
-    if [ -f "$GR_SRUN_GZ" ]; then
+    if [ -f "$GR_SRUN_GZ" ] && [ -x /etc/init.d/grayrouter-srun ]; then
+        echo "  组件         : 已安装"
         echo "  程序         : bitsrun (BitSrunLoginGo 1.6.8 softfloat, $(du -k "$GR_SRUN_GZ" 2>/dev/null | awk '{print $1}') KB 压缩存储)"
     else
-        echo "  程序         : 未安装（缺少 $GR_SRUN_GZ）"
+        echo "  组件         : 未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）"
+        echo "  程序         : 未安装（请用电脑端“组件管理器”安装深澜认证组件）"
     fi
     if [ ! -f "$GR_SRUN_CFG" ]; then
         echo "  配置         : 缺少 $GR_SRUN_CFG"
@@ -765,6 +776,193 @@ srun_check() {
     echo "  建议       : $adv"
 }
 
+# ---------------- 组件管理（0.3.0） ----------------
+
+camo_installed() { [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ]; }
+srun_installed() { [ -f "$GR_SRUN_GZ" ] && [ -x /etc/init.d/grayrouter-srun ]; }
+
+srun_operator_cn() {
+    case "${1:-}" in
+        cmcc) echo "中国移动 (cmcc)" ;;
+        cucc) echo "中国联通 (cucc)" ;;
+        ctcc) echo "中国电信 (ctcc)" ;;
+        "") echo "未填" ;;
+        *) echo "$1（学校自定义）" ;;
+    esac
+}
+
+component_status() {
+    local camo=off camo_run=off srun=off srun_cfg=na srun_auto=off svc=off online=unknown
+    local iface ip has_ip=no mode
+    mode=$(current_mode)
+    if camo_installed; then
+        camo=on
+        if pidof ua2f >/dev/null 2>&1 && table_exists ip grayrouter_ttl && table_exists ip grayrouter_ipid; then
+            camo_run=on
+        fi
+    fi
+    if srun_installed; then
+        srun=on
+        if srun_cfg_missing >/dev/null 2>&1; then srun_cfg=missing; else srun_cfg=ok; fi
+    fi
+    [ -f "$GR_SRUN_MARK" ] && srun_auto=on
+    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch' && svc=on
+    iface=$(srun_iface)
+    ip=$(iface_ipv4 "$iface")
+    if [ -n "$ip" ]; then
+        has_ip=yes
+        if srun_online_code | grep -qx '204'; then online=yes; else online=no; fi
+    fi
+    # 机器可读首行（供电脑端组件管理器解析；不含密码）
+    echo "COMPONENTS base=on camo=$camo camo_run=$camo_run srun=$srun srun_cfg=$srun_cfg srun_auto=$srun_auto watch=$svc mode=$mode iface=$iface has_ipv4=$has_ip online=$online"
+    echo "组件状态（GrayRouter OpenWrt Lite）:"
+    echo "  [基础组件] 已安装"
+    echo "             总控 /usr/sbin/grayrouter-owrt，配置 $GR_CONF"
+    if [ "$camo" = "on" ]; then
+        if [ "$camo_run" = "on" ]; then
+            echo "  [伪装组件] 已安装 | 运行中（camo on）"
+        else
+            echo "  [伪装组件] 已安装 | 未开启（camo off）"
+        fi
+        echo "             功能：UA2F 改明文 HTTP User-Agent + TTL=$GR_TTL + 随机 IPID + NTP 服务器/123 劫持"
+    else
+        echo "  [伪装组件] 未安装（组件管理器选「安装伪装组件」，或执行 grayrouter-owrt component install camo）"
+    fi
+    if [ "$srun" = "on" ]; then
+        if [ "$srun_cfg" = "ok" ]; then
+            echo "  [深澜认证组件] 已安装 | 账号已填：门户 $(form_val domain) / 学号 $(form_val username) / 运营商 $(srun_operator_cn "$(form_val user_type)") / 密码已设置"
+        else
+            echo "  [深澜认证组件] 已安装 | 账号未填完整（$(srun_cfg_missing)）"
+        fi
+        echo "             自动认证 auto=$srun_auto | watch进程=$svc | 接口 $iface | 当前模式 $mode"
+        echo "             运营商可选：1) 中国移动 cmcc   2) 中国联通 cucc   3) 中国电信 ctcc   4) 其他（学校自定义）"
+    else
+        echo "  [深澜认证组件] 未安装（组件管理器选「安装深澜认证组件」，或执行 grayrouter-owrt component install srun）"
+        [ -f "$GR_SRUN_CFG" ] && echo "             提示：账号配置 $GR_SRUN_CFG 仍在，重装组件后可直接使用"
+    fi
+}
+
+component_find_pkg() {
+    local d
+    if [ -n "${GR_PKG_DIR:-}" ] && [ -f "$GR_PKG_DIR/install.sh" ]; then echo "$GR_PKG_DIR"; return 0; fi
+    for d in /tmp/openwrt-lite /tmp/gr-pkg/openwrt-lite /tmp/grayrouter-owrt-install; do
+        if [ -f "$d/install.sh" ]; then echo "$d"; return 0; fi
+    done
+    return 1
+}
+
+component_install() {
+    need_root
+    local what="${1:-}" pkg
+    case "$what" in camo|srun|all) ;; *) die "用法: grayrouter-owrt component install camo|srun|all" ;; esac
+    pkg=$(component_find_pkg) || die "未找到安装包（install.sh）。请从电脑端运行“组件管理器”（会自动上传安装包），或把 openwrt-lite 目录传到 /tmp/openwrt-lite 后重试"
+    echo "使用安装包: $pkg"
+    sh "$pkg/install.sh" --component "$what" --install-deps
+}
+
+component_remove() {
+    need_root
+    local what="" purge=0 a mode
+    for a in "$@"; do
+        case "$a" in
+            camo|srun|base|all) what=$a ;;
+            --purge-config) purge=1 ;;
+            *) die "未知参数: $a（用法: grayrouter-owrt component remove camo|srun|base|all [--purge-config]）" ;;
+        esac
+    done
+    [ -n "$what" ] || die "用法: grayrouter-owrt component remove camo|srun|base|all [--purge-config]"
+    mode=$(current_mode)
+    case "$what" in
+        camo)
+            if camo_installed; then
+                camo_off >/dev/null 2>&1 || true
+                rm -f /usr/bin/ua2f /etc/init.d/ua2f /etc/config/ua2f /tmp/grayrouter-owrt-ua2f.log
+                rm -f "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig"
+                echo "已卸载伪装组件：UA2F 程序、服务、配置及 4 张伪装 nft 表已移除，NTP 服务开关已恢复原值。"
+            else
+                echo "伪装组件本来就未安装，无需卸载。"
+            fi
+            echo "保留：基础组件（$GR_CONF）与深澜认证组件。"
+            ;;
+        srun)
+            srun_auto_off >/dev/null 2>&1 || true
+            rm -f "$GR_SRUN_GZ" /etc/init.d/grayrouter-srun
+            rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
+            rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
+            rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
+            echo "已卸载深澜认证组件：bitsrun 压缩程序、grayrouter-srun 值守服务与运行时日志已移除。"
+            if [ "$purge" = "1" ]; then
+                rm -f "$GR_SRUN_CFG" "$GR_SRUN_CFG.bak" "$GR_SRUN_CFG".tmp.*
+                echo "已按 --purge-config 同时删除深澜账号配置（srun.yaml）。"
+            elif [ -f "$GR_SRUN_CFG" ]; then
+                echo "保留深澜账号配置：$GR_SRUN_CFG（含密码，权限 600；如需一并删除请加 --purge-config）"
+            fi
+            echo "保留：基础组件（$GR_CONF）与伪装组件。"
+            ;;
+        base)
+            if camo_installed || srun_installed; then
+                die "还有伪装组件或深澜认证组件未卸载，请先分别卸载（或用 component remove all）"
+            fi
+            if [ -f "$GR_SRUN_CFG" ] && [ "$purge" != "1" ]; then
+                die "还有深澜账号配置 $GR_SRUN_CFG；如确定要删除请加 --purge-config，或先卸载深澜组件"
+            fi
+            if [ -x /etc/init.d/grayrouter-owrt ]; then
+                /etc/init.d/grayrouter-owrt stop >/dev/null 2>&1 || true
+                /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
+            fi
+            rm -f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt
+            if [ "$purge" = "1" ]; then
+                rm -rf "$GR_ETC"
+                echo "已删除配置目录 $GR_ETC"
+            else
+                rm -f "$GR_CONF" "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig"
+                echo "已删除 $GR_CONF（$GR_ETC 目录内其它文件保留）"
+            fi
+            rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
+            echo "已卸载基础组件：总控脚本、开机规则服务、默认配置。"
+            ;;
+        all)
+            if [ "$mode" = "router" ]; then
+                die "当前为 router 模式。请先执行 grayrouter-owrt router off 恢复 AP 后再整体卸载"
+            fi
+            if camo_installed || [ -x /etc/init.d/ua2f ]; then
+                camo_off >/dev/null 2>&1 || true
+            fi
+            rm -f /usr/bin/ua2f /etc/init.d/ua2f /etc/config/ua2f /tmp/grayrouter-owrt-ua2f.log
+            rm -f "$GR_SRUN_MARK"
+            if [ -x /etc/init.d/grayrouter-srun ]; then
+                /etc/init.d/grayrouter-srun stop >/dev/null 2>&1 || true
+                /etc/init.d/grayrouter-srun disable >/dev/null 2>&1 || true
+            fi
+            rm -f "$GR_SRUN_GZ" /etc/init.d/grayrouter-srun
+            if [ -x /etc/init.d/grayrouter-owrt ]; then
+                /etc/init.d/grayrouter-owrt stop >/dev/null 2>&1 || true
+                /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
+            fi
+            # 删除总控脚本自身放在最后（ash 仍持有已打开的文件描述符，可继续执行）
+            rm -f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt
+            rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
+            rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
+            rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
+            rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log /tmp/grayrouter-owrt-ua2f.log
+            for t in "inet ua2f" "ip grayrouter_ttl" "ip grayrouter_ipid" "ip grayrouter_ntp"; do
+                nft delete table $t >/dev/null 2>&1 || true
+            done
+            if [ "$purge" = "1" ]; then
+                rm -rf "$GR_ETC"
+                echo "已按 --purge-config 删除整个配置目录 $GR_ETC（含 srun.yaml 账号密码）。"
+            else
+                rm -f "$GR_CONF" "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig" "$GR_ETC/mode"
+                if [ -f "$GR_SRUN_CFG" ]; then
+                    echo "注意：保留了深澜账号配置 $GR_SRUN_CFG（含密码，权限 600）。如需删除请加 --purge-config。"
+                fi
+            fi
+            echo "已卸载全部组件：伪装（UA2F/TTL/IPID/NTP 规则）、深澜认证、基础组件。"
+            echo "网络配置未改动；系统依赖库（libnetfilter-* 等）保留。"
+            ;;
+    esac
+}
+
 show_status() {
     local mode lan proto wan_ip ua_state
     mode=$(current_mode)
@@ -805,6 +1003,11 @@ usage() {
   srun login [--iface IF] [--auto] [--debug]
                           手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
   srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
+  component status        查看组件（基础 / 伪装 / 深澜认证）安装与运行状态
+  component install camo|srun|all
+                          安装或修复组件（需本地已有安装包，如 /tmp/openwrt-lite）
+  component remove camo|srun|base|all [--purge-config]
+                          卸载组件（卸载深澜默认保留 srun.yaml 账号配置）
   diag                    排障信息
 EOF
 }
@@ -846,6 +1049,14 @@ case "$cmd" in
                 ;;
             ensure) srun_ensure ;;
             watch) need_root; srun_watch ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    component)
+        case "${2:-status}" in
+            status) component_status ;;
+            install) shift 2; component_install "$@" ;;
+            remove) shift 2; component_remove "$@" ;;
             *) usage; exit 2 ;;
         esac
         ;;

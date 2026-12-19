@@ -11,9 +11,11 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.2.1`，GitHub Release：`openwrt-lite-v0.2.1`（资产 `grayrouter-openwrt-lite-0.2.1.tar.gz`）。
+当前版本：`0.3.0`，GitHub Release：`openwrt-lite-v0.3.0`（资产 `grayrouter-openwrt-lite-0.3.0.tar.gz`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
+0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
+并附带中文界面的电脑端“组件管理器”（`tools/manage.ps1`）。
 
 ## 一键部署
 
@@ -37,7 +39,8 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.2.1.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`。
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.3.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
+（也可加 `--component camo|srun|base` 只装某个组件；`bootstrap.sh` 同样支持 `--component`）。
 `bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
 
 AI 代理可通过 [`AI_DEPLOY.md`](AI_DEPLOY.md) 按固定步骤完成部署与验收。
@@ -47,15 +50,26 @@ AI 代理可通过 [`AI_DEPLOY.md`](AI_DEPLOY.md) 按固定步骤完成部署与
 把整个 `openwrt-lite/` 目录传到路由器（例如 `/tmp/openwrt-lite`），以 root 执行：
 
 ```sh
-sh install.sh
+sh install.sh                          # 默认 all：基础 + 伪装 + 深澜认证（等同旧版完整安装）
+sh install.sh --component camo         # 只安装/修复伪装组件（自动带基础组件）
+sh install.sh --component srun         # 只安装/修复深澜认证组件（自动带基础组件）
+sh install.sh --component base         # 只安装基础组件
 ```
+
+组件划分（0.3.0 新增）：
+
+| 组件 | 包含 | 说明 |
+|---|---|---|
+| 基础组件 `base` | `/usr/sbin/grayrouter-owrt`、`/etc/init.d/grayrouter-owrt`、`/etc/grayrouter-owrt/config` | 总控命令、开机规则服务、默认配置；`camo` / `srun` 都依赖它，安装时会自动带上 |
+| 伪装组件 `camo` | `/usr/bin/ua2f`、`/etc/init.d/ua2f`（+ 总控里的 TTL/IPID/NTP 规则） | 依赖 libnetfilter-*；只装深澜组件时不需要这些库 |
+| 深澜认证组件 `srun` | `/usr/lib/grayrouter-owrt/bitsrun.gz`、`/etc/init.d/grayrouter-srun`、`/etc/grayrouter-owrt/srun.yaml` | 上游 bitsrun 压缩程序、值守服务、账号配置模板 |
 
 安装写入：
 
 | 路径 | 说明 |
 |---|---|
-| `/usr/bin/ua2f` | UA2F 二进制（758 KB，动态链接） |
-| `/etc/init.d/ua2f` | UA2F 的 procd 服务脚本 |
+| `/usr/bin/ua2f` | 【伪装组件】UA2F 二进制（758 KB，动态链接） |
+| `/etc/init.d/ua2f` | 【伪装组件】UA2F 的 procd 服务脚本 |
 | `/etc/init.d/grayrouter-owrt` | 开机恢复 TTL/IPID/NTP nft 规则、后台 HTTP 校时 |
 | `/usr/lib/grayrouter-owrt/bitsrun.gz` | bitsrun 静态二进制（压缩后 3.1 MB，解压后 9.4 MB；调用时临时解压到 `/tmp`） |
 | `/etc/init.d/grayrouter-srun` | 深澜自动认证 procd 服务（`srun auto on` 后才启用） |
@@ -66,7 +80,52 @@ sh install.sh
 安装脚本本身**不会**开启伪装、启用服务或改动网络。安装时会备份同名的既有文件到
 `/etc/grayrouter-owrt/backup-install-<时间>/`。
 
-> 电脑侧深澜填写助手 [`tools/srun-setup.ps1`](tools/srun-setup.ps1) 留在电脑上运行，不安装进路由器。
+> 电脑侧脚本都留在电脑上运行、不安装进路由器：[`tools/manage.ps1`](tools/manage.ps1) 是 0.3.0 新增的中文**组件管理器**（安装/卸载组件 + 填账号 + 测试登录 + 自动认证开关），[`tools/srun-setup.ps1`](tools/srun-setup.ps1) 是 0.2.1 的纯深澜填写助手（仍可用）。
+
+### 组件化安装与卸载（0.3.0 新增）
+
+路由器端提供组件管理命令（中文输出）：
+
+```sh
+grayrouter-owrt component status                         # 组件状态：基础/伪装/深澜认证（安装、运行、账号、auto）
+grayrouter-owrt component install camo|srun|all          # 安装/修复组件（需路由器本地有安装包，如 /tmp/openwrt-lite）
+grayrouter-owrt component remove camo|srun|base|all [--purge-config]
+                                                         # 随时卸载组件
+sh uninstall.sh --component camo                         # 等价于 component remove camo
+sh uninstall.sh --component srun [--purge-config]        # 卸载深澜组件，默认保留 srun.yaml
+```
+
+- 卸载**伪装组件**：停止并删除 UA2F 程序/服务/配置，删除 4 张伪装 nft 表，恢复 `system.ntp.enable_server` 原值；
+  保留基础组件与深澜组件。
+- 卸载**深澜认证组件**：删除 `bitsrun.gz`、`grayrouter-srun` 服务与运行日志；**默认保留 `srun.yaml` 账号配置**，
+  加 `--purge-config` 才删除（会删密码）；重装组件后原账号可继续用。
+- 卸载**基础组件**需先卸载 `camo` 与 `srun`（且没有 `srun.yaml`，或带 `--purge-config`）；`all` 整体卸载在 router 模式下会被拒绝。
+- `component install` 需要安装包在路由器上（自动查找 `/tmp/openwrt-lite`、`/tmp/gr-pkg/openwrt-lite`、`/tmp/grayrouter-owrt-install`）；
+  电脑端组件管理器的“安装/修复”会自动上传包到 `/tmp/gr-pkg` 再调用它，用完删除。
+- 安装/卸载组件都不会切换 router 模式、不会改 IP/Wi-Fi；系统依赖库（`libnetfilter-*`）保留。
+
+### 中文组件管理器（电脑双击 `组件管理器.cmd`）
+
+`tools/manage.ps1` 是 0.3.0 新增的电脑端**全中文菜单**工具；桌面启动器 `组件管理器.cmd` 会自动带上 SSH 私钥调用它：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps1 -Key "D:\path\to\id_rsa_r4ac"
+```
+
+- 自动探测路由器（AP `192.168.60.2` / router `192.168.168.1`），顶部中文摘要显示：当前模式、伪装组件（未安装 / 已安装·未开启 / 运行中）、
+  深澜认证组件（未安装 / 账号未填 / 账号已填）、自动认证开关、WAN 接口与在线探测；
+- 菜单（全中文）：
+  - 【伪装组件】`1` 安装/修复，`2` 开启伪装（camo on），`3` 关闭伪装（camo off），`4` 卸载伪装组件；
+  - 【深澜认证组件】`5` 安装/修复，`6` 填写/修改深澜账号，`7` 测试深澜登录，`8` 开启/关闭自动认证，`9` 卸载深澜认证组件；
+  - 【查看】`s` 全部状态，`l` 深澜日志（自动脱敏），`d` 诊断信息，`0` 退出；
+- 选 `6` 会先打印“深澜认证怎么用（照着做）”：接线 → `router on` → 填门户/学号/运营商/密码 → 测试登录 → 开自动认证，
+  并显示**运营商选项**：`1) 中国移动 cmcc`、`2) 中国联通 cucc`、`3) 中国电信 ctcc`、`4) 其他（学校自定义值）`；
+  密码不回显、输两次确认，经 SSH 标准输入写入，不进命令行、不在本地落盘；
+- 安装组件时把本地 `openwrt-lite` 打包上传到路由器 `/tmp/gr-pkg`，执行 `install.sh --component ... --install-deps` 后删除；
+  卸载由路由器总控直接完成（不上传包）；
+- 非交互（供自动化/测试）：`-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag`；
+  `srun-fill` 配合 `-Domain -Username -UserType -Password` 写入；`remove-srun -PurgeConfig` 同时删除账号配置；
+- 依赖：Windows 10/11 自带 `ssh.exe` 与 `tar.exe`（或 Git for Windows 的 tar）；私钥权限需仅当前用户（见下）。
 
 ### 依赖
 
@@ -103,6 +162,9 @@ grayrouter-owrt srun set --domain D --username U [--user-type T] --password-stdi
 grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
                                         # 手动认证一次（需 router 模式且 WAN 有 IPv4）
 grayrouter-owrt srun auto on|off        # 开机自动认证 + 掉线重登守护
+grayrouter-owrt component status        # 组件状态（基础/伪装/深澜；中文）
+grayrouter-owrt component install camo|srun|all   # 安装/修复组件（需本地安装包）
+grayrouter-owrt component remove camo|srun|base|all [--purge-config]  # 卸载组件
 grayrouter-owrt diag                    # 排障信息
 ```
 
@@ -116,7 +178,7 @@ grayrouter-owrt diag                    # 排障信息
 - `GR_LAN_IP=192.168.168.1`（仅 router 模式使用）
 - `GR_SRUN_INTERVAL=60`、`GR_SRUN_IFACE=`（深澜自动认证检查间隔、认证网卡；留空自动取 `network.wan.device`）
 
-## 深澜（srun）认证（0.2.0 新增，0.2.1 增加电脑侧填写助手）
+## 深澜（srun）认证（0.2.0 新增，0.2.1 填写助手，0.3.0 组件化管理）
 
 `openwrt-lite/` 现在自带深澜认证，实现方式是 **上游 `bitsrun`（BitSrunLoginGo v1.6.8）静态二进制 + 本适配层的
 轻量 shell 封装**，不是重写 srun 协议：
@@ -127,7 +189,10 @@ grayrouter-owrt diag                    # 排障信息
 - 为什么选 `mipsle_softfloat`：MT7628AN 无硬件浮点，上游默认 `linux_mipsle` 版实测
   `Illegal instruction`；`bitsrun_linux_mipsle_softfloat.tar.gz` 可正常运行。
 
-### 傻瓜式填写（推荐）：电脑侧助手 `tools/srun-setup.ps1`
+### 傻瓜式填写：电脑侧助手 `tools/srun-setup.ps1`（或组件管理器菜单 6）
+
+> 0.3.0 起推荐直接双击桌面 `组件管理器.cmd` → 选 `6` 填写深澜账号（全中文、带运营商菜单，并能安装/卸载组件）。
+> `tools/srun-setup.ps1` 保留为纯深澜填写助手，适合只做“填账号”这一件事；两者都调用路由器上的 `srun set/check`。
 
 Windows PowerShell 5.1+ 脚本（需要本机自带 OpenSSH 客户端 `ssh.exe`），一条命令完成“找路由器 → 看状态 → 填账号 → 写配置 → 试登录”：
 
@@ -219,7 +284,7 @@ grayrouter-owrt srun status
 | UA2F 进程 | RSS 约 1.1–2.1 MB，常驻 3 线程，监听 10110/tcp |
 | sysntpd（NTP 服务器） | RSS 约 1.4 MB |
 | UA2F 空闲 CPU | 启动后约 33 分钟累计 `utime=1, stime=4`（0.05 s），空闲接近 0 |
-| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB（0.1.0）；装入 bitsrun.gz 后已用 4.7 MB、剩余约 4.1 MB（0.2.0） |
+| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB（0.1.0）；装入 bitsrun.gz 后已用 4.7 MB、剩余约 4.1 MB（0.2.0）；0.3.0 实测已用约 4.5 MB、剩余约 4.3 MB（只保留 1 份安装备份，组件增删后不变） |
 | 16 MB 明文 HTTP 下载（路由器发起，本机 100M 链路） | 绕过 UA2F：3 s / 3 s；经 UA2F：3 s / 4 s；UA2F 额外 CPU 约 0.28–1.0 s/16 MB |
 | bitsrun（深澜登录一次性执行） | 运行 RSS 约 8 MB；仅认证瞬间存在，约 6 秒内结束（失败路径实测）；`/tmp` 临时解压 9.4 MB |
 
@@ -299,10 +364,20 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
   `192.168.60.2`、读写配置并开启 auto；桌面 `.cmd` 启动器调用链通过；测试后恢复模板（md5 一致）、auto=off、
   删除 `.bak` 与测试日志。Windows OpenSSH 需要私钥 ACL 仅当前用户（`icacls ... /inheritance:r /grant:r <user>:F`），
   本机已完成并验证 Git Bash ssh 与 Windows ssh 均正常。
+- 0.3.0 组件化与中文组件管理器（2026-12-19 22:00–22:10）：
+  `deploy.sh` 部署 0.3.0 成功（overlay 余 4.3 MB，`camo on` 正常）；`component status` 输出机读 `COMPONENTS ...` 与中文组件状态；
+  `component remove srun` 删除 `bitsrun.gz`/`grayrouter-srun`/日志并保留 `srun.yaml`（md5 不变）、伪装不受影响；
+  `component remove srun --purge-config` 同时删除 `srun.yaml` 与 `.bak`；重装组件后模板恢复（md5 与基线一致）；
+  `component remove camo` 停 UA2F、删 3 个文件、删除 4 张伪装 nft 表（只剩 `inet fw4`）、`system.ntp.enable_server` 从 1 恢复为 0，
+  此时 `camo on` 返回 1 并提示未安装；重装后 `camo on` 恢复 UA2F running + 4 表；
+  管理脚本非交互实测（PowerShell 5.1 + OpenSSH）：`-Action components / install-srun / install-camo / camo-on / remove-srun / remove-srun -PurgeConfig / srun-fill` 均通过；
+  `srun-fill` 用假账号（含 `"` `\` `#` `@` 的密码）写入后 `component status` 显示“运营商 中国电信 (ctcc)”；
+  测试后恢复 `srun.yaml` 模板（md5 一致）、`auto=off`、`camo on`，清理 `/tmp` 上传包与日志。
 
 未验证 / 已知限制：
 
 - **深澜认证真实登录成功未验证**（无学校门户/账号；仅在假门户上验证失败路径与封装逻辑）；
+- 组件管理器**交互菜单**未做人工逐项点击验证（数字/字母选择、密码二次确认、确认提示）；其调用的安装/卸载/填账号/体检函数已用 `-Action` 同路径非交互实测；
 - 真机 `router on/off/confirm` 流程及 180 秒自动回滚；
 - 真实重启后的开机规则恢复（仅模拟了 init 脚本 start；未实际重启）；
 - router 模式下下游客户端的 UA/TTL/IPID/NTP 劫持端到端效果；
@@ -314,10 +389,17 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
 ## 卸载
 
 ```sh
-sh uninstall.sh
+sh uninstall.sh                                   # 整体卸载（all：基础 + 伪装 + 深澜）
+sh uninstall.sh --component camo                  # 只卸载伪装组件
+sh uninstall.sh --component srun                  # 只卸载深澜认证组件（默认保留 srun.yaml）
+sh uninstall.sh --component srun --purge-config   # 连 srun.yaml 账号密码一起删
+sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置目录
 ```
 
-要求当前处于 AP 模式（router 模式需先 `grayrouter-owrt router off`）。卸载会停止并禁用
-UA2F / 开机服务 / 深澜值守服务，删除本适配层程序（含 `bitsrun.gz`）和 `/etc/grayrouter-owrt`
-（其中的 `srun.yaml` 账号密码也会被删除），清理自定义 nft 表；
-**不会**卸载 `libnetfilter-*` 等系统依赖库，也不改动网络配置。
+- 指定组件卸载会转交路由器上的 `grayrouter-owrt component remove ...`（0.3.0+）；总控缺失或版本过旧时，
+  只有 `all` 或加 `--force-all` 才会强制清理全部残留。
+- 整体卸载（`all` / `base`）要求当前处于 AP 模式（router 模式需先 `grayrouter-owrt router off`）。
+  卸载会停止并禁用 UA2F / 开机服务 / 深澜值守服务，删除本适配层程序（含 `bitsrun.gz`）、清理自定义 nft 表并恢复 NTP 服务开关原值。
+- `all` 默认**保留** `/etc/grayrouter-owrt/srun.yaml`（账号密码），方便以后重装组件直接继续用；
+  要彻底删除请加 `--purge-config`。
+- **不会**卸载 `libnetfilter-*` 等系统依赖库，也不改动网络配置。

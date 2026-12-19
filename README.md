@@ -58,7 +58,9 @@
 
 ## OpenWrt 轻量后端（可选，2026-12-19 新增）
 
-在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.2.1`，发布在 [Release `openwrt-lite-v0.2.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.2.1)。
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.3.0`，发布在 [Release `openwrt-lite-v0.3.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.3.0)。
+
+0.3.0 起程序按**组件**管理（基础组件 / 伪装组件 / 深澜认证组件，可随时单独安装、修复、卸载），并附带电脑端全中文**组件管理器**（`openwrt-lite/tools/manage.ps1`，桌面启动器 `组件管理器.cmd`）。
 
 ```sh
 # 电脑侧一键部署（推荐；通过 SSH 上传、安装、开启伪装）
@@ -76,19 +78,26 @@ grayrouter-owrt router on      # 切路由模式（改 LAN 为 192.168.168.1，1
 grayrouter-owrt srun status    # 深澜认证状态（不显示密码）
 grayrouter-owrt srun check     # 体检：模式/WAN IPv4/是否在线/配置/auto/建议
 grayrouter-owrt srun set --domain <学校门户域名> --username <学号> --user-type cmcc --password-stdin
-                               # 写入 srun.yaml（密码走 stdin；也可在电脑上运行 srun-setup.ps1 交互填写）
+                               # 写入 srun.yaml（密码走 stdin；也可用电脑上的组件管理器/填写助手交互填写）
 grayrouter-owrt srun login     # router 模式下用 bitsrun 认证校园网（需先填 srun.yaml）
 grayrouter-owrt srun auto on   # 开机自动认证 + 定时检查（可选）
+
+# 组件化安装/卸载（0.3.0 新增；路由器解包目录内执行 install.sh / uninstall.sh）
+sh openwrt-lite/install.sh --component camo|srun|all      # 只装/修复某个组件（默认 all）
+grayrouter-owrt component status                          # 组件状态（中文：安装/运行/账号/auto）
+grayrouter-owrt component remove camo|srun|base|all [--purge-config]
+                                                          # 随时卸载组件；remove srun 默认保留账号配置
 ```
 
-- **傻瓜式填写深澜账号**（电脑侧，Windows PowerShell 5.1+）：
-  `powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\srun-setup.ps1 -Key <SSH私钥路径>`
-  自动探测路由器（`192.168.60.2` / `192.168.168.1`）、显示当前认证与在线体检、交互输入学校门户/学号/运营商/密码（不回显）、写入 `srun.yaml`，router 模式下可测试登录并询问开启自动认证。
+- **中文组件管理器（电脑双击 `组件管理器.cmd`）**：`openwrt-lite\tools\manage.ps1`
+  自动探测路由器，中文菜单可安装/修复/卸载伪装组件与深澜认证组件、开启/关闭伪装、填写深澜账号（含运营商选择：1 中国移动 cmcc、2 中国联通 cucc、3 中国电信 ctcc、4 其他）、测试登录、开关自动认证、看日志/诊断；密码不回显、经 SSH 标准输入写入。
+- 纯深澜填写助手（仍可用）：`powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\srun-setup.ps1 -Key <SSH私钥路径>`。
 - 深澜认证：内置上游 bitsrun（BitSrunLoginGo 1.6.8 `mipsle_softfloat`，压缩存放、用时解压到 `/tmp`），配置在
   `/etc/grayrouter-owrt/srun.yaml`（权限 600，可直接用原 Ubuntu 已验证的 `~/Config.yaml` 覆盖）；
-  支持 `srun check`、`srun set`（仅改 `form:` 字段，旧文件备份 `srun.yaml.bak`）、`srun login [--auto] [--iface IF]`、`srun auto on/off`。
+  支持 `srun check`、`srun set`（仅改 `form:` 字段，旧文件备份 `srun.yaml.bak`）、`srun login [--auto] [--iface IF]`、`srun auto on/off`；
+  卸载深澜组件默认保留 `srun.yaml`，加 `--purge-config` 才删除。
   **真实学校门户登录成功尚未验证**（当前无校园网环境/账号），
-  已验证二进制兼容、配置解析、失败路径、日志和服务启停；资源紧张，仅建议一次性登录+低频检查，不常驻 guardian。
+  已验证二进制兼容、配置解析、失败路径、日志、服务启停与组件增删；资源紧张，仅建议一次性登录+低频检查，不常驻 guardian。
 
 - 反 UA：UA2F `REDIRECT` 透明代理（仅明文 HTTP；保持包长，短 UA 会被截断，这是 UA2F 的设计限制）。
 - 反 IPID：nftables 对未分片 IPv4 包随机化 IPID（轻量替代 `rkp-IPid`/UA3F IPID，不是内核模块）。

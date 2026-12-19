@@ -1,3 +1,18 @@
+## OpenWrt Lite v0.3.0 · 2026-12-19
+
+### 后端 · 组件化安装/卸载 + 中文组件管理器
+
+- 组件化：程序拆为 `base`（基础：总控/开机规则服务/配置）、`camo`（伪装：UA2F + TTL/IPID/NTP 规则）、`srun`（深澜认证：bitsrun 压缩程序 + 值守服务 + srun.yaml 模板）；`camo`/`srun` 依赖 `base`，安装时自动带上。
+- `install.sh` 新增 `--component all|camo|srun|base`（默认 `all`，兼容旧用法）；只有 `camo` 才检查 `mipsel_24kc` 与 libnetfilter 依赖，`--install-deps` / `--force-arch` 保留；备份与保留已有配置逻辑按组件生效。
+- `uninstall.sh` 新增 `--component all|camo|srun|base`、`--purge-config`、`--yes`、`--force-all`：指定组件转交路由器 `component remove`（0.3.0+）；卸载 `srun` 默认保留 `srun.yaml`（`--purge-config` 才删）；`all` 默认保留 `srun.yaml` 并恢复 NTP 开关；总控缺失/过旧时的兜底与中文提示。
+- 总控 `grayrouter-owrt` 新增 `component status|install camo|srun|all|remove camo|srun|base|all [--purge-config]`：`component status` 首行机读 `COMPONENTS ...` + 中文状态（伪装运行中/未开启/未安装、深澜账号已填/未填/未安装、运营商可选列表）；`install` 自动查找本地包（`/tmp/openwrt-lite` 等）并调用 `install.sh --component`；`remove` 在路由器本地完成（停服务、删文件/规则/临时文件、恢复 NTP）。
+- 修正总控里的 3 处残留旧命令名（`srun watch` 进程检测与 AP 提示的 `router on`），保证 `watch进程` 检测与实际进程名一致。
+- `camo on` / `camo status` / `srun status` / `status` 对“组件未安装”状态给出中文提示（不报错退出）。
+- `bootstrap.sh` 支持 `--component` 与 0.3.0 版本号；`deploy.sh` 保持整体部署；`VERSION`=0.3.0。
+- 新增电脑侧全中文**组件管理器** `openwrt-lite/tools/manage.ps1` + 桌面 `组件管理器.cmd`：自动探测路由器，顶部中文摘要；菜单 1–4 伪装组件（安装/修复、开启、关闭、卸载），5–9 深澜认证组件（安装/修复、填账号、测试登录、开关自动认证、卸载），s/l/d 查看状态/日志/诊断；填账号前打印“深澜认证怎么用”步骤并给出运营商选项（1 中国移动 cmcc / 2 中国联通 cucc / 3 中国电信 ctcc / 4 其他）；密码经 SSH stdin 写入、不回显；安装时用 Windows 自带 `tar.exe` 打包上传到 `/tmp/gr-pkg` 执行 `install.sh --component ... --install-deps` 后删除，卸载直接调总控；支持 `-Action ...` 非交互入口。
+- 文档：`openwrt-lite/README.md` 新增“组件化安装与卸载”“中文组件管理器”章节并更新命令/卸载/验证/性能；`AI_DEPLOY.md` 更新定位/验收/安全边界/限制/命令；根 README、本文件、`docs/HANDOFF.md` 同步 0.3.0。
+- 实测（R4AC，AP 模式，2026-12-19 22:00–22:10）：`deploy.sh` 部署 0.3.0（overlay 余 4.3 MB，camo on）；`component status` 正常；`component remove srun` 删除 bitsrun/服务/日志并保留 `srun.yaml`（md5 不变）、伪装不受影响；`--purge-config` 连同 `.bak` 删除；重装后模板 md5 与基线一致；`component remove camo` 删 UA2F 文件/服务/配置/4 张 nft 表并把 `system.ntp.enable_server` 从 1 恢复为 0，`camo on` 返回 1 提示未安装，重装后恢复；`manage.ps1 -Action components / install-srun / install-camo / camo-on / remove-srun(-PurgeConfig) / srun-fill` 通过（假账号密码含 `"` `\` `#` `@`，状态显示运营商 中国电信 ctcc）；测试后恢复模板（md5 一致）、auto=off、camo on 并清理 `/tmp` 包。未验证：组件管理器交互菜单逐项人工点击（函数已同路径非交互实测）；真实学校 srun 门户登录仍待现场。
+
 ## OpenWrt Lite v0.2.1 · 2026-12-19
 
 ### 后端 · 深澜账号填写助手（srun set / srun check / PC 脚本）

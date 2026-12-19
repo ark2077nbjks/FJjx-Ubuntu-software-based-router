@@ -7,18 +7,24 @@
 #    sh /tmp/gr-bootstrap.sh
 #
 #  或指定镜像/离线包地址：
-#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.2.1.tar.gz
+#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.3.0.tar.gz
+#
+#  只装某个组件：
+#    sh bootstrap.sh --component camo    # 只装/修复伪装组件
+#    sh bootstrap.sh --component srun    # 只装/修复深澜认证组件
+#    sh bootstrap.sh --component all     # 默认：全部组件
 #
 #  说明：装了 UA2F 的 R4AC 访问 GitHub 可能较慢；电脑与路由器在同一网络时，
 #        优先用 PC 侧的 openwrt-lite/deploy.sh。
 # ============================================================
 set -eu
 
-VERSION=0.2.1
+VERSION=0.3.0
 REPO=ark2077nbjks/FJjx-Ubuntu-software-based-router
 TAG="openwrt-lite-v$VERSION"
 PKG="grayrouter-openwrt-lite-$VERSION.tar.gz"
 URL="https://github.com/$REPO/releases/download/$TAG/$PKG"
+COMPONENT=all
 DO_CAMO=1
 DO_DEPS=1
 TMP=/tmp/grayrouter-owrt-install
@@ -27,11 +33,12 @@ usage() {
     cat <<EOF
 用法: sh bootstrap.sh [选项]
 
-  --url URL     安装包地址，默认:
-                $URL
-  --no-camo     只安装，不开启伪装层
-  --no-deps     不尝试离线安装 deps/*.apk
-  -h, --help    显示本帮助
+  --url URL           安装包地址，默认:
+                      $URL
+  --component X       安装哪些组件：all（默认）/ camo / srun / base
+  --no-camo           安装全部组件但不自动开启伪装层（仅对 all/camo 有效）
+  --no-deps           不尝试离线安装 deps/*.apk
+  -h, --help          显示本帮助
 
 当前包版本: $VERSION
 不会切换 router 模式，不会修改 IP / Wi-Fi / 网络配置。
@@ -43,12 +50,20 @@ while [ $# -gt 0 ]; do
         --url)
             [ $# -ge 2 ] || { echo "错误: --url 需要参数" >&2; exit 2; }
             URL=$2; shift 2 ;;
+        --component)
+            [ $# -ge 2 ] || { echo "错误: --component 需要参数" >&2; exit 2; }
+            COMPONENT=$2; shift 2 ;;
         --no-camo) DO_CAMO=0; shift ;;
         --no-deps) DO_DEPS=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "错误: 未知参数 $1" >&2; usage >&2; exit 2 ;;
     esac
 done
+
+case "$COMPONENT" in
+    all|camo|srun|base) ;;
+    *) echo "错误: --component 只支持 all|camo|srun|base（当前: $COMPONENT）" >&2; exit 2 ;;
+esac
 
 [ "$(id -u)" = 0 ] || { echo "错误: 需要 root 权限" >&2; exit 1; }
 [ -f /etc/openwrt_release ] || { echo "错误: 未检测到 OpenWrt（缺少 /etc/openwrt_release）" >&2; exit 1; }
@@ -89,20 +104,31 @@ tar -xzf "$TGZ" -C "$TMP" 2>/dev/null || gzip -dc "$TGZ" | tar -xf - -C "$TMP" |
 }
 [ -f "$TMP/install.sh" ] || { echo "错误: 包内缺少 install.sh，下载内容可能不是安装包。" >&2; exit 1; }
 cd "$TMP"
-INSTALL_ARGS=""
+INSTALL_ARGS="--component $COMPONENT"
 [ "$DO_DEPS" -eq 1 ] && INSTALL_ARGS="$INSTALL_ARGS --install-deps"
 # shellcheck disable=SC2086
 sh install.sh $INSTALL_ARGS
 
-echo "[3/3] 开启伪装层并检查"
-if [ "$DO_CAMO" -eq 1 ]; then
-    grayrouter-owrt camo on
-    grayrouter-owrt camo status
-    pidof ua2f >/dev/null || { echo "错误: UA2F 进程未启动，请查看 logread -e ua2f" >&2; exit 1; }
-fi
+echo "[3/3] 检查组件状态"
+case "$COMPONENT" in
+    all|camo)
+        if [ "$DO_CAMO" -eq 1 ]; then
+            grayrouter-owrt camo on
+            grayrouter-owrt camo status
+            pidof ua2f >/dev/null || { echo "错误: UA2F 进程未启动，请查看 logread -e ua2f" >&2; exit 1; }
+        fi
+        ;;
+    srun)
+        echo "已按 --component $COMPONENT 安装深澜认证组件（未开启伪装层）。"
+        echo "下一步：填 /etc/grayrouter-owrt/srun.yaml 后执行 grayrouter-owrt srun login 或 srun auto on。"
+        ;;
+    base)
+        echo "已按 --component base 仅安装基础组件。"
+        ;;
+esac
 grayrouter-owrt status
 cd /
 rm -rf "$TMP"
-echo "部署完成（OpenWrt Lite $VERSION）。"
+echo "部署完成（OpenWrt Lite $VERSION，组件 $COMPONENT）。"
 echo "提示：AP 模式下伪装只对路由器自身流量生效；下游设备需在可现场操作时执行"
 echo "      grayrouter-owrt router on 并在 180 秒内执行 grayrouter-owrt router confirm。"
