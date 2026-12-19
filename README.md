@@ -56,6 +56,35 @@
 
 ---
 
+## OpenWrt 轻量后端（可选，2026-12-19 新增）
+
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.1.0`，发布在 [Release `openwrt-lite-v0.1.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.1.0)。
+
+```sh
+# 电脑侧一键部署（推荐；通过 SSH 上传、安装、开启伪装）
+sh openwrt-lite/deploy.sh root@192.168.60.2 -i <SSH私钥路径>
+
+# 或在路由器上从 Release 拉取一键部署
+wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/main/openwrt-lite/bootstrap.sh
+sh /tmp/gr-bootstrap.sh
+
+grayrouter-owrt status
+grayrouter-owrt camo on        # UA2F(明文HTTP) + TTL 128 + 随机 IPID + NTP服务器/123劫持
+grayrouter-owrt camo status
+grayrouter-owrt timesync       # 无 RTC 且上游 NTP 不通时，用 HTTP Date 校时
+grayrouter-owrt router on      # 切路由模式（改 LAN 为 192.168.168.1，180 秒内需 confirm）
+```
+
+- 反 UA：UA2F `REDIRECT` 透明代理（仅明文 HTTP；保持包长，短 UA 会被截断，这是 UA2F 的设计限制）。
+- 反 IPID：nftables 对未分片 IPv4 包随机化 IPID（轻量替代 `rkp-IPid`/UA3F IPID，不是内核模块）。
+- 反 TTL：nftables 统一 postrouting `ip ttl set 128`。
+- 反 Flash Cookie：未实现（需按学校 AC 特征定向抓包后再做）。
+- 反时间戳：OpenWrt `sysntpd` NTP 服务器 + `br-lan` 123/udp DNAT 劫持；当前测试网络出站 UDP 123 不可达，NTP 回复为未同步（Stratum 16），真正生效需要 router 模式下有可达上游 NTP 源。
+- **性能**：R4AC 实测 UA2F 空闲 RSS 约 1–2 MB、CPU 几乎为 0；AP 模式下下游流量不经过本机 L3 规则，对手机/电脑基本无感；router 模式下大流量明文 HTTP 会经过 UA2F 用户态，HTTPS 直接放行。详见 [`openwrt-lite/README.md`](openwrt-lite/README.md) 的「性能开销」。
+- **链路层限制**：AP 模式下客户端是二层桥接，不经过本机 L3 伪装；下游设备需切到 `router` 模式。`router on/off/confirm` 尚未真机切换验证，详见 [`openwrt-lite/README.md`](openwrt-lite/README.md) 的验证记录与限制；AI 部署步骤见 [`openwrt-lite/AI_DEPLOY.md`](openwrt-lite/AI_DEPLOY.md)。
+
+---
+
 ## 快速开始（Ubuntu）
 
 1. 从 **Releases** 下载 `GrayRouter-<版本>.zip`（当前 1.51.7），拷到 Ubuntu 上右键「解压到此处」。

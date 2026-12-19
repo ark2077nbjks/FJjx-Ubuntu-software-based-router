@@ -1,0 +1,19 @@
+#!/bin/sh /etc/rc.common
+# GrayRouter OpenWrt Lite 开机恢复伪装层 nft 规则（仅 camo on 后启用）
+START=99
+STOP=10
+
+apply_rules() {
+    [ -f /etc/grayrouter-owrt/camo_enabled ] || return 0
+    [ -x /usr/sbin/grayrouter-owrt ] || return 0
+    /usr/sbin/grayrouter-owrt camo rules >/dev/null 2>&1 || true
+    # 无 RTC 的设备：开机后台用 HTTP Date 校时（不阻塞启动）
+    (
+        sleep 5
+        /usr/sbin/grayrouter-owrt timesync >/dev/null 2>&1 || true
+    ) &
+}
+
+boot() { apply_rules; }
+start() { apply_rules; }
+stop() { return 0; }

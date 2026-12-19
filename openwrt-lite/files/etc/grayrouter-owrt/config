@@ -1,0 +1,25 @@
+# GrayRouter OpenWrt Lite 配置（/etc/grayrouter-owrt/config）
+# 修改后重新执行 grayrouter-owrt camo on 生效。
+
+# 切到 router 模式后，OpenWrt 自己的 LAN 网段（不要与上游 WAN 同网段）
+GR_LAN_IP=192.168.168.1
+GR_LAN_CIDR=192.168.168.1/24
+
+# TTL 统一值（Windows 常见 128；Linux/Android 常见 64）
+GR_TTL=128
+
+# UA2F 透明代理本地监听端口（仅本机，不要与已有服务冲突）
+GR_UA2F_PORT=10110
+
+# 统一改写的 User-Agent（只影响明文 HTTP，HTTPS 不解密）
+GR_DEFAULT_UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+# 是否把 br-lan 收到的 NTP(123/udp) 请求劫持到本机 NTP 服务
+GR_NTP_REDIRECT=1
+
+# 是否用 nftables 为未分片 IPv4 包随机化 IPID（替代 rkp-IPid；仅路由/NAT 转发路径有效）
+GR_IPID_RANDOMIZE=1
+
+# 是否在 camo on / 开机时用 HTTP Date 头校准系统时间（设备无 RTC 且 NTP 不可达时有用）
+GR_HTTP_TIMESYNC=1
+GR_TIME_URLS="http://www.baidu.com http://www.qq.com"

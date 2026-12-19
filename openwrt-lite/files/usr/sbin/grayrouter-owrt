@@ -1,0 +1,437 @@
+#!/bin/sh
+# ============================================================
+#  GrayRouter OpenWrt Lite（小米 R4AC / OpenWrt 25.12+）
+#  轻量后端：状态 / 伪装层（UA2F + TTL + NTP）/ 路由模式切换
+#  只依赖 OpenWrt 自带 uci/nft/procd，不依赖 systemd/NetworkManager
+# ============================================================
+set -u
+
+GR_ETC=/etc/grayrouter-owrt
+GR_CONF=$GR_ETC/config
+[ -f "$GR_CONF" ] && . "$GR_CONF"
+
+GR_LAN_IP=${GR_LAN_IP:-192.168.168.1}
+GR_LAN_CIDR=${GR_LAN_CIDR:-$GR_LAN_IP/24}
+GR_TTL=${GR_TTL:-128}
+GR_UA2F_PORT=${GR_UA2F_PORT:-10110}
+GR_DEFAULT_UA=${GR_DEFAULT_UA:-'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+GR_NTP_REDIRECT=${GR_NTP_REDIRECT:-1}
+GR_IPID_RANDOMIZE=${GR_IPID_RANDOMIZE:-1}
+GR_HTTP_TIMESYNC=${GR_HTTP_TIMESYNC:-1}
+GR_TIME_URLS=${GR_TIME_URLS:-"http://www.baidu.com http://www.qq.com"}
+GR_BACKUP=${GR_BACKUP:-$GR_ETC/backup-ap}
+GR_MODE_FILE=$GR_ETC/mode
+
+die() { echo "错误: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = "0" ] || die "需要 root 权限（请用 root 登录后执行）"; }
+
+table_exists() { nft list table "$1" "$2" >/dev/null 2>&1; }
+del_table() { nft list table "$1" "$2" >/dev/null 2>&1 && nft delete table "$1" "$2" >/dev/null 2>&1 || true; }
+current_mode() { [ -f "$GR_MODE_FILE" ] && cat "$GR_MODE_FILE" || echo "ap"; }
+lan_ip_now() {
+    local ip
+    ip=$(uci -q get network.lan.ipaddr 2>/dev/null || true)
+    [ -n "$ip" ] || ip=$GR_LAN_CIDR
+    echo "${ip%/*}"
+}
+
+write_ua2f_cfg() {
+    mkdir -p /etc/config
+    cat >/etc/config/ua2f <<EOF
+config ua2f 'enabled'
+	option enabled '1'
+
+config ua2f 'firewall'
+	option handle_fw '1'
+	option handle_tls '0'
+	option handle_intranet '0'
+
+config ua2f 'main'
+	option mode 'REDIRECT'
+	option listen_port '$GR_UA2F_PORT'
+	option nfqueue_workers '1'
+	option proxy_workers '1'
+	option custom_ua '$GR_DEFAULT_UA'
+	option disable_connmark '0'
+	option max_http_sessions '0'
+	option session_ttl '300'
+EOF
+    chmod 600 /etc/config/ua2f
+}
+
+apply_ttl() {
+    del_table ip grayrouter_ttl
+    nft -f - <<EOF
+table ip grayrouter_ttl {
+	chain postrouting {
+		type filter hook postrouting priority mangle; policy accept;
+		ip ttl set $GR_TTL counter
+	}
+}
+EOF
+}
+
+apply_ipid() {
+    [ "${GR_IPID_RANDOMIZE:-1}" = "1" ] || return 0
+    del_table ip grayrouter_ipid
+    nft -f - <<'EOF'
+table ip grayrouter_ipid {
+	chain postrouting {
+		type filter hook postrouting priority mangle; policy accept;
+		ip frag-off & 0x3fff == 0 counter ip id set numgen random mod 65536
+	}
+}
+EOF
+}
+
+http_fetch_date() {
+    local host="$1" path="$2" tmp="/tmp/gr_http_date.$$" pid kpid
+    rm -f "$tmp"
+    ( printf 'HEAD %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n' "$path" "$host" | nc "$host" 80 >"$tmp" 2>/dev/null ) &
+    pid=$!
+    ( sleep 6; kill "$pid" 2>/dev/null ) &
+    kpid=$!
+    wait "$pid" 2>/dev/null || true
+    kill "$kpid" 2>/dev/null || true
+    if [ -s "$tmp" ]; then
+        tr -d '\r' < "$tmp" | sed -n 's/^[Dd]ate: //p' | head -1
+    fi
+    rm -f "$tmp"
+}
+
+sync_time_http() {
+    [ "${GR_HTTP_TIMESYNC:-1}" = "1" ] || { echo "HTTP 校时已关闭（GR_HTTP_TIMESYNC=0）"; return 0; }
+    command -v nc >/dev/null 2>&1 || { echo "警告: 缺少 nc，跳过 HTTP 校时"; return 1; }
+    local url host path dh epoch now
+    for url in $GR_TIME_URLS; do
+        case "$url" in
+            http://*) ;;
+            *) continue ;;
+        esac
+        host=${url#http://}
+        host=${host%%/*}
+        path=/${url#http://*/}
+        [ "$url" = "http://$host" ] && path=/
+        [ -n "$host" ] || continue
+        dh=$(http_fetch_date "$host" "$path")
+        [ -n "$dh" ] || continue
+        epoch=$(date -u -D '%a, %d %b %Y %H:%M:%S GMT' -d "$dh" +%s 2>/dev/null) || continue
+        now=$(date +%s)
+        # 只接受 2024..2099 的合理时间，防止把错误响应写入系统时钟
+        [ "$epoch" -gt 1704067200 ] && [ "$epoch" -lt 4102444800 ] || continue
+        if [ "$epoch" -gt "$((now + 2))" ] || [ "$now" -gt "$((epoch + 2))" ]; then
+            date -u -s "@$epoch" >/dev/null 2>&1 || continue
+            echo "HTTP 校时成功: $(date '+%F %T %Z') (源 $host, 偏差 $((epoch - now))s)"
+        else
+            echo "系统时间已准确: $(date '+%F %T %Z') (源 $host)"
+        fi
+        [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
+        return 0
+    done
+    echo "警告: HTTP 校时失败（未能从 $GR_TIME_URLS 取得有效 Date 头；检查 DNS/HTTP）"
+    return 1
+}
+
+apply_ntp() {
+    [ "$GR_NTP_REDIRECT" = "1" ] || return 0
+    local ip ntp_orig
+    ip=$(lan_ip_now)
+    mkdir -p "$GR_ETC"
+    if [ ! -f "$GR_ETC/ntp_server.orig" ]; then
+        ntp_orig=$(uci -q get system.ntp.enable_server 2>/dev/null || echo 0)
+        [ -n "$ntp_orig" ] || ntp_orig=0
+        echo "$ntp_orig" > "$GR_ETC/ntp_server.orig"
+    fi
+    del_table ip grayrouter_ntp
+    nft -f - <<EOF || return 1
+table ip grayrouter_ntp {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname "br-lan" udp dport 123 dnat to $ip:123
+	}
+}
+EOF
+    uci -q set system.ntp.enable_server='1' 2>/dev/null || true
+    uci -q commit system 2>/dev/null || true
+    [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
+}
+
+camo_status() {
+    local ua_state=stopped ttl_state=off ipid_state=off ntp_state=off ntp_flag=0 scope
+    if pidof ua2f >/dev/null 2>&1; then ua_state=running; fi
+    table_exists ip grayrouter_ttl && ttl_state="on (TTL=$GR_TTL)"
+    table_exists ip grayrouter_ipid && ipid_state="on (nft 随机 IPID，仅未分片包)"
+    table_exists ip grayrouter_ntp && ntp_state=on
+    ntp_flag=$(uci -q get system.ntp.enable_server 2>/dev/null || echo 0)
+    [ "$(current_mode)" = "router" ] && scope="router 模式（LAN→WAN 转发生效）" || scope="AP 桥接模式（仅本机流量；下游需 router on）"
+    echo "  UA2F(明文HTTP UA) : $ua_state | nft inet ua2f=$(table_exists inet ua2f && echo yes || echo no)"
+    echo "  TTL 统一          : $ttl_state"
+    echo "  IPID 随机化       : $ipid_state（nft native，非 rkp-ipid）"
+    echo "  NTP 服务器/劫持   : server=$ntp_flag | 123劫持=$ntp_state"
+    echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
+    echo "  生效范围          : $scope"
+}
+
+camo_rules() {
+    need_root
+    apply_ttl || { echo "警告: TTL 规则加载失败"; return 1; }
+    apply_ipid || { echo "警告: IPID 规则加载失败"; return 1; }
+    apply_ntp || { echo "警告: NTP 劫持规则加载失败"; return 1; }
+    return 0
+}
+
+camo_on() {
+    need_root
+    [ -x /usr/bin/ua2f ] || die "缺少 /usr/bin/ua2f，请先运行 install.sh"
+    [ -f /etc/init.d/ua2f ] || die "缺少 /etc/init.d/ua2f"
+    mkdir -p "$GR_ETC"
+    write_ua2f_cfg
+    if [ -x /etc/init.d/ua2f ]; then
+        /etc/init.d/ua2f enable >/dev/null 2>&1 || true
+        /etc/init.d/ua2f restart >/tmp/grayrouter-owrt-ua2f.log 2>&1 || \
+            echo "警告: UA2F 启动失败，见 logread -e ua2f / /tmp/grayrouter-owrt-ua2f.log"
+    fi
+    [ -x /etc/init.d/grayrouter-owrt ] && /etc/init.d/grayrouter-owrt enable >/dev/null 2>&1 || true
+    echo on > "$GR_ETC/camo_enabled"
+    sync_time_http || true
+    camo_rules || true
+    echo "伪装层已尝试启用："
+    camo_status
+    echo "提示：仅明文 HTTP 的 UA 会被改写；HTTPS 不解密、不装证书。"
+    echo "提示：UA2F 不改包长度，原 UA 短于自定义 UA 时会被截断/空格补齐；短 UA 应用可能仍是不完整 UA。"
+    if [ "$(current_mode)" != "router" ]; then
+        echo "注意：当前为 AP 桥接模式，客户端二层转发流量不经过本机 L3 伪装规则；"
+        echo "      仅路由器自身发起的流量生效。要对下游设备生效，请执行 grayrouter-owrt router on"
+    fi
+}
+
+camo_off() {
+    need_root
+    local ntp_restore=0
+    [ -f /etc/init.d/ua2f ] && {
+        /etc/init.d/ua2f stop >/dev/null 2>&1 || true
+        /etc/init.d/ua2f disable >/dev/null 2>&1 || true
+    }
+    uci -q set "ua2f.enabled.enabled=0" 2>/dev/null || true
+    uci -q commit ua2f 2>/dev/null || true
+    del_table inet ua2f
+    del_table ip grayrouter_ttl
+    del_table ip grayrouter_ipid
+    del_table ip grayrouter_ntp
+    rm -f "$GR_ETC/camo_enabled"
+    if [ -x /etc/init.d/grayrouter-owrt ]; then
+        /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
+    fi
+    [ -f "$GR_ETC/ntp_server.orig" ] && ntp_restore=$(cat "$GR_ETC/ntp_server.orig")
+    case "$ntp_restore" in 0|1) ;; *) ntp_restore=0 ;; esac
+    uci -q set system.ntp.enable_server="$ntp_restore" 2>/dev/null || true
+    uci -q commit system 2>/dev/null || true
+    rm -f "$GR_ETC/ntp_server.orig"
+    [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
+    echo "伪装层与 NTP 劫持已关闭（UA2F 服务已停用）。"
+}
+
+router_on() {
+    need_root
+    [ "$(current_mode)" = "router" ] && die "已经是 router 模式；如需重来先执行 router off"
+    command -v nft >/dev/null 2>&1 || die "缺少 nft"
+
+    mkdir -p "$GR_BACKUP"
+    for f in network firewall dhcp system wireless; do
+        [ -f "/etc/config/$f" ] && cp "/etc/config/$f" "$GR_BACKUP/$f"
+    done
+    date '+%F %T' > "$GR_BACKUP/created"
+    echo "已保存当前 AP 配置备份到 $GR_BACKUP"
+
+    uci -q show network 2>/dev/null | grep -q "switch_vlan" || \
+        die "当前 network 没有 swconfig switch_vlan，本脚本只适配 R4AC 这类 swconfig 设备"
+
+    # swconfig：VLAN1 = LAN(4 2) + CPU(6t)；VLAN2 = 物理 WAN(0) + CPU(6t)
+    for i in $(uci -q show network | sed -n "s/^network\.@switch_vlan\[\([0-9]*\)\]\.vlan='2'\$/\1/p" | sort -rn); do
+        uci -q delete "network.@switch_vlan[$i]"
+    done
+    v1=$(uci -q show network | sed -n "s/^network\.@switch_vlan\[\([0-9]*\)\]\.vlan='1'\$/\1/p" | head -1)
+    [ -n "${v1:-}" ] || die "找不到 VLAN1（LAN）的 switch_vlan 配置"
+    uci set "network.@switch_vlan[$v1].ports=4 2 6t"
+    sw2=$(uci add network switch_vlan)
+    uci set "network.$sw2.device=switch0"
+    uci set "network.$sw2.vlan=2"
+    uci set "network.$sw2.ports=0 6t"
+
+    uci set network.lan.ipaddr="$GR_LAN_CIDR"
+    uci -q delete network.lan.gateway
+    uci -q delete network.lan.dns
+    uci -q delete network.lan.ip6assign
+
+    uci set network.wan=interface
+    uci set network.wan.device='eth0.2'
+    uci set network.wan.proto='dhcp'
+    uci set network.wan.peerdns='1'
+
+    uci set dhcp.lan.ignore='0'
+    uci set dhcp.lan.dhcpv4='server'
+    uci set dhcp.lan.dhcpv6='disabled'
+    uci set dhcp.lan.ra='disabled'
+    uci set dhcp.lan.ndp='disabled'
+    uci set dhcp.lan.start='100'
+    uci set dhcp.lan.limit='150'
+
+    for i in $(uci -q show firewall | sed -n "s/^firewall\.@forwarding\[\([0-9]*\)\]\.dest='wan'\$/\1/p" | sort -rn); do
+        uci -q delete "firewall.@forwarding[$i]"
+    done
+    for i in $(uci -q show firewall | sed -n "s/^firewall\.@zone\[\([0-9]*\)\]\.name='wan'\$/\1/p" | sort -rn); do
+        uci -q delete "firewall.@zone[$i]"
+    done
+    fz=$(uci add firewall zone)
+    uci set "firewall.$fz.name=wan"
+    uci set "firewall.$fz.network=wan"
+    uci set "firewall.$fz.input=REJECT"
+    uci set "firewall.$fz.output=ACCEPT"
+    uci set "firewall.$fz.forward=REJECT"
+    uci set "firewall.$fz.masq=1"
+    uci set "firewall.$fz.mtu_fix=1"
+    fw=$(uci add firewall forwarding)
+    uci set "firewall.$fw.src=lan"
+    uci set "firewall.$fw.dest=wan"
+
+    uci commit network
+    uci commit dhcp
+    uci commit firewall
+    table_exists ip grayrouter_ntp && apply_ntp || true
+    echo router > "$GR_MODE_FILE"
+    rm -f /tmp/gr_guard_ok
+
+    # 180 秒内不 confirm 则自动回滚到 AP（防止改 LAN 网段后失联）
+    (
+        trap '' HUP TERM
+        sleep 180
+        [ -f /tmp/gr_guard_ok ] && exit 0
+        /usr/sbin/grayrouter-owrt router off --no-guard >/dev/null 2>&1
+    ) >/dev/null 2>&1 &
+    echo $! > /tmp/gr_guard.pid
+
+    # 后台重启网络，避免 SSH 断线中断后续步骤
+    (
+        trap '' HUP TERM
+        sleep 1
+        /etc/init.d/network restart >/tmp/grayrouter-owrt-router.log 2>&1
+        /etc/init.d/firewall reload >>/tmp/grayrouter-owrt-router.log 2>&1
+        /etc/init.d/dnsmasq enable >>/tmp/grayrouter-owrt-router.log 2>&1
+        /etc/init.d/dnsmasq restart >>/tmp/grayrouter-owrt-router.log 2>&1
+        /etc/init.d/sysntpd restart >>/tmp/grayrouter-owrt-router.log 2>&1
+        [ -x /sbin/wifi ] && /sbin/wifi reload >>/tmp/grayrouter-owrt-router.log 2>&1
+        echo "router-up-done $(date '+%F %T')" >>/tmp/grayrouter-owrt-router.log
+    ) >/dev/null 2>&1 &
+
+    echo "已写入 router 模式配置并开始后台重启网络。"
+    echo "新的 LAN 管理地址: http://$GR_LAN_IP/ （WAN 口自动 DHCP；LAN 口开 DHCP + NAT）"
+    echo "！！当前若从上游 192.168.60.x 网段访问，重启后会失联；请改连 R4AC 的 Wi-Fi 或 LAN 口访问 $GR_LAN_IP"
+    echo "确认能访问后立即执行: grayrouter-owrt router confirm"
+    echo "180 秒内不确认会自动回滚到 AP 模式（日志 /tmp/grayrouter-owrt-router.log）"
+}
+
+router_off() {
+    need_root
+    local no_guard=0
+    [ "${1:-}" = "--no-guard" ] && no_guard=1
+    [ -f "$GR_BACKUP/network" ] || die "找不到 AP 备份：$GR_BACKUP"
+    if [ "$no_guard" = "0" ]; then
+        if [ -f /tmp/gr_guard.pid ]; then
+            kill "$(cat /tmp/gr_guard.pid)" 2>/dev/null || true
+        fi
+    fi
+    rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid
+
+    for f in network firewall dhcp system wireless; do
+        [ -f "$GR_BACKUP/$f" ] && cp "$GR_BACKUP/$f" "/etc/config/$f"
+    done
+    rm -f "$GR_MODE_FILE"
+    camo_off >/dev/null 2>&1 || true
+
+    sync
+    (
+        trap '' HUP TERM
+        sleep 1
+        /etc/init.d/network restart >/tmp/grayrouter-owrt-ap.log 2>&1
+        /etc/init.d/firewall reload >>/tmp/grayrouter-owrt-ap.log 2>&1
+        /etc/init.d/dnsmasq stop >>/tmp/grayrouter-owrt-ap.log 2>&1
+        /etc/init.d/dnsmasq disable >>/tmp/grayrouter-owrt-ap.log 2>&1
+        [ -x /sbin/wifi ] && /sbin/wifi reload >>/tmp/grayrouter-owrt-ap.log 2>&1
+        echo "ap-restore-done $(date '+%F %T')" >>/tmp/grayrouter-owrt-ap.log
+    ) >/dev/null 2>&1 &
+
+    echo "已恢复 AP 配置（备份 $GR_BACKUP）并开始后台重启网络。"
+    echo "AP 管理地址恢复为备份中的 LAN IP（本机原为 http://192.168.60.2/）。"
+    echo "日志: /tmp/grayrouter-owrt-ap.log"
+}
+
+router_confirm() {
+    need_root
+    touch /tmp/gr_guard_ok
+    if [ -f /tmp/gr_guard.pid ]; then
+        kill "$(cat /tmp/gr_guard.pid)" 2>/dev/null || true
+        rm -f /tmp/gr_guard.pid
+    fi
+    echo "已确认 router 模式，取消 180 秒自动回滚。"
+}
+
+show_status() {
+    local mode lan proto wan_ip ua_state
+    mode=$(current_mode)
+    lan=$(uci -q get network.lan.ipaddr 2>/dev/null || echo unknown)
+    echo "GrayRouter OpenWrt Lite 状态"
+    echo "  模式        : $mode"
+    echo "  LAN 地址    : $lan"
+    echo "  WAN         : proto=$(uci -q get network.wan.proto 2>/dev/null || echo none) ip=$(ip -4 addr show eth0.2 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
+    echo "  主机名/版本 : $(uci -q get system.@system[0].hostname 2>/dev/null || echo unknown) / $(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-?}")"
+    echo "  系统时间    : $(date '+%F %T %Z')"
+    echo "  Wi-Fi       : $(iw dev 2>/dev/null | grep -E 'ssid ' | sed 's/^[[:space:]]*ssid //' | tr '\n' ' ')"
+    echo "  伪装层      :"
+    camo_status
+    echo "  资源        : $(free 2>/dev/null | awk '/Mem:/{printf "RAM used %.0fMB / total %.0fMB", $3/1024, $2/1024}') | $(df -h /overlay 2>/dev/null | awk 'NR==2{printf "overlay %s free", $4}')"
+}
+
+show_diag() {
+    echo "=== nft tables ==="; nft list tables 2>&1
+    echo "=== ua2f process ==="; ps 2>/dev/null | grep '[u]a2f' || echo "(none)"
+    echo "=== listen 10110/123 ==="; netstat -lnup 2>/dev/null | grep -E ":(123|$GR_UA2F_PORT) " || true; netstat -lnt 2>/dev/null | grep -E ":($GR_UA2F_PORT|80|443) " || true
+    echo "=== logread ==="; logread 2>/dev/null | grep -iE "ua2f|grayrouter|ntp" | tail -15
+    echo "=== interfaces ==="; ip -4 addr 2>/dev/null | grep -E "^[0-9]+:|inet "
+}
+
+usage() {
+    cat <<EOF
+用法: grayrouter-owrt <命令>
+  status                  查看模式、网络、伪装层、资源
+  camo on|off|status      开启/关闭/查看伪装层（UA2F + TTL + 随机 IPID + NTP）
+  timesync                用 HTTP Date 头校准系统时间（无 RTC/NTP 不通时用）
+  router on|off|confirm   切换 router 模式 / 恢复 AP 模式 / 确认不自动回滚
+  diag                    排障信息
+EOF
+}
+
+cmd=${1:-status}
+case "$cmd" in
+    status) show_status ;;
+    diag) show_diag ;;
+    timesync) need_root; sync_time_http ;;
+    camo)
+        case "${2:-status}" in
+            on) camo_on ;;
+            off) camo_off ;;
+            status) camo_status ;;
+            rules) camo_rules ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    router)
+        case "${2:-}" in
+            on) router_on ;;
+            off) router_off "${3:-}" ;;
+            confirm) router_confirm ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    -h|--help|help) usage ;;
+    *) usage; exit 2 ;;
+esac

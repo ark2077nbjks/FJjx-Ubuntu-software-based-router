@@ -3,6 +3,18 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
+## 0. OpenWrt Lite 适配（2026-12-19，Release `openwrt-lite-v0.1.0`）
+
+- 新增目录 `openwrt-lite/`（仅新增，未改原 Ubuntu 后端与 Windows 面板）：面向小米 R4AC（`mipsel_24kc`，OpenWrt 25.12.6）的独立轻量后端/适配层，使用 `uci` / `nftables` / `procd` / `sysntpd` / UA2F，不依赖 systemd/NetworkManager/apt；不是 LuCI 插件。
+- 已实现并实测（当前 AP `192.168.60.2/24`、未切 router）：UA2F 明文 HTTP REDIRECT 代理；nft TTL=128；nft 未分片 IPv4 随机 IPID；sysntpd NTP 服务器与 123/udp DNAT；HTTP Date 校时；`camo on/off/status/rules`；开机 init 恢复 nft 表（模拟验证）；`deploy.sh` 电脑侧一键部署；`bootstrap.sh` 路由器侧从 Release/局域网 HTTP 校验 sha256 后安装。
+- AI 部署说明：`openwrt-lite/AI_DEPLOY.md`；许可说明：`openwrt-lite/THIRD_PARTY.md`。
+- 性能实测（R4AC AP、`camo on`）：UA2F 空闲 RSS 约 1.1–2.1 MB、CPU 接近 0；可用内存约 16.7–17.4 MB；16 MB 明文 HTTP 经 UA2F 额外约 0.28–1.0 s CPU、耗时 3–4 s（绕过约 3 s）；AP 模式不对下游生效，router 模式 HTTPS 放行、大流量明文 HTTP 有可见开销；router 模式下游吞吐未测。
+- 未实现：反 Flash Cookie（需 AC 抓包定向）。
+- 未真机验证：`router on/off/confirm`（改 LAN 为 192.168.168.1、180 秒自动回滚）、真实重启、router 模式下下游客户端端到端、上游 NTP 同步（当前 UDP 123 出站不可达，NTP 回复 `LI=3/Stratum=16` 未同步）。
+- 已知限制：UA2F 保持包长导致短 UA 截断；AP 桥接模式不经过本机 L3 规则，仅本机发起流量生效；下游需 router 模式。
+- 依赖：`libnetfilter-queue1` / `libnetfilter-conntrack3` / `libnfnetlink0` / `kmod-nf-conntrack-netlink` 已离线装入 R4AC；`openwrt-lite/deps/` 保留对应离线 APK（内核/R4AC 绑定）；`install.sh` 只保留最近 1 份安装备份。
+- 发布：GitHub Release `openwrt-lite-v0.1.0`，资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`；改前文档备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+
 ## 1. 基线
 
 - 仓库基线（2026-12-07 18:30 核对）：分支 `main`，HEAD `9945f5d`「docs: PLAN 20.6 虚拟网卡处理策略」，冻结基线标签 `rc-baseline-20261206`（提交 d10c67b），**未推送**。工作树有约 63 个未提交文件（今日各线改动），**尚未做 1.52.0 保存点提交**：`.gitignore` 还没忽略 `tmp/`、测试项目 `bin/obj`、`*.pre-*`，修好前严禁 `git add -A`。不要回退任何提交。旧的 11-28 保存点 `e33f533` 与基线 `66f98da` 是历史记录。

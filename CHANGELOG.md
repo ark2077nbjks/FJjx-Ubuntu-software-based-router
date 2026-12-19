@@ -1,3 +1,19 @@
+## OpenWrt Lite v0.1.0 · 2026-12-19
+
+### 后端 · 小米 R4AC / OpenWrt 25.12 轻量适配层
+
+- 新增 `openwrt-lite/`：不依赖 systemd / NetworkManager / apt / netplan 的 OpenWrt 轻量后端，原 `Ubuntuflie/` 与 Windows 面板未改。定位为独立组件/轻量后端（CLI + procd 服务 + nftables 规则 + UA2F + 离线依赖），不是 LuCI 插件。
+- 新增 `/usr/sbin/grayrouter-owrt`、`/etc/init.d/ua2f`、`/etc/init.d/grayrouter-owrt`、UA2F 4.10.2 `mipsel_24kc` 二进制及 `install.sh` / `uninstall.sh`。
+- 一键部署：`openwrt-lite/deploy.sh`（电脑通过 SSH 打包上传、安装、开启伪装，已实测，兼容 Dropbear 无 scp；Git Bash 路径已处理）；`openwrt-lite/bootstrap.sh`（路由器从 Release/镜像下载，校验 `.sha256`，已用局域网 HTTP 实测）；`AI_DEPLOY.md` 给 AI 的固定部署/验收步骤。
+- 能力：UA2F 明文 HTTP 透明代理 REDIRECT:10110；nftables TTL=128；nftables 随机 IPID（未分片 IPv4，替代 rkp-IPid）；OpenWrt sysntpd NTP 服务器 + 123/udp DNAT 劫持；HTTP Date 校时（无 RTC/NTP 不通时）；AP 配置备份与 router 模式切换（含 180 秒自动回滚保护）。
+- 依赖离线包放入 `openwrt-lite/deps/`（libnetfilter-queue1、libnetfilter-conntrack3、libnfnetlink0、kmod-nf-conntrack-netlink 6.12.112）；`libatomic.so.1` 在 R4AC 上已存在，未随包分发。`install.sh` 重复部署时只保留最近 1 份安装备份，避免小 overlay 被占满。
+- 第三方许可：新增 `THIRD_PARTY.md` 与 `licenses/UA2F-GPL-3.0.txt`（UA2F 为 GPL-3.0；deps 为 OpenWrt 官方 APK）。
+- 性能实测（R4AC AP、`camo on`）：UA2F 空闲 RSS 约 1.1–2.1 MB、空闲 CPU 接近 0；内存可用约 16.7–17.4 MB；16 MB 明文 HTTP 经 UA2F 额外占用约 0.28–1.0 s CPU、耗时 3–4 s（绕过 3 s）；AP 模式不对下游流量生效，router 模式下 HTTPS 直接放行、大流量明文 HTTP 有可见开销。详见 `openwrt-lite/README.md`。
+- R4AC（OpenWrt 25.12.6，AP `192.168.60.2/24`）实测通过：安装/备份、`camo on`、UA2F 进程与 nft 规则、明文 HTTP UA 改写（等长截断行为确认）、公网 HTTP/HTTPS、TTL/IPID 计数递增、HTTP 校时（校正 1188 秒）、`camo off/on` 清理与恢复、模拟开机 init 恢复三张 nft 表、卸载脚本、`deploy.sh`、`bootstrap.sh`。
+- 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
+- 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
+- 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+
 ## 1.52.0 · 2026-12-08
 
 ### 后端 · AdapterKindRules 与扫描网段门禁（2026-12-07）
