@@ -7,14 +7,14 @@
 #    sh /tmp/gr-bootstrap.sh
 #
 #  或指定镜像/离线包地址：
-#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.2.0.tar.gz
+#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.2.1.tar.gz
 #
 #  说明：装了 UA2F 的 R4AC 访问 GitHub 可能较慢；电脑与路由器在同一网络时，
 #        优先用 PC 侧的 openwrt-lite/deploy.sh。
 # ============================================================
 set -eu
 
-VERSION=0.2.0
+VERSION=0.2.1
 REPO=ark2077nbjks/FJjx-Ubuntu-software-based-router
 TAG="openwrt-lite-v$VERSION"
 PKG="grayrouter-openwrt-lite-$VERSION.tar.gz"

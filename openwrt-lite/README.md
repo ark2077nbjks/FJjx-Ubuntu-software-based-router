@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.2.0`，GitHub Release：`openwrt-lite-v0.2.0`（资产 `grayrouter-openwrt-lite-0.2.0.tar.gz`）。
+当前版本：`0.2.1`，GitHub Release：`openwrt-lite-v0.2.1`（资产 `grayrouter-openwrt-lite-0.2.1.tar.gz`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 
@@ -37,7 +37,7 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.2.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`。
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.2.1.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`。
 `bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
 
 AI 代理可通过 [`AI_DEPLOY.md`](AI_DEPLOY.md) 按固定步骤完成部署与验收。
@@ -65,6 +65,8 @@ sh install.sh
 
 安装脚本本身**不会**开启伪装、启用服务或改动网络。安装时会备份同名的既有文件到
 `/etc/grayrouter-owrt/backup-install-<时间>/`。
+
+> 电脑侧深澜填写助手 [`tools/srun-setup.ps1`](tools/srun-setup.ps1) 留在电脑上运行，不安装进路由器。
 
 ### 依赖
 
@@ -95,6 +97,9 @@ grayrouter-owrt camo rules              # 仅重载 nft 规则（开机服务调
 grayrouter-owrt timesync                # 用 HTTP Date 头校准系统时间
 grayrouter-owrt router on|off|confirm   # 切换路由模式 / 恢复 AP 模式 / 确认不回滚
 grayrouter-owrt srun status             # 深澜认证状态（不显示密码）
+grayrouter-owrt srun check              # 体检：模式/WAN IPv4/是否在线(204)/配置/auto/建议（只读）
+grayrouter-owrt srun set --domain D --username U [--user-type T] --password-stdin
+                                        # 写入/更新 srun.yaml 的 form 字段（密码走 stdin，不进命令行）
 grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
                                         # 手动认证一次（需 router 模式且 WAN 有 IPv4）
 grayrouter-owrt srun auto on|off        # 开机自动认证 + 掉线重登守护
@@ -111,7 +116,7 @@ grayrouter-owrt diag                    # 排障信息
 - `GR_LAN_IP=192.168.168.1`（仅 router 模式使用）
 - `GR_SRUN_INTERVAL=60`、`GR_SRUN_IFACE=`（深澜自动认证检查间隔、认证网卡；留空自动取 `network.wan.device`）
 
-## 深澜（srun）认证（0.2.0 新增）
+## 深澜（srun）认证（0.2.0 新增，0.2.1 增加电脑侧填写助手）
 
 `openwrt-lite/` 现在自带深澜认证，实现方式是 **上游 `bitsrun`（BitSrunLoginGo v1.6.8）静态二进制 + 本适配层的
 轻量 shell 封装**，不是重写 srun 协议：
@@ -122,7 +127,32 @@ grayrouter-owrt diag                    # 排障信息
 - 为什么选 `mipsle_softfloat`：MT7628AN 无硬件浮点，上游默认 `linux_mipsle` 版实测
   `Illegal instruction`；`bitsrun_linux_mipsle_softfloat.tar.gz` 可正常运行。
 
-### 配置
+### 傻瓜式填写（推荐）：电脑侧助手 `tools/srun-setup.ps1`
+
+Windows PowerShell 5.1+ 脚本（需要本机自带 OpenSSH 客户端 `ssh.exe`），一条命令完成“找路由器 → 看状态 → 填账号 → 写配置 → 试登录”：
+
+```powershell
+# 在仓库根目录；-Key 为登录 R4AC 的 RSA 私钥（Dropbear 不接受 ed25519）
+powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\srun-setup.ps1 -Key "D:\path\to\id_rsa_r4ac"
+```
+
+脚本流程：
+
+1. **自动探测路由器**：默认尝试 `192.168.60.2`（AP 模式）与 `192.168.168.1`（router 模式），按本机网段优先；也可 `-Router` 指定；
+2. **显示 `srun check` 体检**：当前模式、认证接口 IPv4、联网探测（HTTP 204）、配置是否已填、auto/watch、最近一次结果；
+3. **交互填写**：`domain`（学校门户，回车沿用原值）、`username`（学号）、`user_type`（菜单选 1=cmcc 移动 / 2=cucc 联通 / 3=ctcc 电信 / 4=其他）、密码（不回显、输两次确认）；
+4. 调用路由器 `grayrouter-owrt srun set ... --password-stdin` 写入 `/etc/grayrouter-owrt/srun.yaml`（权限 600，旧文件备份为 `srun.yaml.bak`）；密码经 SSH 标准输入传输，不出现在命令行与本地临时文件；
+5. **router 模式**：询问是否立刻 `srun login --debug` 测试；失败可再用 `--auto`（自动探测 acid/enc）重试；成功后询问 `srun auto on`；
+   **AP 模式**：提示无法真登录，只保存配置，并询问是否先开启自动认证（切到 router 模式后自动接管）；
+6. 最后再显示一次体检与结论。
+
+非交互（给 AI/自动化）：`-Yes -Domain <D> -Username <U> -UserType <T> -Password <P>`（`-Password` 会留在命令行历史，日常请用交互输入）；`-NoTest` 跳过登录测试。
+
+> Windows 自带 OpenSSH 要求私钥文件权限仅当前用户可读，否则报 `Bad permissions`。首次使用可执行：
+> `icacls "<key路径>" /inheritance:r /grant:r "<你的Windows用户名>:F"`（Git Bash 的 ssh 不受影响）。
+> 注意：`srun-setup.ps1` 需在路由器已部署 0.2.1+（含 `srun set` / `srun check`）后使用；密码不会显示，但请勿把 `srun.yaml` 或日志发到公开渠道。
+
+### 配置（手动方式）
 
 ```sh
 # 1) 切到 router 模式，WAN 口（原 WAN 口 / eth0.2）接校园网并拿到 IPv4
@@ -261,6 +291,14 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
   用本地假门户（`192.168.60.52:18080` 未监听）验证提取→执行→返回 rc=1（6 秒）→删除临时二进制与锁；
   `srun auto on/off` 正确启停 `grayrouter-srun` 服务与 rc.d 链接，`watch进程` 检测已修正并验证；
   测试后恢复 `srun.yaml` 模板（`username` 未填）与 auto=off 状态。
+- 0.2.1 填写助手与 srun set/check（2026-12-19 21:22–21:28）：
+  `deploy.sh` 部署 0.2.1 成功（overlay 仍余 4.1 MB）；`srun check` 输出机读首行 `CHECK ...` 与中文体检/建议；
+  `srun set --password-stdin` 用含 `"` `\` `#` `@` 的假密码写入，生成 `password: "p@ss\"w\\rd#1"` 且权限 600、
+  旧文件备份为 `srun.yaml.bak`，`form_val` 与新配置可被 bitsrun 正常解析（假门户返回 DNS/连接失败 rc=1）；
+  Windows PowerShell 5.1 + OpenSSH 9.5 实测 `tools/srun-setup.ps1` 非交互（`-Yes`，AP 模式）可自动找到
+  `192.168.60.2`、读写配置并开启 auto；桌面 `.cmd` 启动器调用链通过；测试后恢复模板（md5 一致）、auto=off、
+  删除 `.bak` 与测试日志。Windows OpenSSH 需要私钥 ACL 仅当前用户（`icacls ... /inheritance:r /grant:r <user>:F`），
+  本机已完成并验证 Git Bash ssh 与 Windows ssh 均正常。
 
 未验证 / 已知限制：
 

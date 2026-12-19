@@ -398,6 +398,15 @@ router_confirm() {
 form_val() {
     [ -f "$GR_SRUN_CFG" ] || return 1
     awk -v key="$1" '
+        function unesc(s,   out, i, c, n) {
+            out=""; n=length(s)
+            for (i=1;i<=n;i++) {
+                c=substr(s,i,1)
+                if (c=="\\" && i<n) { i++; c=substr(s,i,1) }
+                out=out c
+            }
+            return out
+        }
         /^form:[ \t]*$/ { in_form=1; next }
         /^[^ \t#]/ { in_form=0 }
         in_form {
@@ -405,6 +414,19 @@ form_val() {
             sub(/^[ \t]+/, "", line)
             if (index(line, key ":") == 1) {
                 v=substr(line, length(key)+2)
+                sub(/^[ \t]+/, "", v)
+                if (substr(v,1,1)=="\"") {
+                    # 双引号值（srun set 写入的格式）：读到闭合引号，处理 \" 与 \\
+                    res=""; n=length(v)
+                    for (i=2;i<=n;i++) {
+                        c=substr(v,i,1)
+                        if (c=="\\" && i<n) { i++; c=substr(v,i,1); res=res c }
+                        else if (c=="\"") break
+                        else res=res c
+                    }
+                    print res
+                    exit
+                }
                 sub(/[ \t]*#.*$/, "", v)
                 gsub(/^[ \t]+|[ \t]+$/, "", v)
                 gsub(/^"|"$/, "", v)
@@ -436,11 +458,14 @@ iface_ipv4() {
     ip -4 addr show dev "$1" 2>/dev/null | sed -n 's/.*inet \([0-9][0-9.]*\)\/.*/\1/p' | head -1
 }
 
-srun_is_online() {
-    local host=connect.rom.miui.com code
+srun_online_code() {
+    local host=connect.rom.miui.com
     command -v nc >/dev/null 2>&1 || return 1
-    code=$( ( printf 'GET /generate_204 HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n' "$host" | nc -w 6 "$host" 80 2>/dev/null ) | tr -d '\r' | sed -n '1s/^HTTP\/[0-9.]*[[:space:]]*\([0-9][0-9][0-9]\).*/\1/p' )
-    [ "$code" = "204" ]
+    ( printf 'GET /generate_204 HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n' "$host" | nc -w 6 "$host" 80 2>/dev/null ) | tr -d '\r' | sed -n '1s/^HTTP\/[0-9.]*[[:space:]]*\([0-9][0-9][0-9]\).*/\1/p' | head -1
+}
+
+srun_is_online() {
+    [ "$(srun_online_code)" = "204" ]
 }
 
 srun_login_real() {
@@ -599,6 +624,147 @@ srun_status() {
     echo "  最近一次     : $last"
 }
 
+srun_set() {
+    need_root
+    [ -f "$GR_SRUN_CFG" ] || die "缺少配置 $GR_SRUN_CFG（重新运行 install.sh 会生成模板）"
+    local domain="" username="" user_type="" password="" set_type=0 pw_stdin=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --domain)
+                [ $# -ge 2 ] || die "--domain 需要参数"
+                domain=$2; shift 2 ;;
+            --username)
+                [ $# -ge 2 ] || die "--username 需要参数"
+                username=$2; shift 2 ;;
+            --user-type)
+                [ $# -ge 2 ] || die "--user-type 需要参数"
+                user_type=$2; set_type=1; shift 2 ;;
+            --password)
+                [ $# -ge 2 ] || die "--password 需要参数"
+                password=$2; shift 2 ;;
+            --password-stdin) pw_stdin=1; shift ;;
+            *) die "未知参数: $1（可用: --domain D --username U --user-type T --password-stdin）" ;;
+        esac
+    done
+    if [ "$pw_stdin" = "1" ]; then
+        IFS= read -r password || true
+        password=$(printf '%s' "$password" | tr -d '\r')
+    fi
+    domain=$(printf '%s' "$domain" | tr -d ' \t\r\n')
+    username=$(printf '%s' "$username" | tr -d ' \t\r\n')
+    user_type=$(printf '%s' "$user_type" | tr -d ' \t\r\n')
+    [ -n "$domain" ] || die "domain 不能为空（--domain）"
+    [ -n "$username" ] || die "username 不能为空（--username）"
+    [ -n "$password" ] || die "password 不能为空（推荐 --password-stdin 从标准输入传入）"
+    [ "$(printf '%s' "$password" | wc -l)" -eq 0 ] || die "password 不能包含换行"
+    if [ "$set_type" = "1" ] && [ -z "$user_type" ]; then
+        die "--user-type 不能为空（如 cmcc / cucc / ctcc）"
+    fi
+    local bak="$GR_SRUN_CFG.bak" tmp="$GR_SRUN_CFG.tmp.$$" rc=0
+    cp -f "$GR_SRUN_CFG" "$bak" 2>/dev/null && chmod 600 "$bak" 2>/dev/null || true
+    GR_V_DOMAIN="$domain" GR_V_USERNAME="$username" GR_V_PASSWORD="$password" GR_V_USERTYPE="$user_type" GR_V_SETHAS="$set_type" \
+    awk '
+        function esc(s,   out, i, c, n) {
+            out=""; n=length(s)
+            for (i=1;i<=n;i++) {
+                c=substr(s,i,1)
+                if (c=="\\") out=out "\\\\"
+                else if (c=="\"") out=out "\\\""
+                else out=out c
+            }
+            return out
+        }
+        function q(s) { return "\"" esc(s) "\"" }
+        BEGIN { in_form=0; n_dom=0; n_usr=0; n_pwd=0; n_typ=0; has_type=(ENVIRON["GR_V_SETHAS"]=="1") }
+        /^form:[ \t]*$/ { in_form=1; print; next }
+        /^[^ \t#]/ { in_form=0 }
+        in_form {
+            line=$0; sub(/^[ \t]+/, "", line)
+            if (index(line, "domain:")==1)   { print "    domain: " q(ENVIRON["GR_V_DOMAIN"]); n_dom=1; next }
+            if (index(line, "username:")==1) { print "    username: " q(ENVIRON["GR_V_USERNAME"]); n_usr=1; next }
+            if (index(line, "user_type:")==1) {
+                if (has_type) { print "    user_type: " q(ENVIRON["GR_V_USERTYPE"]) }
+                else { print }
+                n_typ=1; next
+            }
+            if (index(line, "password:")==1) {
+                if (has_type && !n_typ) { print "    user_type: " q(ENVIRON["GR_V_USERTYPE"]); n_typ=1 }
+                print "    password: " q(ENVIRON["GR_V_PASSWORD"]); n_pwd=1; next
+            }
+        }
+        { print }
+        END { if (!n_dom || !n_usr || !n_pwd) exit 3 }
+    ' "$GR_SRUN_CFG" > "$tmp" || rc=$?
+    if [ "$rc" != "0" ] || [ ! -s "$tmp" ]; then
+        rm -f "$tmp"
+        die "写入失败（rc=$rc）：$GR_SRUN_CFG 的 form: 段缺少 domain/username/password 字段？可恢复备份 $bak"
+    fi
+    chmod 600 "$tmp" || { rm -f "$tmp"; die "chmod 失败"; }
+    mv -f "$tmp" "$GR_SRUN_CFG" || { rm -f "$tmp"; die "替换 $GR_SRUN_CFG 失败，备份在 $bak"; }
+    echo "已保存深澜配置: $GR_SRUN_CFG（权限 600；旧文件备份 $bak）"
+    echo "  domain    : $domain"
+    echo "  username  : $username"
+    echo "  user_type : $(form_val user_type)"
+    echo "  password  : 已设置（不显示）"
+    if [ -f "$GR_SRUN_MARK" ]; then
+        echo "自动认证已开启：守护进程会在下次检查（≤${GR_SRUN_INTERVAL}s）使用新配置。"
+    fi
+    if [ "$(current_mode)" = "router" ]; then
+        echo "下一步: grayrouter-owrt srun login --debug 测试一次；成功后 srun auto on 开启自动认证。"
+    else
+        echo "注意：当前是 AP 模式，配置已保存但不会真正认证；需在可现场操作时切 router 模式（WAN 口接校园网）后再 srun login / srun auto on。"
+    fi
+}
+
+srun_check() {
+    local mode iface ip code online cfg=missing miss="" auto=off svc=off last="暂无（本次开机未认证过）" adv="" online_txt="" has_ip=no
+    mode=$(current_mode)
+    iface=$(srun_iface)
+    ip=$(iface_ipv4 "$iface")
+    if [ -n "$ip" ]; then
+        has_ip=yes
+        code=$(srun_online_code)
+        if [ "$code" = "204" ]; then online=yes; online_txt="在线（HTTP 204，外网可达）"
+        else online=no; online_txt="未在线（返回 ${code:-无响应/连接失败}，不是 204）"; fi
+    else
+        online=no-ip; online_txt="接口无 IPv4，无法探测（校园网可能未接入或不是 DHCP）"
+    fi
+    if miss=$(srun_cfg_missing); then cfg=missing; else cfg=ok; fi
+    [ -f "$GR_SRUN_MARK" ] && auto=on
+    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch' && svc=on
+    [ -f "$GR_SRUN_LAST" ] && last=$(cat "$GR_SRUN_LAST")
+    # 机器可读首行（供电脑侧脚本解析；不含密码）
+    if [ "$cfg" = "ok" ]; then
+        echo "CHECK mode=$mode iface=$iface has_ipv4=$has_ip online=$online config=ok auto=$auto watch=$svc domain=$(form_val domain) username=$(form_val username) usertype=$(form_val user_type)"
+    else
+        echo "CHECK mode=$mode iface=$iface has_ipv4=$has_ip online=$online config=missing auto=$auto watch=$svc"
+    fi
+    echo "深澜(srun)体检:"
+    echo "  路由器模式 : $mode"
+    echo "  认证接口   : $iface (IPv4 ${ip:--})"
+    echo "  联网探测   : $online_txt"
+    if [ "$cfg" = "ok" ]; then
+        echo "  配置       : 已填写（domain=$(form_val domain), username=$(form_val username), user_type=$(form_val user_type)）"
+    else
+        echo "  配置       : 未完成（$miss）"
+    fi
+    echo "  自动认证   : auto=$auto | watch进程=$svc | 间隔=${GR_SRUN_INTERVAL}s"
+    echo "  最近一次   : $last"
+    if [ "$cfg" != "ok" ]; then
+        adv="先填账号密码：在电脑上运行 srun-setup.ps1，或 grayrouter-owrt srun set --domain D --username U --user-type T --password-stdin"
+    elif [ "$mode" != "router" ]; then
+        adv="当前 AP 模式：配置已保存，但 AP 下探测走的是上游网络（在线不代表已过深澜）；需现场 router on 并把 WAN 口接校园网后再 srun login / srun auto on"
+    elif [ "$has_ip" != "yes" ]; then
+        adv="WAN($iface) 没有 IPv4：检查网线/WAN 口接线与校园网是否为 DHCP 接入（ifstatus wan）"
+    elif [ "$online" = "yes" ]; then
+        adv="已在线（204），无需登录"
+        [ "$auto" = "off" ] && adv="$adv；如需掉线自动重登可 srun auto on"
+    else
+        adv="WAN 有 IPv4 但未在线：运行 srun login --debug 测试（账号/门户参数不对时看 /tmp/grayrouter-srun.log）；或 srun auto on 自动重试"
+    fi
+    echo "  建议       : $adv"
+}
+
 show_status() {
     local mode lan proto wan_ip ua_state
     mode=$(current_mode)
@@ -633,6 +799,9 @@ usage() {
   timesync                用 HTTP Date 头校准系统时间（无 RTC/NTP 不通时用）
   router on|off|confirm   切换 router 模式 / 恢复 AP 模式 / 确认不自动回滚
   srun status             查看深澜认证配置、接口与最近结果（不显示密码）
+  srun check              体检：模式/接口 IPv4/是否在线/配置/auto/建议（只读）
+  srun set --domain D --username U [--user-type T] --password-stdin
+                          写入/更新 srun.yaml 的 form 字段（密码从标准输入读，不进命令行）
   srun login [--iface IF] [--auto] [--debug]
                           手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
   srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
@@ -665,6 +834,8 @@ case "$cmd" in
     srun)
         case "${2:-status}" in
             status) srun_status ;;
+            check) srun_check ;;
+            set) shift 2; srun_set "$@" ;;
             login) shift 2; srun_login "$@" ;;
             auto)
                 case "${3:-}" in

@@ -1,3 +1,14 @@
+## OpenWrt Lite v0.2.1 · 2026-12-19
+
+### 后端 · 深澜账号填写助手（srun set / srun check / PC 脚本）
+
+- 路由器端新增 `grayrouter-owrt srun set --domain D --username U [--user-type T] --password-stdin`：只改写 `/etc/grayrouter-owrt/srun.yaml` 的 `form:` 四个字段，其余配置原样保留；密码从标准输入读取、不进命令行；值为双引号 YAML 转义（支持 `"` `\` `#` `@` 等）；写入前旧文件备份为 `srun.yaml.bak`（600），新文件原子替换并保持 600。
+- 路由器端新增 `grayrouter-owrt srun check`：只读体检，首行输出机读 `CHECK mode=... iface=... has_ipv4=... online=... config=... auto=... watch=...`（已填时附 `domain/username/usertype`，不含密码），随后输出中文体检（模式、接口 IPv4、HTTP 204 联网探测结果、配置状态、auto/watch、最近一次、下一步建议）。
+- `form_val` 改为支持双引号 YAML 值的转义解析（`\"` / `\\`），旧格式（无引号 / 单层引号）仍兼容。
+- 新增电脑侧助手 `openwrt-lite/tools/srun-setup.ps1`（Windows PowerShell 5.1+ + OpenSSH）：自动探测路由器（`192.168.60.2` / `192.168.168.1`，按本机网段优先）→ 显示体检 → 交互填写 domain/学号/运营商（菜单 cmcc/cucc/ctcc/其他）/密码（不回显、两次确认）→ 调 `srun set` 写入 → router 模式可测试登录（失败可用 `--auto` 再试）→ 成功后询问开启 `srun auto on`；AP 模式提示并询问是否先开启自动认证；支持 `-Yes -Domain -Username -UserType -Password` 非交互与 `-NoTest`。不写本地临时文件、不打印密码。
+- 文档：`openwrt-lite/README.md` 新增“傻瓜式填写（推荐）”与命令说明；`AI_DEPLOY.md` 补验收/安全边界/限制；根 README 同步 0.2.1。
+- 实测（R4AC，AP 模式，2026-12-19 21:22–21:28）：`deploy.sh` 升级 0.2.1 成功（overlay 余 4.1 MB）；`srun check` 机读行与中文体检正常；`srun set` 写入含 `"` `\` `#` `@` 的假密码为 `"p@ss\"w\\rd#1"` 且 bitsrun 可正常解析（假门户 rc=1），`.bak` 生成、权限 600；`srun-setup.ps1` 非交互在 AP 模式实测自动发现路由器、写入、开启 auto；桌面 `srun-fill.cmd` 启动器调用链通过；测试后恢复 `srun.yaml` 模板（md5 一致）、auto=off 并清理 `.bak`/日志。已知：Windows OpenSSH 需将私钥 ACL 收紧到仅当前用户（已 `icacls /inheritance:r /grant:r <user>:F`，Git Bash ssh 仍正常）；真实学校门户与 router 模式测试登录分支仍未验证。
+
 ## OpenWrt Lite v0.2.0 · 2026-12-19
 
 ### 后端 · 深澜(srun)认证接入

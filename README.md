@@ -58,7 +58,7 @@
 
 ## OpenWrt 轻量后端（可选，2026-12-19 新增）
 
-在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.2.0`，发布在 [Release `openwrt-lite-v0.2.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.2.0)。
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.2.1`，发布在 [Release `openwrt-lite-v0.2.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.2.1)。
 
 ```sh
 # 电脑侧一键部署（推荐；通过 SSH 上传、安装、开启伪装）
@@ -74,13 +74,20 @@ grayrouter-owrt camo status
 grayrouter-owrt timesync       # 无 RTC 且上游 NTP 不通时，用 HTTP Date 校时
 grayrouter-owrt router on      # 切路由模式（改 LAN 为 192.168.168.1，180 秒内需 confirm）
 grayrouter-owrt srun status    # 深澜认证状态（不显示密码）
+grayrouter-owrt srun check     # 体检：模式/WAN IPv4/是否在线/配置/auto/建议
+grayrouter-owrt srun set --domain <学校门户域名> --username <学号> --user-type cmcc --password-stdin
+                               # 写入 srun.yaml（密码走 stdin；也可在电脑上运行 srun-setup.ps1 交互填写）
 grayrouter-owrt srun login     # router 模式下用 bitsrun 认证校园网（需先填 srun.yaml）
 grayrouter-owrt srun auto on   # 开机自动认证 + 定时检查（可选）
 ```
 
+- **傻瓜式填写深澜账号**（电脑侧，Windows PowerShell 5.1+）：
+  `powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\srun-setup.ps1 -Key <SSH私钥路径>`
+  自动探测路由器（`192.168.60.2` / `192.168.168.1`）、显示当前认证与在线体检、交互输入学校门户/学号/运营商/密码（不回显）、写入 `srun.yaml`，router 模式下可测试登录并询问开启自动认证。
 - 深澜认证：内置上游 bitsrun（BitSrunLoginGo 1.6.8 `mipsle_softfloat`，压缩存放、用时解压到 `/tmp`），配置在
   `/etc/grayrouter-owrt/srun.yaml`（权限 600，可直接用原 Ubuntu 已验证的 `~/Config.yaml` 覆盖）；
-  支持 `srun login [--auto] [--iface IF]`、`srun auto on/off`。**真实学校门户登录成功尚未验证**（当前无校园网环境/账号），
+  支持 `srun check`、`srun set`（仅改 `form:` 字段，旧文件备份 `srun.yaml.bak`）、`srun login [--auto] [--iface IF]`、`srun auto on/off`。
+  **真实学校门户登录成功尚未验证**（当前无校园网环境/账号），
   已验证二进制兼容、配置解析、失败路径、日志和服务启停；资源紧张，仅建议一次性登录+低频检查，不常驻 guardian。
 
 - 反 UA：UA2F `REDIRECT` 透明代理（仅明文 HTTP；保持包长，短 UA 会被截断，这是 UA2F 的设计限制）。
