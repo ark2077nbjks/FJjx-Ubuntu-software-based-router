@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+# GrayRouter OpenWrt Lite · 深澜(srun)自动认证守护
+# 仅在 `grayrouter-owrt srun auto on` 后启用；由 watch 循环按需调用 bitsrun。
+START=99
+STOP=10
+USE_PROCD=1
+
+start_service() {
+    [ -f /etc/grayrouter-owrt/srun_auto ] || return 0
+    [ -x /usr/sbin/grayrouter-owrt ] || return 0
+    procd_open_instance
+    procd_set_param command /usr/sbin/grayrouter-owrt srun watch
+    procd_set_param respawn 3600 5 0
+    procd_close_instance
+}

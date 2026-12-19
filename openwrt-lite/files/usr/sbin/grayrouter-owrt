@@ -21,6 +21,16 @@ GR_HTTP_TIMESYNC=${GR_HTTP_TIMESYNC:-1}
 GR_TIME_URLS=${GR_TIME_URLS:-"http://www.baidu.com http://www.qq.com"}
 GR_BACKUP=${GR_BACKUP:-$GR_ETC/backup-ap}
 GR_MODE_FILE=$GR_ETC/mode
+GR_SRUN_CFG=$GR_ETC/srun.yaml
+GR_SRUN_GZ=/usr/lib/grayrouter-owrt/bitsrun.gz
+GR_SRUN_TMP=/tmp/.grayrouter-bitsrun
+GR_SRUN_LOCK=/tmp/.grayrouter-srun.lock
+GR_SRUN_LOG=/tmp/grayrouter-srun.log
+GR_SRUN_LAST=/tmp/grayrouter-srun.last
+GR_SRUN_WATCH_LOG=/tmp/grayrouter-srun-watch.log
+GR_SRUN_MARK=$GR_ETC/srun_auto
+GR_SRUN_INTERVAL=${GR_SRUN_INTERVAL:-60}
+GR_SRUN_IFACE=${GR_SRUN_IFACE:-}
 
 die() { echo "错误: $*" >&2; exit 1; }
 need_root() { [ "$(id -u)" = "0" ] || die "需要 root 权限（请用 root 登录后执行）"; }
@@ -310,6 +320,11 @@ router_on() {
     ) >/dev/null 2>&1 &
     echo $! > /tmp/gr_guard.pid
 
+    # 若已开启深澜自动认证，切到 router 后启动守护（watch 会等 25 秒再检查 WAN）
+    if [ -f "$GR_SRUN_MARK" ] && [ -x /etc/init.d/grayrouter-srun ]; then
+        /etc/init.d/grayrouter-srun restart >/dev/null 2>&1 || true
+    fi
+
     # 后台重启网络，避免 SSH 断线中断后续步骤
     (
         trap '' HUP TERM
@@ -346,6 +361,9 @@ router_off() {
         [ -f "$GR_BACKUP/$f" ] && cp "$GR_BACKUP/$f" "/etc/config/$f"
     done
     rm -f "$GR_MODE_FILE"
+    if [ -x /etc/init.d/grayrouter-srun ]; then
+        /etc/init.d/grayrouter-srun stop >/dev/null 2>&1 || true
+    fi
     camo_off >/dev/null 2>&1 || true
 
     sync
@@ -375,6 +393,212 @@ router_confirm() {
     echo "已确认 router 模式，取消 180 秒自动回滚。"
 }
 
+# ---------------- 深澜(srun)认证（bitsrun / BitSrunLoginGo） ----------------
+
+form_val() {
+    [ -f "$GR_SRUN_CFG" ] || return 1
+    awk -v key="$1" '
+        /^form:[ \t]*$/ { in_form=1; next }
+        /^[^ \t#]/ { in_form=0 }
+        in_form {
+            line=$0
+            sub(/^[ \t]+/, "", line)
+            if (index(line, key ":") == 1) {
+                v=substr(line, length(key)+2)
+                sub(/[ \t]*#.*$/, "", v)
+                gsub(/^[ \t]+|[ \t]+$/, "", v)
+                gsub(/^"|"$/, "", v)
+                print v
+                exit
+            }
+        }
+    ' "$GR_SRUN_CFG"
+}
+
+srun_cfg_missing() {
+    [ -f "$GR_SRUN_CFG" ] || { echo "缺少 $GR_SRUN_CFG"; return 0; }
+    [ -n "$(form_val domain)" ] || { echo "domain 未填"; return 0; }
+    [ -n "$(form_val username)" ] || { echo "username 未填"; return 0; }
+    [ -n "$(form_val password)" ] || { echo "password 未填"; return 0; }
+    return 1
+}
+
+srun_iface() {
+    local i=""
+    [ -n "$GR_SRUN_IFACE" ] && { echo "$GR_SRUN_IFACE"; return; }
+    i=$(uci -q get network.wan.device 2>/dev/null || true)
+    [ -n "$i" ] || i=$(uci -q get network.wan.ifname 2>/dev/null || true)
+    [ -n "$i" ] || i=eth0.2
+    echo "$i"
+}
+
+iface_ipv4() {
+    ip -4 addr show dev "$1" 2>/dev/null | sed -n 's/.*inet \([0-9][0-9.]*\)\/.*/\1/p' | head -1
+}
+
+srun_is_online() {
+    local host=connect.rom.miui.com code
+    command -v nc >/dev/null 2>&1 || return 1
+    code=$( ( printf 'GET /generate_204 HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n' "$host" | nc -w 6 "$host" 80 2>/dev/null ) | tr -d '\r' | sed -n '1s/^HTTP\/[0-9.]*[[:space:]]*\([0-9][0-9][0-9]\).*/\1/p' )
+    [ "$code" = "204" ]
+}
+
+srun_login_real() {
+    local iface="$1" use_auto="${2:-0}" use_debug="${3:-0}" extra="" out rc
+    [ -f "$GR_SRUN_GZ" ] || { echo "错误: 缺少 $GR_SRUN_GZ，请重新运行 install.sh" >&2; return 1; }
+    command -v gzip >/dev/null 2>&1 || { echo "错误: 缺少 gzip" >&2; return 1; }
+    if ! mkdir "$GR_SRUN_LOCK" 2>/dev/null; then
+        echo "另一个 srun 认证正在进行，跳过本次"
+        return 3
+    fi
+    rm -f "$GR_SRUN_TMP"
+    if ! gzip -dc "$GR_SRUN_GZ" > "$GR_SRUN_TMP" 2>/dev/null; then
+        rm -f "$GR_SRUN_TMP"
+        rmdir "$GR_SRUN_LOCK" 2>/dev/null
+        echo "错误: 解压 bitsrun 失败（检查 /tmp 空间，需要约 9.4MB）" >&2
+        return 1
+    fi
+    chmod 700 "$GR_SRUN_TMP"
+    [ "$use_auto" = "1" ] && extra="$extra -auto-acid -auto-enc"
+    [ "$use_debug" = "1" ] && extra="$extra -debug"
+    # 注意：不带 --guardian，bitsrun 为一次性执行；失败时返回非 0
+    out=$("$GR_SRUN_TMP" -config "$GR_SRUN_CFG" -interface "$iface" $extra 2>&1)
+    rc=$?
+    rm -f "$GR_SRUN_TMP"
+    rmdir "$GR_SRUN_LOCK" 2>/dev/null
+    printf 'time=%s iface=%s rc=%s\n' "$(date '+%F %T')" "$iface" "$rc" > "$GR_SRUN_LAST"
+    printf '%s\n' "$out" | tail -c 8192 > "$GR_SRUN_LOG"
+    chmod 600 "$GR_SRUN_LOG"
+    if command -v logger >/dev/null 2>&1; then
+        if [ "$rc" = "0" ]; then
+            logger -t grayrouter-srun "login ok iface=$iface"
+        else
+            logger -t grayrouter-srun "login failed rc=$rc iface=$iface"
+        fi
+    fi
+    [ -n "$out" ] && printf '%s\n' "$out" | tail -n 12
+    return $rc
+}
+
+srun_login() {
+    need_root
+    [ -f "$GR_SRUN_CFG" ] || die "缺少配置 $GR_SRUN_CFG（重新运行 install.sh 会生成模板）"
+    local miss iface="" explicit="" use_auto=0 use_debug=0 ip rc
+    if miss=$(srun_cfg_missing); then
+        die "深澜配置未填写完整: $miss。请编辑 $GR_SRUN_CFG（chmod 600），或复制原 Ubuntu 已验证的 ~/Config.yaml"
+    fi
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --iface)
+                [ $# -ge 2 ] || die "--iface 需要参数"
+                explicit=$2; shift 2 ;;
+            --auto) use_auto=1; shift ;;
+            --debug) use_debug=1; shift ;;
+            *) die "未知参数: $1（可用: --iface IFACE --auto --debug）" ;;
+        esac
+    done
+    if [ -n "$explicit" ]; then iface=$explicit; else iface=$(srun_iface); fi
+    if [ -z "$explicit" ] && [ "$(current_mode)" != "router" ]; then
+        die "当前是 AP 模式，不应由 R4AC 做校园网认证；请先 router on（或显式 --iface 网卡）"
+    fi
+    ip link show dev "$iface" >/dev/null 2>&1 || die "找不到网卡 $iface（router 模式 WAN 默认应为 eth0.2）"
+    ip=$(iface_ipv4 "$iface")
+    [ -n "$ip" ] || die "网卡 $iface 尚未取得 IPv4，请先确认 WAN 已连接校园网并拿到地址（ifstatus wan）"
+    echo "深澜认证: 接口 $iface (IP $ip)，门户 $(form_val domain)，账号 $(form_val username)"
+    srun_login_real "$iface" "$use_auto" "$use_debug"
+    rc=$?
+    if [ "$rc" = "0" ]; then
+        echo "srun 认证成功（bitsrun 返回 0）。"
+    else
+        echo "srun 认证失败（bitsrun 返回 $rc）。完整输出见 $GR_SRUN_LOG"
+    fi
+    return $rc
+}
+
+srun_ensure() {
+    [ -f "$GR_SRUN_MARK" ] || return 0
+    [ "$(current_mode)" = "router" ] || return 0
+    local miss iface ip rc
+    if miss=$(srun_cfg_missing); then echo "配置未完成: $miss"; return 1; fi
+    iface=$(srun_iface)
+    ip=$(iface_ipv4 "$iface")
+    [ -n "$ip" ] || { echo "WAN($iface) 尚无 IPv4，跳过"; return 0; }
+    if srun_is_online; then echo "在线，跳过登录"; return 0; fi
+    echo "检测到未认证/无外网 → 尝试登录 $iface ($ip)"
+    srun_login_real "$iface" 0 0 >/dev/null 2>&1
+    rc=$?
+    echo "登录结果 rc=$rc"
+    return $rc
+}
+
+srun_watch() {
+    [ -f "$GR_SRUN_MARK" ] || return 0
+    local interval=$GR_SRUN_INTERVAL
+    case "$interval" in ''|*[!0-9]*|0) interval=60 ;; esac
+    sleep 25
+    while [ -f "$GR_SRUN_MARK" ]; do
+        if [ "$(current_mode)" = "router" ]; then
+            echo "---- $(date '+%F %T') ----" >> "$GR_SRUN_WATCH_LOG"
+            srun_ensure >> "$GR_SRUN_WATCH_LOG" 2>&1
+            tail -n 120 "$GR_SRUN_WATCH_LOG" > "$GR_SRUN_WATCH_LOG.tmp" 2>/dev/null && mv "$GR_SRUN_WATCH_LOG.tmp" "$GR_SRUN_WATCH_LOG"
+        fi
+        sleep "$interval"
+    done
+}
+
+srun_auto_on() {
+    need_root
+    [ -f "$GR_SRUN_GZ" ] || die "缺少 $GR_SRUN_GZ，请重新运行 install.sh"
+    [ -x /etc/init.d/grayrouter-srun ] || die "缺少 /etc/init.d/grayrouter-srun，请重新运行 install.sh"
+    local miss
+    if miss=$(srun_cfg_missing); then
+        die "深澜配置未完成: $miss。请先编辑 $GR_SRUN_CFG（chmod 600）并填入学校门户、账号、密码"
+    fi
+    echo on > "$GR_SRUN_MARK"
+    /etc/init.d/grayrouter-srun enable >/dev/null 2>&1 || true
+    /etc/init.d/grayrouter-srun restart >/dev/null 2>&1 || true
+    echo "已开启深澜自动认证（每 ${GR_SRUN_INTERVAL} 秒检查一次；仅 router 模式且 WAN 有 IPv4 时执行）。"
+    if [ "$(current_mode)" != "router" ]; then
+        echo "注意：当前是 AP 模式，需切到 router 模式（grayrouter-owrt router on）并让 WAN 口接入校园网后才会真正登录。"
+    fi
+}
+
+srun_auto_off() {
+    need_root
+    rm -f "$GR_SRUN_MARK"
+    if [ -x /etc/init.d/grayrouter-srun ]; then
+        /etc/init.d/grayrouter-srun stop >/dev/null 2>&1 || true
+        /etc/init.d/grayrouter-srun disable >/dev/null 2>&1 || true
+    fi
+    echo "已关闭深澜自动认证（不影响手动 srun login）。"
+}
+
+srun_status() {
+    local miss="" auto=off svc=off iface ip last="暂无（本次开机未认证过）"
+    echo "深澜(srun)认证:"
+    if [ -f "$GR_SRUN_GZ" ]; then
+        echo "  程序         : bitsrun (BitSrunLoginGo 1.6.8 softfloat, $(du -k "$GR_SRUN_GZ" 2>/dev/null | awk '{print $1}') KB 压缩存储)"
+    else
+        echo "  程序         : 未安装（缺少 $GR_SRUN_GZ）"
+    fi
+    if [ ! -f "$GR_SRUN_CFG" ]; then
+        echo "  配置         : 缺少 $GR_SRUN_CFG"
+    elif miss=$(srun_cfg_missing); then
+        echo "  配置         : $GR_SRUN_CFG（未完成: $miss）"
+    else
+        echo "  配置         : 已填写（domain=$(form_val domain), username=$(form_val username), user_type=$(form_val user_type)）"
+    fi
+    [ -f "$GR_SRUN_MARK" ] && auto=on
+    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch' && svc=on
+    echo "  自动认证     : auto=$auto | watch进程=$svc | 间隔=${GR_SRUN_INTERVAL}s"
+    iface=$(srun_iface)
+    ip=$(iface_ipv4 "$iface")
+    [ -n "$ip" ] || ip="-"
+    echo "  认证接口     : $iface (IPv4 $ip) | 当前模式 $(current_mode)"
+    [ -f "$GR_SRUN_LAST" ] && last=$(cat "$GR_SRUN_LAST")
+    echo "  最近一次     : $last"
+}
+
 show_status() {
     local mode lan proto wan_ip ua_state
     mode=$(current_mode)
@@ -388,6 +612,8 @@ show_status() {
     echo "  Wi-Fi       : $(iw dev 2>/dev/null | grep -E 'ssid ' | sed 's/^[[:space:]]*ssid //' | tr '\n' ' ')"
     echo "  伪装层      :"
     camo_status
+    echo "  深澜认证    :"
+    srun_status
     echo "  资源        : $(free 2>/dev/null | awk '/Mem:/{printf "RAM used %.0fMB / total %.0fMB", $3/1024, $2/1024}') | $(df -h /overlay 2>/dev/null | awk 'NR==2{printf "overlay %s free", $4}')"
 }
 
@@ -406,6 +632,10 @@ usage() {
   camo on|off|status      开启/关闭/查看伪装层（UA2F + TTL + 随机 IPID + NTP）
   timesync                用 HTTP Date 头校准系统时间（无 RTC/NTP 不通时用）
   router on|off|confirm   切换 router 模式 / 恢复 AP 模式 / 确认不自动回滚
+  srun status             查看深澜认证配置、接口与最近结果（不显示密码）
+  srun login [--iface IF] [--auto] [--debug]
+                          手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
+  srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
   diag                    排障信息
 EOF
 }
@@ -429,6 +659,22 @@ case "$cmd" in
             on) router_on ;;
             off) router_off "${3:-}" ;;
             confirm) router_confirm ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    srun)
+        case "${2:-status}" in
+            status) srun_status ;;
+            login) shift 2; srun_login "$@" ;;
+            auto)
+                case "${3:-}" in
+                    on) srun_auto_on ;;
+                    off) srun_auto_off ;;
+                    *) usage; exit 2 ;;
+                esac
+                ;;
+            ensure) srun_ensure ;;
+            watch) need_root; srun_watch ;;
             *) usage; exit 2 ;;
         esac
         ;;

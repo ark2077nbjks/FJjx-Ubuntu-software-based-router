@@ -27,8 +27,14 @@ if [ -x /etc/init.d/grayrouter-owrt ]; then
     /etc/init.d/grayrouter-owrt stop >/dev/null 2>&1 || true
     /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
 fi
+if [ -x /etc/init.d/grayrouter-srun ]; then
+    /etc/init.d/grayrouter-srun stop >/dev/null 2>&1 || true
+    /etc/init.d/grayrouter-srun disable >/dev/null 2>&1 || true
+fi
 
-rm -f /etc/init.d/ua2f /etc/init.d/grayrouter-owrt /usr/bin/ua2f /usr/sbin/grayrouter-owrt /etc/config/ua2f
+rm -f /etc/init.d/ua2f /etc/init.d/grayrouter-owrt /etc/init.d/grayrouter-srun /usr/bin/ua2f /usr/sbin/grayrouter-owrt /etc/config/ua2f
+rm -f /usr/lib/grayrouter-owrt/bitsrun.gz
+rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
 
 # 清理可能残留的 nft 表
 for t in "inet ua2f" "ip grayrouter_ttl" "ip grayrouter_ipid" "ip grayrouter_ntp"; do
@@ -43,6 +49,9 @@ fi
 
 rm -rf "$GR_ETC"
 rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log /tmp/grayrouter-owrt-ua2f.log
+rm -f /tmp/.grayrouter-bitsrun /tmp/.grayrouter-srun.lock /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
+rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
 
-echo "已卸载 GrayRouter OpenWrt Lite：程序文件、UA2F 配置、nft 伪装规则和状态目录已移除。"
+echo "已卸载 GrayRouter OpenWrt Lite：程序文件（含 bitsrun 压缩包）、UA2F 配置、nft 伪装规则和状态目录已移除。"
+echo "注意：$GR_ETC 已整体删除，其中的 srun.yaml（深澜账号密码）也已删除。"
 echo "网络配置未改动；系统依赖库（libnetfilter-* 等）保留。"

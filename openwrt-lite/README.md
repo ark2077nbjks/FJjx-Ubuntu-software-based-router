@@ -7,11 +7,12 @@
 - `nftables`（使用独立表保存伪装规则，不改写 `fw4` 表）
 - 系统自带 `sysntpd`
 - 第三方 UA2F 4.10.2（从官方 v5.2.0 release 的 `ua2f_4.10.2-r1_mipsel_24kc-24.10.0.ipk` 提取二进制 + init）
+- 第三方 bitsrun / BitSrunLoginGo 1.6.8（`linux_mipsle_softfloat` 静态二进制，用于深澜 srun 校园网认证）
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.1.0`，GitHub Release：`openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz`）。
-定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F，附离线依赖），
+当前版本：`0.2.0`，GitHub Release：`openwrt-lite-v0.2.0`（资产 `grayrouter-openwrt-lite-0.2.0.tar.gz`）。
+定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 
 ## 一键部署
@@ -36,7 +37,7 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.1.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`。
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.2.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`。
 `bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
 
 AI 代理可通过 [`AI_DEPLOY.md`](AI_DEPLOY.md) 按固定步骤完成部署与验收。
@@ -56,8 +57,11 @@ sh install.sh
 | `/usr/bin/ua2f` | UA2F 二进制（758 KB，动态链接） |
 | `/etc/init.d/ua2f` | UA2F 的 procd 服务脚本 |
 | `/etc/init.d/grayrouter-owrt` | 开机恢复 TTL/IPID/NTP nft 规则、后台 HTTP 校时 |
+| `/usr/lib/grayrouter-owrt/bitsrun.gz` | bitsrun 静态二进制（压缩后 3.1 MB，解压后 9.4 MB；调用时临时解压到 `/tmp`） |
+| `/etc/init.d/grayrouter-srun` | 深澜自动认证 procd 服务（`srun auto on` 后才启用） |
 | `/usr/sbin/grayrouter-owrt` | 总控命令 |
 | `/etc/grayrouter-owrt/config` | 配置（已存在时保留） |
+| `/etc/grayrouter-owrt/srun.yaml` | 深澜认证配置模板（已存在时保留；含校园网密码，权限 600） |
 
 安装脚本本身**不会**开启伪装、启用服务或改动网络。安装时会备份同名的既有文件到
 `/etc/grayrouter-owrt/backup-install-<时间>/`。
@@ -90,6 +94,10 @@ grayrouter-owrt camo status             # 仅查看伪装层
 grayrouter-owrt camo rules              # 仅重载 nft 规则（开机服务调用）
 grayrouter-owrt timesync                # 用 HTTP Date 头校准系统时间
 grayrouter-owrt router on|off|confirm   # 切换路由模式 / 恢复 AP 模式 / 确认不回滚
+grayrouter-owrt srun status             # 深澜认证状态（不显示密码）
+grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
+                                        # 手动认证一次（需 router 模式且 WAN 有 IPv4）
+grayrouter-owrt srun auto on|off        # 开机自动认证 + 掉线重登守护
 grayrouter-owrt diag                    # 排障信息
 ```
 
@@ -101,6 +109,61 @@ grayrouter-owrt diag                    # 排障信息
 - `GR_NTP_REDIRECT=1`
 - `GR_HTTP_TIMESYNC=1`、`GR_TIME_URLS="http://www.baidu.com http://www.qq.com"`
 - `GR_LAN_IP=192.168.168.1`（仅 router 模式使用）
+- `GR_SRUN_INTERVAL=60`、`GR_SRUN_IFACE=`（深澜自动认证检查间隔、认证网卡；留空自动取 `network.wan.device`）
+
+## 深澜（srun）认证（0.2.0 新增）
+
+`openwrt-lite/` 现在自带深澜认证，实现方式是 **上游 `bitsrun`（BitSrunLoginGo v1.6.8）静态二进制 + 本适配层的
+轻量 shell 封装**，不是重写 srun 协议：
+
+- 为什么用上游：原 Ubuntu 项目也是调用 `bitsrun`（`Ubuntuflie/bin/grayrouter-auth.sh`、Windows 面板
+  `CampusLogin.cs`），协议久经使用；R4AC 上没有 `base64` / `sha1sum` / `openssl` / `curl`，
+  纯 shell 重写 srun 加密与签名不现实。
+- 为什么选 `mipsle_softfloat`：MT7628AN 无硬件浮点，上游默认 `linux_mipsle` 版实测
+  `Illegal instruction`；`bitsrun_linux_mipsle_softfloat.tar.gz` 可正常运行。
+
+### 配置
+
+```sh
+# 1) 切到 router 模式，WAN 口（原 WAN 口 / eth0.2）接校园网并拿到 IPv4
+grayrouter-owrt router on
+grayrouter-owrt router confirm          # 180 秒内确认
+
+# 2) 填配置：最快是把原 Ubuntu 上已验证的 ~/Config.yaml 覆盖过来
+#    （注意路由器路径是 /etc/grayrouter-owrt/srun.yaml，权限必须是 600）
+vi /etc/grayrouter-owrt/srun.yaml
+#    至少填 form.domain（学校深澜门户域名/IP）、form.username、form.password；
+#    user_type / acid / enc 按学校实际情况，默认值来自 bitsrun 示例。
+
+# 3) 手动认证一次（acid/enc 不确定时可加 --auto 自动嗅探）
+grayrouter-owrt srun login
+grayrouter-owrt srun login --auto --debug
+
+# 4) 确认没问题后开启自动认证（开机 + 每 60 秒检查）
+grayrouter-owrt srun auto on
+grayrouter-owrt srun status
+```
+
+- 自动流程：`grayrouter-srun` 服务运行 `grayrouter-owrt srun watch`（纯 shell 循环，内存很小）；
+  只有 **router 模式 + WAN 有 IPv4** 时才动作；先用 `nc` 探测 `connect.rom.miui.com/generate_204`，
+  不是 204 才调用 bitsrun 登录（一次性执行，失败返回非 0）。
+- bitsrun 不做常驻 guardian：每次登录时从 `/usr/lib/grayrouter-owrt/bitsrun.gz` 解压到
+  `/tmp/.grayrouter-bitsrun`（9.4 MB tmpfs），执行完立即删除；失败不会留下临时二进制。
+- 日志：`/tmp/grayrouter-srun.log`（最近输出）、`/tmp/grayrouter-srun.last`（最近一次时间/接口/返回码）、
+  `/tmp/grayrouter-srun-watch.log`（自动守护记录）。
+
+### 已知限制（必须知道）
+
+- **未在真实学校门户上验证登录成功**：当前路由器在有线实验网络中（上游是 Ubuntu 软路由），
+  没有学校 srun 门户与账号；已验证的是二进制兼容性、配置解析、失败路径、日志、守护服务启停。
+- 需要 router 模式且有真实校园网 WAN 才能端到端登录；AP 模式下 `srun login` 不带 `--iface` 会拒绝执行，
+  `srun auto` 也不会登录。
+- 不支持注销：上游 bitsrun 只做登录；注销请用学校门户/原 Windows 面板。
+- 不支持 PPPoE / 802.1X；`router on` 的 WAN 仍是 DHCP。
+- 资源紧张：bitsrun 运行 RSS 约 8 MB，叠加 9.4 MB `/tmp` 解压占用，登录瞬间需要约 17 MB；R4AC 64 MB 内存下
+  建议只做一次性登录 + 低频检查，不要手动常驻 guardian，也不建议在 router 模式下叠加更多服务。
+- 若门户参数不匹配，用 `srun login --auto --debug` 排查；配置里保持
+  `settings.guardian.enable: false`、`settings.backoff.enable: false`（否则 one-shot 可能不退出）。
 
 ## 5 项伪装能力现状
 
@@ -126,8 +189,9 @@ grayrouter-owrt diag                    # 排障信息
 | UA2F 进程 | RSS 约 1.1–2.1 MB，常驻 3 线程，监听 10110/tcp |
 | sysntpd（NTP 服务器） | RSS 约 1.4 MB |
 | UA2F 空闲 CPU | 启动后约 33 分钟累计 `utime=1, stime=4`（0.05 s），空闲接近 0 |
-| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB |
+| Overlay 占用 | 8.8 MB 中已用 1.4 MB，剩余约 7.4 MB（0.1.0）；装入 bitsrun.gz 后已用 4.7 MB、剩余约 4.1 MB（0.2.0） |
 | 16 MB 明文 HTTP 下载（路由器发起，本机 100M 链路） | 绕过 UA2F：3 s / 3 s；经 UA2F：3 s / 4 s；UA2F 额外 CPU 约 0.28–1.0 s/16 MB |
+| bitsrun（深澜登录一次性执行） | 运行 RSS 约 8 MB；仅认证瞬间存在，约 6 秒内结束（失败路径实测）；`/tmp` 临时解压 9.4 MB |
 
 结论：
 
@@ -144,7 +208,9 @@ grayrouter-owrt diag                    # 排障信息
 
 UA2F 4.10.2 来自 <https://github.com/Zxilly/UA2F>（GPL-3.0，许可证全文见
 [`licenses/UA2F-GPL-3.0.txt`](licenses/UA2F-GPL-3.0.txt)）；`deps/` 为 OpenWrt 25.12.6 官方
-`mipsel_24kc` 构建产物。完整清单、来源与许可见 [`THIRD_PARTY.md`](THIRD_PARTY.md)。
+`mipsel_24kc` 构建产物。bitsrun / BitSrunLoginGo 1.6.8 来自 <https://github.com/Mmx233/BitSrunLoginGo>
+（AGPL-3.0，许可证全文见 [`licenses/BitSrunLoginGo-AGPL-3.0.txt`](licenses/BitSrunLoginGo-AGPL-3.0.txt)）。
+完整清单、来源与许可见 [`THIRD_PARTY.md`](THIRD_PARTY.md)。
 
 ## router 模式切换（未在真机执行验证）
 
@@ -189,9 +255,16 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
 - `camo off` 后 UA2F 停止、nft 自定义表清空、服务停用、`enable_server` 恢复原值；
   `camo on` 重新全部建立；
 - 模拟开机：手工删除三张自定义 nft 表后执行 `/etc/init.d/grayrouter-owrt start`，三表恢复。
+- 0.2.0 深澜认证（2026-12-19 20:36）：上游 `bitsrun_linux_mipsle` 在 R4AC 上 `Illegal instruction`，
+  换 `bitsrun_linux_mipsle_softfloat` 后 `--help` / 配置生成 / one-shot 均正常；`deploy.sh` 装机后
+  overlay 余 4.1 MB；`srun status` 正确识别配置未完成；AP 模式不带 `--iface` 拒绝登录；
+  用本地假门户（`192.168.60.52:18080` 未监听）验证提取→执行→返回 rc=1（6 秒）→删除临时二进制与锁；
+  `srun auto on/off` 正确启停 `grayrouter-srun` 服务与 rc.d 链接，`watch进程` 检测已修正并验证；
+  测试后恢复 `srun.yaml` 模板（`username` 未填）与 auto=off 状态。
 
 未验证 / 已知限制：
 
+- **深澜认证真实登录成功未验证**（无学校门户/账号；仅在假门户上验证失败路径与封装逻辑）；
 - 真机 `router on/off/confirm` 流程及 180 秒自动回滚；
 - 真实重启后的开机规则恢复（仅模拟了 init 脚本 start；未实际重启）；
 - router 模式下下游客户端的 UA/TTL/IPID/NTP 劫持端到端效果；
@@ -207,5 +280,6 @@ sh uninstall.sh
 ```
 
 要求当前处于 AP 模式（router 模式需先 `grayrouter-owrt router off`）。卸载会停止并禁用
-UA2F/开机服务，删除本适配层程序和 `/etc/grayrouter-owrt`，清理自定义 nft 表；
+UA2F / 开机服务 / 深澜值守服务，删除本适配层程序（含 `bitsrun.gz`）和 `/etc/grayrouter-owrt`
+（其中的 `srun.yaml` 账号密码也会被删除），清理自定义 nft 表；
 **不会**卸载 `libnetfilter-*` 等系统依赖库，也不改动网络配置。

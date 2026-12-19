@@ -23,3 +23,8 @@ GR_IPID_RANDOMIZE=1
 # 是否在 camo on / 开机时用 HTTP Date 头校准系统时间（设备无 RTC 且 NTP 不可达时有用）
 GR_HTTP_TIMESYNC=1
 GR_TIME_URLS="http://www.baidu.com http://www.qq.com"
+
+# 深澜认证（bitsrun）自动守护检查间隔（秒）；仅 srun auto on 后使用
+GR_SRUN_INTERVAL=60
+# 深澜认证使用的网卡；留空则自动取 router 模式的 WAN 设备（network.wan.device，默认 eth0.2）
+GR_SRUN_IFACE=

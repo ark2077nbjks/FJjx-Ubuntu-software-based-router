@@ -1,0 +1,63 @@
+# GrayRouter OpenWrt Lite · 深澜(srun)认证配置
+# 由 bitsrun（BitSrunLoginGo 1.6.8）读取；本文件含校园网密码，权限必须为 600。
+#
+# 最快方式：把原 Ubuntu 软路由上已验证可用的 ~/Config.yaml 内容整体覆盖到本文件。
+# 至少填写 form 下的 domain（学校深澜门户域名或 IP）、username、password；
+# user_type / acid / enc 按学校实际情况（默认值来自 bitsrun 示例，不一定适用所有学校）。
+#
+# 填好后（root）：
+#   grayrouter-owrt router on        # 切到 router 模式，WAN 口接校园网并拿到地址
+#   grayrouter-owrt srun login       # 手动认证一次；若 acid/enc 未知可加 --auto
+#   grayrouter-owrt srun auto on     # 开机自动认证 + 定时检查（推荐）
+#   grayrouter-owrt srun status      # 查看状态（不显示密码）
+form:
+    domain: www.msftconnecttest.com
+    username: ""
+    user_type: cmcc
+    password: ""
+meta:
+    "n": "200"
+    type: "1"
+    acid: "5"
+    enc: srun_bx1
+    os: Windows 10
+    name: windows
+    info_prefix: SRBX1
+    double_stack: false
+settings:
+    basic:
+        https: false
+        skip_cert_verify: false
+        timeout: 5
+        interfaces: ""
+        interfaces_interval: 0
+        dns_server: ""
+    guardian:
+        enable: false
+        duration: 300
+    backoff:
+        enable: false
+        max_retries: 0
+        initial_duration: 2
+        max_duration: 60
+        exponent_factor: 1
+        inter_const_factor: 0
+        outer_const_factor: 0
+    log:
+        debug_level: false
+        write_file: false
+        log_path: /tmp
+        log_name: ""
+    ddns:
+        enable: false
+        ttl: 600
+        domain: www.example.com
+        provider: cloudflare
+        config:
+            zone: ""
+            token: ""
+    reality:
+        enable: false
+        addr: http://www.baidu.com
+    custom_header:
+        User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36

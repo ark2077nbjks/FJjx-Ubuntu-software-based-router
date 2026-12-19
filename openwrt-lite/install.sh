@@ -89,7 +89,7 @@ fi
 # 备份已有文件（仅首次覆盖前）
 ts=$(date '+%Y%m%d-%H%M%S')
 BKP="$GR_ETC/backup-install-$ts"
-for p in /usr/bin/ua2f /etc/init.d/ua2f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt "$GR_ETC/config"; do
+for p in /usr/bin/ua2f /etc/init.d/ua2f /etc/init.d/grayrouter-owrt /etc/init.d/grayrouter-srun /usr/sbin/grayrouter-owrt "$GR_ETC/config" "$GR_ETC/srun.yaml"; do
     if [ -f "$p" ]; then
         mkdir -p "$BKP"
         cp "$p" "$BKP/$(echo "$p" | tr '/' '_')"
@@ -107,16 +107,25 @@ if [ -d "$1" ] && [ $# -gt 1 ]; then
     done
 fi
 
-mkdir -p /usr/bin /etc/init.d /usr/sbin "$GR_ETC" /etc/config
+mkdir -p /usr/bin /usr/lib/grayrouter-owrt /etc/init.d /usr/sbin "$GR_ETC" /etc/config
 
 cp "$FILES/usr/bin/ua2f" /usr/bin/ua2f
 chmod 0755 /usr/bin/ua2f
+
+# 深澜认证程序 bitsrun：9.4MB 解压后超过 R4AC 的 overlay 容量，故以 3.1MB 压缩包存放，
+# srun login/auto 时临时解压到 /tmp 执行，用完即删。
+[ -f "$FILES/usr/lib/grayrouter-owrt/bitsrun.gz" ] || { echo "错误: 缺少 bitsrun.gz" >&2; exit 1; }
+cp "$FILES/usr/lib/grayrouter-owrt/bitsrun.gz" /usr/lib/grayrouter-owrt/bitsrun.gz
+chmod 0644 /usr/lib/grayrouter-owrt/bitsrun.gz
 
 cp "$FILES/etc/init.d/ua2f" /etc/init.d/ua2f
 chmod 0755 /etc/init.d/ua2f
 
 cp "$FILES/etc/init.d/grayrouter-owrt" /etc/init.d/grayrouter-owrt
 chmod 0755 /etc/init.d/grayrouter-owrt
+
+cp "$FILES/etc/init.d/grayrouter-srun" /etc/init.d/grayrouter-srun
+chmod 0755 /etc/init.d/grayrouter-srun
 
 cp "$FILES/usr/sbin/grayrouter-owrt" /usr/sbin/grayrouter-owrt
 chmod 0755 /usr/sbin/grayrouter-owrt
@@ -129,18 +138,33 @@ else
     echo "已写入默认配置: $GR_ETC/config"
 fi
 
+if [ -f "$GR_ETC/srun.yaml" ]; then
+    chmod 0600 "$GR_ETC/srun.yaml"
+    echo "保留已有深澜配置: $GR_ETC/srun.yaml"
+else
+    cp "$FILES/etc/grayrouter-owrt/srun.yaml" "$GR_ETC/srun.yaml"
+    chmod 0600 "$GR_ETC/srun.yaml"
+    echo "已写入深澜配置模板: $GR_ETC/srun.yaml（需填入学校门户/账号/密码）"
+fi
+
 cat <<EOF
 
 安装完成（架构 $ARCH）。
   UA2F 二进制   : /usr/bin/ua2f
   UA2F 服务     : /etc/init.d/ua2f（当前不随开机自启，camo on 时才启用）
   开机规则服务  : /etc/init.d/grayrouter-owrt（camo on 后开机恢复 TTL/IPID/NTP 规则）
+  深澜认证程序  : /usr/lib/grayrouter-owrt/bitsrun.gz（压缩存储，用时解压到 /tmp）
+  深澜值守服务  : /etc/init.d/grayrouter-srun（srun auto on 后才启用）
   总控脚本      : /usr/sbin/grayrouter-owrt
   配置          : $GR_ETC/config
+  深澜配置      : $GR_ETC/srun.yaml（权限 600，含校园网密码，勿外传）
 
 下一步（均需 root）：
   grayrouter-owrt status      查看状态
   grayrouter-owrt camo on     开启伪装层（UA2F + TTL 128 + 随机 IPID + NTP 服务器/123 劫持）
   grayrouter-owrt camo status 查看伪装层
   grayrouter-owrt router on   切到路由模式（会改 LAN 为 192.168.168.1，180 秒内需 confirm）
+  # router 模式且 WAN 接入校园网后，编辑 $GR_ETC/srun.yaml 填入深澜账号：
+  grayrouter-owrt srun login  手动认证一次
+  grayrouter-owrt srun auto on  开启开机自动认证与掉线重登
 EOF

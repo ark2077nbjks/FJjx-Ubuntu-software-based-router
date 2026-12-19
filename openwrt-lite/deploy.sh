@@ -54,7 +54,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-for f in install.sh files/usr/sbin/grayrouter-owrt files/usr/bin/ua2f; do
+for f in install.sh files/usr/sbin/grayrouter-owrt files/usr/bin/ua2f files/usr/lib/grayrouter-owrt/bitsrun.gz; do
     [ -e "$BASE_DIR/$f" ] || { echo "错误: 缺少 $BASE_DIR/$f，请在完整 openwrt-lite 目录内运行" >&2; exit 1; }
 done
 

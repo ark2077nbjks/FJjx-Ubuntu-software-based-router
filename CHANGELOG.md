@@ -1,3 +1,16 @@
+## OpenWrt Lite v0.2.0 · 2026-12-19
+
+### 后端 · 深澜(srun)认证接入
+
+- `openwrt-lite/` 新增深澜校园网认证：内置上游 bitsrun（BitSrunLoginGo v1.6.8，`linux_mipsle_softfloat` 静态二进制，原样 gzip 压缩 3.1 MB，解压 9.4 MB）；上游默认 `linux_mipsle` 在无 FPU 的 R4AC 上报 `Illegal instruction`，必须用 softfloat 变体。
+- 新增 `/etc/init.d/grayrouter-srun` 值守服务与 `grayrouter-owrt srun status|login|auto on|off`；配置 `/etc/grayrouter-owrt/srun.yaml`（权限 600，可直接用原 Ubuntu 已验证的 `~/Config.yaml` 覆盖）。
+- 登录方式：一次性执行 bitsrun（不常驻 guardian），每次调用时从 `/usr/lib/grayrouter-owrt/bitsrun.gz` 解压到 `/tmp/.grayrouter-bitsrun`，执行完立即删除；带互斥锁，避免并发认证；记录 `/tmp/grayrouter-srun.log`、`/tmp/grayrouter-srun.last`、`/tmp/grayrouter-srun-watch.log`。
+- 自动认证：`srun auto on` 后纯 shell 守护循环每 60 秒（`GR_SRUN_INTERVAL`）检查，仅 **router 模式 + WAN 有 IPv4** 时执行；先用 `nc` 探测 `connect.rom.miui.com/generate_204`，非 204 才登录。`router off` 会停止守护，`router on` 会重启已开启的守护。
+- 配置模板默认 `guardian.enable=false`、`backoff.enable=false`，保证 one-shot 失败会退出（返回非 0）；`srun login` 在 AP 模式不带 `--iface` 时拒绝执行。
+- 许可：新增 `licenses/BitSrunLoginGo-AGPL-3.0.txt` 并在 `THIRD_PARTY.md` 写入 AGPL-3.0 来源与源码链接；根 README、`openwrt-lite/README.md`、`AI_DEPLOY.md` 同步。
+- R4AC（AP `192.168.60.2/24`）实测：`deploy.sh` 升级安装成功（overlay 余 4.1 MB）；softfloat 二进制可执行/生成配置/one-shot 失败返回 rc=1（约 6 秒）；`srun status` 显示配置未完成；AP 模式拒绝无 `--iface` 登录；假门户测试提取→执行→清理无残留；`srun auto on/off` 正确启停服务与 rc.d，watch 进程检测修复后验证通过；测试后已恢复模板（`username` 未填）与 auto=off。
+- 未验证：真实学校 srun 门户登录成功、router 模式下自动登录/重连、真实重启恢复、注销（未实现）、PPPoE/802.1X（未实现）。bitsrun 运行 RSS 约 8 MB，登录瞬间叠加 9.4 MB `/tmp`，64 MB 设备仅建议一次性登录 + 低频检查。
+
 ## OpenWrt Lite v0.1.0 · 2026-12-19
 
 ### 后端 · 小米 R4AC / OpenWrt 25.12 轻量适配层

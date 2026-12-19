@@ -5,10 +5,10 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.1.0`，单独走 Release
-`openwrt-lite-v0.1.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
-`install.sh`、`grayrouter-owrt` CLI、`procd` 服务、`nftables` 规则和 UA2F 二进制组成。
-原 `Ubuntuflie/` 与 Windows 面板未改动。
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.2.0`，单独走 Release
+`openwrt-lite-v0.2.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`install.sh`、`grayrouter-owrt` CLI、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证
+bitsrun（压缩内置）和离线依赖组成。原 `Ubuntuflie/` 与 Windows 面板未改动。
 
 ## 一键部署（二选一）
 
@@ -39,11 +39,11 @@ sh /tmp/gr-bootstrap.sh
 如果路由器访问 GitHub 慢，可把 Release 包放到局域网 HTTP 服务后指定地址：
 
 ```sh
-sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.1.0.tar.gz
+sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.2.0.tar.gz
 ```
 
-Release 包也已在仓库 Release `openwrt-lite-v0.1.0` 的 Assets 中：
-`grayrouter-openwrt-lite-0.1.0.tar.gz`（附 `.sha256`）。
+Release 包也已在仓库 Release `openwrt-lite-v0.2.0` 的 Assets 中：
+`grayrouter-openwrt-lite-0.2.0.tar.gz`（附 `.sha256`）。
 
 ## 部署前检查（AI 必须做）
 
@@ -59,6 +59,7 @@ Release 包也已在仓库 Release `openwrt-lite-v0.1.0` 的 Assets 中：
 ```sh
 ssh ... root@<IP> 'grayrouter-owrt status'
 ssh ... root@<IP> 'grayrouter-owrt camo status'
+ssh ... root@<IP> 'grayrouter-owrt srun status'
 ssh ... root@<IP> 'nft list tables'
 ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
 ```
@@ -70,8 +71,11 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
 - `IPID 随机化 : on`（未分片 IPv4 随机 IPID）
 - `NTP 服务器/劫持 : server=1 | 123劫持=on`
 - `Flash Cookie 拦截 : 未实现`
+- `深澜(srun)认证: 程序 bitsrun ... | 配置 /etc/grayrouter-owrt/srun.yaml（未完成: username 未填）| auto=off`
+  （新装时模板故意留空；只有填入学校账号后，经用户明确同意才可 `srun login` / `srun auto on`）
 - `nft list tables` 含 `inet ua2f`、`ip grayrouter_ttl`、`ip grayrouter_ipid`、`ip grayrouter_ntp`
 - 部署后 LuCI / SSH / 现有 AP 网络仍然可用（部署前后各 ping 一次 LAN 网关/电脑）。
+- overlay 剩余空间应大于 3 MB（0.2.0 装机后实测 4.1 MB free）。
 
 ## 安全边界（不要做）
 
@@ -80,9 +84,12 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
   且执行后 180 秒内执行 `grayrouter-owrt router confirm`。
 - 不要开 HTTPS 解密 / 安装证书 / MitM；UA2F 只处理明文 HTTP（跳过 443、22）。
 - 不要修改 `fw4` 表；本适配层只用独立 nft 表。
+- 不要自动执行 `srun login` / `srun auto on`：会用学校账号发起真实认证；只在用户明确提供配置并同意后执行。
+- 不得把 `/etc/grayrouter-owrt/srun.yaml`、原 Ubuntu 的 `~/Config.yaml`、校园网账号密码复制进仓库、
+  日志或对话输出；`srun status` 只显示域名/账号/运营商，不显示密码。配置文件权限保持 600。
 - 不要重复刷写固件；不要动 Bootloader / Factory / 配置分区。
 - 不要修改 `Ubuntuflie/` 与 Windows 面板来"对齐"本适配层。
-- 卸载：`sh uninstall.sh` 会删除本适配层文件与 nft 表，不卸载系统依赖库、不改网络；若在
+- 卸载：`sh uninstall.sh` 会删除本适配层文件与 nft 表（含 srun.yaml 账号密码），不卸载系统依赖库、不改网络；若在
   router 模式需先 `grayrouter-owrt router off`。
 
 ## 已知限制（汇报时必须如实说明）
@@ -94,6 +101,9 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
 - 测试网络出站 UDP 123 不可达时，本机 NTP 回复是 `LI=3 / Stratum=16`（未同步）；可用
   `grayrouter-owrt timesync`（HTTP Date）临时校准系统时间。
 - 真机 `router on/off/confirm`、真实重启恢复、router 模式下游端到端尚未验证。
+- 深澜认证：二进制兼容（softfloat）、配置解析、失败路径、日志、守护服务启停已验证；
+  **真实学校门户登录成功未验证**（需要 router 模式 + 真实 WAN + 正确 `srun.yaml`）。
+  bitsrun 运行 RSS 约 8 MB，登录瞬间还需 9.4 MB `/tmp` 解压，64 MB 内存设备仅建议低频 one-shot，不要常驻 guardian。
 - 只在 R4AC / OpenWrt 25.12.6 / 内核 6.12.112 上验证；其他版本需重配 UA2F 与内核模块。
 
 ## 常用管理命令
@@ -104,7 +114,13 @@ grayrouter-owrt camo on|off|status
 grayrouter-owrt camo rules      # 仅重载 nft 表（开机服务调用）
 grayrouter-owrt timesync
 grayrouter-owrt router on|off|confirm
+grayrouter-owrt srun status
+grayrouter-owrt srun login [--iface IF] [--auto] [--debug]
+grayrouter-owrt srun auto on|off
 grayrouter-owrt diag
 ```
+
+深澜配置路径：`/etc/grayrouter-owrt/srun.yaml`（权限 600，相当于原 Ubuntu 的 `~/Config.yaml`，
+可直接用已验证的 Ubuntu 配置覆盖）。
 
 更多说明见 [README.md](README.md)。
