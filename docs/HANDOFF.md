@@ -3,18 +3,19 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
-## 0. OpenWrt Lite 适配（2026-12-19，Release `openwrt-lite-v0.3.0`）
+## 0. OpenWrt Lite 适配（2026-12-19，Release `openwrt-lite-v0.3.1`）
 
 - 新增目录 `openwrt-lite/`（仅新增，未改原 Ubuntu 后端与 Windows 面板）：面向小米 R4AC（`mipsel_24kc`，OpenWrt 25.12.6）的独立轻量后端/适配层，使用 `uci` / `nftables` / `procd` / `sysntpd` / UA2F / bitsrun，不依赖 systemd/NetworkManager/apt；不是 LuCI 插件。
 - 深澜认证（0.2.0）：内置上游 bitsrun（BitSrunLoginGo v1.6.8 `linux_mipsle_softfloat`，gzip 3.1 MB，解压 9.4 MB 临时存 `/tmp`）；`/etc/init.d/grayrouter-srun` 值守 + `grayrouter-owrt srun status|check|set|login|auto on|off`；配置 `/etc/grayrouter-owrt/srun.yaml`（600，可复制原 Ubuntu `~/Config.yaml`）。自动模式仅在 router 模式 + WAN 有 IPv4 时每 60 秒检查 204 后按需登录；one-shot，不常驻 guardian。许可 AGPL-3.0（`licenses/BitSrunLoginGo-AGPL-3.0.txt`）。
 - 填写助手（0.2.1）：路由器 `srun check`（首行机读 `CHECK ...` + 中文体检/建议，只读）；`srun set --domain D --username U --user-type T --password-stdin`（仅改 `form:` 字段，双引号 YAML 转义，旧文件备份 `srun.yaml.bak`，权限 600）；电脑侧 `openwrt-lite/tools/srun-setup.ps1`（PowerShell 5.1 + Windows OpenSSH：自动探测 `192.168.60.2`/`192.168.168.1`、显示体检、菜单选运营商、密码不回显、写入、router 模式测试登录/`--auto` 重试、询问开启 auto；非交互 `-Yes`）；`form_val` 支持双引号转义解析。
 - 组件化与组件管理器（0.3.0）：程序拆为 `base` / `camo` / `srun` 三个组件；`install.sh --component all|camo|srun|base`、`uninstall.sh --component ... [--purge-config] [--force-all]`；总控新增 `component status|install|remove`（中文状态 + 机读 `COMPONENTS ...`；`remove srun` 默认保留 `srun.yaml`）；`camo`/`srun` 组件缺失时 `camo on`/状态命令给出中文提示；修正 3 处残留旧命令名。电脑侧新增 `tools/manage.ps1`（全中文菜单：伪装/深澜组件安装、卸载、填账号[运营商 1 移动/2 联通/3 电信/4 其他]、测试登录、自动认证开关、日志/诊断；`-Action` 非交互入口）+ 桌面 `组件管理器.cmd`；安装时打包上传到 `/tmp/gr-pkg` 调 `install.sh --component`，卸载直接调总控。
+- 组件管理器系统检测修订（0.3.1）：`tools/manage.ps1` 的 `Find-Router` 改为读取 `/etc/openwrt_release` 并要求 `DISTRIB_ID='OpenWrt'`（不再只 `grep OpenWrt`），横幅新增 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）` 一行，目标有响应但非 OpenWrt 时拒绝操作并在错误提示第 4 条说明；探测命令用 `printf` 逗号分隔输出 `GR_OS=...`（规避 PowerShell 5.1 对 ssh 丢双引号）。实测：语法 0 错误，`-Action status` 横幅显示正确，伪造 `DISTRIB_ID='NotOpenWrt'` 验证拒绝分支；路由器端文件无改动；未接真实非 OpenWrt 设备做端到端验证。
 - 已实现并实测（当前 AP `192.168.60.2/24`、未切 router）：UA2F 明文 HTTP REDIRECT 代理；nft TTL=128；nft 未分片 IPv4 随机 IPID；sysntpd NTP 服务器与 123/udp DNAT；HTTP Date 校时；`camo on/off/status/rules`；开机 init 恢复 nft 表（模拟验证）；`deploy.sh` 电脑侧一键部署；`bootstrap.sh` 路由器侧从 Release/局域网 HTTP 校验 sha256 后安装；srun 的二进制兼容、配置解析、失败路径（假门户 rc=1/6s）、临时文件清理、auto 服务启停与 watch 检测；0.2.1 的 `srun check`、`srun set`（含特殊字符假密码写入 + bitsrun 解析）、`srun-setup.ps1` 非交互 AP 模式全流程（测试后恢复模板、auto=off）；0.3.0 的 `component status`、`remove srun`（保留 yaml / `--purge-config` 删除）、`remove camo`（删 UA2F/表/恢复 NTP、`camo on` 拒绝）、通过 `manage.ps1 -Action install-srun/install-camo/camo-on/remove-srun/srun-fill` 重装与写假账号（显示运营商 中国电信 ctcc），测试后恢复模板（md5 一致）、auto=off、camo on，overlay 余 4.3 MB。
 - 未实现：反 Flash Cookie（需 AC 抓包定向）；srun 注销、PPPoE、802.1X。
 - 未真机验证：真实学校 srun 门户登录成功与自动重连；`router on/off/confirm`（改 LAN 为 192.168.168.1、180 秒自动回滚）、真实重启、router 模式下下游客户端端到端、上游 NTP 同步（当前 UDP 123 出站不可达，NTP 回复 `LI=3/Stratum=16` 未同步）；`srun-setup.ps1` 的 router 模式测试登录分支。
 - 已知限制：UA2F 保持包长导致短 UA 截断；AP 桥接模式不经过本机 L3 规则，仅本机发起流量生效；下游需 router 模式；bitsrun 运行 RSS 约 8 MB + `/tmp` 9.4 MB，64 MB 设备只适合低频 one-shot；Windows 自带 ssh 要求私钥 ACL 仅当前用户（`icacls <key> /inheritance:r /grant:r <user>:F`）；`manage.ps1` 交互菜单未做人工逐项点击（安装/卸载/填账号/体检函数已 `-Action` 同路径实测）；`component install` 需要路由器本地已有安装包（电脑组件管理器会自动上传到 `/tmp/gr-pkg` 并在安装后删除）。
 - 依赖：`libnetfilter-queue1` / `libnetfilter-conntrack3` / `libnfnetlink0` / `kmod-nf-conntrack-netlink` 已离线装入 R4AC；`openwrt-lite/deps/` 保留对应离线 APK（内核/R4AC 绑定）；`install.sh` 只保留最近 1 份安装备份。
-- 发布：GitHub Release `openwrt-lite-v0.3.0`，资产 `grayrouter-openwrt-lite-0.3.0.tar.gz` + `.sha256`；旧版 `openwrt-lite-v0.2.1`、`openwrt-lite-v0.2.0`、`openwrt-lite-v0.1.0` 保留；改前文档备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+- 发布：GitHub Release `openwrt-lite-v0.3.1`，资产 `grayrouter-openwrt-lite-0.3.1.tar.gz` + `.sha256`；旧版 `openwrt-lite-v0.3.0`、`v0.2.1`、`v0.2.0`、`v0.1.0` 保留；改前文档备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
 
 ## 1. 基线
 

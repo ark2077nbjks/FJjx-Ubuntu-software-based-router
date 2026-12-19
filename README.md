@@ -58,9 +58,9 @@
 
 ## OpenWrt 轻量后端（可选，2026-12-19 新增）
 
-在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.3.0`，发布在 [Release `openwrt-lite-v0.3.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.3.0)。
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.3.1`，发布在 [Release `openwrt-lite-v0.3.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.3.1)。
 
-0.3.0 起程序按**组件**管理（基础组件 / 伪装组件 / 深澜认证组件，可随时单独安装、修复、卸载），并附带电脑端全中文**组件管理器**（`openwrt-lite/tools/manage.ps1`，桌面启动器 `组件管理器.cmd`）。
+0.3.0 起程序按**组件**管理（基础组件 / 伪装组件 / 深澜认证组件，可随时单独安装、修复、卸载），并附带电脑端全中文**组件管理器**（`openwrt-lite/tools/manage.ps1`，桌面启动器 `组件管理器.cmd`）。0.3.1 起组件管理器会精确检测目标系统是否为 OpenWrt（要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，不是 OpenWrt 则拒绝操作）。
 
 ```sh
 # 电脑侧一键部署（推荐；通过 SSH 上传、安装、开启伪装）

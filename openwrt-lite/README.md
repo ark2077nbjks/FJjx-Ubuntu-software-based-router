@@ -11,11 +11,13 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.3.0`，GitHub Release：`openwrt-lite-v0.3.0`（资产 `grayrouter-openwrt-lite-0.3.0.tar.gz`）。
+当前版本：`0.3.1`，GitHub Release：`openwrt-lite-v0.3.1`（资产 `grayrouter-openwrt-lite-0.3.1.tar.gz`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
 并附带中文界面的电脑端“组件管理器”（`tools/manage.ps1`）。
+0.3.1 起组件管理器会精确检测目标系统是否为 OpenWrt（`/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`），
+横幅显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）`，不是 OpenWrt 则拒绝操作。
 
 ## 一键部署
 
@@ -39,7 +41,7 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.3.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.3.1.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
 （也可加 `--component camo|srun|base` 只装某个组件；`bootstrap.sh` 同样支持 `--component`）。
 `bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
 
@@ -114,6 +116,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps
 
 - 自动探测路由器（AP `192.168.60.2` / router `192.168.168.1`），顶部中文摘要显示：当前模式、伪装组件（未安装 / 已安装·未开启 / 运行中）、
   深澜认证组件（未安装 / 账号未填 / 账号已填）、自动认证开关、WAN 接口与在线探测；
+- **系统检测（0.3.1）**：探测时远程读取 `/etc/openwrt_release`，精确要求 `DISTRIB_ID='OpenWrt'` 才认定为 OpenWrt（不再只是 `grep OpenWrt`），
+  横幅显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）    （检测通过：/etc/openwrt_release 中 DISTRIB_ID=OpenWrt）`；
+  目标有响应但不是 OpenWrt 时直接拒绝操作（错误提示第 4 条说明），不会上传或改动任何文件；
 - 菜单（全中文）：
   - 【伪装组件】`1` 安装/修复，`2` 开启伪装（camo on），`3` 关闭伪装（camo off），`4` 卸载伪装组件；
   - 【深澜认证组件】`5` 安装/修复，`6` 填写/修改深澜账号，`7` 测试深澜登录，`8` 开启/关闭自动认证，`9` 卸载深澜认证组件；
@@ -373,11 +378,18 @@ R4AC Wi-Fi 或 LAN 口才能恢复。执行前请确认现场可操作，并先�
   管理脚本非交互实测（PowerShell 5.1 + OpenSSH）：`-Action components / install-srun / install-camo / camo-on / remove-srun / remove-srun -PurgeConfig / srun-fill` 均通过；
   `srun-fill` 用假账号（含 `"` `\` `#` `@` 的密码）写入后 `component status` 显示“运营商 中国电信 (ctcc)”；
   测试后恢复 `srun.yaml` 模板（md5 一致）、`auto=off`、`camo on`，清理 `/tmp` 上传包与日志。
+- 0.3.1 组件管理器精确系统检测（2026-12-19 23:03）：
+  `tools/manage.ps1` PowerShell 5.1 语法检查 0 错误；`-Action status` 实测横幅显示
+  `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）    （检测通过：/etc/openwrt_release 中 DISTRIB_ID=OpenWrt）`，
+  探活输出 `GR_PROBE_OK` + `GR_OS=25.12.6,r33311-981c978eff,mipsel_24kc`；
+  在路由器上用临时伪造的 release 文件（`DISTRIB_ID='NotOpenWrt'`）验证探测命令的拒绝分支输出 `GR_NOT_OPENWRT`（临时文件已删）；
+  路由器端文件未改动，无需重新部署。
 
 未验证 / 已知限制：
 
 - **深澜认证真实登录成功未验证**（无学校门户/账号；仅在假门户上验证失败路径与封装逻辑）；
 - 组件管理器**交互菜单**未做人工逐项点击验证（数字/字母选择、密码二次确认、确认提示）；其调用的安装/卸载/填账号/体检函数已用 `-Action` 同路径非交互实测；
+- 系统检测的“非 OpenWrt 设备拒绝”分支仅在路由器 shell 上用伪造 release 文件核对过探测逻辑，未接真实非 OpenWrt 设备（如小米原厂固件）做 SSH 端到端验证；
 - 真机 `router on/off/confirm` 流程及 180 秒自动回滚；
 - 真实重启后的开机规则恢复（仅模拟了 init 脚本 start；未实际重启）；
 - router 模式下下游客户端的 UA/TTL/IPID/NTP 劫持端到端效果；

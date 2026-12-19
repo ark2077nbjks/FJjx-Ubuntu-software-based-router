@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件安装脚本（v0.3.0）
+#  GrayRouter OpenWrt Lite 组件安装脚本（v0.3.1）
 #  适用：小米路由器 4A 百兆版（R4AC / MT7628 / mipsel_24kc）
 #        已在 OpenWrt 25.12.6 上验证；其他 OpenWrt 版本需自行核对 ABI
 #  用法：把整个 openwrt-lite 目录传到路由器，以 root 执行

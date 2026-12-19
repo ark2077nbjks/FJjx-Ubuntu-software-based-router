@@ -7,7 +7,7 @@
 #    sh /tmp/gr-bootstrap.sh
 #
 #  或指定镜像/离线包地址：
-#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.3.0.tar.gz
+#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.3.1.tar.gz
 #
 #  只装某个组件：
 #    sh bootstrap.sh --component camo    # 只装/修复伪装组件
@@ -19,7 +19,7 @@
 # ============================================================
 set -eu
 
-VERSION=0.3.0
+VERSION=0.3.1
 REPO=ark2077nbjks/FJjx-Ubuntu-software-based-router
 TAG="openwrt-lite-v$VERSION"
 PKG="grayrouter-openwrt-lite-$VERSION.tar.gz"

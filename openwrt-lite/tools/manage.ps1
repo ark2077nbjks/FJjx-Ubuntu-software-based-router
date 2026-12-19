@@ -5,7 +5,8 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\manage.ps1 -Key <私钥路径>
 
   功能（全中文菜单）：
-    自动探测路由器（AP: 192.168.60.2 / router: 192.168.168.1）
+    自动探测路由器（AP: 192.168.60.2 / router: 192.168.168.1），并精确检测系统是否为 OpenWrt
+      （要求 /etc/openwrt_release 中 DISTRIB_ID=OpenWrt；横幅显示 OpenWrt 版本/修订/架构，不是 OpenWrt 则拒绝操作）
     【伪装组件】 安装/修复、开启(camo on)、关闭(camo off)、卸载
     【深澜认证组件】 安装/修复、填写账号（门户/学号/运营商/密码）、测试登录、开启/关闭自动认证、卸载
     【查看】 整体状态、深澜日志、诊断信息
@@ -54,6 +55,8 @@ if (-not (Test-Path (Join-Path $PkgDir "install.sh"))) {
 $PkgLeaf = Split-Path $PkgDir -Leaf
 
 $script:Router = ""
+$script:OsInfo = ""
+$script:ProbeNotOpenWrt = $false
 $script:SshArgs = @(
     "-o", "BatchMode=yes",
     "-o", "ConnectTimeout=6",
@@ -128,8 +131,24 @@ function Find-Router {
     }
     foreach ($h in $candidates) {
         $script:Router = $h
-        $r = Invoke-Remote "grep -q 'OpenWrt' /etc/openwrt_release 2>/dev/null && echo GR_PROBE_OK || echo GR_NOT_OPENWRT"
-        if ($r.Out -match 'GR_PROBE_OK') { return $h }
+        # 精确检测：读取 /etc/openwrt_release，必须 DISTRIB_ID='OpenWrt' 才算 OpenWrt 系统；
+        # 顺带带回 DISTRIB_RELEASE / DISTRIB_REVISION / DISTRIB_ARCH 供横幅显示。
+        $probeCmd = "if [ -r /etc/openwrt_release ]; then . /etc/openwrt_release 2>/dev/null; fi; if [ x`$DISTRIB_ID = xOpenWrt ]; then echo GR_PROBE_OK; printf 'GR_OS=%s,%s,%s\n' `$DISTRIB_RELEASE `$DISTRIB_REVISION `$DISTRIB_ARCH; else echo GR_NOT_OPENWRT; fi"
+        $r = Invoke-Remote $probeCmd
+        if ($r.Out -match 'GR_PROBE_OK') {
+            $rel = ""; $rev = ""; $arch = ""
+            if ($r.Out -match '(?m)^GR_OS=([^,\r\n]*),([^,\r\n]*),([^\r\n]*)') {
+                $rel = $Matches[1].Trim(); $rev = $Matches[2].Trim(); $arch = $Matches[3].Trim()
+            }
+            $suffix = ""
+            $detail = @()
+            if ($rev) { $detail += $rev }
+            if ($arch) { $detail += $arch }
+            if ($detail.Count -gt 0) { $suffix = "（" + ($detail -join "，") + "）" }
+            if ($rel) { $script:OsInfo = "OpenWrt $rel$suffix" } else { $script:OsInfo = "OpenWrt$suffix" }
+            return $h
+        }
+        if ($r.Out -match 'GR_NOT_OPENWRT') { $script:ProbeNotOpenWrt = $true }
     }
     return $null
 }
@@ -140,7 +159,7 @@ function Get-State {
     $map = Parse-Kv -Text $r.Out -Prefix "COMPONENTS"
     if ($map.Count -eq 0) {
         $map = @{ base = 'no'; camo = 'no'; camo_run = 'no'; srun = 'no'; srun_cfg = 'na'; srun_auto = 'off'; watch = 'off'; mode = 'unknown'; iface = '-'; has_ipv4 = 'no'; online = 'unknown' }
-        $txt = "组件状态: 未检测到组件管理接口（路由器上是旧版总控，或尚未安装 OpenWrt Lite）。请用菜单 1 或 5 安装/修复组件（会一并升级到 0.3.0）。"
+        $txt = "组件状态: 未检测到组件管理接口（路由器上是旧版总控，或尚未安装 OpenWrt Lite）。请用菜单 1 或 5 安装/修复组件（会一并升级到 0.3.1）。"
         return [pscustomobject]@{ Map = $map; Text = $txt }
     }
     return [pscustomobject]@{ Map = $map; Text = $r.Out }
@@ -171,6 +190,7 @@ function Show-Banner {
     Write-Host "============================================================" -ForegroundColor DarkCyan
     Write-Host "  GrayRouter OpenWrt Lite 组件管理器 · 小米路由器 4A 百兆版（R4AC）" -ForegroundColor Cyan
     Write-Host "  路由器: $($script:Router)    当前模式: $(Get-ModeCn $m['mode'])" -ForegroundColor Gray
+    if ($script:OsInfo) { Write-Host "  系统: $($script:OsInfo)    （检测通过：/etc/openwrt_release 中 DISTRIB_ID=OpenWrt）" -ForegroundColor Gray }
     Write-Host "  伪装组件: $camoTxt      深澜认证组件: $srunTxt" -ForegroundColor Gray
     if ($m['srun'] -eq 'on') {
         Write-Host "  深澜自动认证: $autoTxt    接口: $($m['iface'])    IPv4: $($m['has_ipv4'])    联网探测: $onlineTxt" -ForegroundColor Gray
@@ -560,6 +580,11 @@ if ($null -eq $found) {
     Write-Host "  1) 电脑与路由器是否在同一网络（AP 模式在 192.168.60.x；router 模式在 192.168.168.x）"
     Write-Host "  2) SSH 私钥是否正确（R4AC 的 Dropbear 不接受 ed25519，需用 RSA 私钥）"
     Write-Host "  3) 路由器是否在线；可用 -Router 指定地址"
+    if ($script:ProbeNotOpenWrt) {
+        Write-Host "  4) 目标设备有响应，但系统不是 OpenWrt（精确检测要求 /etc/openwrt_release 中 DISTRIB_ID='OpenWrt'），已拒绝操作" -ForegroundColor Yellow
+    } else {
+        Write-Host "  4) 或目标设备不是 OpenWrt（精确检测要求 /etc/openwrt_release 中 DISTRIB_ID='OpenWrt'）"
+    }
     exit 1
 }
 $script:Router = $found

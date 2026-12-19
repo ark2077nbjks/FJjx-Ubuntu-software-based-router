@@ -5,12 +5,13 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.3.0`，单独走 Release
-`openwrt-lite-v0.3.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.3.1`，单独走 Release
+`openwrt-lite-v0.3.1`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载）、`grayrouter-owrt` CLI（含 `component`
 组件管理）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
-另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/填账号/测试登录）与
-`tools/srun-setup.ps1`（纯深澜填写助手），都不装进路由器。原 `Ubuntuflie/` 与 Windows 面板未改动。
+另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/填账号/测试登录；0.3.1 起
+精确检测目标是否为 OpenWrt——要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，
+不是 OpenWrt 则拒绝操作）与 `tools/srun-setup.ps1`（纯深澜填写助手），都不装进路由器。原 `Ubuntuflie/` 与 Windows 面板未改动。
 
 组件划分：`base` 基础（总控/开机规则服务/配置）、`camo` 伪装（UA2F + TTL/IPID/NTP 规则）、
 `srun` 深澜认证（bitsrun + 值守服务 + srun.yaml）；`camo`/`srun` 依赖 `base`，安装时自动带上。
@@ -44,11 +45,11 @@ sh /tmp/gr-bootstrap.sh
 如果路由器访问 GitHub 慢，可把 Release 包放到局域网 HTTP 服务后指定地址：
 
 ```sh
-sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.3.0.tar.gz
+sh /tmp/gr-bootstrap.sh --url http://<电脑IP>:<端口>/grayrouter-openwrt-lite-0.3.1.tar.gz
 ```
 
-Release 包也已在仓库 Release `openwrt-lite-v0.3.0` 的 Assets 中：
-`grayrouter-openwrt-lite-0.3.0.tar.gz`（附 `.sha256`）。`bootstrap.sh` 与 `install.sh` 都支持
+Release 包也已在仓库 Release `openwrt-lite-v0.3.1` 的 Assets 中：
+`grayrouter-openwrt-lite-0.3.1.tar.gz`（附 `.sha256`）。`bootstrap.sh` 与 `install.sh` 都支持
 `--component all|camo|srun|base` 只安装指定组件（`--no-camo` 只装不开启伪装）。
 
 ## 部署前检查（AI 必须做）
@@ -131,6 +132,8 @@ ssh ... root@<IP> 'pidof ua2f; netstat -lnpt | grep 10110'
   ACL 仅当前用户（`icacls <key> /inheritance:r /grant:r <user>:F`），Git Bash 的 ssh 不受影响。Linux/macOS 用户可手动编辑
   `srun.yaml` 或用 `srun set`。脚本只在 AP 模式与 router 模式探测/写入；**router 模式测试登录分支未在真实学校门户验证**。
 - `tools/manage.ps1`（0.3.0）的安装/卸载/填账号/体检函数已用 `-Action` 非交互在 R4AC（AP 模式、假账号）实测；
+  0.3.1 的精确系统检测（`DISTRIB_ID='OpenWrt'`）已在 R4AC 实测显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）`，
+  非 OpenWrt 拒绝分支仅在路由器 shell 上用伪造 release 文件核对，未接真实非 OpenWrt 设备做端到端验证；
   **交互式菜单未做人工逐项点击**（数字/字母选择、密码二次确认、确认提示），功能路径相同。
   安装组件时通过 Windows 自带 `tar.exe` + `ssh.exe` 上传约 3.4 MB 包到 `/tmp/gr-pkg`，需 `%TEMP%` 可写；卸载不上传包。
 

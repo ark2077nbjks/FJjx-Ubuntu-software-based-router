@@ -1,3 +1,13 @@
+## OpenWrt Lite v0.3.1 · 2026-12-19
+
+### 组件管理器 · 精确检测目标系统是否为 OpenWrt
+
+- `openwrt-lite/tools/manage.ps1` 的 `Find-Router` 改为读取 `/etc/openwrt_release` 并要求 `DISTRIB_ID='OpenWrt'`（不再只是 `grep -q OpenWrt`），顺带取回 `DISTRIB_RELEASE` / `DISTRIB_REVISION` / `DISTRIB_ARCH`。
+- 中文横幅新增一行：`系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）    （检测通过：/etc/openwrt_release 中 DISTRIB_ID=OpenWrt）`；探测失败提示新增第 4 条：目标有响应但系统不是 OpenWrt（精确检测不通过，已拒绝操作）。
+- 系统检测逻辑修正：Windows PowerShell 5.1 向原生 ssh 传参时内层双引号会被丢弃，探测命令改用 `printf 'GR_OS=%s,%s,%s\n'` + 逗号分隔，避免远端 shell 把 `|` 当管道。
+- `VERSION`=0.3.1（`bootstrap.sh` 版本、安装/卸载脚本头注释同步）；文档 `openwrt-lite/README.md`、`AI_DEPLOY.md`、根 `README.md`、`docs/HANDOFF.md` 同步。
+- 实测（R4AC，AP 模式，2026-12-19 23:03）：`manage.ps1` 语法检查 0 错误；`-Action status` 横幅正确显示 `系统: OpenWrt 25.12.6（r33311-981c978eff，mipsel_24kc）`；探测命令输出 `GR_PROBE_OK` + `GR_OS=25.12.6,r33311-981c978eff,mipsel_24kc`；在路由器 shell 上用临时伪造 release 文件（`DISTRIB_ID='NotOpenWrt'`）验证拒绝分支输出 `GR_NOT_OPENWRT`（临时文件已删）。路由器端文件未改动，无需重新部署；未接真实非 OpenWrt 设备做 SSH 端到端验证。
+
 ## OpenWrt Lite v0.3.0 · 2026-12-19
 
 ### 后端 · 组件化安装/卸载 + 中文组件管理器
