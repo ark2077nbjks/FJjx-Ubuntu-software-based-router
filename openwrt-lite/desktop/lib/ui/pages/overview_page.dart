@@ -9,6 +9,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import '../detail_panel.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
 
@@ -58,13 +59,21 @@ class OverviewPage extends StatelessWidget {
     if (st == null) {
       return PageScroll(children: [_NotInstalled(state: state)]);
     }
-    return PageScroll(
+    return Stack(
       children: [
-        _HeroCard(state: state, st: st, caps: state.caps),
-        const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, c) => _grid(context, c.maxWidth),
+        Positioned.fill(
+          child: PageScroll(
+            children: [
+              _HeroCard(state: state, st: st, caps: state.caps),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (context, c) => _grid(context, c.maxWidth),
+              ),
+            ],
+          ),
         ),
+        // 卡片右侧详情面板图层（FlClash 仪表盘同款）：遮罩只盖仪表盘，导航不受影响。
+        DetailLayer(state: state),
       ],
     );
   }
@@ -104,13 +113,13 @@ class OverviewPage extends StatelessWidget {
         ]),
         _row(context, [
           _IpCard(state: state, caps: state.caps),
-          _StoreCard(caps: state.caps),
+          _StoreCard(state: state, caps: state.caps),
         ]),
         _row(context, [
           _ServiceCard(state: state, st: st, caps: state.caps),
           _RunCard(state: state),
         ]),
-        _MemCard(caps: state.caps),
+        _MemCard(state: state, caps: state.caps),
       ],
     );
   }
@@ -130,13 +139,13 @@ class OverviewPage extends StatelessWidget {
         ]),
         _row(context, [
           _IpCard(state: state, caps: state.caps),
-          _StoreCard(caps: state.caps),
+          _StoreCard(state: state, caps: state.caps),
         ]),
         _row(context, [
           _ServiceCard(state: state, st: st, caps: state.caps),
           _RunCard(state: state),
         ]),
-        _MemCard(caps: state.caps),
+        _MemCard(state: state, caps: state.caps),
       ],
     );
   }
@@ -151,10 +160,10 @@ class OverviewPage extends StatelessWidget {
         _CamoSwitchCard(state: state, st: st),
         _SrunAutoCard(state: state, st: st),
         _IpCard(state: state, caps: state.caps),
-        _StoreCard(caps: state.caps),
+        _StoreCard(state: state, caps: state.caps),
         _ServiceCard(state: state, st: st, caps: state.caps),
         _RunCard(state: state),
-        _MemCard(caps: state.caps),
+        _MemCard(state: state, caps: state.caps),
       ],
     );
   }
@@ -183,6 +192,257 @@ String _fmtSpeed(double? bps) {
   if (bps >= 1 << 10) return '${(bps / (1 << 10)).toStringAsFixed(1)} KB/s';
   return '${bps.round()} B/s';
 }
+
+// ---------------- 卡片详情 Spec（0.7.1）：闭包引用 AppState，随轮询实时重建 ----------------
+
+GrDetailSpec _memDetailSpec(AppState state) => GrDetailSpec(
+      title: '内存 · 详情',
+      build: () {
+        final caps = state.caps;
+        final total = caps?.memTotalKb;
+        final totalPct = (total != null && total > 0) ? total : null;
+        double? pct(int? kb) =>
+            (kb != null && totalPct != null) ? kb * 100 / totalPct : null;
+        final appKb = caps?.procsDetail.fold<int>(0, (s, p) => s + p.rssKb) ?? 0;
+        return [
+          GrDetailSection(title: '内存分布', rows: [
+            GrDetailRow(
+              label: '应用',
+              value: totalPct != null ? formatKb(appKb) : '—',
+              percent: pct(appKb),
+              note: '进程内存合计（ua2f 等 Top 进程 RSS 之和）',
+            ),
+            GrDetailRow(
+              label: '内核 slab',
+              value: caps?.memSlabKb == null ? '—' : formatKb(caps!.memSlabKb),
+              percent: pct(caps?.memSlabKb),
+              note: 'slab · 驱动与连接跟踪等内核对象',
+            ),
+            GrDetailRow(
+              label: '缓存',
+              value: caps?.memCachedKb == null ? '—' : formatKb(caps!.memCachedKb),
+              percent: pct(caps?.memCachedKb),
+              note: 'Cached · 磁盘页缓存，可随时回收',
+            ),
+            GrDetailRow(
+              label: '缓冲',
+              value:
+                  caps?.memBuffersKb == null ? '—' : formatKb(caps!.memBuffersKb),
+              percent: pct(caps?.memBuffersKb),
+              note: 'Buffers · 块设备 I/O 缓冲',
+            ),
+            GrDetailRow(
+              label: '可用',
+              value: caps?.memAvailKb == null ? '—' : formatKb(caps!.memAvailKb),
+              percent: pct(caps?.memAvailKb),
+              note: 'MemAvailable · 无需换出即可分配给新进程',
+            ),
+          ]),
+          GrDetailSection(title: '进程占用 Top', rows: [
+            if (caps == null || caps.procsDetail.isEmpty)
+              const GrDetailRow(
+                label: '进程明细',
+                value: '—',
+                note: hasDetailNote,
+              )
+            else
+              for (final p in caps.procsDetail)
+                GrDetailRow(
+                  label: p.name,
+                  value: formatKb(p.rssKb),
+                  percent: pct(p.rssKb),
+                ),
+          ]),
+        ];
+      },
+    );
+
+const String hasDetailNote = '内存细分与进程占用需路由器端组件 0.7.1+；升级后自动出现。';
+
+GrDetailSpec _storeDetailSpec(AppState state) => GrDetailSpec(
+      title: '存储 · 详情',
+      build: () {
+        final caps = state.caps;
+        final total = caps?.overlayTotalKb;
+        final used = caps?.overlayUsedKb;
+        final free = caps?.overlayFreeKb;
+        final totalPct = (total != null && total > 0) ? total : null;
+        double? pct(int? kb) =>
+            (kb != null && totalPct != null) ? kb * 100 / totalPct : null;
+        return [
+          GrDetailSection(title: 'overlay 分区', rows: [
+            GrDetailRow(
+              label: '已用',
+              value: used == null ? '—' : formatKb(used),
+              percent: pct(used),
+              note: '含已安装组件与配置（/overlay，可写层）',
+            ),
+            GrDetailRow(
+              label: '可用',
+              value: free == null ? '—' : formatKb(free),
+              percent: pct(free),
+            ),
+            GrDetailRow(
+              label: '总量',
+              value: total == null ? '—' : formatKb(total),
+            ),
+          ]),
+        ];
+      },
+    );
+
+GrDetailSpec _runDetailSpec(AppState state) => GrDetailSpec(
+      title: '运行状态 · 详情',
+      build: () {
+        final caps = state.caps;
+        final cpu = state.cpuPercent;
+        return [
+          GrDetailSection(title: 'CPU 与负载', rows: [
+            GrDetailRow(
+              label: 'CPU 占用',
+              value: cpu == null ? '—' : '${cpu.round()}%',
+              percent: cpu,
+              note: '两次刷新之间 /proc/stat 非空闲差分',
+            ),
+            GrDetailRow(
+              label: '负载 1 分钟',
+              value: caps?.load1 == null ? '—' : caps!.load1!.toStringAsFixed(2),
+              percent: caps?.load1 == null ? null : caps!.load1! * 100,
+            ),
+            GrDetailRow(
+              label: '负载 5 分钟',
+              value: caps?.load5 == null ? '—' : caps!.load5!.toStringAsFixed(2),
+              percent: caps?.load5 == null ? null : caps!.load5! * 100,
+            ),
+            GrDetailRow(
+              label: '负载 15 分钟',
+              value: caps?.load15 == null ? '—' : caps!.load15!.toStringAsFixed(2),
+              percent: caps?.load15 == null ? null : caps!.load15! * 100,
+            ),
+          ]),
+          GrDetailSection(title: '更多信息', rows: [
+            GrDetailRow(
+              label: '连接数',
+              value: caps?.conntrack == null ? '—' : '${caps!.conntrack}',
+              note: 'nf_conntrack 跟踪的活动连接',
+            ),
+            GrDetailRow(
+              label: '在线设备',
+              value: caps?.leases == null ? '—（AP 由上级分配）' : '${caps!.leases}',
+              note: 'DHCP 租约数',
+            ),
+            GrDetailRow(
+              label: '进程数',
+              value: caps?.procs == null ? '—' : '${caps!.procs}',
+            ),
+            GrDetailRow(
+              label: '运行时长',
+              value: _fmtUptime(caps?.uptimeS),
+            ),
+            const GrDetailRow(
+              label: '温度',
+              value: '无传感器',
+              note: 'R4AC（MT7628）无温度传感器，可用 CPU 占用与负载代替热度判断。',
+            ),
+            if (caps != null && caps.dns.isNotEmpty)
+              GrDetailRow(label: 'DNS', value: caps.dns.join('  ·  ')),
+            if (caps != null && caps.gateway.isNotEmpty)
+              GrDetailRow(
+                label: '网关',
+                value: caps.gateway,
+                note: '接口 ${caps.netIface.isEmpty ? '-' : caps.netIface}',
+              ),
+          ]),
+        ];
+      },
+    );
+
+GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
+    GrDetailSpec(
+      title: up ? '上传 · 详情' : '下载 · 详情',
+      build: () {
+        final caps = state.caps;
+        final speed = up ? state.netUpBps : state.netDownBps;
+        final total = up ? caps?.netTxBytes : caps?.netRxBytes;
+        final devs = caps?.netDevs ?? const <NetDevBytes>[];
+        final shareTotal = devs.fold<int>(
+            0, (s, d) => s + (up ? d.txBytes : d.rxBytes));
+        return [
+          GrDetailSection(title: '出口接口', rows: [
+            GrDetailRow(
+              label: '实时速率',
+              value: _fmtSpeed(speed),
+            ),
+            GrDetailRow(
+              label: up ? '累计发送' : '累计接收',
+              value: _fmtBytes(total),
+            ),
+            GrDetailRow(
+              label: '接口',
+              value: caps == null || caps.netIface.isEmpty ? '-' : caps.netIface,
+              note: '按 /proc/net/dev 出口接口统计（差分得速率）',
+            ),
+          ]),
+          GrDetailSection(title: '各接口累计', rows: [
+            if (devs.isEmpty)
+              const GrDetailRow(
+                label: '接口明细',
+                value: '—',
+                note: '逐接口字节数需路由器端组件 0.7.1+；升级后自动出现。',
+              )
+            else
+              for (final d in devs)
+                GrDetailRow(
+                  label: d.name,
+                  value:
+                      '收 ${_fmtBytes(d.rxBytes)} · 发 ${_fmtBytes(d.txBytes)}',
+                  percent: shareTotal > 0
+                      ? (up ? d.txBytes : d.rxBytes) * 100 / shareTotal
+                      : null,
+                ),
+          ]),
+        ];
+      },
+    );
+
+GrDetailSpec _serviceDetailSpec(AppState state) => GrDetailSpec(
+      title: '服务状态 · 详情',
+      build: () {
+        final st = state.state;
+        const baseItems = [
+          ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新都由它执行'),
+          ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护'),
+          ('ua2f 程序', '明文 HTTP UA 改写引擎（伪装核心二进制）'),
+          ('/etc/grayrouter-owrt 配置', 'config、伪装开关标志、NTP 备份、深澜账号模板'),
+        ];
+        return [
+          GrDetailSection(title: '基础组件（默认随系统就绪）', rows: [
+            for (final item in baseItems)
+              GrDetailRow(label: item.$1, value: '已就绪', note: item.$2),
+          ]),
+          GrDetailSection(title: '校验与版本', rows: [
+            GrDetailRow(
+              label: 'SSH 连接',
+              value: state.connected ? '已连接' : '未连接',
+            ),
+            GrDetailRow(
+              label: '文件校验',
+              value: st == null
+                  ? '—'
+                  : (st.verifyOk ? 'ok' : (st.verify.isEmpty ? '未知' : st.verify)),
+            ),
+            GrDetailRow(
+              label: '组件版本',
+              value: st == null || st.ver.isEmpty ? '—' : 'v${st.ver}',
+            ),
+            GrDetailRow(
+              label: '运行时长',
+              value: _fmtUptime(state.caps?.uptimeS),
+            ),
+          ]),
+        ];
+      },
+    );
 
 class _DashHeader extends StatelessWidget {
   final Color accent;
@@ -374,6 +634,7 @@ class _SpeedCard extends StatelessWidget {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onDetail: () => state.showDetail(_speedDetailSpec(state, up: up)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -389,9 +650,12 @@ class _SpeedCard extends StatelessWidget {
                       .copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
-              Text(
-                '累计 ${_fmtBytes(total)}',
-                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+              Padding(
+                padding: const EdgeInsets.only(right: 30),
+                child: Text(
+                  '累计 ${_fmtBytes(total)}',
+                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                ),
               ),
             ],
           ),
@@ -734,9 +998,10 @@ class _IpCard extends StatelessWidget {
 }
 
 class _StoreCard extends StatelessWidget {
+  final AppState state;
   final Capabilities? caps;
 
-  const _StoreCard({required this.caps});
+  const _StoreCard({required this.state, required this.caps});
 
   @override
   Widget build(BuildContext context) {
@@ -751,15 +1016,19 @@ class _StoreCard extends StatelessWidget {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onDetail: () => state.showDetail(_storeDetailSpec(state)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DashHeader(
             accent: accent,
             title: '存储 overlay',
-            trailing: Text(
-              '${usedPct ?? '-'}% 已用',
-              style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+            trailing: Padding(
+              padding: const EdgeInsets.only(right: 30),
+              child: Text(
+                '${usedPct ?? '-'}% 已用',
+                style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -782,9 +1051,9 @@ class _StoreCard extends StatelessWidget {
   }
 }
 
-// ---------------- 服务状态（绿） ----------------
+// ---------------- 服务状态（右上角 > 打开右侧详情面板，含基础组件说明） ----------------
 
-class _ServiceCard extends StatefulWidget {
+class _ServiceCard extends StatelessWidget {
   final AppState state;
   final RouterState st;
   final Capabilities? caps;
@@ -792,24 +1061,8 @@ class _ServiceCard extends StatefulWidget {
   const _ServiceCard({required this.state, required this.st, required this.caps});
 
   @override
-  State<_ServiceCard> createState() => _ServiceCardState();
-}
-
-class _ServiceCardState extends State<_ServiceCard> {
-  bool _expanded = false;
-
-  static const List<(String, String)> _baseItems = [
-    ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新都由它执行'),
-    ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护'),
-    ('ua2f 程序', '明文 HTTP UA 改写引擎（伪装核心二进制）'),
-    ('/etc/grayrouter-owrt 配置', 'config、伪装开关标志、NTP 备份、深澜账号模板'),
-  ];
-
-  @override
   Widget build(BuildContext context) {
-    final state = widget.state;
-    final st = widget.st;
-    final caps = widget.caps;
+    final caps = this.caps;
     final cs = context.colorScheme;
     final os = (caps != null && caps.osId.isNotEmpty)
         ? '${caps.osId} ${caps.osRelease}'
@@ -817,6 +1070,7 @@ class _ServiceCardState extends State<_ServiceCard> {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onDetail: () => state.showDetail(_serviceDetailSpec(state)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -826,18 +1080,20 @@ class _ServiceCardState extends State<_ServiceCard> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                Padding(
+                  padding: const EdgeInsets.only(right: 34),
+                  child: Text(
+                    (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ),
-                const SizedBox(width: 6),
                 MinIconButtonTheme(
                   child: IconButton(
                     tooltip: '打开体检页',
                     onPressed: () => state.onNavigateOf?.call(4),
-                    icon: GlyphIcon(AppGlyphs.chevronForward, size: 16),
+                    icon: GlyphIcon(AppGlyphs.target, size: 16),
                   ),
                 ),
               ],
@@ -868,78 +1124,11 @@ class _ServiceCardState extends State<_ServiceCard> {
             ],
           ),
           const SizedBox(height: 10),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  GlyphIcon(
-                    _expanded ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
-                    size: 15,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '基础组件包含什么？（点击${_expanded ? '收起' : '展开'}）',
-                      style: AppTextStyle.caption1
-                          .of(context, emphasized: true)
-                          .copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            curve: Easing.standard,
-            alignment: Alignment.topCenter,
-            child: _expanded
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      for (final (i, item) in _baseItems.indexed) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              margin: const EdgeInsets.only(top: 6),
-                              decoration:
-                                  BoxDecoration(color: cs.success, shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.$1,
-                                    style: AppTextStyle.footnote
-                                        .of(context, emphasized: true)
-                                        .copyWith(color: cs.onSurface),
-                                  ),
-                                  Text(
-                                    item.$2,
-                                    style: AppTextStyle.caption1
-                                        .of(context)
-                                        .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  )
-                : const SizedBox(width: double.infinity),
+          Text(
+            '基础组件是这套软件运行的前提（总控脚本 / 开机规则 / ua2f / 配置），点击右上角「>」查看各项用途。',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
           ),
         ],
       ),
@@ -947,23 +1136,15 @@ class _ServiceCardState extends State<_ServiceCard> {
   }
 }
 
-// ---------------- 运行状态 ----------------
+// ---------------- 运行状态（右上角 > 打开右侧详情面板） ----------------
 
-class _RunCard extends StatefulWidget {
+class _RunCard extends StatelessWidget {
   final AppState state;
 
   const _RunCard({required this.state});
 
   @override
-  State<_RunCard> createState() => _RunCardState();
-}
-
-class _RunCardState extends State<_RunCard> {
-  bool _expanded = false;
-
-  @override
   Widget build(BuildContext context) {
-    final state = widget.state;
     final cs = context.colorScheme;
     final caps = state.caps;
     final cpu = state.cpuPercent;
@@ -1020,18 +1201,13 @@ class _RunCardState extends State<_RunCard> {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
-      onTap: () => setState(() => _expanded = !_expanded),
+      onDetail: () => state.showDetail(_runDetailSpec(state)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DashHeader(
             accent: cpuColor,
             title: '运行状态',
-            trailing: GlyphIcon(
-              _expanded ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
-              size: 16,
-              color: cs.onSurfaceVariant,
-            ),
           ),
           const SizedBox(height: 10),
           row('CPU 占用', cpu == null ? '—' : '${cpu.round()}%', bar: miniBar(cpu, cpuColor)),
@@ -1050,36 +1226,6 @@ class _RunCardState extends State<_RunCard> {
           row('在线设备', caps?.leases == null ? '—（AP 由上级分配）' : '${caps!.leases}'),
           const SizedBox(height: 6),
           row('进程数', caps?.procs == null ? '—' : '${caps!.procs}'),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            curve: Easing.standard,
-            alignment: Alignment.topCenter,
-            child: _expanded
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final line in [
-                          '温度：R4AC（MT7628）无温度传感器，无法读取；可用 CPU 占用率与负载代替热度判断。',
-                          if ((caps?.dns.isNotEmpty ?? false)) 'DNS：${caps!.dns.join('  ·  ')}',
-                          if ((caps?.gateway.isNotEmpty ?? false))
-                            '网关：${caps!.gateway}　接口：${caps.netIface}',
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              line,
-                              style: AppTextStyle.caption1
-                                  .of(context)
-                                  .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
-                            ),
-                          ),
-                      ],
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
         ],
       ),
     );
@@ -1089,9 +1235,10 @@ class _RunCardState extends State<_RunCard> {
 // ---------------- 内存（FlClash 内存信息卡同构） ----------------
 
 class _MemCard extends StatelessWidget {
+  final AppState state;
   final Capabilities? caps;
 
-  const _MemCard({required this.caps});
+  const _MemCard({required this.state, required this.caps});
 
   @override
   Widget build(BuildContext context) {
@@ -1108,15 +1255,19 @@ class _MemCard extends StatelessWidget {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onDetail: () => state.showDetail(_memDetailSpec(state)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DashHeader(
             accent: accent,
             title: '内存信息',
-            trailing: Text(
-              '${usedPct ?? '-'}% 已用',
-              style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+            trailing: Padding(
+              padding: const EdgeInsets.only(right: 30),
+              child: Text(
+                '${usedPct ?? '-'}% 已用',
+                style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+              ),
             ),
           ),
           const SizedBox(height: 14),

@@ -36,6 +36,12 @@ class AppState extends ChangeNotifier {
 
   /// 页面跳转回调（由外壳注入，卡片跳转用）；不持久化。
   void Function(int index)? onNavigateOf;
+
+  /// 卡片右侧详情面板（0.7.1，FlClash 仪表盘同款）：置非空即滑出，置 null 即收回。
+  final ValueNotifier<GrDetailSpec?> detail = ValueNotifier<GrDetailSpec?>(null);
+  void showDetail(GrDetailSpec spec) => detail.value = spec;
+  void closeDetail() => detail.value = null;
+
   bool busy = false;
   String? busyLabel;
 
@@ -109,6 +115,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     unawaited(client.close());
     unawaited(_toasts.close());
+    detail.dispose();
     super.dispose();
   }
 

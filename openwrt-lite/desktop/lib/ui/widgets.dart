@@ -46,11 +46,14 @@ List<BoxShadow> grShadow(BuildContext context) {
 }
 
 /// 圆角大卡片（FlClash 仪表盘 32 dp 圆角、SurfaceLevel.card 填充）。
+/// [onDetail] 非空时在右上角固定一个「>」玻璃小按钮（FlClash 内存卡同款），
+/// 点击打开右侧详情面板；没有详情的卡不显示，避免误点。
 class GrCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? fill;
   final VoidCallback? onTap;
+  final VoidCallback? onDetail;
   final double radius;
   final Color? border;
   final bool glass;
@@ -61,6 +64,7 @@ class GrCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.fill,
     this.onTap,
+    this.onDetail,
     this.radius = 28,
     this.border,
     this.glass = false,
@@ -71,12 +75,31 @@ class GrCard extends StatelessWidget {
     final cs = context.colorScheme;
     final shape = AppShape.all(radius);
     final content = Padding(padding: padding, child: child);
+    Widget wrapped = content;
+    if (onDetail != null) {
+      wrapped = Stack(
+        children: [
+          content,
+          Positioned(
+            top: 10,
+            right: 8,
+            child: MinIconButtonTheme(
+              child: IconButton(
+                tooltip: '查看详情',
+                onPressed: onDetail,
+                icon: GlyphIcon(AppGlyphs.chevronForward, size: 15),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     if (glass) {
       return LiquidGlass(
         style: LiquidGlassStyle.regular(cs),
         borderRadius: BorderRadius.circular(radius),
         shadows: grShadow(context),
-        child: content,
+        child: wrapped,
       );
     }
     final side = border == null
@@ -89,13 +112,13 @@ class GrCard extends StatelessWidget {
         shadows: grShadow(context),
       ),
       child: onTap == null
-          ? content
+          ? wrapped
           : PressSurface(
               fill: const Color(0x00000000),
               shape: shape,
               onPressed: onTap,
               childFills: true,
-              child: content,
+              child: wrapped,
             ),
     );
     return box;

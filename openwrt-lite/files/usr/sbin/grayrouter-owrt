@@ -1115,6 +1115,8 @@ capabilities() {
     local uptime_s="" ut=null procs="" pj=null conntrack="" cj=null leases="" lj=null
     local stat_idle="" stat_total="" sij=null stj=null
     local net_if="" net_rx="" net_tx="" nrx=null ntx=null
+    local mem_cached="" mem_buffers="" mem_slab="" mcj=null mbj=null msj=null
+    local proc_list="" pdj=null ndj=null
     if [ -f /etc/openwrt_release ]; then
         id=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ID:-OpenWrt}")
         rel=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-unknown}")
@@ -1194,16 +1196,45 @@ capabilities() {
         [ -n "$net_rx" ] && nrx=$net_rx
         [ -n "$net_tx" ] && ntx=$net_tx
     fi
+    # 0.7.1 内存细分（缓存/缓冲/内核 slab）与逐接口累计字节、进程内存明细（应用占用）
+    mem_cached=$(awk '/^Cached:/{print $2}' /proc/meminfo 2>/dev/null)
+    mem_buffers=$(awk '/^Buffers:/{print $2}' /proc/meminfo 2>/dev/null)
+    mem_slab=$(awk '/^Slab:/{print $2}' /proc/meminfo 2>/dev/null)
+    case "$mem_cached" in ''|*[!0-9]*) mem_cached="" ;; esac
+    case "$mem_buffers" in ''|*[!0-9]*) mem_buffers="" ;; esac
+    case "$mem_slab" in ''|*[!0-9]*) mem_slab="" ;; esac
+    [ -n "$mem_cached" ] && mcj=$mem_cached
+    [ -n "$mem_buffers" ] && mbj=$mem_buffers
+    [ -n "$mem_slab" ] && msj=$mem_slab
+    proc_list=""
+    for p in /proc/[0-9]*; do
+        rssp=$(awk '{print $2}' "$p/statm" 2>/dev/null)
+        case "$rssp" in ''|*[!0-9]*) continue ;; esac
+        [ "$rssp" -gt 0 ] || continue
+        nm=$(cat "$p/comm" 2>/dev/null)
+        case "$nm" in ''|*" "*|*\"*|*\\*) continue ;; esac
+        proc_list="$proc_list$nm $((rssp * 4))
+"
+    done
+    pdj=$(printf '%s' "$proc_list" | awk '{s[$1]+=$2} END{for(n in s) printf "%s\t%d\n", n, s[n]}' \
+        | sort -k2 -n -r | head -6 \
+        | awk 'BEGIN{printf "["} {printf "%s{\"name\":\"%s\",\"rss_kb\":%d}", (NR>1?",":""), $1, $2} END{printf "]"}')
+    case "$pdj" in ''|\[) pdj=null ;; esac
+    ndj=$(awk 'NR>2 && $1!~/^lo:/ {n=$1; gsub(":","",n); printf "%s %s %s\n", n, $2, $10}' /proc/net/dev 2>/dev/null \
+        | awk '$2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {printf "%s %d %d\n", $1, $2, $3}' \
+        | awk 'BEGIN{printf "["} {printf "%s{\"name\":\"%s\",\"rx_bytes\":%d,\"tx_bytes\":%d}", (NR>1?",":""), $1, $2, $3} END{printf "]"}')
+    case "$ndj" in ''|\[) ndj=null ;; esac
     command -v nft >/dev/null 2>&1 && b_nft=true
     command -v sha256sum >/dev/null 2>&1 && b_sha=true
     command -v nc >/dev/null 2>&1 && b_nc=true
     command -v swconfig >/dev/null 2>&1 && b_sw=true
     if [ "$json" = "1" ]; then
-        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"net_iface":"%s","net_rx_bytes":%s,"net_tx_bytes":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"mem_cached_kb":%s,"mem_buffers_kb":%s,"mem_slab_kb":%s,"procs_detail":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"net_iface":"%s","net_rx_bytes":%s,"net_tx_bytes":%s,"net_devs":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
             "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
             "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
+            "$mcj" "$mbj" "$msj" "$pdj" \
             "$gw_json" "$dns_json" "$l1" "$l5" "$l15" "$ut" "$pj" "$cj" "$lj" "$sij" "$stj" \
-            "$(json_esc "$net_if")" "$nrx" "$ntx" \
+            "$(json_esc "$net_if")" "$nrx" "$ntx" "$ndj" \
             "$b_nft" "$b_sha" "$b_nc" "$b_sw"
     else
         echo "设备与能力探测（GrayRouter OpenWrt Lite $(gr_version)）:"
@@ -1218,6 +1249,8 @@ capabilities() {
         echo "  负载/运行 : ${load1:-?} ${load5:-?} ${load15:-?}（运行 ${uptime_s:-?} 秒，连接 ${conntrack:-?}，在线设备 ${leases:-?}）"
         echo "  流量累计  : ${net_if:-未知} 接收 ${net_rx:-?} B，发送 ${net_tx:-?} B"
         echo "  空间/内存  : overlay ${ov_used:-?}/${ov_total:-?} KB（余 ${ov_free:-未知} KB），内存 ${mem:-?}/${mem_total:-?} KB 可用"
+        echo "  内存细分  : 缓存 ${mem_cached:-?} KB，缓冲 ${mem_buffers:-?} KB，内核 slab ${mem_slab:-?} KB"
+        echo "  进程占用  : $(printf '%s' "$proc_list" | awk '{s[$1]+=$2} END{for(n in s) printf "%s=%dKB ", n, s[n]}' | head -c 120)"
         for c in base camo srun; do
             if component_supported "$c"; then
                 echo "  组件 $c  : 支持"

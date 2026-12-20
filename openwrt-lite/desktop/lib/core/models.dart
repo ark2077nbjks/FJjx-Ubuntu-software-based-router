@@ -47,6 +47,9 @@ class Capabilities {
   final int? overlayUsedKb;
   final int? overlayTotalKb;
   final int? memTotalKb;
+  final int? memCachedKb;
+  final int? memBuffersKb;
+  final int? memSlabKb;
   final String gateway;
   final List<String> dns;
   final double? load1;
@@ -61,6 +64,8 @@ class Capabilities {
   final String netIface;
   final int? netRxBytes;
   final int? netTxBytes;
+  final List<ProcMem> procsDetail;
+  final List<NetDevBytes> netDevs;
   final Map<String, bool> tools;
 
   const Capabilities({
@@ -81,6 +86,9 @@ class Capabilities {
     this.overlayUsedKb,
     this.overlayTotalKb,
     this.memTotalKb,
+    this.memCachedKb,
+    this.memBuffersKb,
+    this.memSlabKb,
     this.gateway = '',
     this.dns = const <String>[],
     this.load1,
@@ -95,6 +103,8 @@ class Capabilities {
     this.netIface = '',
     this.netRxBytes,
     this.netTxBytes,
+    this.procsDetail = const <ProcMem>[],
+    this.netDevs = const <NetDevBytes>[],
     required this.tools,
   });
 
@@ -103,6 +113,8 @@ class Capabilities {
     final tj = (j['tools'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     final tools = <String, bool>{};
     tj.forEach((k, v) => tools[k] = v == true);
+    final pdj = (j['procs_detail'] as List?) ?? const <Object?>[];
+    final ndj = (j['net_devs'] as List?) ?? const <Object?>[];
     return Capabilities(
       backend: _s(j['backend']),
       mode: _s(j['mode']),
@@ -121,6 +133,9 @@ class Capabilities {
       overlayUsedKb: _i(j['overlay_used_kb']),
       overlayTotalKb: _i(j['overlay_total_kb']),
       memTotalKb: _i(j['mem_total_kb']),
+      memCachedKb: _i(j['mem_cached_kb']),
+      memBuffersKb: _i(j['mem_buffers_kb']),
+      memSlabKb: _i(j['mem_slab_kb']),
       gateway: _s(j['gateway']),
       dns: _dns(j['dns']),
       load1: _d(j['load1']),
@@ -135,6 +150,18 @@ class Capabilities {
       netIface: _s(j['net_iface']),
       netRxBytes: _i(j['net_rx_bytes']),
       netTxBytes: _i(j['net_tx_bytes']),
+      procsDetail: pdj
+          .whereType<Map>()
+          .map((e) => ProcMem(name: _s(e['name']), rssKb: _i(e['rss_kb']) ?? 0))
+          .toList(growable: false),
+      netDevs: ndj
+          .whereType<Map>()
+          .map((e) => NetDevBytes(
+                name: _s(e['name']),
+                rxBytes: _i(e['rx_bytes']) ?? 0,
+                txBytes: _i(e['tx_bytes']) ?? 0,
+              ))
+          .toList(growable: false),
       tools: tools,
     );
   }
@@ -157,6 +184,48 @@ class OsProbe {
   const OsProbe(this.id, this.release, this.arch);
   bool get isOpenWrt => id == 'OpenWrt';
   String get text => '$id $release ${arch.isEmpty ? '' : '($arch)'}'.trim();
+}
+
+/// 进程内存明细（capabilities.procs_detail，按 RSS 降序取 Top）。
+class ProcMem {
+  final String name;
+  final int rssKb;
+  const ProcMem({required this.name, required this.rssKb});
+}
+
+/// 逐接口累计收发字节（capabilities.net_devs，不含 lo）。
+class NetDevBytes {
+  final String name;
+  final int rxBytes;
+  final int txBytes;
+  const NetDevBytes({required this.name, required this.rxBytes, required this.txBytes});
+}
+
+// ---------------- 卡片右侧详情面板的数据 Spec（0.7.1，FlClash 仪表盘同款交互） ----------------
+
+/// 详情面板的一行：标签 + 数值 + 可选小注释 + 可选进度条（0..100）。
+class GrDetailRow {
+  final String label;
+  final String value;
+  final String? note;
+  final double? percent;
+  const GrDetailRow({required this.label, required this.value, this.note, this.percent});
+}
+
+/// 详情面板的一个分组小节（如「内存分布」「进程占用 Top」）。
+class GrDetailSection {
+  final String title;
+  final List<GrDetailRow> rows;
+  const GrDetailSection({required this.title, required this.rows});
+}
+
+/// 卡片详情 Spec：title 为面板标题；build 为取数闭包，面板随轮询实时重建。
+typedef GrDetailSections = List<GrDetailSection> Function();
+
+class GrDetailSpec {
+  final String title;
+  final GrDetailSections build;
+  const GrDetailSpec({required this.title, required this.build});
 }
 
 class RouterState {

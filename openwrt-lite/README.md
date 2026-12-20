@@ -11,11 +11,12 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.7.0`，GitHub Release：`openwrt-lite-v0.7.0`（资产 `grayrouter-openwrt-lite-0.7.0.tar.gz` + 桌面端 `grayrouter-desk-0.7.0-windows-x64.zip`）。
+当前版本：`0.7.1`，GitHub Release：`openwrt-lite-v0.7.1`（资产 `grayrouter-openwrt-lite-0.7.1.tar.gz` + 桌面端 `grayrouter-desk-0.7.1-windows-x64.zip`）。
 
 > **⚠️ 0.6.10 起命令行组件管理器（manage.ps1 / srun-setup.ps1 / 组件管理器.cmd）已移除，全部功能并入桌面端 GrayRouter Desk：** 状态→仪表盘与体检页；组件安装/修复/卸载→「组件」页；伪装开关→「伪装」页；深澜账号/测试登录/自动认证→「深澜」页（支持门户自动检测）；更新→「更新」页；日志与诊断→「日志」页；打开 LuCI→「设置」页。下文历史章节中涉及命令行的内容仅为存档参考。
 
 0.6.11：仪表盘移除中部快捷按钮栏。0.6.12：修复无边框窗口边缘拖拽缩放（DragToResizeArea）。
+0.7.1：仪表盘卡片行为全面分级为 FlClash 仪表盘同款——卡片右上角固定「>」玻璃按钮，点击后仪表盘压上黑色 45% 遮罩（250ms 渐入）、液态玻璃详情面板从右侧滑入（easeOutCubic 250ms），左侧导航不遮不暗；×/点遮罩/ESC/再点「>」四种方式关闭；窄窗（<600px）面板自动改为底部升起。内存/存储、运行状态、上传/下载、服务状态四张卡接入详情面板：内存面板为 FlClash 内存卡同款分组（应用=进程 RSS 合计 / 内核 slab / 缓存 / 缓冲 / 可用）+「进程占用 Top」；服务状态卡原 inline 展开（基础组件 4 项说明）迁移进面板；capabilities 新增 `mem_cached_kb`/`mem_buffers_kb`/`mem_slab_kb`、`procs_detail`（/proc/*/statm 进程内存 Top6）、`net_devs`（/proc/net/dev 逐接口收发字节），旧版本路由器端对应行显示「—」。
 0.7.0 体验版：①窄窗口（<600px）导航自动移到底部 NavigationBar（FlClash 手机版同款），最小窗口放宽 520×640；②网络信息卡新增 AP/Router 模式切换（玻璃按钮 + 危险确认弹窗：180 秒确认/自动回滚/切回 AP/确认模式）；③卡片点击分级——服务状态卡可展开"基础组件包含什么"（总控/开机服务/ua2f/配置逐项说明）、运行状态卡可展开温度与 DNS/网关明细，CPU 与负载 1/5/15 进度条化（阈值变色）；④伪装分项按 `camo modules --json` 模块注册表动态渲染（未来新增伪装能力登记即出现在界面）；⑤精简重复提示（伪装页 AP 横幅、Flash Cookie 行、设置页重复按钮）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
