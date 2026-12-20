@@ -63,7 +63,8 @@ class OverviewPage extends StatelessWidget {
           // 4 列网格、列宽 min(room/4, 440) 封顶、固定行高（top 208 / control 64 / middle 176 / summary 120）、
           // 每张卡 SizedBox(宽=span(列数), 高=行高) 宽高全锁死，多余宽度变两侧留白整体居中。
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
+            // 窄窗底部有悬浮液态玻璃 dock，留白随之加大（0.7.9）。
+            padding: EdgeInsets.fromLTRB(24, 6, 28, grPageBottomInset(context)),
             child: Center(
               child: ConstrainedBox(
                 // 4×440 + 3×14 = 1802：与 FlClash _maxColumnWidth 同款的总宽上限。

@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.7.8`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.7.8-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.8，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.7.9`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.7.9-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.9，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
 - 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
@@ -27,6 +27,7 @@
 
 - **外壳**：`PrismApp(liquidGlass: LiquidGlassQuality.ultra)`（种子色 `0xFF007AFF` + `ColorStyle.vivid`，中文本地化由 `lib/ui/l10n.dart` 的 `GrUiLocalizations` 提供），`builder` 里注入 `ViewScope(size, isMobile: <600)`；深色页面底色 `SurfaceLevel.page` + 环境光层（左上/右上/右下三团低透明蓝紫径向光晕，为玻璃面板提供折射/高光素材）。
 - **侧栏**：`NavigationSidebar`（紧凑 48 / 展开 220，250ms 动画；`SidebarDestination` 使用 FlClash 自绘 `AppGlyphs` 图标，复制自 `lib/ui/glyphs.dart`）；底部浮一块 `LiquidGlass(style: LiquidGlassStyle.regular)` 状态卡（连接状态点、主机、OpenWrt 版本、刷新/打开网页）。
+- **窄窗底部导航（0.7.9）**：窗口 <600px 隐藏侧栏，底部悬浮 FlClash 同款液态玻璃 `NavigationDock`（prism_ui 原生悬浮胶囊 dock：选中透镜放大 / 拖拽果冻 / 悬停磁吸 / 按压弹性；玻璃由 `PrismApp(liquidGlass: ultra)` 提供的 `LiquidGlassScope` 开启），内容从玻璃下方滚过被折射；滚动底部留白 `grPageBottomInset`（窄窗 = `NavigationDock.insetOf + 8`，宽窗仍 34）。
 - **顶栏**：`AppTextStyle.pageTitle` 标题 + `footnote` 副标题 + 忙碌 `ActivityIndicator`；右侧按钮包在 `TonalButtonTheme(glass: true, size: bar)` 里成为玻璃按钮；忙碌时标题栏下显示 3px 进度条。
 - **卡片与文字**：`GrCard`（`SurfaceLevel.card` 填充 + `AppShape.all(24–32)` + `PressSurface`；`glass: true` 时改用 `LiquidGlass` 真实液态玻璃）为默认容器；`GrIconBox`（圆角 0.3×size、16% 同色底 + `GlyphIcon`）做图标；`StatusPill` 用 `TonalChip`；文字统一用 `AppTextStyle.{title1,title2,title3,headline,body,callout,subheadline,footnote,caption1}`。
 - **表单与弹窗**：`TextField`、`Chip`（运营商）、`Switch`（总开关/自动认证）、`Checkbox`（记住密码）、`SegmentedControl`（日志标签、登录方式）；确认弹窗 `showFloatingDialog` + `AlertDialog(destructive: ...)`；操作结果用 `BannerHost.maybeOf(context)?.show(...)`（iOS 风格顶部横幅）。

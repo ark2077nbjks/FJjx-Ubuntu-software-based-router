@@ -280,6 +280,14 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// 页面滚动内容距窗口底部的留白。
+/// 宽窗无底部导航，沿用 34；窄窗（<600px）底部有 FlClash 同款悬浮液态玻璃 dock，
+/// 取 NavigationDock.insetOf（dock 高 62 + 底边距 21）再加 8，让最后一项能滚到 dock 上方。
+double grPageBottomInset(BuildContext context) {
+  if (!ViewScope.isMobileOf(context)) return 34;
+  return NavigationDock.insetOf(context) + 8;
+}
+
 class PageScroll extends StatelessWidget {
   final List<Widget> children;
   const PageScroll({super.key, required this.children});
@@ -287,7 +295,7 @@ class PageScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
+      padding: EdgeInsets.fromLTRB(24, 6, 28, grPageBottomInset(context)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }

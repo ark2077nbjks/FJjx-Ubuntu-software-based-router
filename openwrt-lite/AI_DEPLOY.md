@@ -204,3 +204,5 @@ grayrouter-owrt diag
 0.7.7：后端 devices [--json]（连接设备）；仪表盘连接设备卡；组件页三卡默认折叠+基础组件功能说明；更新并入日志页（导航 6→5）。发布包 grayrouter-desk-0.7.7-windows-x64.zip，连接设备卡需路由器端 0.7.7（已部署）。
 
 0.7.8：日志页并入设置页（导航 5→4），设置页顶部 5 段切换（连接与信任/认证日志/诊断信息/深澜体检/软件更新）；路由器端无功能改动，版本号同步 0.7.8。发布包 grayrouter-desk-0.7.8-windows-x64.zip。
+
+0.7.9：窄窗（<600px）底部导航由 NavigationBar 换成 FlClash 同款液态玻璃悬浮 dock（prism_ui NavigationDock，内容从玻璃下方滚过，窄窗滚动底部留白 grPageBottomInset = NavigationDock.insetOf + 8）；路由器端无功能改动，版本号同步 0.7.9。发布包 grayrouter-desk-0.7.9-windows-x64.zip。

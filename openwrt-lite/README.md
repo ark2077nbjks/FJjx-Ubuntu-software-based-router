@@ -488,3 +488,5 @@ sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置�
 0.7.7：①仪表盘新增**连接设备卡**（后端 `devices [--json]`：iw 关联站点 + ARP 邻居按 MAC 合并 + Router 模式 dhcp.leases 主机名；AP 模式如实标注数据范围）；②**组件页三卡默认折叠**（chevron+AnimatedSize 展开；基础卡展开=基础组件 4 项逐条功能说明+校验）；③**更新页并入日志页**第四页签「软件更新」（UpdatePanel），**导航 6→5**：仪表盘/组件/体检/日志/设置。
 
 0.7.8：**日志页并入设置页**——导航 **5→4**：仪表盘/组件/体检/设置；设置页顶部 5 段 SegmentedControl 平铺切换「连接与信任（原设置四卡）/ 认证日志 / 诊断信息 / 深澜体检 / 软件更新」，原日志页四页签逻辑原样迁入（单层不嵌套），刷新/复制按钮仅在日志段显示；`logs_page.dart` 并入 `settings_page.dart` 后删除，仪表盘「连接设置」跳转索引同步 4→3。
+
+0.7.9：**窄窗底部导航改为 FlClash 同款液态玻璃悬浮 dock**——窗口 <600px 时隐藏侧栏，底部由普通 `NavigationBar` 换成 prism_ui 原生 `NavigationDock`（悬浮胶囊：选中透镜放大 / 拖拽果冻 / 悬停磁吸 / 按压弹性；玻璃由 `PrismApp(liquidGlass: ultra)` 的 `LiquidGlassScope` 开启），内容从玻璃下方滚过被折射；`PageScroll` 与仪表盘网格滚动新增 `grPageBottomInset`（窄窗 = `NavigationDock.insetOf + 8`，宽窗不变 34）。路由器端无功能改动，版本号同步 0.7.9。

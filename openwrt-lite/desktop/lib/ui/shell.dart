@@ -132,9 +132,12 @@ class _ShellState extends State<Shell> {
             children: [
               const Positioned.fill(child: _GrAmbient()),
               mobile
-                  ? Column(
+                  // 0.7.9：FlClash 同款窄窗底部液态玻璃浮动 dock（prism_ui NavigationDock）——
+                  // 悬浮在内容之上，内容从玻璃下方滚过被折射（页面底部留白见 grPageBottomInset）。
+                  // 玻璃开关由 main.dart 的 PrismApp(liquidGlass: LiquidGlassQuality.ultra) 提供。
+                  ? Stack(
                       children: [
-                        Expanded(
+                        Positioned.fill(
                           child: Column(
                             children: [
                               _TopBar(item: item, state: s),
@@ -143,16 +146,18 @@ class _ShellState extends State<Shell> {
                             ],
                           ),
                         ),
-                        NavigationBar(
-                          destinations: [
-                            for (final nav in kNavItems)
-                              NavigationDestination(
-                                icon: GlyphIcon(nav.glyph, size: 20),
-                                label: nav.label,
-                              ),
-                          ],
-                          selectedIndex: _index,
-                          onDestinationSelected: _go,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: NavigationDock(
+                            destinations: [
+                              for (final nav in kNavItems)
+                                NavigationDockDestination(glyph: nav.glyph, label: nav.label),
+                            ],
+                            selectedIndex: _index,
+                            onSelected: _go,
+                          ),
                         ),
                       ],
                     )
