@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.6`，单独走 Release
-`openwrt-lite-v0.6.6`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.7`，单独走 Release
+`openwrt-lite-v0.6.7`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
@@ -25,6 +25,7 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 0.6.4：窗口无边框化——`main.dart` 用 `windowManager.waitUntilReadyToShow(WindowOptions(titleBarStyle: hidden, minimumSize: 1020x680))`，`shell.dart` 顶栏标题区 `onPanStart` 拖拽 + 双击最大化，新增 `_WindowControls`（`WindowCaptionButton.minimize/maximize/unmaximize/close`，监听 maximize/unmaximize 事件切换图标）；发布包 `grayrouter-desk-0.6.4-windows-x64.zip`。
 0.6.5：`grayrouter-owrt capabilities` 增加 used/total 字段；`Capabilities` 模型与概览页资源卡解析；新增 `widgets.dart GrBar`（FlClash _MemoryBar 同款）与 `_ResBarBlock`；概览页「存储与内存」显示两条分段进度条（overlay 已用/剩余、内存 已用/可用）；发布包 `grayrouter-desk-0.6.5-windows-x64.zip`，路由器端需更新到 0.6.5 才显示已用/总量（旧版显示 `-`）。
 0.6.6：`AppState._discoverCandidates/discoverRouter`（候选 SSH 逐个 8s 超时探测 + probeOs 验证 OpenWrt，成功写回 config.host 并保存）；`connect` 编排改为 `_connectOnce` + 失败自动探测一次（`allowAutoDiscover` 防递归）；设置页新增「自动探测路由器」按钮（`AppGlyphs.search`，成功回填输入框）；发布包 `grayrouter-desk-0.6.6-windows-x64.zip`。
+0.6.7：路由器端 `srun set` 允许空 user_type（=校园网）+ 新增 `srun detect [--json]`（nc 探测 generate_204，解析状态码与 Location → portal_host）；桌面端 `RouterApi.srunDetect` / `AppState.detectSrunPortal` / 深澜页「自动检测门户」按钮（204 提示直连、3xx 自动填 domain、AP 模式提示仅作参考）、运营商加「校园网」胶囊（映射空值）；发布包 `grayrouter-desk-0.6.7-windows-x64.zip`，路由器端需更新到 0.6.7。
 
 ## 一键部署（二选一）
 

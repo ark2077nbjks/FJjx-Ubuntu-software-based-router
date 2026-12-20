@@ -492,6 +492,31 @@ class AppState extends ChangeNotifier {
     return ok;
   }
 
+  /// 自动检测校园网门户地址（srun detect）：成功返回结果，失败返回 null（已提示）。
+  Future<SrunDetect?> detectSrunPortal() async {
+    if (busy || connecting || !connected) {
+      _toast('尚未连接路由器', error: true);
+      return null;
+    }
+    busy = true;
+    busyLabel = '正在检测门户地址…';
+    busyProgress = null;
+    notifyListeners();
+    try {
+      return await api.srunDetect();
+    } on RouterException catch (e) {
+      _toast(e.message, error: true);
+      return null;
+    } catch (e) {
+      _toast('门户检测失败：$e', error: true);
+      return null;
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+  }
+
   /// 测试深澜登录：返回输出文本；前置条件不满足或连接失败返回 null（已提示）。
   Future<String?> testSrunLogin() async {
     if (busy || connecting) {

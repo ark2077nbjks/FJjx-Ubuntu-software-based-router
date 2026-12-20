@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.7 · 2026-12-20
+
+### 深澜：校园网运营商 + 门户地址自动检测
+
+- **运营商「校园网」**：对齐原 Ubuntu 项目 `CampusLogin.cs` 的约定（unicom / cmcc / telecom / **空 = 校园网**）；深澜页运营商胶囊新增「校园网」（写入空 user_type），路由器端 `srun set` 允许空值。
+- **门户自动检测**：路由器端新增 `srun detect [--json]`——在默认路由接口向 `generate_204` 发探测（路由器无 curl/wget，用 nc 手写 HTTP），`204`=已直连、`3xx` 从 `Location` 提取门户地址（portal_host）、`200`=门户页；usage 同步。桌面端深澜页新增「自动检测门户」按钮：重定向门户自动填入门户地址框，204 提示无需认证，AP 模式提示结果仅作参考。
+- **版本**：统一 `0.6.7`，内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功；真机更新路由器端后实测 `srun detect`。Release `openwrt-lite-v0.6.7`：`grayrouter-openwrt-lite-0.6.7.tar.gz` + `grayrouter-desk-0.6.7-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.6 · 2026-12-20
 
 ### 桌面端补齐「自动探测路由器」（与命令行一致）

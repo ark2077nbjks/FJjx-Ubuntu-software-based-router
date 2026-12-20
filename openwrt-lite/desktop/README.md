@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.6`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.6-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.6.7`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.7-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -53,6 +53,11 @@
 
 - **数据**：路由器端 `capabilities --json` 新增 `overlay_used_kb` / `overlay_total_kb` / `mem_total_kb`（旧版脚本无这些字段时前端显示 `-`，条为纯剩余色）；内存已用 = `mem_total_kb - mem_avail_kb`。
 - **自动探测路由器（0.6.6）**：设置页「自动探测路由器」按钮 + 显式连接失败自动探测一次。候选顺序与 manage.ps1 一致（当前配置 → 192.168.60.2 → 192.168.168.1 → 本机 IPv4 网段的 .1/.2），每个候选 SSH 连接 8 秒超时并用 `probeOs` 验证是 OpenWrt；找到后写入 `config.host`（持久化）并自动连接，全程 busyLabel 提示进度。探测用 TOFU 信任新主机（与首次连接一致）。
+
+### 深澜账号：校园网选项与门户自动检测（0.6.7）
+
+- **运营商「校园网」**：与原 Ubuntu 项目 `CampusLogin.cs` 约定一致（unicom / cmcc / telecom / **空 = 校园网**）；深澜页运营商胶囊首位为「校园网」（user_type 写空字符串），路由器端 `srun set` 已允许空值。
+- **门户自动检测**：路由器端新增 `srun detect [--json]`——在默认路由接口向 `connect.rom.miui.com/generate_204` 发 HTTP 请求（路由器无 curl/wget，用 nc 手写）：`204`=已直连、`3xx` 取 `Location` 提取门户地址（`portal_host`）、`200`=门户页；桌面端深澜页「自动检测门户」按钮调用 `RouterApi.srunDetect()`，重定向门户自动填入 domain 输入框，AP 模式提示结果仅作参考。
 - **视觉**：`widgets.dart GrBar` 复刻 FlClash `_MemoryBar`——`ClipRRect(999)`、8 高、分段间 2px 间隔、`TweenAnimationBuilder` 按整百分比 `Expanded(flex:)` 变宽（250ms `Easing.standard`，两次轮询漂移不重放动画）；概览页 `_ResBarBlock` = 彩点 + 名称 + 百分比 / 进度条 / 明细行；胶囊显示「存储充足 · 内存充足」等阈值状态（≥90% 或余 <1MB 紧张，≥80% 或 <2MB 偏紧）。
 
 ### 无边框窗口（0.6.4，FlClash 同款）

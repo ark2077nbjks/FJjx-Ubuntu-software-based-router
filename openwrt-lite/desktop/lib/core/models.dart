@@ -275,6 +275,29 @@ class CheckResult {
   }
 }
 
+/// 校园网门户检测结果（srun detect --json）。
+class SrunDetect {
+  final String mode;
+  final String iface;
+  final String ip;
+  final int? code;
+  final bool direct;
+  final String portalUrl;
+  final String portalHost;
+  final String message;
+
+  const SrunDetect({
+    required this.mode,
+    required this.iface,
+    required this.ip,
+    required this.code,
+    required this.direct,
+    required this.portalUrl,
+    required this.portalHost,
+    required this.message,
+  });
+}
+
 class SrunCheck {
   final Map<String, String> map;
   final String text;

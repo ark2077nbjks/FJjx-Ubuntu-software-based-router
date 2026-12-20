@@ -722,9 +722,7 @@ srun_set() {
     [ -n "$username" ] || die "username 不能为空（--username）"
     [ -n "$password" ] || die "password 不能为空（推荐 --password-stdin 从标准输入传入）"
     [ "$(printf '%s' "$password" | wc -l)" -eq 0 ] || die "password 不能包含换行"
-    if [ "$set_type" = "1" ] && [ -z "$user_type" ]; then
-        die "--user-type 不能为空（如 cmcc / cucc / ctcc）"
-    fi
+    # user_type 允许为空：空 = 校园网 / 门户默认类型（与原 Ubuntu 项目 CampusLogin 的约定一致）
     local bak="$GR_SRUN_CFG.bak" tmp="$GR_SRUN_CFG.tmp.$$" rc=0
     cp -f "$GR_SRUN_CFG" "$bak" 2>/dev/null && chmod 600 "$bak" 2>/dev/null || true
     GR_V_DOMAIN="$domain" GR_V_USERNAME="$username" GR_V_PASSWORD="$password" GR_V_USERTYPE="$user_type" GR_V_SETHAS="$set_type" \
@@ -779,6 +777,64 @@ srun_set() {
     else
         echo "注意：当前是 AP 模式，配置已保存但不会真正认证；需在可现场操作时切 router 模式（WAN 口接校园网）后再 srun login / srun auto on。"
     fi
+}
+
+srun_detect() {
+    # 校园网门户地址检测（与原 Ubuntu 项目 NetPanel 的 CampusLogin 探针同思路）：
+    # 在默认路由接口上向 generate_204 发一次 HTTP 请求 —— 204=已直连，3xx=门户重定向（Location 即门户），200=门户页。
+    # 路由器精简系统没有 curl/wget，用已有的 nc 手写 HTTP 请求。
+    local json=0
+    [ "${1:-}" = "--json" ] && json=1
+    local iface ip resp code="" loc="" portal_url="" portal_host="" direct=no msg=""
+    iface=$(ip route show 2>/dev/null | awk '$1=="default"{for(i=2;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+    if [ -z "$iface" ]; then
+        msg="没有默认路由接口（需 router 模式接入校园网后再检测）"
+        if [ "$json" = "1" ]; then printf '{"ok":false,"reason":"no-iface","message":"%s"}\n' "$(json_esc "$msg")"
+        else echo "错误：$msg"; fi
+        return 1
+    fi
+    if ! command -v nc >/dev/null 2>&1; then
+        msg="路由器上没有 nc 工具，无法探测门户"
+        if [ "$json" = "1" ]; then printf '{"ok":false,"reason":"no-nc","message":"%s"}\n' "$(json_esc "$msg")"
+        else echo "错误：$msg"; fi
+        return 1
+    fi
+    ip=$(iface_ipv4 "$iface")
+    resp=$(printf 'GET /generate_204 HTTP/1.1\r\nHost: connect.rom.miui.com\r\nUser-Agent: GrayRouter-PortalDetect\r\nConnection: close\r\n\r\n' \
+        | nc -w 6 connect.rom.miui.com 80 2>/dev/null | head -c 4096)
+    code=$(printf '%s\n' "$resp" | head -1 | awk '{print $2}')
+    case "$code" in ''|*[!0-9]*) code="" ;; esac
+    loc=$(printf '%s\n' "$resp" | awk 'tolower($1)=="location:"{sub(/\r$/,"",$2); print $2; exit}')
+    if [ -n "$loc" ]; then
+        portal_url=$loc
+        portal_host=$(printf '%s' "$loc" | sed -e 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##' -e 's#[/?#].*$##')
+    fi
+    if [ "$code" = "204" ]; then
+        direct=yes
+        msg="HTTP 204：默认路由接口 $iface 已直连，网络无需认证"
+    elif [ -n "$code" ] && [ "$code" -ge 300 ] && [ "$code" -le 399 ] && [ -n "$portal_host" ]; then
+        msg="检测到门户重定向（HTTP $code）：$portal_url"
+    elif [ -n "$code" ] && [ "$code" -ge 300 ] && [ "$code" -le 399 ]; then
+        msg="HTTP $code 重定向但没有 Location 头，请手填门户地址"
+    elif [ "$code" = "200" ]; then
+        msg="HTTP 200：检测到门户页面响应（接口 $iface），未返回重定向地址；请按学校说明手填门户"
+    else
+        msg="探测没有收到 HTTP 响应（接口 $iface）：线路未接好、未在校园网内或被防火墙拦截"
+    fi
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"mode":"%s","iface":"%s","ip":"%s","code":%s,"direct":%s,"portal_url":"%s","portal_host":"%s","message":"%s"}\n' \
+            "$(current_mode)" "$(json_esc "$iface")" "$(json_esc "$ip")" \
+            "${code:-null}" "$([ "$direct" = "yes" ] && echo true || echo false)" \
+            "$(json_esc "$portal_url")" "$(json_esc "$portal_host")" "$(json_esc "$msg")"
+    else
+        echo "校园网门户检测:"
+        echo "  当前模式  : $(current_mode)（AP 模式下探测走上级网络，结果仅作参考）"
+        echo "  探测接口  : $iface (IPv4 ${ip:-无})"
+        echo "  结果      : $msg"
+        [ -n "$portal_host" ] && echo "  门户地址  : $portal_host（可填入 srun domain）"
+        [ "$direct" = "yes" ] && echo "  下一步    : 网络已直连，无需登录校园网"
+    fi
+    return 0
 }
 
 srun_check() {
@@ -1685,8 +1741,10 @@ usage() {
   router on|off|confirm   切换 router 模式 / 恢复 AP 模式 / 确认不自动回滚
   srun status             查看深澜认证配置、接口与最近结果（不显示密码）
   srun check              体检：模式/接口 IPv4/是否在线/配置/auto/建议（只读）
+  srun detect [--json]    检测校园网门户地址（204=已直连；3xx 重定向给出门户）
   srun set --domain D --username U [--user-type T] --password-stdin
-                          写入/更新 srun.yaml 的 form 字段（密码从标准输入读，不进命令行）
+                          写入/更新 srun.yaml 的 form 字段（密码从标准输入读，不进命令行；
+                          user_type 留空 = 校园网 / 门户默认类型）
   srun login [--iface IF] [--auto] [--debug]
                           手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
   srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
@@ -1738,6 +1796,7 @@ case "$cmd" in
         case "${2:-status}" in
             status) srun_status ;;
             check) srun_check ;;
+            detect) shift 2; srun_detect "$@" ;;
             set) shift 2; srun_set "$@" ;;
             login) shift 2; srun_login "$@" ;;
             auto)

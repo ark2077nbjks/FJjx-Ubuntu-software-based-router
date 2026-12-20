@@ -7,6 +7,8 @@ class RouterApi {
   final RouterClient client;
   RouterApi(this.client);
 
+  static String? _jsonStr(Object? v) => v == null ? null : '$v';
+
   Future<OsProbe> probeOs() async {
     final r = await client.exec(
       "if [ -r /etc/openwrt_release ]; then . /etc/openwrt_release 2>/dev/null; fi; "
@@ -93,6 +95,31 @@ class RouterApi {
 
   Future<String> srunAutoOn() => _checked('grayrouter-owrt srun auto on');
   Future<String> srunAutoOff() => _checked('grayrouter-owrt srun auto off');
+
+  /// 校园网门户地址自动检测（srun detect --json）。
+  /// 返回 null 表示路由器端不支持（旧版脚本）或输出无法解析。
+  Future<SrunDetect?> srunDetect() async {
+    final r = await client.exec('grayrouter-owrt srun detect --json');
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '门户检测失败（rc=${r.code}）', code: r.code);
+    }
+    final j = tryDecodeJsonObject(r.out);
+    if (j == null) return null;
+    if (j['ok'] != true) {
+      throw RouterException(_jsonStr(j['message']) ?? '门户检测失败', kind: 'remote');
+    }
+    final code = j['code'];
+    return SrunDetect(
+      mode: _jsonStr(j['mode']) ?? '',
+      iface: _jsonStr(j['iface']) ?? '',
+      ip: _jsonStr(j['ip']) ?? '',
+      code: code is int ? code : null,
+      direct: j['direct'] == true,
+      portalUrl: _jsonStr(j['portal_url']) ?? '',
+      portalHost: _jsonStr(j['portal_host']) ?? '',
+      message: _jsonStr(j['message']) ?? '',
+    );
+  }
 
   Future<String> logs() async {
     const cmd = "echo '--- 最近一次认证结果 ---'; cat /tmp/grayrouter-srun.last 2>/dev/null || echo '(暂无记录)'; "

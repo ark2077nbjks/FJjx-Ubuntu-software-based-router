@@ -17,7 +17,7 @@ String operatorCn(String t) {
     case 'ctcc':
       return '中国电信 (ctcc)';
     case '':
-      return '未填';
+      return '校园网（默认，user_type 空）';
     default:
       return '$t（学校自定义）';
   }
@@ -253,6 +253,8 @@ class _SrunFormState extends State<_SrunForm> {
   bool _obscure = true;
   String? _error;
   String? _loginOut;
+  String? _detectMsg;
+  GrTone? _detectTone;
 
   @override
   void initState() {
@@ -263,7 +265,8 @@ class _SrunFormState extends State<_SrunForm> {
     _password = TextEditingController();
     final t = sc?.usertype ?? '';
     if (t == 'cmcc' || t == 'cucc' || t == 'ctcc' || t.isEmpty) {
-      _op = t.isEmpty ? 'cmcc' : t;
+      // 空 user_type = 校园网（门户默认类型）；未保存过配置时同样默认校园网。
+      _op = t.isEmpty ? 'campus' : t;
       _customType = TextEditingController();
     } else {
       _op = 'custom';
@@ -280,7 +283,11 @@ class _SrunFormState extends State<_SrunForm> {
     super.dispose();
   }
 
-  String get _userType => _op == 'custom' ? _customType.text.trim() : _op;
+  String get _userType => switch (_op) {
+        'custom' => _customType.text.trim(),
+        'campus' => '',
+        _ => _op,
+      };
 
   Future<void> _save() async {
     final d = _domain.text.trim();
@@ -291,8 +298,8 @@ class _SrunFormState extends State<_SrunForm> {
       setState(() => _error = '门户域名（或 IP）和学号 / 账号不能为空');
       return;
     }
-    if (t.isEmpty) {
-      setState(() => _error = '请选择运营商，或填写学校自定义的 user_type');
+    if (_op == 'custom' && t.isEmpty) {
+      setState(() => _error = '请填写学校自定义的 user_type，或改选其他运营商');
       return;
     }
     if (p.isEmpty) {
@@ -309,6 +316,25 @@ class _SrunFormState extends State<_SrunForm> {
       _password.clear();
       setState(() {});
     }
+  }
+
+  /// 自动检测门户地址：204=已直连；3xx 重定向自动填入门户；AP 模式结果仅作参考。
+  Future<void> _detectPortal() async {
+    final d = await widget.state.detectSrunPortal();
+    if (!mounted || d == null) return;
+    GrTone tone;
+    if (d.direct || d.portalHost.isNotEmpty) {
+      tone = GrTone.ok;
+    } else if (d.code != null && d.code! >= 200 && d.code! < 300) {
+      tone = GrTone.warn;
+    } else {
+      tone = GrTone.fail;
+    }
+    setState(() {
+      if (d.portalHost.isNotEmpty) _domain.text = d.portalHost;
+      _detectMsg = '${d.message}（接口 ${d.iface}${d.ip.isEmpty ? '' : '，IPv4 ${d.ip}'}）';
+      _detectTone = tone;
+    });
   }
 
   Future<void> _test() async {
@@ -383,6 +409,34 @@ class _SrunFormState extends State<_SrunForm> {
                   return Column(children: [domain, const SizedBox(height: 12), username]);
                 },
               ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TonalButtonTheme(
+                    size: TonalButtonSize.section,
+                    child: TonalButton(
+                      size: TonalButtonSize.section,
+                      glyph: AppGlyphs.search,
+                      label: '自动检测门户',
+                      onPressed: widget.state.busy ? null : _detectPortal,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '在路由器默认路由接口上探测 generate_204：204=已直连；3xx 重定向自动填入门户地址。AP 模式下走上级网络，结果仅作参考。',
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+              if (_detectMsg != null) ...[
+                const SizedBox(height: 10),
+                InfoBanner(_detectMsg!, tone: _detectTone ?? GrTone.info, glyph: AppGlyphs.search),
+              ],
               const SizedBox(height: 16),
               Text(
                 '运营商（user_type）',
@@ -395,6 +449,7 @@ class _SrunFormState extends State<_SrunForm> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  _opChip('campus', '校园网'),
                   _opChip('cmcc', '中国移动'),
                   _opChip('cucc', '中国联通'),
                   _opChip('ctcc', '中国电信'),
