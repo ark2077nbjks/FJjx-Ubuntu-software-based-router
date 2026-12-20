@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.6.3`，GitHub Release：`openwrt-lite-v0.6.3`（资产 `grayrouter-openwrt-lite-0.6.3.tar.gz` + 桌面端 `grayrouter-desk-0.6.3-windows-x64.zip`）。
+当前版本：`0.6.4`，GitHub Release：`openwrt-lite-v0.6.4`（资产 `grayrouter-openwrt-lite-0.6.4.tar.gz` + 桌面端 `grayrouter-desk-0.6.4-windows-x64.zip`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
@@ -33,6 +33,7 @@
 0.6.2：桌面端页面切换加入 FlClash `FadePageRoute` 同款 200ms 淡入淡出（侧栏 250ms 展开/收起与各 prism 组件内建动画保持不变）；修复发布包未随附 GPL-3.0 / OFL-1.1 许可证文本的问题——`pubspec.yaml` 现把 `assets/licenses/` 与字体许可打包进 `flutter_assets`，并附 `assets/licenses/README.md` 说明源码获取地址。路由器端脚本无功能改动。
 桌面包（`grayrouter-desk-*.zip`）为**前端 + 后端一体包**：内置路由器端安装包（`data/flutter_assets/assets/pkg/openwrt-lite.tar.gz`），GUI 安装/更新无需单独下载 tar.gz；单独 tar.gz 仅供命令行 / `manage.ps1` 用户。
 0.6.3：桌面端上传安装包（更新 / 组件安装 / 首次安装）时，顶栏进度条改为确定性百分比（`uploadBytes` 增加 `onProgress` 回调 → `AppState.busyProgress` → `LinearProgressIndicator(value:)` + 顶栏百分比数字），其余短操作保持不定进度。
+0.6.4：桌面端窗口改为 FlClash 同款无边框样式——隐藏原生标题栏（`window_manager 0.4.0`，固定该版本：0.5+ 依赖本项目已移除的 `nativeapi`，不回引），顶栏标题区可拖拽、双击最大化/还原，右上角为原生 Windows 风格自绘按钮（最小化 / 最大化·还原 / 关闭，关闭悬停红色）。
 
 ## 一键部署
 

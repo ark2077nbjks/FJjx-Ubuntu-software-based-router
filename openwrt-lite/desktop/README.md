@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.3`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.3-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.3，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.6.4`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.4-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -48,6 +48,11 @@
 - **页面切换**：`shell.dart` 用 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate`、退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 的 FlClash 详情页切换同款。
 - **其余动画**：`PressSurface` 按压/悬停、`TonalButton` / `SegmentedControl`（250ms 滑块）、`Switch` / `Checkbox`、`AlertDialog`（404ms 弹簧缩放）、`BannerHost`（顶部横幅进出）、`LiquidGlass` 按下高光，全部沿用 prism_ui 内建实现。
 - **发布包合规**：`pubspec.yaml` 将 `assets/licenses/README.md`、两份 GPL-3.0 全文和 `assets/fonts/OFL.txt` 一并打进 `flutter_assets`，解压即可离线查阅。
+
+### 无边框窗口（0.6.4，FlClash 同款）
+
+- **隐藏原生标题栏**：`window_manager 0.4.0`（刻意固定该版本：0.5+ 依赖本项目已移除的 `nativeapi`，不回引），`main.dart` 里 `WindowOptions(titleBarStyle: TitleBarStyle.hidden, minimumSize: Size(1020, 680))` + `waitUntilReadyToShow`；窗口可拖拽边缘缩放由插件保留的 WS_THICKFRAME 提供。
+- **顶栏即标题栏**：标题区按住拖动窗口、双击最大化/还原（`onPanStart` → `startDragging`）；右上角为原生 Windows 风格的 `WindowCaptionButton`（最小化 / 最大化·还原 / 关闭），最大化状态实时切换图标，关闭按钮悬停红色（Windows 11 惯例）。
 
 ### 进度反馈（0.6.3）
 

@@ -1,3 +1,12 @@
+## OpenWrt Lite v0.6.4 · 2026-12-20
+
+### GrayRouter Desk：FlClash 同款无边框窗口
+
+- **隐藏原生标题栏**：引入 `window_manager 0.4.0`（刻意固定：0.5+ 依赖已移除的 `nativeapi`，不回引），白色系统标题栏消失，窗口与 FlClash 一样只有界面本体。
+- **顶栏即标题栏**：标题区可按住拖动、双击最大化/还原；右上角新增原生 Windows 风格自绘按钮——最小化 / 最大化·还原（跟随窗口状态切图标）/ 关闭（悬停红色），替换原生框上的系统按钮。
+- **路由器端**：脚本无功能改动；内置安装包同步 0.6.4 版本号。
+- **实测**：真机截图确认无边框效果（右上角 – □ ✕，顶栏深色一体）；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.4`：`grayrouter-openwrt-lite-0.6.4.tar.gz` + `grayrouter-desk-0.6.4-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.3 · 2026-12-20
 
 ### GrayRouter Desk：上传进度可视化（确定性百分比进度条）

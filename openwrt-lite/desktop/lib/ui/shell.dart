@@ -5,6 +5,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../core/app_state.dart';
 import '../core/config.dart';
@@ -379,22 +380,34 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 16, 18, 8),
       child: Row(
         children: [
+          // 标题区 = 窗口拖拽区（FlClash 同款：按住标题拖动、双击最大化/还原）。
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.label,
-                  style: AppTextStyle.pageTitle
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.desc,
-                  style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => windowManager.startDragging(),
+              onDoubleTap: () async {
+                if (await windowManager.isMaximized()) {
+                  await windowManager.unmaximize();
+                } else {
+                  await windowManager.maximize();
+                }
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.label,
+                    style: AppTextStyle.pageTitle
+                        .of(context, emphasized: true)
+                        .copyWith(color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.desc,
+                    style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
           ),
           if (busy) ...[
@@ -439,8 +452,87 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
+          // FlClash 同款自绘窗口控制：最小化 / 最大化·还原 / 关闭（原生 Windows 风格）。
+          const SizedBox(width: 10),
+          const _WindowControls(),
         ],
       ),
+    );
+  }
+}
+
+/// 无边框窗口的控制按钮：跟随窗口最大化状态切换图标，关闭即退出应用。
+class _WindowControls extends StatefulWidget {
+  const _WindowControls();
+
+  @override
+  State<_WindowControls> createState() => _WindowControlsState();
+}
+
+class _WindowControlsState extends State<_WindowControls> with WindowListener {
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximized();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximized() async {
+    final v = await windowManager.isMaximized();
+    if (mounted && v != _maximized) {
+      setState(() => _maximized = v);
+    }
+  }
+
+  Future<void> _toggleMaximize() async {
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _maximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _maximized = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WindowCaptionButton.minimize(
+          brightness: Brightness.dark,
+          onPressed: windowManager.minimize,
+        ),
+        _maximized
+            ? WindowCaptionButton.unmaximize(
+                brightness: Brightness.dark,
+                onPressed: _toggleMaximize,
+              )
+            : WindowCaptionButton.maximize(
+                brightness: Brightness.dark,
+                onPressed: _toggleMaximize,
+              ),
+        WindowCaptionButton.close(
+          brightness: Brightness.dark,
+          onPressed: windowManager.close,
+        ),
+      ],
     );
   }
 }

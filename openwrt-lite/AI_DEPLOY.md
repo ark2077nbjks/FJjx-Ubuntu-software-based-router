@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.3`，单独走 Release
-`openwrt-lite-v0.6.3`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.4`，单独走 Release
+`openwrt-lite-v0.6.4`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
@@ -22,6 +22,7 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 0.6.1：桌面端交互控件与 FlClash 统一（次要操作用 `TonalButton` 中性胶囊按钮替代 `OutlinedButton`、主操作用 `FilledButton`、顶栏/日志页用玻璃 `TonalButtonGroup` 图标按钮；开关用 `GrSwitch` + 整卡可点；记住密码改为标题左/`Checkbox` 右的表单行；确认框最后一个动作为 `destructive` 红色按钮）；路由器端脚本无功能改动，发布包 `grayrouter-desk-0.6.1-windows-x64.zip`。
 0.6.2：桌面端页面切换改 200ms FadeTransition（与 FlClash `FadePageRoute` 一致）；发布包现在随二进制附带 GPL-3.0 / OFL-1.1 全文与源码说明（`assets/licenses/README.md`、两份 GPL 文本、`assets/fonts/OFL.txt`），满足离线分发的许可要求；发布包 `grayrouter-desk-0.6.2-windows-x64.zip`。
 0.6.3：桌面端为上传类操作加确定性进度条（`RouterClient.uploadBytes(onProgress:)` → `PackageOps.uploadPackage/installComponent/installFromScratch/update` 透传 → `AppState.busyProgress` → 顶栏 3px `LinearProgressIndicator(value:)` + 百分比文本）；发布包 `grayrouter-desk-0.6.3-windows-x64.zip`。
+0.6.4：窗口无边框化——`main.dart` 用 `windowManager.waitUntilReadyToShow(WindowOptions(titleBarStyle: hidden, minimumSize: 1020x680))`，`shell.dart` 顶栏标题区 `onPanStart` 拖拽 + 双击最大化，新增 `_WindowControls`（`WindowCaptionButton.minimize/maximize/unmaximize/close`，监听 maximize/unmaximize 事件切换图标）；发布包 `grayrouter-desk-0.6.4-windows-x64.zip`。
 
 ## 一键部署（二选一）
 
