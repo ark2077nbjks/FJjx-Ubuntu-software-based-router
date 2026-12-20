@@ -65,6 +65,7 @@
 0.6.1 起桌面端按钮、多选一/三选一、开关等交互控件全部与 FlClash 对齐（中性 `TonalButton` 次要操作、主色 `FilledButton` 主操作、玻璃 `TonalButtonGroup` 图标按钮、`SegmentedControl` / `Chip` 选项、`Switch` + 整卡可点、`destructive` 弹窗按钮）。
 0.6.2 起页面切换带 200ms 淡入淡出（FlClash `FadePageRoute` 同款），且 Windows 发布包随附 GPL-3.0 / OFL-1.1 许可证全文与源码说明。
 0.6.3 起桌面端上传安装包时显示确定性百分比进度条。
+桌面包（`grayrouter-desk-*-windows-x64.zip`）是**前端 + 后端一体包**：已内置路由器端安装包，GUI 内的安装/更新全程离线可用；单独的 `grayrouter-openwrt-lite-*.tar.gz` 仅供命令行（`组件管理器.cmd` / `manage.ps1`）用户使用。
 
 ```sh
 # 电脑侧一键部署（推荐；通过 SSH 上传、安装、开启伪装）
