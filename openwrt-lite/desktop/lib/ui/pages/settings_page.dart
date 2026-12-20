@@ -84,6 +84,12 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) _password.clear();
   }
 
+  /// 自动探测路由器：成功后把找到的地址回填到输入框。
+  Future<void> _discover() async {
+    await widget.state.discoverRouter();
+    if (mounted) setState(() => _host.text = widget.state.config.host);
+  }
+
   Future<void> _browseKey() async {
     try {
       final r = await Process.run('powershell', [
@@ -234,6 +240,29 @@ class _SettingsPageState extends State<SettingsPage> {
                 hint: 'root',
                 flex: 2,
                 enabled: !busy,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.search,
+                  label: s.connecting || s.busy ? '探测中…' : '自动探测路由器',
+                  onPressed: busy ? null : _discover,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '按 当前配置 → 192.168.60.2（AP）→ 192.168.168.1（router）→ 本机网段 顺序探测，并验证目标为 OpenWrt；找到后写入地址并自动连接。',
+                  style: AppTextStyle.caption1
+                      .of(context)
+                      .copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                ),
               ),
             ],
           ),

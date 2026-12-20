@@ -113,8 +113,9 @@ class AppState extends ChangeNotifier {
 
   // ---------------- 连接 ----------------
 
-  Future<SshConnectOptions> _buildOptions() async {
+  Future<SshConnectOptions> _buildOptions({String? host}) async {
     final cfg = config;
+    final targetHost = (host ?? cfg.host).trim();
     String? pem;
     if (cfg.useKey) {
       final p = cfg.keyPath.trim();
@@ -143,7 +144,7 @@ class AppState extends ChangeNotifier {
       }
     }
     return SshConnectOptions(
-      host: cfg.host,
+      host: targetHost,
       port: cfg.port,
       user: cfg.user,
       privateKeyPem: pem,
@@ -153,11 +154,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<void> connect({bool silent = false}) async {
+  Future<void> connect({bool silent = false, bool allowAutoDiscover = true}) async {
     if (connecting || busy) return;
     connecting = true;
     connError = null;
     notifyListeners();
+    RouterException? fail;
     try {
       await client.updateOptions(await _buildOptions());
       await client.ensureConnected();
@@ -165,27 +167,122 @@ class AppState extends ChangeNotifier {
       if (!probe.isOpenWrt) {
         await client.close();
         connected = false;
-        throw RouterException(
+        fail = RouterException(
           'SSH 已连上，但目标不是 OpenWrt 系统（检测到：${probe.text.isEmpty ? '未知系统' : probe.text}）。本工具只支持 OpenWrt 路由器。',
           kind: 'not-openwrt',
         );
       }
+    } on RouterException catch (e) {
+      fail = e;
+    } catch (e) {
+      fail = RouterException('连接失败：$e', kind: 'connection');
+    }
+    if (fail == null) {
       connected = true;
       connError = null;
-      await _refreshInner();
-      if (!silent) _toast('已连接 ${config.host}');
-    } on RouterException catch (e) {
-      connected = false;
-      connError = e.message;
-      if (!silent) _toast(e.message, error: true);
-    } catch (e) {
-      connected = false;
-      connError = '连接失败：$e';
-      if (!silent) _toast(connError!, error: true);
-    } finally {
+      try {
+        await _refreshInner();
+        if (!silent) _toast('已连接 ${config.host}');
+      } on RouterException catch (e) {
+        // 连上但读取失败：仍算已连接，错误走横幅
+        _toast(e.message, error: true);
+      }
       connecting = false;
       notifyListeners();
+      return;
     }
+    connected = false;
+    connError = fail.message;
+    connecting = false;
+    notifyListeners();
+    // 与命令行 manage.ps1 一致：连接失败时自动探测一次（探测发现新地址则改配置并重连）。
+    if (allowAutoDiscover && !silent && !_discovering && fail.kind == 'connection') {
+      _toast('连接失败，自动探测路由器…');
+      final ok = await discoverRouter();
+      if (ok) return;
+      return;
+    }
+    if (!silent) _toast(fail.message, error: true);
+  }
+
+  // ---------------- 自动探测路由器 ----------------
+
+  bool _discovering = false;
+
+  /// 候选地址（与 manage.ps1 同思路）：当前配置 → 固定 AP/router 地址 → 本机所在网段的 .1/.2。
+  Future<List<String>> _discoverCandidates() async {
+    final list = <String>[];
+    void add(String raw) {
+      final t = raw.trim();
+      if (t.isNotEmpty && !list.contains(t)) list.add(t);
+    }
+
+    add(config.host);
+    add('192.168.60.2');
+    add('192.168.168.1');
+    try {
+      final ifaces = await NetworkInterface.list(includeLoopback: false, type: InternetAddressType.IPv4);
+      for (final iface in ifaces) {
+        for (final a in iface.addresses) {
+          final parts = a.address.split('.');
+          if (parts.length != 4) continue;
+          add('${parts[0]}.${parts[1]}.${parts[2]}.1');
+          add('${parts[0]}.${parts[1]}.${parts[2]}.2');
+        }
+      }
+    } catch (_) {
+      // 枚举网卡失败就只用固定候选
+    }
+    return list;
+  }
+
+  /// 自动探测：逐个候选尝试 SSH 并验证是 OpenWrt；找到后写入配置并正式连接。
+  /// 返回是否成功；全程有 busyLabel 进度提示，失败恢复原配置 host。
+  Future<bool> discoverRouter() async {
+    if (_discovering || connecting || busy) return false;
+    _discovering = true;
+    busy = true;
+    busyProgress = null;
+    String? found;
+    try {
+      for (final host in await _discoverCandidates()) {
+        busyLabel = '正在探测 $host …';
+        notifyListeners();
+        try {
+          await client.updateOptions(await _buildOptions(host: host));
+          await client.ensureConnected().timeout(
+                const Duration(seconds: 8),
+                onTimeout: () => throw const RouterException('探测超时', kind: 'connection'),
+              );
+          final probe = await api.probeOs().timeout(const Duration(seconds: 8));
+          if (probe.isOpenWrt) {
+            found = host;
+            break;
+          }
+        } catch (_) {
+          // 该候选不可达或不是 OpenWrt，继续下一个
+        }
+        await client.close();
+      }
+      if (found == null) {
+        connError = '自动探测失败：候选地址（当前配置 / 192.168.60.2 / 192.168.168.1 / 本机网段）中未找到 OpenWrt 路由器';
+        _toast(connError!, error: true);
+        return false;
+      }
+      if (found != config.host) {
+        config.host = found;
+        await config.save();
+      }
+      connError = null;
+    } finally {
+      busy = false;
+      busyLabel = null;
+      _discovering = false;
+      notifyListeners();
+    }
+    _toast('已找到路由器：${config.host}');
+    await connect(silent: false, allowAutoDiscover: false);
+    return connected;
   }
 
   Future<void> disconnect() async {

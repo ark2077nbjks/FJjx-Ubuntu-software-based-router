@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.6 · 2026-12-20
+
+### 桌面端补齐「自动探测路由器」（与命令行一致）
+
+- **设置页**新增「自动探测路由器」按钮：候选顺序 当前配置 → 192.168.60.2（AP）→ 192.168.168.1（router）→ 本机网段 .1/.2，逐个 SSH 连接（8 秒超时）并 `probeOs` 验证 OpenWrt；找到后写入 config.host（持久化）、回填输入框并自动连接；找不到时横幅报错并保持原配置。
+- **连接失败自动兜底**：显式「保存并连接」失败且是连接类错误时，自动探测一次（`allowAutoDiscover` 参数防止递归）；静默刷新与探测内部重连不触发。
+- **版本**：统一 `0.6.6`；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.6`：`grayrouter-openwrt-lite-0.6.6.tar.gz` + `grayrouter-desk-0.6.6-windows-x64.zip`（+ `.sha256`）。路由器端无改动（0.6.5 已含全部后端能力）。
+
 ## OpenWrt Lite v0.6.5 · 2026-12-20
 
 ### 概览页存储/内存 FlClash 同款分段进度条
