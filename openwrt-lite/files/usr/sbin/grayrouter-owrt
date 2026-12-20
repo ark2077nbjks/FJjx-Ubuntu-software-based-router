@@ -1216,9 +1216,9 @@ capabilities() {
         proc_list="$proc_list$nm $((rssp * 4))
 "
     done
-    pdj=$(printf '%s' "$proc_list" | awk '{s[$1]+=$2} END{for(n in s) printf "%s\t%d\n", n, s[n]}' \
-        | sort -k2 -n -r | head -6 \
-        | awk 'BEGIN{printf "["} {printf "%s{\"name\":\"%s\",\"rss_kb\":%d}", (NR>1?",":""), $1, $2} END{printf "]"}')
+    pdj=$(printf '%s' "$proc_list" | awk '{s[$1]+=$2} END{for(n in s) printf "%d\t%s\n", s[n], n}' \
+        | sort -rn | head -6 \
+        | awk 'BEGIN{printf "["} {printf "%s{\"name\":\"%s\",\"rss_kb\":%d}", (NR>1?",":""), $2, $1} END{printf "]"}')
     case "$pdj" in ''|\[) pdj=null ;; esac
     ndj=$(awk 'NR>2 && $1!~/^lo:/ {n=$1; gsub(":","",n); printf "%s %s %s\n", n, $2, $10}' /proc/net/dev 2>/dev/null \
         | awk '$2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {printf "%s %d %d\n", $1, $2, $3}' \
