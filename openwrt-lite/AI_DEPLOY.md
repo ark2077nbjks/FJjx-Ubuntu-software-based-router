@@ -200,3 +200,5 @@ grayrouter-owrt diag
 只做填账号也可用 `tools\srun-setup.ps1`。桌面 `组件管理器.cmd` 会自动带私钥调用 `manage.ps1`。
 
 更多说明见 [README.md](README.md)。
+
+0.7.7：后端 devices [--json]（连接设备）；仪表盘连接设备卡；组件页三卡默认折叠+基础组件功能说明；更新并入日志页（导航 6→5）。发布包 grayrouter-desk-0.7.7-windows-x64.zip，连接设备卡需路由器端 0.7.7（已部署）。

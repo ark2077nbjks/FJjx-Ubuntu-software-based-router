@@ -6,7 +6,7 @@
 
 - 版本：`0.7.4`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
 - 发布物：`grayrouter-desk-0.7.4-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
-- 页面：0.7.2 起为 **6 页**——仪表盘 / 组件（伪装+深澜并入，安装卸载开关修复与详细配置、导出导入配置）/ 体检 / 更新 / 日志 / 设置
+- 页面：0.7.7 起为 **5 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 日志（含软件更新页签）/ 设置
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。0.7.1 起仪表盘卡片右上角「>」详情面板的内存细分 / 进程占用 / 逐接口字节需路由器端 **0.7.1+**（旧版对应行显示「—」）。
