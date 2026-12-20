@@ -245,6 +245,13 @@
 - 修法：假备份改为带一条白名单内的真实文件（`/etc/grayrouter/sample.conf`，sha256 + mode 644，python3 计算），tar 显式列出成员避免目录条目；不动校验逻辑。
 - 验证：`bash tools/test-ctl-validate.sh` 82/82 通过。备份 `tools/test-ctl-validate.sh.bak_修导出用例_1217_2230`。
 
+### 门禁 · 提交、变基后复跑（2026-12-20）
+
+- 12-16/17 的 34 个文件已本地提交：先 `5dd6fbd`，随后变基到 `origin/main`（`a387b16`）之上得 `f282dec`（父 `a387b16`）；未推送、未打 tag。
+- 变基唯一冲突 `CHANGELOG.md`：OpenWrt Lite 12-20 段与本节「未发布 · 2026-12-16」段两段都保留（日期倒序）；`docs/HANDOFF.md` 自动合并，保留第 0 节 OpenWrt Lite 适配。
+- 门禁复跑（`f282dec`）：`dotnet build` Debug / Release 均 0 错误、各 24 个警告；`dotnet test Windowsfile/tests/NetPanel.Tests` 150/150；`bash tools/test-ctl-validate.sh` 82/82；`bash tools/precheck.sh` 通过。日志 `tmp/gate-20261220_2315/`。
+- 未做：未推送、未打 tag、未重打包（`Claudx net` 仍是 12-06 的 1.52.0-rc.2）；无 GUI 目视；无真机验证（软路由不在线）。
+
 ## 1.52.0 · 2026-12-08
 
 ### 后端 · AdapterKindRules 与扫描网段门禁（2026-12-07）

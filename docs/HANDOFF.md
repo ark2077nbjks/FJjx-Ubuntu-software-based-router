@@ -162,3 +162,11 @@
 - 【2026-12-17 补记】读法：`docs/RESUME-GUIDE.md`（12-07 18:25）与第 2 节均为 12-07 状态、不含本节；12-16 以后以本节为准；冲突时按 源码/实测 > 本节 > RESUME-GUIDE > 第 2 节 判。
 - 【2026-12-17 补记】状态分档：batch1/batch2/batch3 代码=完；离线验证=26 项（路由 8/8、备份恢复 8/8、兼容 10/10）/ `dotnet test` 119/119 / `dotnet test` 150/150；构建=0 错；GUI 目视=未做；真机=未做；发布资格=无（候选包禁发，缺 `grayrouter-update.sh`、`grayrouter-rollback.sh`）。
 - 【2026-12-17 补记】提交提醒：`plan/reviews/handoff-历史-2026-12.md` 未跟踪，是 HANDOFF 第 2 节归档引用的目标，提交 HANDOFF 改动时必须一并 `git add`。
+
+## 10. 2026-12-20 提交、变基与门禁复跑（f282dec）
+
+- 12-16/17 的 34 个文件已本地提交：`5dd6fbd` → 变基到 `origin/main`（`a387b16`）之上得 `f282dec`（2026-12-20 23:13:08 +0800，父 `a387b16`）。本地 `main...origin/main [ahead 1]`，未推送、未打 tag，工作区干净。
+- 变基：远端 `origin/main` 12-19～20 由 openwrt-lite 线推进 36 个提交（最新 `a387b16`），全是 `openwrt-lite/` 与三份文档追加；唯一冲突 `CHANGELOG.md`（OpenWrt Lite 12-20 段在上、`未发布 · 2026-12-16` 段在下，两段都保留，与原段 22 行逐行一致）；`docs/HANDOFF.md` 自动合并，保留第 0 节 OpenWrt Lite 适配。
+- 门禁复跑（`f282dec`）：Debug build 0 错误 / 24 警告；Release build 0 错误 / 24 警告；`dotnet test Windowsfile/tests/NetPanel.Tests` 150/150；`bash tools/test-ctl-validate.sh` 82/82；`bash tools/precheck.sh` 通过（「预检通过：可以交复核」）。日志 `tmp/gate-20261220_2315/`；改前备份 `tmp/backup-netpanel-commit-20261220_1220_2308/`、`tmp/backup-netpanel-gate-20261220_1220_2326/`。
+- 未做：未推送、未打 tag、未重打包（`Claudx net` 仍是 2026-12-06 的 1.52.0-rc.2，嵌入脚本包 1.51.4）；无 GUI 目视；无真机验证（软路由不在线）；`docs/RESUME-GUIDE.md` 仍停 12-07 18:25，12-16 以后以第 9、10 节为准。
+- 下一步：重建 1.52.0 最终包 → 刷新 `Claudx net` 三文件夹 → 所有者推送 + GitHub Release → 1.53.0 前端优化（FlClash 风格，只改前端）。
