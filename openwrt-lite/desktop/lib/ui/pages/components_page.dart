@@ -1,6 +1,7 @@
 // 组件页 0.7.2：基础 / 伪装 / 深澜三个组件的统一管理中心 ——
 // 安装、修复、卸载、开关与详细配置（伪装/深澜不再单独一页）全部在这里，
 // 另有配置导出/导入（含深澜账号，明文，提示妥善保管）。
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -8,7 +9,6 @@ import 'package:prism_ui/prism_ui.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../glyphs.dart';
-import '../native_dialog.dart';
 import '../widgets.dart';
 import 'camo_config.dart';
 import 'srun_config.dart';
@@ -414,36 +414,31 @@ class _MaintenanceCard extends StatelessWidget {
     );
   }
 
-  static const String _tarFilter = '配置包 (tar.gz)\x00*.tar.gz;*.gz\x00所有文件\x00*.*\x00';
+  static const List<XTypeGroup> _tarTypes = [
+    XTypeGroup(label: 'tar.gz', extensions: ['tar.gz', 'gz']),
+  ];
 
   Future<void> _exportConfig(BuildContext context) async {
     final now = DateTime.now();
     final defaultName =
         'grayrouter-config-${state.state?.ver ?? '0.7.2'}-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.tar.gz';
-    final path = NativeFilePicker.saveFile(
-      filter: _tarFilter,
-      defaultName: defaultName,
-      title: '导出路由器配置',
-    );
-    if (path == null) return;
-    await state.exportConfig(path);
+    final loc = await getSaveLocation(suggestedName: defaultName, acceptedTypeGroups: _tarTypes);
+    if (loc == null) return;
+    await state.exportConfig(loc.path);
   }
 
   Future<void> _importConfig(BuildContext context) async {
-    final path = NativeFilePicker.openFile(
-      filter: _tarFilter,
-      title: '导入路由器配置',
-    );
-    if (path == null) return;
+    final f = await openFile(acceptedTypeGroups: _tarTypes);
+    if (f == null) return;
     if (!context.mounted) return;
     final ok = await confirmDialog(
       context,
       title: '导入配置',
-      message: '将用所选配置包覆盖路由器当前 /etc/grayrouter-owrt/ 配置（含伪装配置与深澜账号），并重启相关服务。\n\n当前配置会先自动备份到路由器。确认导入？',
+      message: '将用 ${f.name} 覆盖路由器当前 /etc/grayrouter-owrt/ 配置（含伪装配置与深澜账号），并重启相关服务。\n\n当前配置会先自动备份到路由器。确认导入？',
       confirmLabel: '导入',
       danger: true,
     );
     if (!ok) return;
-    await state.importConfig(path);
+    await state.importConfig(f.path);
   }
 }
