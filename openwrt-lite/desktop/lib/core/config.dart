@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// 桌面端版本（与 pubspec.yaml、openwrt-lite/VERSION 同步）。
-const String kAppVersion = '0.6.10';
+const String kAppVersion = '0.6.11';
 
 class AppConfig {
   String host;

@@ -63,8 +63,6 @@ class OverviewPage extends StatelessWidget {
         LayoutBuilder(
           builder: (context, c) => _grid(context, c.maxWidth),
         ),
-        const SizedBox(height: 14),
-        _QuickBar(state: state, onNavigate: onNavigate),
       ],
     );
   }
@@ -98,7 +96,6 @@ class OverviewPage extends StatelessWidget {
           _SpeedCard(state: state, up: true),
           _SpeedCard(state: state, up: false),
         ]),
-        _QuickBar(state: state, onNavigate: onNavigate),
         _row(context, [
           _CamoSwitchCard(state: state, st: st),
           _SrunAutoCard(state: state, st: st),
@@ -125,7 +122,6 @@ class OverviewPage extends StatelessWidget {
           _SpeedCard(state: state, up: true),
           _SpeedCard(state: state, up: false),
         ]),
-        _QuickBar(state: state, onNavigate: onNavigate),
         _row(context, [
           _CamoSwitchCard(state: state, st: st),
           _SrunAutoCard(state: state, st: st),
@@ -150,7 +146,6 @@ class OverviewPage extends StatelessWidget {
       children: [
         _SpeedCard(state: state, up: true),
         _SpeedCard(state: state, up: false),
-        _QuickBar(state: state, onNavigate: onNavigate),
         _CamoSwitchCard(state: state, st: st),
         _SrunAutoCard(state: state, st: st),
         _IpCard(state: state, caps: state.caps),
@@ -827,69 +822,6 @@ class _MemCard extends StatelessWidget {
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------- 玻璃快捷操作条 ----------------
-
-class _QuickBar extends StatelessWidget {
-  final AppState state;
-  final void Function(int index) onNavigate;
-
-  const _QuickBar({required this.state, required this.onNavigate});
-
-  @override
-  Widget build(BuildContext context) {
-    final st = state.state!;
-    return GrCard(
-      glass: true,
-      radius: 26,
-      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (!st.camoInstalled)
-            TonalButton(
-              size: TonalButtonSize.section,
-              glyph: AppGlyphs.vpn,
-              label: '安装伪装',
-              onPressed: state.busy ? null : () => onNavigate(1),
-            ),
-          if (!st.srunInstalled)
-            TonalButton(
-              size: TonalButtonSize.section,
-              glyph: AppGlyphs.wifi,
-              label: '安装深澜',
-              onPressed: state.busy ? null : () => onNavigate(1),
-            ),
-          TonalButton(
-            size: TonalButtonSize.section,
-            glyph: AppGlyphs.wrench,
-            label: '组件',
-            onPressed: () => onNavigate(1),
-          ),
-          FilledButton.icon(
-            onPressed: () => onNavigate(4),
-            icon: GlyphIcon(AppGlyphs.verified, size: 17),
-            label: const Text('体检'),
-          ),
-          TonalButton(
-            size: TonalButtonSize.section,
-            glyph: AppGlyphs.logs,
-            label: '日志',
-            onPressed: () => onNavigate(6),
-          ),
-          TonalButton(
-            size: TonalButtonSize.section,
-            glyph: AppGlyphs.sync,
-            label: '更新',
-            onPressed: () => onNavigate(5),
           ),
         ],
       ),

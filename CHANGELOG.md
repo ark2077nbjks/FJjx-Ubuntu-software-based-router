@@ -1,3 +1,10 @@
+## OpenWrt Lite v0.6.11 · 2026-12-20
+
+### 仪表盘移除快捷按钮栏
+
+- 应要求移除仪表盘中部的「组件 / 体检 / 日志 / 更新」玻璃快捷按钮栏——页面导航走左侧栏即可，仪表盘更简洁。
+- 版本统一 `0.6.11`；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.11`：`grayrouter-openwrt-lite-0.6.11.tar.gz` + `grayrouter-desk-0.6.11-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.10 · 2026-12-20
 
 ### 命令行组件管理器并入桌面端（CLI 移除）
