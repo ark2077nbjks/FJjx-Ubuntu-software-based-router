@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.6.10`，GitHub Release：`openwrt-lite-v0.6.10`（资产 `grayrouter-openwrt-lite-0.6.10.tar.gz` + 桌面端 `grayrouter-desk-0.6.10-windows-x64.zip`）。
+当前版本：`0.7.0`，GitHub Release：`openwrt-lite-v0.7.0`（资产 `grayrouter-openwrt-lite-0.7.0.tar.gz` + 桌面端 `grayrouter-desk-0.7.0-windows-x64.zip`）。
 
 > **⚠️ 0.6.10 起命令行组件管理器（manage.ps1 / srun-setup.ps1 / 组件管理器.cmd）已移除，全部功能并入桌面端 GrayRouter Desk：** 状态→仪表盘与体检页；组件安装/修复/卸载→「组件」页；伪装开关→「伪装」页；深澜账号/测试登录/自动认证→「深澜」页（支持门户自动检测）；更新→「更新」页；日志与诊断→「日志」页；打开 LuCI→「设置」页。下文历史章节中涉及命令行的内容仅为存档参考。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
