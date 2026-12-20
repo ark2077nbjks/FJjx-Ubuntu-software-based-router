@@ -86,10 +86,13 @@ class SrunPage extends StatelessWidget {
                 ),
                 if (supported) ...[
                   const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: state.busy ? null : () => state.installComponent('srun'),
-                    icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
-                    label: const Text('安装深澜认证组件'),
+                  TonalButtonTheme(
+                    size: TonalButtonSize.section,
+                    child: FilledButton.icon(
+                      onPressed: state.busy ? null : () => state.installComponent('srun'),
+                      icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
+                      label: const Text('安装深澜认证组件'),
+                    ),
                   ),
                 ],
               ],
@@ -119,12 +122,10 @@ class SrunPage extends StatelessWidget {
         SectionTitle(
           '深澜体检',
           glyph: AppGlyphs.status,
-          trailing: MinIconButtonTheme(
-            child: IconButton(
-              tooltip: '刷新深澜体检',
-              onPressed: state.busy ? null : state.loadSrunCheck,
-              icon: GlyphIcon(AppGlyphs.refresh, size: 18),
-            ),
+          trailing: GrGlassIconButton(
+            AppGlyphs.refresh,
+            tooltip: '刷新深澜体检',
+            onPressed: state.busy ? null : state.loadSrunCheck,
           ),
         ),
         GrCard(
@@ -166,9 +167,22 @@ class _AutoCard extends StatelessWidget {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onTap: state.busy
+          ? null
+          : () {
+              if (on) {
+                state.srunAuto(false);
+              } else {
+                state.srunAuto(true);
+              }
+            },
       child: Row(
         children: [
-          GrIconBox(AppGlyphs.sync, on ? (watch ? cs.success : cs.warning) : cs.outline, size: 46),
+          GrIconBox(
+            AppGlyphs.sync,
+            on ? (watch ? cs.primary : cs.warning) : cs.outline,
+            size: 46,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -200,8 +214,9 @@ class _AutoCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Switch(
+          GrSwitch(
             value: on,
+            semanticLabel: '自动认证',
             onChanged: state.busy
                 ? null
                 : (v) {
@@ -425,21 +440,25 @@ class _SrunFormState extends State<_SrunForm> {
                 ),
               ],
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    onPressed: busy ? null : _save,
-                    icon: GlyphIcon(AppGlyphs.check, size: 18),
-                    label: const Text('保存账号'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: busy || !cfgOk ? null : _test,
-                    icon: GlyphIcon(AppGlyphs.link, size: 17),
-                    label: const Text('测试登录'),
-                  ),
-                ],
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: busy ? null : _save,
+                      icon: GlyphIcon(AppGlyphs.check, size: 18),
+                      label: const Text('保存账号'),
+                    ),
+                    TonalButton(
+                      size: TonalButtonSize.section,
+                      glyph: AppGlyphs.link,
+                      label: '测试登录',
+                      onPressed: busy || !cfgOk ? null : _test,
+                    ),
+                  ],
+                ),
               ),
               if (!widget.isRouter) ...[
                 const SizedBox(height: 10),

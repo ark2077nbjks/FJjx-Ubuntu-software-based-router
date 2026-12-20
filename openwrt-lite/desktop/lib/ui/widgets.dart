@@ -123,6 +123,57 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// FlClash 同款开关尺寸包装：Switch 的按下伸缩会画到轨道外，不限制高度会把整行撑高。
+class GrSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String? semanticLabel;
+
+  const GrSwitch({super.key, required this.value, this.onChanged, this.semanticLabel});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: Switch.trackWidth,
+      height: Switch.trackHeight,
+      child: OverflowBox(
+        maxWidth: double.infinity,
+        maxHeight: double.infinity,
+        child: Switch(value: value, onChanged: onChanged, semanticLabel: semanticLabel),
+      ),
+    );
+  }
+}
+
+/// FlClash 顶栏/区块同款液态玻璃图标按钮（TonalButtonTheme(glass: true) + IconButton）。
+class GrGlassIconButton extends StatelessWidget {
+  final Glyph glyph;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final TonalButtonSize size;
+
+  const GrGlassIconButton(
+    this.glyph, {
+    super.key,
+    required this.tooltip,
+    this.onPressed,
+    this.size = TonalButtonSize.compact,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TonalButtonTheme(
+      glass: true,
+      size: size,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: GlyphIcon(glyph, fill: 1),
+      ),
+    );
+  }
+}
+
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;

@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.0`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.0-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
+- 版本：`0.6.1`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.1-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -34,6 +34,13 @@
 - **表单与弹窗**：`TextField`、`Chip`（运营商）、`Switch`（总开关/自动认证）、`Checkbox`（记住密码）、`SegmentedControl`（日志标签、登录方式）；确认弹窗 `showFloatingDialog` + `AlertDialog(destructive: ...)`；操作结果用 `BannerHost.maybeOf(context)?.show(...)`（iOS 风格顶部横幅）。
 - **等宽输出**：`MonoBox` 用 `SurfaceLevel.inset` 底色 + `SelectableText`，字体 `JetBrainsMono`（`assets/fonts/JetBrainsMono-Regular.ttf`，OFL-1.1，回退 Consolas）。
 - **许可**：`prism_ui` 与 FlClash 的 `AppGlyphs` 均为 GPL-3.0，许可证全文已随桌面端放入 `assets/licenses/prism_ui-GPL-3.0.txt`、`assets/licenses/FlClash-GPL-3.0.txt`（见 `openwrt-lite/THIRD_PARTY.md`）。
+
+### 按钮 / 选项 / 开关（与 FlClash 控件一一对应，0.6.1）
+
+- **按钮分级**：主操作（安装、保存并连接、保存账号、上传并更新、开启伪装、查看体检、重新体检等）用 `FilledButton.icon`（主色胶囊，操作行内包 `TonalButtonTheme(size: TonalButtonSize.section)` 统一 36 高）；次要操作（修复安装、关闭伪装、断开连接、测试登录、重置信任指纹、浏览、打开 OpenWrt 网页、强制重装 / 修复、重新校验状态等）用 FlClash 的 `TonalButton`（raised surface 中性胶囊 + 图标 + 文字，尺寸 `section`），不再使用主色描边的 `OutlinedButton`；破坏性操作（卸载）为红色 `TextButton.icon`（`colorScheme.destructive`），弹窗内为最后一个 `AlertDialog(destructive: true)` 红色文字按钮。
+- **顶栏与区块操作**：外壳顶栏「刷新 / 打开 OpenWrt 网页」是 `TonalButtonTheme(glass: true)` + `TonalButtonGroup(size: bar)` 的单块液态玻璃胶囊按钮组；日志页「刷新 / 复制」为同款 `bar` 玻璃图标按钮组（44 高，与 `SegmentedControl` 齐平）；伪装页 / 深澜页区块刷新为 `GrGlassIconButton`（`compact` 32 玻璃圆按钮）。
+- **多选一 / 三选一**：日志三标签（认证日志 / 诊断信息 / 深澜体检）与设置「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
+- **开 / 关**：所有开关用 `GrSwitch`（与 FlClash `DashboardSwitch` 相同的 `SizedBox(52×32) + OverflowBox` 包装，避免按下伸缩撑高行）；伪装总开关、深澜自动认证均为「整张卡片可点 + 右侧 `Switch` + 图标盒在开启时变为主色」的 FlClash 仪表盘开关卡；「记住密码」为 FlClash 表单行样式（标题在左、`Checkbox` 在右、整行可点）；密码框显示/隐藏沿用 FlClash 的 `MinIconButtonTheme + IconButton(eye/eyeOff)`。
 
 ## 安全模型
 

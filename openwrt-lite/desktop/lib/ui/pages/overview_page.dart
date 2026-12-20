@@ -24,21 +24,25 @@ class OverviewPage extends StatelessWidget {
             title: state.connecting ? '正在连接路由器…' : '尚未连接路由器',
             desc: state.connError ??
                 '请确认电脑已连接到路由器网络，并在「设置」里填写路由器地址、私钥或密码，然后点击连接。',
-            action: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                FilledButton.icon(
-                  onPressed: state.connecting ? null : () => state.connect(),
-                  icon: GlyphIcon(AppGlyphs.link, size: 18),
-                  label: const Text('连接路由器'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => onNavigate(7),
-                  icon: GlyphIcon(AppGlyphs.settings, size: 18),
-                  label: const Text('连接设置'),
-                ),
-              ],
+            action: TonalButtonTheme(
+              size: TonalButtonSize.section,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: state.connecting ? null : () => state.connect(),
+                    icon: GlyphIcon(AppGlyphs.link, size: 18),
+                    label: const Text('连接路由器'),
+                  ),
+                  TonalButton(
+                    size: TonalButtonSize.section,
+                    glyph: AppGlyphs.settings,
+                    label: '连接设置',
+                    onPressed: () => onNavigate(7),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -334,27 +338,28 @@ class _QuickActions extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           TonalButtonTheme(
-            glass: false,
             size: TonalButtonSize.section,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
                 if (!st.camoInstalled)
-                  OutlinedButton.icon(
+                  TonalButton(
+                    size: TonalButtonSize.section,
+                    glyph: AppGlyphs.vpn,
+                    label: '安装伪装',
                     onPressed: state.busy ? null : () => onNavigate(1),
-                    icon: GlyphIcon(AppGlyphs.vpn, size: 17),
-                    label: const Text('安装伪装'),
                   ),
                 if (!st.srunInstalled)
-                  OutlinedButton.icon(
+                  TonalButton(
+                    size: TonalButtonSize.section,
+                    glyph: AppGlyphs.wifi,
+                    label: '安装深澜',
                     onPressed: state.busy ? null : () => onNavigate(1),
-                    icon: GlyphIcon(AppGlyphs.wifi, size: 17),
-                    label: const Text('安装深澜'),
                   ),
                 FilledButton.icon(
                   onPressed: () => onNavigate(4),
-                  icon: GlyphIcon(AppGlyphs.verified, size: 17),
+                  icon: GlyphIcon(AppGlyphs.verified, size: 18),
                   label: const Text('查看体检'),
                 ),
               ],

@@ -1,3 +1,13 @@
+## OpenWrt Lite v0.6.1 · 2026-12-20
+
+### GrayRouter Desk 控件对齐 FlClash（按钮 / 多选一 / 开关）
+
+- **按钮分级**：主操作保持 `FilledButton.icon`（主色胶囊，操作行包 `TonalButtonTheme(size: section)` 统一 36 高）；次要操作全部改用 FlClash 的 `TonalButton`（raised surface 中性胶囊，替换原 `OutlinedButton`）：组件修复安装 / 关闭伪装 / 重新校验状态、深澜测试登录、设置浏览 / 断开连接 / 重置信任指纹 / 打开 OpenWrt 网页、体检重新体检、更新强制重装 / 修复、未连接页连接设置、概览快捷操作；破坏性卸载为红色 `TextButton.icon`（`destructive`），深澜卸载弹窗改为 `AlertDialog(destructive: true)` 且红色按钮放最后。
+- **玻璃按钮组**：顶栏刷新 / 打开网页与日志页刷新 / 复制改为 `TonalButtonTheme(glass: true)` + `TonalButtonGroup`（单块液态玻璃胶囊，日志页 44 高与分段控件齐平）；伪装页 / 深澜页区块刷新改为 `GrGlassIconButton`（compact 32 玻璃圆按钮）。
+- **开关**：新增 `GrSwitch`（FlClash `DashboardSwitch` 同款 52×32 包装）；伪装总开关、深澜自动认证卡片整卡可点（`GrCard.onTap`）且图标盒开启时变主色；「记住密码」改为 FlClash 表单行（标题左、`Checkbox` 右、整行可点）。
+- **多选一 / 三选一**：日志三标签、登录方式继续用 FlClash `SegmentedControl`；深澜运营商四选一继续用 `prism_ui Chip` 可选胶囊（选中主色实心）。
+- **版本与发布**：`VERSION` / 脚本头注释 / `pubspec.yaml`（`0.6.1+1`）/ `kAppVersion` 统一升到 `0.6.1`，内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功；实际窗口核对顶栏玻璃胶囊、组件中性胶囊按钮、深澜算子胶囊、日志玻璃按钮组与分段控件、设置分段控件与中性按钮。Release `openwrt-lite-v0.6.1`：`grayrouter-openwrt-lite-0.6.1.tar.gz` + `grayrouter-desk-0.6.1-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.0 · 2026-12-20
 
 ### GrayRouter Desk 前端：FlClash 同款液态玻璃（prism_ui）

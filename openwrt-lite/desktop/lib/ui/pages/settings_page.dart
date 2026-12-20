@@ -272,11 +272,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(width: 10),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: OutlinedButton.icon(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: TonalButton(
+                    size: TonalButtonSize.section,
+                    glyph: AppGlyphs.importFile,
+                    label: '浏览…',
                     onPressed: busy ? null : _browseKey,
-                    icon: GlyphIcon(AppGlyphs.importFile, size: 17),
-                    label: const Text('浏览…'),
                   ),
                 ),
               ],
@@ -310,22 +311,25 @@ class _SettingsPageState extends State<SettingsPage> {
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: busy ? null : () => setState(() => _remember = !_remember),
-              child: Row(
-                children: [
-                  Checkbox(
-                    value: _remember,
-                    onChanged: busy ? null : (v) => setState(() => _remember = v ?? false),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '记住密码（保存到 Windows 凭据管理器，不写进配置文件）',
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '记住密码（保存到 Windows 凭据管理器，不写进配置文件）',
+                        style: AppTextStyle.subheadline
+                            .of(context)
+                            .copyWith(color: cs.onSurface, height: 1.4),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Checkbox(
+                      value: _remember,
+                      onChanged: busy ? null : (v) => setState(() => _remember = v ?? false),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -337,21 +341,25 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: busy || s.connecting ? null : _apply,
-                icon: GlyphIcon(AppGlyphs.link, size: 18),
-                label: Text(s.connected ? '保存并重新连接' : '保存并连接'),
-              ),
-              OutlinedButton.icon(
-                onPressed: s.connected && !busy ? s.disconnect : null,
-                icon: GlyphIcon(AppGlyphs.block, size: 17),
-                label: const Text('断开连接'),
-              ),
-            ],
+          TonalButtonTheme(
+            size: TonalButtonSize.section,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: busy || s.connecting ? null : _apply,
+                  icon: GlyphIcon(AppGlyphs.link, size: 18),
+                  label: Text(s.connected ? '保存并重新连接' : '保存并连接'),
+                ),
+                TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.block,
+                  label: '断开连接',
+                  onPressed: s.connected && !busy ? s.disconnect : null,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -406,11 +414,14 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 12),
           Wrap(
-            spacing: 10,
+            spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              OutlinedButton.icon(
+              TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.refresh,
+                label: '重置信任指纹',
                 onPressed: s.busy || c.hostKey.isEmpty
                     ? null
                     : () async {
@@ -423,8 +434,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         );
                         if (ok) await s.resetHostKey();
                       },
-                icon: GlyphIcon(AppGlyphs.refresh, size: 17),
-                label: const Text('重置信任指纹'),
               ),
               Text(
                 '配置文件：%APPDATA%\\GrayRouterDesk\\config.json（不含密码）',
@@ -457,10 +466,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       .copyWith(color: cs.onSurface),
                 ),
               ),
-              OutlinedButton.icon(
+              TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.openExternal,
+                label: '打开 OpenWrt 网页',
                 onPressed: s.openWeb,
-                icon: GlyphIcon(AppGlyphs.openExternal, size: 17),
-                label: const Text('打开 OpenWrt 网页'),
               ),
             ],
           ),

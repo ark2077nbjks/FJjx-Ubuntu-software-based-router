@@ -145,21 +145,25 @@ class UpdatePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              onPressed: canRun ? () => _confirmUpdate(context, false) : null,
-              icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
-              label: const Text('上传并更新'),
-            ),
-            OutlinedButton.icon(
-              onPressed: canRun ? () => _confirmUpdate(context, true) : null,
-              icon: GlyphIcon(AppGlyphs.wrench, size: 17),
-              label: const Text('强制重装 / 修复'),
-            ),
-          ],
+        TonalButtonTheme(
+          size: TonalButtonSize.section,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: canRun ? () => _confirmUpdate(context, false) : null,
+                icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
+                label: const Text('上传并更新'),
+              ),
+              TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.wrench,
+                label: '强制重装 / 修复',
+                onPressed: canRun ? () => _confirmUpdate(context, true) : null,
+              ),
+            ],
+          ),
         ),
         if (state.lastUpdate != null) ...[
           const SizedBox(height: 18),

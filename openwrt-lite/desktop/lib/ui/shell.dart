@@ -396,19 +396,18 @@ class _TopBar extends StatelessWidget {
           TonalButtonTheme(
             glass: true,
             size: TonalButtonSize.bar,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
+            child: TonalButtonGroup(
+              size: TonalButtonSize.bar,
               children: [
                 IconButton(
                   tooltip: '刷新状态（上次：$_syncText）',
                   onPressed: busy ? null : state.refresh,
-                  icon: GlyphIcon(AppGlyphs.refresh, size: 20),
+                  icon: const GlyphIcon(AppGlyphs.refresh),
                 ),
                 IconButton(
                   tooltip: '打开 OpenWrt 网页（LuCI）',
                   onPressed: state.openWeb,
-                  icon: GlyphIcon(AppGlyphs.openExternal, size: 20),
+                  icon: const GlyphIcon(AppGlyphs.openExternal),
                 ),
               ],
             ),

@@ -81,25 +81,25 @@ class _LogsPageState extends State<LogsPage> {
             ),
             const SizedBox(width: 12),
             TonalButtonTheme(
-              size: TonalButtonSize.section,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
+              glass: true,
+              size: TonalButtonSize.bar,
+              child: TonalButtonGroup(
+                size: TonalButtonSize.bar,
                 children: [
-                  OutlinedButton.icon(
+                  IconButton(
+                    tooltip: '刷新',
                     onPressed: s.busy ? null : _load,
-                    icon: GlyphIcon(AppGlyphs.refresh, size: 17),
-                    label: const Text('刷新'),
+                    icon: const GlyphIcon(AppGlyphs.refresh),
                   ),
-                  OutlinedButton.icon(
+                  IconButton(
+                    tooltip: '复制到剪贴板',
                     onPressed: hasText
                         ? () async {
                             await Clipboard.setData(ClipboardData(text: text));
                             if (context.mounted) showGrBanner(context, '已复制到剪贴板');
                           }
                         : null,
-                    icon: GlyphIcon(AppGlyphs.copy, size: 16),
-                    label: const Text('复制'),
+                    icon: const GlyphIcon(AppGlyphs.copy),
                   ),
                 ],
               ),

@@ -195,10 +195,13 @@ class _ComponentCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _actions(context, blocked),
+          TonalButtonTheme(
+            size: TonalButtonSize.section,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _actions(context, blocked),
+            ),
           ),
         ],
       ),
@@ -219,8 +222,21 @@ class _ComponentCard extends StatelessWidget {
     return StatusPill('程序 v${state.state?.ver ?? '?'}', tone: GrTone.info);
   }
 
-  List<Widget> _actions(BuildContext context, bool blocked) {
+  Widget _destructive(BuildContext context, Glyph glyph, String label, VoidCallback? onPressed) {
     final cs = context.colorScheme;
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: ButtonStyle.from(
+        foregroundColor: cs.destructive,
+        minimumSize: Size(64, TonalButtonSize.section.button),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      icon: GlyphIcon(glyph, size: 18),
+      label: Text(label),
+    );
+  }
+
+  List<Widget> _actions(BuildContext context, bool blocked) {
     final busy = state.busy;
     switch (c.id) {
       case 'base':
@@ -243,28 +259,25 @@ class _ComponentCard extends StatelessWidget {
         }
         return [
           if (c.running)
-            OutlinedButton.icon(
+            TonalButton(
+              size: TonalButtonSize.section,
+              glyph: AppGlyphs.block,
+              label: '关闭伪装',
               onPressed: busy ? null : state.camoOff,
-              icon: GlyphIcon(AppGlyphs.block, size: 17),
-              label: const Text('关闭伪装'),
             )
           else
             FilledButton.icon(
               onPressed: busy ? null : state.camoOn,
-              icon: GlyphIcon(AppGlyphs.bolt, size: 17),
+              icon: GlyphIcon(AppGlyphs.bolt, size: 18),
               label: const Text('开启伪装'),
             ),
-          OutlinedButton.icon(
+          TonalButton(
+            size: TonalButtonSize.section,
+            glyph: AppGlyphs.wrench,
+            label: '修复安装',
             onPressed: busy ? null : () => state.installComponent('camo'),
-            icon: GlyphIcon(AppGlyphs.wrench, size: 17),
-            label: const Text('修复安装'),
           ),
-          TextButton.icon(
-            onPressed: busy ? null : () => _removeCamo(context),
-            style: ButtonStyle.from(foregroundColor: cs.destructive),
-            icon: GlyphIcon(AppGlyphs.delete, size: 17),
-            label: const Text('卸载'),
-          ),
+          _destructive(context, AppGlyphs.delete, '卸载', busy ? null : () => _removeCamo(context)),
         ];
       case 'srun':
         if (!c.installed) {
@@ -279,20 +292,16 @@ class _ComponentCard extends StatelessWidget {
         return [
           FilledButton.icon(
             onPressed: () => onNavigate(3),
-            icon: GlyphIcon(AppGlyphs.edit, size: 17),
+            icon: GlyphIcon(AppGlyphs.edit, size: 18),
             label: const Text('配置账号'),
           ),
-          OutlinedButton.icon(
+          TonalButton(
+            size: TonalButtonSize.section,
+            glyph: AppGlyphs.wrench,
+            label: '修复安装',
             onPressed: busy ? null : () => state.installComponent('srun'),
-            icon: GlyphIcon(AppGlyphs.wrench, size: 17),
-            label: const Text('修复安装'),
           ),
-          TextButton.icon(
-            onPressed: busy ? null : () => _removeSrun(context),
-            style: ButtonStyle.from(foregroundColor: cs.destructive),
-            icon: GlyphIcon(AppGlyphs.delete, size: 17),
-            label: const Text('卸载'),
-          ),
+          _destructive(context, AppGlyphs.delete, '卸载', busy ? null : () => _removeSrun(context)),
         ];
       default:
         return const <Widget>[];
@@ -311,25 +320,24 @@ class _ComponentCard extends StatelessWidget {
   }
 
   Future<void> _removeSrun(BuildContext context) async {
-    final cs = context.colorScheme;
     final choice = await showFloatingDialog<String>(
       context: context,
       child: Builder(
         builder: (ctx) => AlertDialog(
           title: '卸载深澜认证组件',
+          destructive: true,
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('取消'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop('purge'),
-              style: ButtonStyle.from(foregroundColor: cs.destructive),
-              child: const Text('卸载并删除账号'),
-            ),
-            TextButton(
               onPressed: () => Navigator.of(ctx).pop('keep'),
               child: const Text('仅卸载（保留账号）'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('purge'),
+              child: const Text('卸载并删除账号'),
             ),
           ],
           child: const Text(
@@ -373,10 +381,11 @@ class _MaintenanceCard extends StatelessWidget {
                 .copyWith(color: cs.onSurfaceVariant, height: 1.55, fontSize: 13),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
+          TonalButton(
+            size: TonalButtonSize.section,
+            glyph: AppGlyphs.refresh,
+            label: '重新校验状态',
             onPressed: state.busy ? null : state.refresh,
-            icon: GlyphIcon(AppGlyphs.refresh, size: 17),
-            label: const Text('重新校验状态'),
           ),
         ],
       ),

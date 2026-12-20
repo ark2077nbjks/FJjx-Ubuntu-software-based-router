@@ -107,10 +107,11 @@ class CheckPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              OutlinedButton.icon(
+              TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.refresh,
+                label: '重新体检',
                 onPressed: state.busy ? null : state.refresh,
-                icon: GlyphIcon(AppGlyphs.refresh, size: 17),
-                label: const Text('重新体检'),
               ),
             ],
           ),

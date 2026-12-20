@@ -81,10 +81,13 @@ class CamoPage extends StatelessWidget {
                 ),
                 if (supported) ...[
                   const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: state.busy ? null : () => state.installComponent('camo'),
-                    icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
-                    label: const Text('安装伪装组件'),
+                  TonalButtonTheme(
+                    size: TonalButtonSize.section,
+                    child: FilledButton.icon(
+                      onPressed: state.busy ? null : () => state.installComponent('camo'),
+                      icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
+                      label: const Text('安装伪装组件'),
+                    ),
                   ),
                 ],
               ],
@@ -94,9 +97,18 @@ class CamoPage extends StatelessWidget {
           GrCard(
             radius: 28,
             padding: const EdgeInsets.all(20),
+            onTap: state.busy
+                ? null
+                : () {
+                    if (running) {
+                      state.camoOff();
+                    } else {
+                      state.camoOn();
+                    }
+                  },
             child: Row(
               children: [
-                GrIconBox(AppGlyphs.vpn, running ? cs.success : cs.warning, size: 50),
+                GrIconBox(AppGlyphs.vpn, running ? cs.primary : cs.outline, size: 50),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -127,8 +139,9 @@ class CamoPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Switch(
+                GrSwitch(
                   value: running,
+                  semanticLabel: '伪装层总开关',
                   onChanged: state.busy
                       ? null
                       : (v) {
@@ -153,12 +166,10 @@ class CamoPage extends StatelessWidget {
         SectionTitle(
           '当前生效情况',
           glyph: AppGlyphs.status,
-          trailing: MinIconButtonTheme(
-            child: IconButton(
-              tooltip: '刷新伪装状态',
-              onPressed: state.busy ? null : state.loadCamoStatus,
-              icon: GlyphIcon(AppGlyphs.refresh, size: 18),
-            ),
+          trailing: GrGlassIconButton(
+            AppGlyphs.refresh,
+            tooltip: '刷新伪装状态',
+            onPressed: state.busy ? null : state.loadCamoStatus,
           ),
         ),
         GrCard(
