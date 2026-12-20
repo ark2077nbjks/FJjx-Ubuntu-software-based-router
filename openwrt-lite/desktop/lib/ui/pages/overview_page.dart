@@ -59,23 +59,16 @@ class OverviewPage extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          // 0.7.4：FlClash 同款做法——内容总宽封顶后整体居中（多余宽度变成两侧留白），
-          // 卡片不会随窗口无限拉宽（FlClash _maxColumnWidth=440/列，此处按双列布局取 1100 总宽）。
+          // 0.7.5：FlClash 桌面仪表盘完整尺寸体系移植 ——
+          // 4 列网格、列宽 min(room/4, 440) 封顶、固定行高（top 208 / control 64 / middle 176 / summary 120）、
+          // 每张卡 SizedBox(宽=span(列数), 高=行高) 宽高全锁死，多余宽度变两侧留白整体居中。
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _HeroCard(state: state, st: st, caps: state.caps),
-                    const SizedBox(height: 14),
-                    LayoutBuilder(
-                      builder: (context, c) => _grid(context, c.maxWidth),
-                    ),
-                  ],
-                ),
+                // 4×440 + 3×14 = 1802：与 FlClash _maxColumnWidth 同款的总宽上限。
+                constraints: const BoxConstraints(maxWidth: 1802),
+                child: _desktopGrid(st, state),
               ),
             ),
           ),
@@ -86,8 +79,77 @@ class OverviewPage extends StatelessWidget {
     );
   }
 
+  // ---- FlClash 桌面网格同款常量（lib/views/dashboard/dashboard.dart + layout.dart）----
+  static const double _gap = 14;
+  static const double _maxColumnWidth = 440;
+  static const int _gridColumns = 4;
+  // 行高（FlClash DashboardRowHeights standard 档）
+  static const double _hTop = 208;
+  static const double _hControl = 64;
+  static const double _hMiddle = 176;
+  static const double _hSummary = 120;
+
+  Widget _desktopGrid(RouterState st, AppState state) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxWidth;
+        // FlClash：宽 <860 走 flow 配对布局，≥860 才进 4 列固定网格。
+        if (room < 860) return _grid(context, room);
+        // 每列宽度封顶（FlClash: column = min(room/列数, _maxColumnWidth)）。
+        final column = ((room - _gap * (_gridColumns - 1)) / _gridColumns)
+            .clamp(120.0, _maxColumnWidth);
+        double span(int n) => column * n + _gap * (n - 1);
+        Widget cell(Widget card, int cols, double height) => SizedBox(
+              width: span(cols),
+              height: height,
+              child: card,
+            );
+        Widget gap() => const SizedBox(width: _gap);
+        Widget row(List<Widget> cells) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < cells.length; i++) ...[
+                  if (i > 0) gap(),
+                  cells[i],
+                ],
+              ],
+            );
+        // 行结构完全对应 FlClash：top（状态+网速）/ control（模式+开关 tile）/ middle（1 列小卡）/ summary（2 列卡）。
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            row([
+              cell(_HeroCard(state: state, st: st, caps: state.caps), 2, _hTop),
+              cell(_SpeedPairCard(state: state), 2, _hTop),
+            ]),
+            const SizedBox(height: _gap),
+            row([
+              cell(_ModeBarCard(state: state), 2, _hControl),
+              cell(_SrunTile(state: state, st: st), 2, _hControl),
+            ]),
+            const SizedBox(height: _gap),
+            row([
+              cell(_CamoStatusCard(state: state, st: st), 1, _hMiddle),
+              cell(_RunCard(state: state), 1, _hMiddle),
+              cell(_MemCard(state: state, caps: state.caps), 1, _hMiddle),
+              cell(_StoreCard(state: state, caps: state.caps), 1, _hMiddle),
+            ]),
+            const SizedBox(height: _gap),
+            row([
+              cell(_IpSummaryCard(state: state, caps: state.caps), 2, _hSummary),
+              cell(
+                _ServiceSummaryCard(state: state, st: st, caps: state.caps),
+                2,
+                _hSummary,
+              ),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _grid(BuildContext context, double w) {
-    if (w >= 880) return _grid4(context);
     if (w >= 560) return _grid2(context);
     return _grid1(context);
   }
@@ -106,38 +168,6 @@ class OverviewPage extends StatelessWidget {
     );
   }
 
-  /// 三卡一行（0.7.3 资源行：运行 / 内存 / 存储）。
-  Widget _row3(BuildContext context, List<Widget> children) {
-    return _row(context, children);
-  }
-
-  Widget _grid4(BuildContext context) {
-    final st = state.state!;
-    return Column(
-      spacing: 14,
-      children: [
-        _row(context, [
-          _SpeedCard(state: state, up: true),
-          _SpeedCard(state: state, up: false),
-        ]),
-        // 0.7.3：资源行上移（1Panel/UniFi 模式：资源监控放首屏中部）。
-        _row3(context, [
-          _RunCard(state: state),
-          _MemCard(state: state, caps: state.caps),
-          _StoreCard(state: state, caps: state.caps),
-        ]),
-        _row(context, [
-          _CamoSwitchCard(state: state, st: st),
-          _SrunAutoCard(state: state, st: st),
-        ]),
-        _row(context, [
-          _IpCard(state: state, caps: state.caps),
-          _ServiceCard(state: state, st: st, caps: state.caps),
-        ]),
-      ],
-    );
-  }
-
   Widget _grid2(BuildContext context) {
     final st = state.state!;
     return Column(
@@ -148,18 +178,21 @@ class OverviewPage extends StatelessWidget {
           _SpeedCard(state: state, up: false),
         ]),
         _row(context, [
+          _ModeBarCard(state: state),
+          _SrunTile(state: state, st: st),
+        ]),
+        _row(context, [
+          _CamoStatusCard(state: state, st: st),
           _RunCard(state: state),
+        ]),
+        _row(context, [
           _MemCard(state: state, caps: state.caps),
-        ]),
-        _row(context, [
           _StoreCard(state: state, caps: state.caps),
-          _CamoSwitchCard(state: state, st: st),
         ]),
         _row(context, [
-          _SrunAutoCard(state: state, st: st),
           _IpCard(state: state, caps: state.caps),
+          _ServiceCard(state: state, st: st, caps: state.caps),
         ]),
-        _ServiceCard(state: state, st: st, caps: state.caps),
       ],
     );
   }
@@ -171,11 +204,12 @@ class OverviewPage extends StatelessWidget {
       children: [
         _SpeedCard(state: state, up: true),
         _SpeedCard(state: state, up: false),
+        _ModeBarCard(state: state),
+        _SrunTile(state: state, st: st),
+        _CamoStatusCard(state: state, st: st),
         _RunCard(state: state),
         _MemCard(state: state, caps: state.caps),
         _StoreCard(state: state, caps: state.caps),
-        _CamoSwitchCard(state: state, st: st),
-        _SrunAutoCard(state: state, st: st),
         _IpCard(state: state, caps: state.caps),
         _ServiceCard(state: state, st: st, caps: state.caps),
       ],
@@ -640,11 +674,12 @@ class _HeroCard extends StatelessWidget {
 
 // ---------------- 上传 / 下载（FlClash 双卡同构） ----------------
 
-class _SpeedCard extends StatelessWidget {
+/// 上传/下载内容内芯（0.7.5）：桌面 top 行的 pair 卡与独立卡共用。
+class _SpeedInner extends StatelessWidget {
   final AppState state;
   final bool up;
 
-  const _SpeedCard({required this.state, required this.up});
+  const _SpeedInner({required this.state, required this.up});
 
   @override
   Widget build(BuildContext context) {
@@ -653,47 +688,87 @@ class _SpeedCard extends StatelessWidget {
     final speed = up ? state.netUpBps : state.netDownBps;
     final total = up ? caps?.netTxBytes : caps?.netRxBytes;
     final accent = up ? cs.primary : cs.success;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            GlyphIcon(up ? AppGlyphs.upload : AppGlyphs.arrowDown, size: 18, color: accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                up ? '上传' : '下载',
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+            Text(
+              '累计 ${_fmtBytes(total)}',
+              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _fmtSpeed(speed),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyle.largeTitle
+              .of(context, emphasized: true)
+              .copyWith(color: cs.onSurface, letterSpacing: -0.5),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '接口 ${caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface}',
+          style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+class _SpeedCard extends StatelessWidget {
+  final AppState state;
+  final bool up;
+
+  const _SpeedCard({required this.state, required this.up});
+
+  @override
+  Widget build(BuildContext context) {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
       onDetail: () => state.showDetail(_speedDetailSpec(state, up: up)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: _SpeedInner(state: state, up: up),
+    );
+  }
+}
+
+/// 桌面 top 行右侧：上传/下载对半合体卡（FlClash networkSpeed 卡同构，span 2 × 208）。
+class _SpeedPairCard extends StatelessWidget {
+  final AppState state;
+
+  const _SpeedPairCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
         children: [
-          Row(
-            children: [
-              GlyphIcon(up ? AppGlyphs.upload : AppGlyphs.arrowDown, size: 18, color: accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  up ? '上传' : '下载',
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 30),
-                child: Text(
-                  '累计 ${_fmtBytes(total)}',
-                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-            ],
+          Expanded(
+            child: _SpeedInner(state: state, up: true),
           ),
-          const SizedBox(height: 10),
-          Text(
-            _fmtSpeed(speed),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.largeTitle
-                .of(context, emphasized: true)
-                .copyWith(color: cs.onSurface, letterSpacing: -0.5),
+          Container(
+            width: 1,
+            color: context.colorScheme.outline.withValues(alpha: 0.25),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '接口 ${caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface}',
-            style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+          Expanded(
+            child: _SpeedInner(state: state, up: false),
           ),
         ],
       ),
@@ -701,13 +776,82 @@ class _SpeedCard extends StatelessWidget {
   }
 }
 
-// ---------------- 开关卡：伪装状态 / 深澜自动认证（FlClash 系统代理卡同构） ----------------
+// ---------------- 控制行与状态卡：伪装状态 / 深澜开关 tile / 模式分段条（FlClash 同构） ----------------
 
-class _CamoSwitchCard extends StatelessWidget {
+/// AP/Router 模式切换（原 _IpCard 内部方法，0.7.5 拆为顶层供模式分段条复用）。
+Future<void> _modeAction(BuildContext context, AppState state, String action) async {
+  final s = state;
+  if (s.busy || s.connecting || !s.connected) return;
+  if (action == 'on') {
+    final ok = await confirmDialog(
+      context,
+      title: '切换到 Router 模式',
+      message: '将执行 grayrouter-owrt router on：\n\n· LAN 会变更为 192.168.168.1，本软件连接会断开；\n· 需在 180 秒内用 192.168.168.1 重新连上并点「确认模式」，否则自动回滚 AP；\n· 切换后可用「设置 → 自动探测路由器」找回。\n\n确认切换？',
+      confirmLabel: '切换 Router',
+      danger: true,
+    );
+    if (ok != true) return;
+    await s.routerOn();
+    if (context.mounted) {
+      showGrBanner(context, '已下发 router on：180 秒内用 192.168.168.1 连上后点「确认模式」');
+    }
+  } else if (action == 'off') {
+    final ok = await confirmDialog(
+      context,
+      title: '切回 AP 桥接模式',
+      message: '将执行 grayrouter-owrt router off：LAN 恢复 192.168.60.2，本软件连接会断开，可用「自动探测路由器」找回。\n\n确认切回 AP？',
+      confirmLabel: '切回 AP',
+      danger: true,
+    );
+    if (ok != true) return;
+    await s.routerOff();
+    if (context.mounted) showGrBanner(context, '已切回 AP 桥接模式');
+  } else {
+    await s.routerConfirm();
+    if (context.mounted) showGrBanner(context, '已确认网络模式（不再自动回滚）');
+  }
+}
+
+/// 网络模式分段条（FlClash OutboundModeBar 同构：span 2 × 64，纯分段控件）。
+class _ModeBarCard extends StatelessWidget {
+  final AppState state;
+
+  const _ModeBarCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final isRouter = state.state?.isRouter == true;
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SegmentedControl<int>(
+            segments: const [(0, 'AP 桥接'), (1, 'Router 路由')],
+            value: isRouter ? 1 : 0,
+            onChanged: (int v) {
+              if (state.busy) return;
+              if (v == 1 && isRouter) {
+                _modeAction(context, state, 'confirm');
+              } else if (v == 1) {
+                _modeAction(context, state, 'on');
+              } else if (!isRouter) {
+                _modeAction(context, state, 'off');
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CamoStatusCard extends StatelessWidget {
   final AppState state;
   final RouterState st;
 
-  const _CamoSwitchCard({required this.state, required this.st});
+  const _CamoStatusCard({required this.state, required this.st});
 
   /// 模块 id → camo status 文本的判定关键字（未来新模块在此登记映射）
   static const Map<String, List<String>> _moduleKeys = {
@@ -811,11 +955,12 @@ class _CamoSwitchCard extends StatelessWidget {
   }
 }
 
-class _SrunAutoCard extends StatelessWidget {
+/// 深澜自动认证开关 tile（FlClash NetworkTakeoverTile 同构：控制行 64 高单行）。
+class _SrunTile extends StatelessWidget {
   final AppState state;
   final RouterState st;
 
-  const _SrunAutoCard({required this.state, required this.st});
+  const _SrunTile({required this.state, required this.st});
 
   @override
   Widget build(BuildContext context) {
@@ -824,36 +969,34 @@ class _SrunAutoCard extends StatelessWidget {
     final on = cfgOk && st.srunAutoOn;
     final watch = st.watchRunning;
     final caption = !st.srunInstalled
-        ? '深澜组件未安装'
-        : (!cfgOk ? '需先填写深澜账号' : (watch ? '守护运行中，掉线自动重登' : '守护未运行'));
+        ? '组件未安装'
+        : (!cfgOk ? '需先填账号' : (watch ? '守护运行中' : '守护未运行'));
     return GrCard(
       radius: 28,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          GrIconBox(AppGlyphs.sync, on ? cs.success : cs.outline, size: 46),
-          const SizedBox(width: 14),
+          GrIconBox(AppGlyphs.sync, on ? (watch ? cs.success : cs.warning) : cs.outline, size: 36),
+          const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '深澜自动认证',
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  caption,
-                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
-                ),
-              ],
+            child: Text(
+              '深澜自动认证',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: cs.onSurface),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
+          Text(
+            caption,
+            style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+          ),
+          const SizedBox(width: 12),
           GrSwitch(
             value: on,
+            semanticLabel: '深澜自动认证',
             onChanged: !cfgOk || state.busy
                 ? null
                 : (v) {
@@ -877,39 +1020,6 @@ class _IpCard extends StatelessWidget {
   final Capabilities? caps;
 
   const _IpCard({required this.state, required this.caps});
-
-  Future<void> _modeAction(BuildContext context, String action) async {
-    final s = state;
-    if (s.busy || s.connecting || !s.connected) return;
-    if (action == 'on') {
-      final ok = await confirmDialog(
-        context,
-        title: '切换到 Router 模式',
-        message: '将执行 grayrouter-owrt router on：\n\n· LAN 会变更为 192.168.168.1，本软件连接会断开；\n· 需在 180 秒内用 192.168.168.1 重新连上并点「确认模式」，否则自动回滚 AP；\n· 切换后可用「设置 → 自动探测路由器」找回。\n\n确认切换？',
-        confirmLabel: '切换 Router',
-        danger: true,
-      );
-      if (ok != true) return;
-      await s.routerOn();
-      if (context.mounted) {
-        showGrBanner(context, '已下发 router on：180 秒内用 192.168.168.1 连上后点「确认模式」');
-      }
-    } else if (action == 'off') {
-      final ok = await confirmDialog(
-        context,
-        title: '切回 AP 桥接模式',
-        message: '将执行 grayrouter-owrt router off：LAN 恢复 192.168.60.2，本软件连接会断开，可用「自动探测路由器」找回。\n\n确认切回 AP？',
-        confirmLabel: '切回 AP',
-        danger: true,
-      );
-      if (ok != true) return;
-      await s.routerOff();
-      if (context.mounted) showGrBanner(context, '已切回 AP 桥接模式');
-    } else {
-      await s.routerConfirm();
-      if (context.mounted) showGrBanner(context, '已确认网络模式（不再自动回滚）');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -965,11 +1075,11 @@ class _IpCard extends StatelessWidget {
             onChanged: (int v) {
                 if (state.busy) return;
                 if (v == 1 && isRouter) {
-                  _modeAction(context, 'confirm');
+                  _modeAction(context, state, 'confirm');
                 } else if (v == 1) {
-                  _modeAction(context, 'on');
+                  _modeAction(context, state, 'on');
                 } else if (!isRouter) {
-                  _modeAction(context, 'off');
+                  _modeAction(context, state, 'off');
                 }
               },
           ),
@@ -981,6 +1091,109 @@ class _IpCard extends StatelessWidget {
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 内网/网络摘要卡（FlClash IntranetIpCard 同构：summary 行 span 2 × 120，横排三项）。
+class _IpSummaryCard extends StatelessWidget {
+  final AppState state;
+  final Capabilities? caps;
+
+  const _IpSummaryCard({required this.state, required this.caps});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final rows = <(String, String)>[
+      ('网关', caps?.gateway.isEmpty ?? true ? '-' : caps!.gateway),
+      ('DNS', (caps?.dns.isEmpty ?? true) ? '-' : caps!.dns.take(2).join(' / ')),
+      ('WAN IPv4', (caps?.wanIpv4.isEmpty ?? true) ? '—（AP 无）' : caps!.wanIpv4),
+    ];
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(accent: cs.primary, title: '网络信息'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final (i, r) in rows.indexed) ...[
+                if (i > 0) const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.$1,
+                        style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        r.$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.footnote
+                            .of(context, emphasized: true)
+                            .copyWith(color: cs.onSurface, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 服务摘要卡（summary 行 span 2 × 120，横排：系统版本 + SSH/组件版本胶囊）。
+class _ServiceSummaryCard extends StatelessWidget {
+  final AppState state;
+  final RouterState st;
+  final Capabilities? caps;
+
+  const _ServiceSummaryCard({required this.state, required this.st, required this.caps});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final os = (caps != null && caps!.osId.isNotEmpty)
+        ? '${caps!.osId} ${caps!.osRelease}'
+        : 'OpenWrt';
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(16),
+      onDetail: () => state.showDetail(_serviceDetailSpec(state)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(accent: cs.success, title: '服务状态'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  os,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.subheadline
+                      .of(context, emphasized: true)
+                      .copyWith(color: cs.onSurface, letterSpacing: -0.3),
+                ),
+              ),
+              const SizedBox(width: 12),
+              StatusPill('SSH 已连接', tone: GrTone.ok, glyph: AppGlyphs.checkCircle),
+              const SizedBox(width: 8),
+              StatusPill('组件 v${st.ver}', tone: GrTone.info, glyph: AppGlyphs.layers),
+            ],
           ),
         ],
       ),
@@ -1187,10 +1400,6 @@ class _RunCard extends StatelessWidget {
               bar: miniBar(l15 == null ? null : l15 * 100, cs.primary)),
           const SizedBox(height: 8),
           row('连接数', caps?.conntrack == null ? '—' : '${caps!.conntrack}'),
-          const SizedBox(height: 6),
-          row('在线设备', caps?.leases == null ? '—（AP 由上级分配）' : '${caps!.leases}'),
-          const SizedBox(height: 6),
-          row('进程数', caps?.procs == null ? '—' : '${caps!.procs}'),
         ],
       ),
     );
