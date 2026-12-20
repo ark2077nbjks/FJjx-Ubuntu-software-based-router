@@ -5,17 +5,19 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.4.0`，单独走 Release
-`openwrt-lite-v0.4.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
-`install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告）、`grayrouter-owrt` CLI（含 `component`
-组件管理、`version`）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
-另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检；0.3.1 起
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.5.0`，单独走 Release
+`openwrt-lite-v0.5.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
+组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
+另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
 精确检测目标是否为 OpenWrt——要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，
 不是 OpenWrt 则拒绝操作；0.4.0 起操作前先做组件存在性预检与 overlay 空间预检，新增更新与配置体检）
 与 `tools/srun-setup.ps1`（纯深澜填写助手），都不装进路由器。原 `Ubuntuflie/` 与 Windows 面板未改动。
 
 组件划分：`base` 基础（总控/开机规则服务/配置）、`camo` 伪装（UA2F + TTL/IPID/NTP 规则）、
 `srun` 深澜认证（bitsrun + 值守服务 + srun.yaml）；`camo`/`srun` 依赖 `base`，安装时自动带上。
+
+0.5.0：路由器端提供机读接口（`capabilities --json`、`component status|list|verify --json`、`check-config [--json] [--expect-version V]`、`component update --from DIR --expect-version V [--force] --json`），面向任意 OpenWrt 设备（`install.sh` 架构守卫：`--component all` 在非 `mipsel` 自动跳过 camo/srun，`--force-arch` 可覆盖；包管理器自动识别 `apk` / `opkg`；AP 模式下体检的「运行模式 / 认证接口」为 info）。电脑端新增 **GrayRouter Desk 桌面端**（`openwrt-lite/desktop/`，Flutter + dartssh2 直连 SSH，Windows 发布包 `grayrouter-desk-0.5.0-windows-x64.zip`；8 页：概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），用于小白双击使用；`tools/manage.ps1` 保留为 CLI / 兜底。桌面端文档见 `openwrt-lite/desktop/README.md`。
 
 ## 一键部署（二选一）
 

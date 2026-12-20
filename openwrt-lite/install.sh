@@ -1,8 +1,9 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件安装脚本（v0.4.0）
-#  适用：小米路由器 4A 百兆版（R4AC / MT7628 / mipsel_24kc）
-#        已在 OpenWrt 25.12.6 上验证；其他 OpenWrt 版本需自行核对 ABI
+#  GrayRouter OpenWrt Lite 组件安装脚本（v0.5.0）
+#  适用：OpenWrt 25.12+（apk）及其他标准 OpenWrt（opkg 仅核心组件通用）
+#        核心组件（base）不挑硬件；伪装/深澜二进制目前仅支持 mipsel 架构
+#        R4AC（小米 4A 百兆版 / mipsel_24kc / OpenWrt 25.12.6）为完整验证平台
 #  用法：把整个 openwrt-lite 目录传到路由器，以 root 执行
 #        sh install.sh [--component all|camo|srun|base]
 #
@@ -37,8 +38,8 @@ usage() {
                     camo  伪装组件（UA2F + TTL/IPID/NTP 规则）；自动带上基础组件
                     srun  深澜认证组件（bitsrun + 值守服务 + 配置模板）；自动带上基础组件
                     base  仅基础组件（总控脚本、开机规则服务、默认配置）
-  --install-deps  缺少 UA2F 依赖库时，用 deps/*.apk 离线安装（仅适用于匹配的架构/内核）
-  --force-arch    不检查 mipsel_24kc 架构（替换了 ua2f 二进制时使用）
+  --install-deps  缺少 UA2F 依赖库时，用 deps/*.apk 离线安装（仅 apk 系统且匹配架构/内核）
+  --force-arch    跳过架构检查（替换了 ua2f / bitsrun 二进制时使用）
   -h, --help      显示本帮助
 
 安装只写入程序文件和默认配置，不会自动开启伪装层或改动网络。
@@ -82,39 +83,70 @@ esac
 ARCH=$(sed -n "s/^DISTRIB_ARCH='\([^']*\)'/\1/p" /etc/openwrt_release | head -1)
 [ -n "${ARCH:-}" ] || ARCH=unknown
 
-if [ "$WANT_CAMO" -eq 1 ] && [ "$ARCH" != "mipsel_24kc" ] && [ "$FORCE_ARCH" -ne 1 ]; then
-    echo "错误: 伪装组件内置 UA2F 二进制为 mipsel_24kc（MT7628/R4AC 等）。" >&2
-    echo "      当前架构: $ARCH。其他架构请替换 files/usr/bin/ua2f 后加 --force-arch，" >&2
-    echo "      或只安装深澜认证组件：sh install.sh --component srun。" >&2
-    exit 1
+if [ "$FORCE_ARCH" -ne 1 ]; then
+    if [ "$WANT_CAMO" -eq 1 ] && [ "$ARCH" != "mipsel_24kc" ]; then
+        if [ "$COMPONENT" = "all" ]; then
+            echo "提示: 当前架构 $ARCH 不支持伪装组件（内置 UA2F 仅 mipsel_24kc），已跳过伪装组件。"
+            WANT_CAMO=0
+        else
+            echo "错误: 伪装组件内置 UA2F 二进制仅支持 mipsel_24kc（当前架构: $ARCH）。" >&2
+            echo "      其他架构请替换 files/usr/bin/ua2f 后加 --force-arch，或只安装核心/深澜组件。" >&2
+            exit 1
+        fi
+    fi
+    if [ "$WANT_SRUN" -eq 1 ]; then
+        case "$ARCH" in
+            mipsel*) ;;
+            *)
+                if [ "$COMPONENT" = "all" ]; then
+                    echo "提示: 当前架构 $ARCH 不支持深澜认证组件（内置 bitsrun 仅 mipsel），已跳过深澜组件。"
+                    WANT_SRUN=0
+                else
+                    echo "错误: 深澜认证组件内置 bitsrun 二进制仅支持 mipsel 架构（当前架构: $ARCH）。" >&2
+                    echo "      其他架构请替换 files/usr/lib/grayrouter-owrt/bitsrun.gz 后加 --force-arch。" >&2
+                    exit 1
+                fi ;;
+        esac
+    fi
 fi
+
+has_lib() {
+    # 在 /lib 与 /usr/lib 下按通配前缀查找（兼容不同 libuci ABI 版本号与目录布局）
+    for d in /lib /usr/lib; do
+        for f in "$d/$1"*; do
+            [ -e "$f" ] && return 0
+        done
+    done
+    return 1
+}
 
 check_libs() {
     missing=""
-    for lib in \
-        /lib/libc.so \
-        /lib/libgcc_s.so.1 \
-        /lib/libatomic.so.1 \
-        /lib/libuci.so.20250120 \
-        /usr/lib/libmnl.so.0 \
-        /usr/lib/libnetfilter_conntrack.so.3 \
-        /usr/lib/libnetfilter_queue.so.1 \
-        /usr/lib/libnfnetlink.so.0
-    do
-        [ -e "$lib" ] || missing="$missing $lib"
+    for lib in libc.so libgcc_s.so.1 libatomic.so.1 libuci.so libmnl.so.0 libnetfilter_conntrack.so.3 libnetfilter_queue.so.1 libnfnetlink.so.0; do
+        has_lib "$lib" || missing="$missing $lib"
     done
     [ -z "$missing" ]
 }
 
 if [ "$WANT_CAMO" -eq 1 ] && ! check_libs; then
     if [ "$WANT_DEPS" -eq 1 ] && [ -d "$DEPS" ]; then
-        echo "检测到伪装组件依赖库缺失，尝试离线安装 deps/*.apk ..."
-        # 一次传入全部 apk，让 apk 同时解析相互依赖
-        if ! apk add --no-network --allow-untrusted "$DEPS"/*.apk; then
-            echo "错误: 离线安装失败（可能是内核/架构不匹配）。" >&2
-            echo "      请按当前 OpenWrt 版本从官方源安装 libnetfilter-queue1、" >&2
-            echo "      libnetfilter-conntrack3、libnfnetlink0、libatomic1 等依赖后重试；" >&2
-            echo "      或只安装深澜认证组件：sh install.sh --component srun。" >&2
+        if command -v apk >/dev/null 2>&1; then
+            echo "检测到伪装组件依赖库缺失，尝试离线安装 deps/*.apk ..."
+            # 一次传入全部 apk，让 apk 同时解析相互依赖
+            if ! apk add --no-network --allow-untrusted "$DEPS"/*.apk; then
+                echo "错误: 离线安装失败（可能是内核/架构不匹配或空间不足）。" >&2
+                echo "      请按当前 OpenWrt 版本从官方源安装依赖后重试：" >&2
+                echo "      apk add kmod-nf-conntrack-netlink libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0 libatomic1" >&2
+                echo "      或只安装核心/深澜组件。" >&2
+                exit 1
+            fi
+        elif command -v opkg >/dev/null 2>&1; then
+            echo "错误: 检测到 opkg 系统（OpenWrt 24.10 及更早），deps/ 仅提供 apk 离线包。" >&2
+            echo "      请先执行: opkg update && opkg install kmod-nf-conntrack-netlink libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0 libatomic1" >&2
+            echo "      安装依赖后再重试（或去掉 --install-deps 自行确认依赖已装好）。" >&2
+            exit 1
+        else
+            echo "错误: 未找到 apk/opkg 包管理器，无法自动安装依赖。" >&2
             exit 1
         fi
     fi
@@ -122,7 +154,7 @@ if [ "$WANT_CAMO" -eq 1 ] && ! check_libs; then
         check_libs || true
         echo "错误: 缺少伪装组件（UA2F）运行所需依赖库:$missing" >&2
         echo "      请先安装 libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0" >&2
-        echo "      以及 libatomic1（本包不包含 libatomic，R4AC 上已有）。" >&2
+        echo "      以及 libatomic1。" >&2
         echo "      可运行 sh install.sh --component camo --install-deps 尝试离线安装。" >&2
         exit 1
     fi
@@ -230,6 +262,31 @@ if [ "$WANT_SRUN" -eq 1 ]; then
         cp "$FILES/etc/grayrouter-owrt/srun.yaml" "$GR_ETC/srun.yaml"
         chmod 0600 "$GR_ETC/srun.yaml"
         echo "已写入深澜配置模板: $GR_ETC/srun.yaml（需填入学校门户/账号/密码）"
+    fi
+fi
+
+# ---------- sysupgrade 保留清单 + 程序文件校验清单（0.5.0） ----------
+# sysupgrade 时 OpenWrt 会保留 /lib/upgrade/keep.d/grayrouter-owrt 列出的路径
+if [ "$WANT_BASE" -eq 1 ]; then
+    mkdir -p /lib/upgrade/keep.d
+    cat > /lib/upgrade/keep.d/grayrouter-owrt <<'KEEPEOF'
+/etc/grayrouter-owrt/
+/etc/config/ua2f
+KEEPEOF
+    chmod 0644 /lib/upgrade/keep.d/grayrouter-owrt
+    echo "已写入 sysupgrade 保留清单: /lib/upgrade/keep.d/grayrouter-owrt"
+fi
+MANIFEST="$GR_ETC/manifest.sha256"
+if command -v sha256sum >/dev/null 2>&1; then
+    : > "$MANIFEST.tmp"
+    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt /usr/bin/ua2f /etc/init.d/ua2f /usr/lib/grayrouter-owrt/bitsrun.gz /etc/init.d/grayrouter-srun; do
+        [ -f "$f" ] && sha256sum "$f" >> "$MANIFEST.tmp" || true
+    done
+    if [ -s "$MANIFEST.tmp" ]; then
+        mv -f "$MANIFEST.tmp" "$MANIFEST"
+        chmod 0644 "$MANIFEST"
+    else
+        rm -f "$MANIFEST.tmp"
     fi
 fi
 

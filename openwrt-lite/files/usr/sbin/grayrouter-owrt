@@ -1,7 +1,7 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite（小米 R4AC / OpenWrt 25.12+）
-#  轻量后端：状态 / 伪装层（UA2F + TTL + NTP）/ 路由模式切换
+#  GrayRouter OpenWrt Lite（OpenWrt 25.12+；R4AC 完整支持，其他设备按能力启用）
+#  轻量后端：状态 / 能力探测 / 组件管理 / 伪装层（UA2F + TTL + NTP）/ 路由模式切换
 #  只依赖 OpenWrt 自带 uci/nft/procd，不依赖 systemd/NetworkManager
 # ============================================================
 set -u
@@ -32,6 +32,8 @@ GR_SRUN_MARK=$GR_ETC/srun_auto
 GR_SRUN_INTERVAL=${GR_SRUN_INTERVAL:-60}
 GR_SRUN_IFACE=${GR_SRUN_IFACE:-}
 GR_VERSION_FILE=$GR_ETC/version
+GR_MANIFEST=$GR_ETC/manifest.sha256
+GR_KEEP_FILE=/lib/upgrade/keep.d/grayrouter-owrt
 
 die() { echo "错误: $*" >&2; exit 1; }
 need_root() { [ "$(id -u)" = "0" ] || die "需要 root 权限（请用 root 登录后执行）"; }
@@ -40,6 +42,16 @@ table_exists() { nft list table "$1" "$2" >/dev/null 2>&1; }
 del_table() { nft list table "$1" "$2" >/dev/null 2>&1 && nft delete table "$1" "$2" >/dev/null 2>&1 || true; }
 current_mode() { [ -f "$GR_MODE_FILE" ] && cat "$GR_MODE_FILE" || echo "ap"; }
 gr_version() { cat "$GR_VERSION_FILE" 2>/dev/null || echo unknown; }
+
+# JSON 字符串转义（busybox awk 不支持 gsub 里的 \\ 转义，故用 sed 处理）
+json_esc() {
+    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'BEGIN{ORS=""} {gsub(/\r/,""); if (NR>1) printf "\\n"; printf "%s", $0}'
+}
+
+# 版本号比较（点分数字）：$1<$2 输出 -1，相等 0，大于 1
+ver_cmp() {
+    awk -v a="$1" -v b="$2" 'BEGIN{n=split(a,x,"."); m=split(b,y,"."); lim=(n>m?n:m); for(i=1;i<=lim;i++){xi=(i<=n?x[i]:0)+0; yi=(i<=m?y[i]:0)+0; if(xi<yi){print -1; exit} if(xi>yi){print 1; exit}} print 0}'
+}
 lan_ip_now() {
     local ip
     ip=$(uci -q get network.lan.ipaddr 2>/dev/null || true)
@@ -269,7 +281,7 @@ router_on() {
     echo "已保存当前 AP 配置备份到 $GR_BACKUP"
 
     uci -q show network 2>/dev/null | grep -q "switch_vlan" || \
-        die "当前 network 没有 swconfig switch_vlan，本脚本只适配 R4AC 这类 swconfig 设备"
+        die "当前 network 没有 swconfig switch_vlan：自动切换 router/AP 仅支持 swconfig 设备（如 R4AC）；本机请按 OpenWrt 文档手动配置 LAN/WAN（可先看 grayrouter-owrt capabilities）"
 
     # swconfig：VLAN1 = LAN(4 2) + CPU(6t)；VLAN2 = 物理 WAN(0) + CPU(6t)
     for i in $(uci -q show network | sed -n "s/^network\.@switch_vlan\[\([0-9]*\)\]\.vlan='2'\$/\1/p" | sort -rn); do
@@ -460,14 +472,39 @@ srun_cfg_missing() {
     return 1
 }
 
-srun_iface() {
+# ---------------- 设备无关探测（0.5.0 通用化） ----------------
+openwrt_arch() {
+    local a=""
+    if [ -f /etc/openwrt_release ]; then
+        a=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ARCH:-}")
+    fi
+    [ -n "$a" ] || a=$(uname -m 2>/dev/null || echo unknown)
+    echo "$a"
+}
+
+pkg_manager() {
+    if command -v apk >/dev/null 2>&1; then echo apk
+    elif command -v opkg >/dev/null 2>&1; then echo opkg
+    else echo none; fi
+}
+
+switch_style() {
+    if uci -q show network 2>/dev/null | grep -q 'switch_vlan'; then echo swconfig
+    else echo other; fi
+}
+
+wan_iface() {
     local i=""
     [ -n "$GR_SRUN_IFACE" ] && { echo "$GR_SRUN_IFACE"; return; }
     i=$(uci -q get network.wan.device 2>/dev/null || true)
-    [ -n "$i" ] || i=$(uci -q get network.wan.ifname 2>/dev/null || true)
-    [ -n "$i" ] || i=eth0.2
+    if [ -n "$i" ]; then set -- $i; [ -n "${1:-}" ] && { echo "$1"; return; }; fi
+    i=$(uci -q get network.wan.ifname 2>/dev/null || true)
+    if [ -n "$i" ]; then set -- $i; [ -n "${1:-}" ] && { echo "$1"; return; }; fi
+    i=$(ip route show default 2>/dev/null | sed -n 's/.*[[:space:]]dev[[:space:]]\([^[:space:]]*\).*/\1/p' | head -1)
     echo "$i"
 }
+
+srun_iface() { wan_iface; }
 
 iface_ipv4() {
     ip -4 addr show dev "$1" 2>/dev/null | sed -n 's/.*inet \([0-9][0-9.]*\)\/.*/\1/p' | head -1
@@ -544,7 +581,7 @@ srun_login() {
     if [ -z "$explicit" ] && [ "$(current_mode)" != "router" ]; then
         die "当前是 AP 模式，不应由 R4AC 做校园网认证；请先 router on（或显式 --iface 网卡）"
     fi
-    ip link show dev "$iface" >/dev/null 2>&1 || die "找不到网卡 $iface（router 模式 WAN 默认应为 eth0.2）"
+    ip link show dev "$iface" >/dev/null 2>&1 || die "找不到网卡 ${iface:-（未发现 WAN 接口）}：请检查 network.wan.device，或用 --iface 指定 WAN 网卡"
     ip=$(iface_ipv4 "$iface")
     [ -n "$ip" ] || die "网卡 $iface 尚未取得 IPv4，请先确认 WAN 已连接校园网并拿到地址（ifstatus wan）"
     echo "深澜认证: 接口 $iface (IP $ip)，门户 $(form_val domain)，账号 $(form_val username)"
@@ -760,7 +797,7 @@ srun_check() {
     fi
     if miss=$(srun_cfg_missing); then cfg=missing; else cfg=ok; fi
     [ -f "$GR_SRUN_MARK" ] && auto=on
-    ps w 2>/dev/null | grep -q '[g]rayrouter-grayrouter-owrt srun watch' && svc=on
+    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch' && svc=on
     [ -f "$GR_SRUN_LAST" ] && last=$(cat "$GR_SRUN_LAST")
     # 机器可读首行（供电脑侧脚本解析；不含密码）
     if [ "$cfg" = "ok" ]; then
@@ -806,6 +843,581 @@ srun_check() {
 camo_installed() { [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ]; }
 srun_installed() { [ -f "$GR_SRUN_GZ" ] && [ -x /etc/init.d/grayrouter-srun ]; }
 
+# ---------------- 组件表（0.5.0 单一数据源：名称/检测/空间估算/说明） ----------------
+
+base_installed() { [ -x /usr/sbin/grayrouter-owrt ]; }
+
+component_installed() {
+    case "$1" in
+        base) base_installed ;;
+        camo) camo_installed ;;
+        srun) srun_installed ;;
+        *) return 1 ;;
+    esac
+}
+
+component_cn() {
+    case "$1" in
+        base) echo "基础组件" ;;
+        camo) echo "伪装组件" ;;
+        srun) echo "深澜认证组件" ;;
+        all) echo "全部组件（基础 + 伪装 + 深澜）" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+component_desc() {
+    case "$1" in
+        base) echo "总控脚本 grayrouter-owrt、开机规则服务、默认配置" ;;
+        camo) echo "UA2F 明文 HTTP UA 改写 + TTL 统一 + 随机 IPID + NTP 服务器/123 劫持规则" ;;
+        srun) echo "bitsrun 压缩程序（BitSrunLoginGo）、grayrouter-srun 值守服务、srun.yaml 配置模板" ;;
+        *) echo "" ;;
+    esac
+}
+
+component_need_kb() {
+    case "$1" in
+        base) echo 300 ;;
+        camo) echo 1000 ;;
+        srun) echo 3300 ;;
+        all) echo 4200 ;;
+        *) echo 300 ;;
+    esac
+}
+
+component_update_need_kb() {
+    # 更新时：已安装组件是原位覆盖（只需少量备份余量），未安装组件按全新安装算
+    local sum=0 c
+    for c in base camo srun; do
+        if component_installed "$c"; then sum=$((sum + 200)); else sum=$((sum + $(component_need_kb "$c"))); fi
+    done
+    echo "$sum"
+}
+
+component_supported() {
+    local arch
+    arch=$(openwrt_arch)
+    case "$1" in
+        base|all) return 0 ;;
+        camo) [ "$arch" = "mipsel_24kc" ] && return 0; return 1 ;;
+        srun) case "$arch" in mipsel*) return 0 ;; *) return 1 ;; esac ;;
+        *) return 1 ;;
+    esac
+}
+
+component_support_reason() {
+    local arch
+    arch=$(openwrt_arch)
+    case "$1" in
+        base|all) echo "" ;;
+        camo) component_supported camo || echo "内置 UA2F 二进制仅支持 mipsel_24kc（当前 $arch）" ;;
+        srun) component_supported srun || echo "内置 bitsrun 二进制仅支持 mipsel 架构（当前 $arch）" ;;
+        *) echo "未知组件" ;;
+    esac
+}
+
+component_camo_running() {
+    camo_installed && pidof ua2f >/dev/null 2>&1 && table_exists ip grayrouter_ttl && table_exists ip grayrouter_ipid
+}
+
+component_watch_running() {
+    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch'
+}
+
+component_list() {
+    local mode="${1:-}" c first=1 inst run vinst vrun need
+    if [ "$mode" = "--json" ]; then
+        printf '['
+        for c in base camo srun; do
+            inst=false; run=false; sup=false; sreason=""
+            if component_installed "$c"; then
+                inst=true; run=true
+                case "$c" in
+                    camo) component_camo_running || run=false ;;
+                    srun) component_watch_running || run=false ;;
+                esac
+            fi
+            if component_supported "$c"; then sup=true; else sreason=$(component_support_reason "$c"); fi
+            [ "$first" = "1" ] || printf ','
+            first=0
+            printf '{"id":"%s","name":"%s","installed":%s,"running":%s,"supported":%s,"reason":"%s","need_kb":%s,"desc":"%s"}' \
+                "$c" "$(component_cn "$c")" "$inst" "$run" "$sup" "$(json_esc "$sreason")" "$(component_need_kb "$c")" "$(json_esc "$(component_desc "$c")")"
+        done
+        printf ']\n'
+        return 0
+    fi
+    echo "组件表（GrayRouter OpenWrt Lite $(gr_version)）:"
+    for c in base camo srun; do
+        if component_installed "$c"; then
+            vinst="已安装"
+            if [ "$c" = "camo" ]; then
+                if component_camo_running; then vrun="运行中"; else vrun="未开启"; fi
+            elif [ "$c" = "srun" ]; then
+                if component_watch_running; then vrun="守护运行中"; else vrun="未开启自动认证"; fi
+            else
+                vrun="程序版本 $(gr_version)"
+            fi
+        else
+            vinst="未安装"; vrun="-"
+        fi
+        need=$(component_need_kb "$c")
+        echo "  $c  $(component_cn "$c")  [$vinst] $vrun  约需 $(awk -v k="$need" 'BEGIN{printf "%.1f", k/1024}') MB"
+        echo "      $(component_desc "$c")"
+        component_supported "$c" || echo "      [当前设备不支持] $(component_support_reason "$c")"
+    done
+}
+
+manifest_refresh() {
+    command -v sha256sum >/dev/null 2>&1 || return 0
+    local f tmp="$GR_MANIFEST.tmp.$$"
+    : > "$tmp"
+    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt /usr/bin/ua2f /etc/init.d/ua2f /usr/lib/grayrouter-owrt/bitsrun.gz /etc/init.d/grayrouter-srun; do
+        [ -f "$f" ] && sha256sum "$f" >> "$tmp" 2>/dev/null || true
+    done
+    if [ -s "$tmp" ]; then
+        mv -f "$tmp" "$GR_MANIFEST" && chmod 0644 "$GR_MANIFEST" || rm -f "$tmp"
+    else
+        rm -f "$tmp" "$GR_MANIFEST"
+    fi
+    return 0
+}
+
+component_verify_state() {
+    [ -f "$GR_MANIFEST" ] || { echo na; return 0; }
+    command -v sha256sum >/dev/null 2>&1 || { echo na; return 0; }
+    if sha256sum -c "$GR_MANIFEST" >/dev/null 2>&1; then echo ok; else echo diff; fi
+}
+
+component_verify() {
+    local json=0 state out
+    [ "${1:-}" = "--json" ] && json=1
+    state=$(component_verify_state)
+    case "$state" in
+        ok)
+            if [ "$json" = "1" ]; then
+                printf '{"ok":true,"verify":"ok","files":%d}\n' "$(wc -l < "$GR_MANIFEST" | tr -d ' ')"
+            else
+                echo "程序文件校验通过（sha256，共 $(wc -l < "$GR_MANIFEST" | tr -d ' ') 个文件）。"
+            fi
+            return 0 ;;
+        na)
+            if [ "$json" = "1" ]; then
+                echo '{"ok":false,"verify":"na","reason":"manifest-or-sha256-missing"}'
+            else
+                echo "无法校验：缺少 $GR_MANIFEST（旧版安装或已卸载）或系统没有 sha256sum；重新安装/更新后生成。"
+            fi
+            return 0 ;;
+        *)
+            if [ "$json" = "1" ]; then
+                printf '{"ok":false,"verify":"diff","message":"%s"}\n' "$(json_esc "程序文件与 $GR_MANIFEST 不一致（被改动或损坏）")"
+            else
+                echo "校验未通过：以下文件与 $GR_MANIFEST 不一致（被改动或损坏）："
+                out=$(sha256sum -c "$GR_MANIFEST" 2>&1 || true)
+                printf '%s\n' "$out" | awk '!/: OK$/'
+                echo "  → 请用电脑端组件管理器「更新 / 修复」，或重新安装对应组件。"
+            fi
+            return 1 ;;
+    esac
+}
+
+# ---------------- 设备与能力探测（0.5.0 通用化：去硬件/架构硬编码） ----------------
+
+capabilities() {
+    local json=0
+    [ "${1:-}" = "--json" ] && json=1
+    local id=OpenWrt rel=unknown arch kernel model pkg iface ip lan sw ov_free="" mem="" c
+    local b_nft=false b_sha=false b_nc=false b_sw=false
+    local ov_json=null mem_json=null
+    if [ -f /etc/openwrt_release ]; then
+        id=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ID:-OpenWrt}")
+        rel=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-unknown}")
+    fi
+    arch=$(openwrt_arch)
+    kernel=$(uname -r 2>/dev/null || echo unknown)
+    model=$(cat /tmp/sysinfo/model 2>/dev/null | head -1)
+    [ -n "$model" ] || model=$(cat /proc/device-tree/model 2>/dev/null | tr -d '\000' | head -1)
+    [ -n "$model" ] || model=unknown
+    pkg=$(pkg_manager)
+    iface=$(wan_iface)
+    ip=$(iface_ipv4 "$iface")
+    lan=$(lan_ip_now)
+    sw=$(switch_style)
+    if [ -d /overlay ]; then
+        ov_free=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+    fi
+    case "$ov_free" in ''|*[!0-9]*) ov_free="" ;; esac
+    [ -n "$ov_free" ] && ov_json=$ov_free
+    mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    case "$mem" in ''|*[!0-9]*) mem="" ;; esac
+    [ -n "$mem" ] && mem_json=$mem
+    command -v nft >/dev/null 2>&1 && b_nft=true
+    command -v sha256sum >/dev/null 2>&1 && b_sha=true
+    command -v nc >/dev/null 2>&1 && b_nc=true
+    command -v swconfig >/dev/null 2>&1 && b_sw=true
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"mem_avail_kb":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+            "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
+            "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$mem_json" \
+            "$b_nft" "$b_sha" "$b_nc" "$b_sw"
+    else
+        echo "设备与能力探测（GrayRouter OpenWrt Lite $(gr_version)）:"
+        echo "  当前模式  : $(current_mode)"
+        echo "  系统/版本 : $id $rel（内核 $kernel，架构 $arch）"
+        echo "  设备型号  : $model"
+        echo "  包管理器  : $pkg"
+        echo "  出口/WAN  : ${iface:-未发现}（IPv4 ${ip:-无}）"
+        echo "  LAN 地址  : $lan"
+        echo "  交换芯片  : $sw（router on/off 自动切换仅支持 swconfig）"
+        echo "  剩余空间  : overlay ${ov_free:-未知} KB，内存可用 ${mem:-未知} KB"
+        for c in base camo srun; do
+            if component_supported "$c"; then
+                echo "  组件 $c  : 支持"
+            else
+                echo "  组件 $c  : 暂不支持（$(component_support_reason "$c")）"
+            fi
+        done
+    fi
+}
+
+# ---------------- 配置体检（0.5.0，12 项；输出 JSON 供电脑端/桌面端渲染） ----------------
+
+check_config() {
+    local json=0 expect="" a
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            --expect-version) [ $# -ge 2 ] || die "--expect-version 需要参数"; expect=$2; shift 2 ;;
+            --expect-version=*) expect=${1#*=}; shift ;;
+            *) die "未知参数: $1（可用: --json --expect-version V）" ;;
+        esac
+    done
+    local tmp="/tmp/gr_check_items.$$"
+    : > "$tmp"
+    local pass=0 warn=0 fail=0 info=0 lack="" warns="" idx=0
+    local mode iface ip has_ipv4=no online=no code
+    local base_on=off camo=off camo_run=off srun=off srun_cfg=missing miss="" auto=off watch=off
+    local ver rel ov_free ov_used ov_total mem_kb
+
+    mode=$(current_mode)
+    base_installed && base_on=on
+    camo_installed && camo=on
+    component_camo_running && camo_run=on
+    srun_installed && srun=on
+    if [ "$srun" = "on" ]; then
+        if miss=$(srun_cfg_missing); then srun_cfg=missing; else srun_cfg=ok; fi
+    fi
+    [ -f "$GR_SRUN_MARK" ] && auto=on
+    component_watch_running && watch=on
+    iface=$(srun_iface)
+    ip=$(iface_ipv4 "$iface")
+    if [ -n "$ip" ]; then
+        has_ipv4=yes
+        code=$(srun_online_code)
+        [ "$code" = "204" ] && online=yes || online=no
+    fi
+    ver=$(gr_version)
+    rel=$( . /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-?}" )
+
+    add_item() {
+        local id="$1" name="$2" st="$3" txt="$4" hint="${5:-}"
+        case "$st" in
+            pass) pass=$((pass + 1)) ;;
+            warn) warn=$((warn + 1)); warns="${warns:+$warns；}$txt" ;;
+            fail) fail=$((fail + 1)); lack="${lack:+$lack；}$txt" ;;
+            info) info=$((info + 1)) ;;
+        esac
+        idx=$((idx + 1))
+        if [ "$json" = "1" ]; then
+            [ "$idx" = "1" ] || printf ',' >> "$tmp"
+            printf '{"id":"%s","name":"%s","status":"%s","text":"%s","hint":"%s"}' "$id" "$(json_esc "$name")" "$st" "$(json_esc "$txt")" "$(json_esc "$hint")" >> "$tmp"
+        else
+            case "$st" in
+                pass) echo "[通过] $name: $txt" ;;
+                warn) echo "[警告] $name: $txt" ;;
+                fail) echo "[不足] $name: $txt" ;;
+                info) echo "[提示] $name: $txt" ;;
+            esac
+            [ -n "$hint" ] && echo "        修复: $hint"
+        fi
+        return 0
+    }
+
+    [ "$json" = "1" ] || echo "配置体检（GrayRouter OpenWrt Lite $ver，模式 $mode）:"
+
+    # 1 系统
+    add_item "system" "系统" "pass" "系统是 OpenWrt（$rel，$(openwrt_arch)）" ""
+    # 2 基础组件
+    if [ "$base_on" = "on" ]; then
+        add_item "base" "基础组件" "pass" "基础组件已安装" ""
+    else
+        add_item "base" "基础组件" "fail" "基础组件未安装：路由器上没有总控脚本" "选菜单 u 更新/安装 OpenWrt Lite（未安装时会安装全部组件）"
+    fi
+    # 3 伪装组件（可选）
+    if [ "$camo" = "on" ]; then
+        if [ "$camo_run" = "on" ]; then
+            add_item "camo" "伪装组件" "pass" "伪装组件已安装并运行中（camo on）" ""
+        else
+            add_item "camo" "伪装组件" "warn" "伪装组件已安装但未开启（camo off）；需要伪装时选菜单 2 开启" ""
+        fi
+    else
+        add_item "camo" "伪装组件" "info" "伪装组件未安装（可选项，不影响深澜认证；需要时选菜单 1 安装）" ""
+    fi
+    # 4 深澜认证组件 + 5 深澜账号
+    if [ "$srun" = "on" ]; then
+        add_item "srun" "深澜认证组件" "pass" "深澜认证组件已安装" ""
+        if [ "$srun_cfg" = "missing" ]; then
+            [ -n "$miss" ] || miss="domain / username / password 未填全"
+            add_item "srun_account" "深澜账号" "fail" "深澜账号未填完整：$miss" "选菜单 6 填写深澜账号（学校门户、学号、运营商、密码）"
+        elif [ "$(form_val domain)" = "www.msftconnecttest.com" ]; then
+            add_item "srun_account" "深澜账号" "fail" "门户还是示例默认值 www.msftconnecttest.com（未改成学校门户）" "选菜单 6 重新填写学校深澜门户域名/IP"
+        else
+            add_item "srun_account" "深澜账号" "pass" "深澜账号已填完整：门户 $(form_val domain) / 学号 $(form_val username) / 运营商 $(form_val user_type) / 密码已设置" ""
+        fi
+    else
+        add_item "srun" "深澜认证组件" "fail" "深澜认证组件未安装：无法做校园网认证" "选菜单 5 安装/修复 深澜认证组件"
+        add_item "srun_account" "深澜账号" "info" "组件未安装，未检查" ""
+    fi
+    # 6 运行模式
+    if [ "$mode" = "router" ]; then
+        add_item "mode" "运行模式" "pass" "当前是 router 路由模式（可以做校园网认证）" ""
+    else
+        add_item "mode" "运行模式" "fail" "当前是 AP 桥接模式：只能保存配置，不能登录校园网" "现场把校园网线插原 WAN 口 → grayrouter-owrt router on → 180 秒内用 ${GR_LAN_CIDR%/*} 登录并 router confirm"
+    fi
+    # 7 认证接口 IPv4（AP 模式不判定为不足：出口桥接口有 IPv4 不代表已过校园网）
+    if [ "$mode" != "router" ]; then
+        add_item "iface" "认证接口" "info" "当前为 AP 模式（出口 ${iface:-未知}，IPv4 ${ip:-无}）；切 router 模式并接入校园网后再检查认证接口" ""
+    elif [ "$has_ipv4" = "yes" ]; then
+        add_item "iface" "认证接口" "pass" "认证接口 ${iface:-未知} 已取得 IPv4（$ip）" ""
+    else
+        add_item "iface" "认证接口" "fail" "认证接口 ${iface:-未知} 没有 IPv4（校园网未接入 / 不是 DHCP / 网线未插好）" "确认校园网网线插在路由器原 WAN 口；router 模式下用 ifstatus wan 检查"
+    fi
+    # 8 联网状态（提示，不作为硬条件）
+    if [ "$online" = "yes" ]; then
+        add_item "online" "联网状态" "pass" "联网探测：已在线（HTTP 204），当前已通过认证" ""
+    elif [ "$has_ipv4" = "yes" ]; then
+        add_item "online" "联网状态" "info" "联网探测：尚未在线（HTTP 未返回 204），需要登录校园网后才通" ""
+    else
+        add_item "online" "联网状态" "info" "联网探测：接口无 IPv4，无法探测" ""
+    fi
+    # 9 自动认证（建议项）
+    if [ "$srun" = "on" ]; then
+        if [ "$auto" = "on" ]; then
+            if [ "$watch" = "on" ]; then
+                add_item "auto" "自动认证" "pass" "自动认证已开启（开机自动登录 + 掉线重登，守护进程运行中）" ""
+            else
+                add_item "auto" "自动认证" "warn" "自动认证已开启，但守护进程未运行（可先选菜单 8 关闭，再重新开启）" ""
+            fi
+        else
+            add_item "auto" "自动认证" "warn" "自动认证未开启：断线后不会自动重登（确认能登录后建议选菜单 8 开启）" ""
+        fi
+    else
+        add_item "auto" "自动认证" "info" "组件未安装，未检查" ""
+    fi
+    # 10 存储空间
+    if [ -d /overlay ]; then
+        ov_free=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+        ov_used=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $3}')
+        ov_total=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $2}')
+    fi
+    case "$ov_free" in ''|*[!0-9]*) ov_free="" ;; esac
+    if [ -n "$ov_free" ]; then
+        local fmb umb tmb
+        fmb=$(awk -v k="$ov_free" 'BEGIN{printf "%.1f", k/1024}')
+        umb=$(awk -v k="${ov_used:-0}" 'BEGIN{printf "%.1f", k/1024}')
+        tmb=$(awk -v k="${ov_total:-0}" 'BEGIN{printf "%.1f", k/1024}')
+        if [ "$ov_free" -lt 1024 ]; then
+            add_item "overlay" "存储空间" "warn" "overlay 已用 ${umb} MB / 共 ${tmb} MB，仅剩 ${fmb} MB（不足 1 MB，后续安装/更新可能失败）" ""
+        else
+            add_item "overlay" "存储空间" "pass" "overlay 已用 ${umb} MB / 共 ${tmb} MB，剩余 ${fmb} MB" ""
+        fi
+    else
+        add_item "overlay" "存储空间" "info" "无法读取 overlay 空间" ""
+    fi
+    # 11 内存
+    mem_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    case "$mem_kb" in ''|*[!0-9]*) mem_kb="" ;; esac
+    if [ -n "$mem_kb" ]; then
+        local mmb
+        mmb=$(awk -v k="$mem_kb" 'BEGIN{printf "%.1f", k/1024}')
+        if [ "$mem_kb" -lt 10240 ]; then
+            add_item "memory" "内存" "warn" "可用内存 ${mmb} MB（低于 10 MB；登录时需临时解压 bitsrun 约 9.4MB，可能偏紧）" ""
+        else
+            add_item "memory" "内存" "pass" "可用内存 ${mmb} MB" ""
+        fi
+    else
+        add_item "memory" "内存" "info" "无法读取 MemAvailable" ""
+    fi
+    # 12 版本一致性
+    if [ "$base_on" != "on" ]; then
+        add_item "version" "程序版本" "info" "基础组件未安装" ""
+    elif [ "$ver" = "unknown" ] || [ "$ver" = "na" ] || [ -z "$ver" ]; then
+        add_item "version" "程序版本" "warn" "路由器端没有版本记录（旧版安装）；可用菜单 u 更新" ""
+    elif [ -n "$expect" ] && [ "$ver" != "$expect" ]; then
+        add_item "version" "程序版本" "warn" "版本不一致：路由器端 v$ver，电脑安装包 v$expect（建议选菜单 u 更新，保留配置）" ""
+    else
+        add_item "version" "程序版本" "pass" "程序版本一致：v$ver" ""
+    fi
+
+    local ok="true"
+    [ "$fail" -eq 0 ] || ok="false"
+    if [ "$json" = "1" ]; then
+        printf '{"ok":%s,"ver":"%s","expect":"%s","pass":%d,"warn":%d,"fail":%d,"info":%d,"items":[' \
+            "$ok" "$(json_esc "$ver")" "$(json_esc "$expect")" "$pass" "$warn" "$fail" "$info"
+        cat "$tmp"
+        printf ']}\n'
+        rm -f "$tmp"
+    else
+        rm -f "$tmp"
+        echo "------------------------------------------------------------"
+        if [ "$fail" -eq 0 ]; then
+            echo "结论：配置足够，可以登录校园网。"
+            [ "$online" != "yes" ] && echo "        下一步：选菜单 7 测试深澜登录；成功后选菜单 8 开启自动认证。"
+            [ "$warn" -gt 0 ] && echo "        另有 $warn 项提醒（不影响登录）：$warns"
+        else
+            echo "结论：配置还不够，共缺 $fail 项：$lack"
+            echo "        请按上面每项后面的「修复」提示处理，改完后重新选菜单 c 体检。"
+        fi
+    fi
+    [ "$fail" -eq 0 ] || return 1
+    return 0
+}
+
+# ---------------- 组件更新（0.5.0：后端负责版本守卫/逐组件安装/恢复服务/校验） ----------------
+
+component_update() {
+    need_root
+    local from="" expect="" force=0 json=0 a
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --from) [ $# -ge 2 ] || die "--from 需要参数"; from=$2; shift 2 ;;
+            --from=*) from=${1#*=}; shift ;;
+            --expect-version) [ $# -ge 2 ] || die "--expect-version 需要参数"; expect=$2; shift 2 ;;
+            --expect-version=*) expect=${1#*=}; shift ;;
+            --force) force=1; shift ;;
+            --json) json=1; shift ;;
+            *) die "未知参数: $1（可用: --from DIR --expect-version V --force --json）" ;;
+        esac
+    done
+    local pkg target cur comps="" c rc ok=1 log=/tmp/grayrouter-owrt-update.log
+    if [ -n "$from" ]; then
+        pkg=$from
+    else
+        pkg=$(component_find_pkg) || {
+            if [ "$json" = "1" ]; then printf '{"ok":false,"updated":false,"reason":"pkg-missing","message":"%s"}\n' "$(json_esc "未找到安装包（install.sh）")"; else echo "错误: 未找到安装包（install.sh）" >&2; fi
+            return 1
+        }
+    fi
+    if [ ! -f "$pkg/install.sh" ] || [ ! -f "$pkg/VERSION" ]; then
+        if [ "$json" = "1" ]; then printf '{"ok":false,"updated":false,"reason":"pkg-invalid","message":"%s"}\n' "$(json_esc "安装包目录无效（缺少 install.sh 或 VERSION）: $pkg")"; else echo "错误: 安装包目录无效（缺少 install.sh 或 VERSION）: $pkg" >&2; fi
+        return 1
+    fi
+    target=$(tr -d ' \t\r\n' < "$pkg/VERSION")
+    [ -n "$target" ] || target=unknown
+    cur=$(gr_version)
+    if [ -n "$expect" ] && [ "$expect" != "$target" ]; then
+        if [ "$json" = "1" ]; then printf '{"ok":false,"updated":false,"reason":"expect-mismatch","expect":"%s","to":"%s","message":"%s"}\n' "$(json_esc "$expect")" "$(json_esc "$target")" "$(json_esc "安装包版本 v$target 与 --expect-version v$expect 不一致")"; else echo "错误: 安装包版本 v$target 与 --expect-version v$expect 不一致" >&2; fi
+        return 1
+    fi
+    local same=0 downgrade=0
+    [ "$cur" = "$target" ] && same=1
+    if [ "$same" = "0" ] && [ "$cur" != "unknown" ] && [ "$cur" != "na" ]; then
+        case "$cur$target" in
+            *[!0-9.]*) ;;
+            *) [ "$(ver_cmp "$cur" "$target")" = "1" ] && downgrade=1 ;;
+        esac
+    fi
+    if [ "$same" = "1" ] && [ "$force" != "1" ]; then
+        if [ "$json" = "1" ]; then
+            printf '{"ok":true,"updated":false,"reason":"same-version","ver":"%s","message":"%s"}\n' "$(json_esc "$cur")" "$(json_esc "已是最新版本 v$cur；需要强制重装/修复请加 --force")"
+        else
+            echo "已是最新版本（v$cur），未做改动。需要强制重装/修复请加 --force。"
+        fi
+        return 0
+    fi
+    if [ "$downgrade" = "1" ] && [ "$force" != "1" ]; then
+        if [ "$json" = "1" ]; then printf '{"ok":false,"updated":false,"reason":"downgrade","ver":"%s","to":"%s","message":"%s"}\n' "$(json_esc "$cur")" "$(json_esc "$target")" "$(json_esc "安装包（v$target）比路由器端（v$cur）旧，拒绝降级；确认要降级请加 --force")"; else echo "错误: 安装包（v$target）比路由器端（v$cur）旧，拒绝降级；确认要降级请加 --force。" >&2; fi
+        return 1
+    fi
+    camo_installed && comps="camo"
+    srun_installed && comps="${comps:+$comps }srun"
+    [ -n "$comps" ] || comps="base"
+    # overlay 空间预检
+    local need free_kb
+    need=$(component_update_need_kb)
+    if [ -d /overlay ]; then
+        free_kb=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+        case "$free_kb" in ''|*[!0-9]*) free_kb=0 ;; esac
+        if [ "$free_kb" -gt 0 ] && [ "$free_kb" -lt "$need" ]; then
+            if [ "$json" = "1" ]; then printf '{"ok":false,"updated":false,"reason":"space","need_kb":%s,"free_kb":%s,"message":"%s"}\n' "$need" "$free_kb" "$(json_esc "overlay 空间不够：至少需要约 $need KB，当前剩余 $free_kb KB")"; else echo "错误: overlay 空间不够：至少需要约 $need KB，当前剩余 $free_kb KB" >&2; fi
+            return 1
+        fi
+    fi
+    local was_camo_run=0 was_auto=0 was_watch=0
+    component_camo_running && was_camo_run=1
+    [ -f "$GR_SRUN_MARK" ] && was_auto=1
+    component_watch_running && was_watch=1
+    : > "$log"
+    local done_list="" one=/tmp/grayrouter-owrt-update.$$.out
+    for c in $comps; do
+        printf -- '--- install --component %s ---\n' "$c" >> "$log"
+        sh "$pkg/install.sh" --component "$c" --install-deps > "$one" 2>&1
+        rc=$?
+        cat "$one" >> "$log"
+        if [ "$json" != "1" ]; then cat "$one"; fi
+        if [ "$rc" != "0" ]; then ok=0; break; fi
+        done_list="${done_list:+$done_list,}$c"
+    done
+    rm -f "$one"
+    if [ "$ok" != "1" ]; then
+        if [ "$json" = "1" ]; then
+            printf '{"ok":false,"updated":false,"reason":"install-failed","component":"%s","log":"%s"}\n' "$c" "$log"
+        else
+            echo "更新失败（组件 $c 安装返回码 $rc）。完整日志: $log"
+            echo "旧程序文件已备份在 $GR_ETC/backup-install-*/，可手动恢复。"
+        fi
+        return 1
+    fi
+    # 更新后恢复此前正在运行的伪装层 / 自动认证守护
+    local restored=""
+    if [ "$was_camo_run" = "1" ] && ! component_camo_running; then
+        /usr/sbin/grayrouter-owrt camo on >> "$log" 2>&1 && restored="${restored:+$restored,}camo_on"
+    fi
+    if [ "$was_auto" = "1" ] && [ "$was_watch" = "1" ] && ! component_watch_running; then
+        [ -x /etc/init.d/grayrouter-srun ] && /etc/init.d/grayrouter-srun restart >> "$log" 2>&1 && restored="${restored:+$restored,}srun_watch"
+    fi
+    local newver camo_state=off camo_run_state=off srun_state=off cfg_state=na auto_state=off watch_state=off verify_state
+    newver=$(gr_version)
+    camo_installed && camo_state=on
+    component_camo_running && camo_run_state=on
+    srun_installed && srun_state=on
+    if [ "$srun_state" = "on" ]; then if srun_cfg_missing >/dev/null 2>&1; then cfg_state=missing; else cfg_state=ok; fi; fi
+    [ -f "$GR_SRUN_MARK" ] && auto_state=on
+    component_watch_running && watch_state=on
+    verify_state=$(component_verify_state)
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"updated":true,"from":"%s","to":"%s","ver":"%s","components":["%s"],"camo":"%s","camo_run":"%s","srun":"%s","srun_cfg":"%s","srun_auto":"%s","watch":"%s","verify":"%s","restored":"%s","log":"%s"}\n' \
+            "$(json_esc "$cur")" "$(json_esc "$target")" "$(json_esc "$newver")" "$(printf '%s' "$done_list" | sed 's/,/","/g')" \
+            "$camo_state" "$camo_run_state" "$srun_state" "$cfg_state" "$auto_state" "$watch_state" "$verify_state" "$restored" "$log"
+        return 0
+    fi
+    echo "更新完成：路由器端 OpenWrt Lite 已更新到 v$newver（配置与账号已保留）。"
+    echo "  本次安装组件: $done_list"
+    if [ "$camo_state" = "on" ]; then
+        if [ "$camo_run_state" = "on" ]; then echo "  伪装: 已安装，运行中"; else echo "  伪装: 已安装，未开启（需要时执行 camo on）"; fi
+    else
+        echo "  伪装: 未安装"
+    fi
+    if [ "$srun_state" = "on" ]; then
+        if [ "$cfg_state" = "ok" ]; then echo "  深澜: 已安装，账号已填（srun.yaml 保留）；自动认证 auto=$auto_state，守护进程 watch=$watch_state"; else echo "  深澜: 已安装，账号未填完整；自动认证 auto=$auto_state，守护进程 watch=$watch_state"; fi
+    else
+        echo "  深澜: 未安装"
+    fi
+    if [ "$verify_state" = "ok" ]; then echo "  校验: 已安装程序文件 sha256 校验通过"; else echo "  校验: $verify_state"; fi
+    [ -n "$restored" ] && echo "  已恢复服务: $restored"
+    echo "  当前模式: $(current_mode)；建议执行 grayrouter-owrt check-config 做一次配置体检。"
+    return 0
+}
+
 srun_operator_cn() {
     case "${1:-}" in
         cmcc) echo "中国移动 (cmcc)" ;;
@@ -817,30 +1429,35 @@ srun_operator_cn() {
 }
 
 component_status() {
+    local json=0
+    [ "${1:-}" = "--json" ] && json=1
     local camo=off camo_run=off srun=off srun_cfg=na srun_auto=off svc=off online=unknown
-    local iface ip has_ip=no mode
+    local iface ip has_ip=no mode base=off ver verify
     mode=$(current_mode)
-    if camo_installed; then
-        camo=on
-        if pidof ua2f >/dev/null 2>&1 && table_exists ip grayrouter_ttl && table_exists ip grayrouter_ipid; then
-            camo_run=on
-        fi
-    fi
+    ver=$(gr_version)
+    base_installed && base=on
+    camo_installed && camo=on
+    component_camo_running && camo_run=on
     if srun_installed; then
         srun=on
         if srun_cfg_missing >/dev/null 2>&1; then srun_cfg=missing; else srun_cfg=ok; fi
     fi
     [ -f "$GR_SRUN_MARK" ] && srun_auto=on
-    ps w 2>/dev/null | grep -q '[g]rayrouter-owrt srun watch' && svc=on
+    component_watch_running && svc=on
     iface=$(srun_iface)
     ip=$(iface_ipv4 "$iface")
     if [ -n "$ip" ]; then
         has_ip=yes
         if srun_online_code | grep -qx '204'; then online=yes; else online=no; fi
     fi
+    if [ "$json" = "1" ]; then
+        verify=$(component_verify_state)
+        printf '{"base":"%s","camo":"%s","camo_run":"%s","srun":"%s","srun_cfg":"%s","srun_auto":"%s","watch":"%s","mode":"%s","iface":"%s","has_ipv4":"%s","online":"%s","ver":"%s","verify":"%s","names":{"base":"%s","camo":"%s","srun":"%s"}}\n' \
+            "$base" "$camo" "$camo_run" "$srun" "$srun_cfg" "$srun_auto" "$svc" "$mode" "$iface" "$has_ip" "$online" "$ver" "$verify" "$(component_cn base)" "$(component_cn camo)" "$(component_cn srun)"
+        return 0
+    fi
     # 机器可读首行（供电脑端组件管理器解析；不含密码）
-    ver=$(gr_version)
-    echo "COMPONENTS base=on camo=$camo camo_run=$camo_run srun=$srun srun_cfg=$srun_cfg srun_auto=$srun_auto watch=$svc mode=$mode iface=$iface has_ipv4=$has_ip online=$online ver=$ver"
+    echo "COMPONENTS base=$base camo=$camo camo_run=$camo_run srun=$srun srun_cfg=$srun_cfg srun_auto=$srun_auto watch=$svc mode=$mode iface=$iface has_ipv4=$has_ip online=$online ver=$ver"
     echo "组件状态（GrayRouter OpenWrt Lite $ver）:"
     echo "  [基础组件] 已安装 | 程序版本 $ver"
     echo "             总控 /usr/sbin/grayrouter-owrt，配置 $GR_CONF"
@@ -881,7 +1498,24 @@ component_install() {
     need_root
     local what="${1:-}" pkg
     case "$what" in camo|srun|all|base) ;; *) die "用法: grayrouter-owrt component install camo|srun|all|base" ;; esac
+    case "$what" in
+        camo|srun)
+            component_supported "$what" || die "当前设备不支持安装 $(component_cn "$what")：$(component_support_reason "$what")；基础组件及体检/更新等通用功能仍可使用"
+            ;;
+    esac
     pkg=$(component_find_pkg) || die "未找到安装包（install.sh）。请从电脑端运行“组件管理器”（会自动上传安装包），或把 openwrt-lite 目录传到 /tmp/openwrt-lite 后重试"
+    # overlay 空间预检（与组件表估算一致；不足时拒绝安装）
+    local need free_kb need_mb free_mb
+    need=$(component_need_kb "$what")
+    if [ -d /overlay ]; then
+        free_kb=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+        case "$free_kb" in ''|*[!0-9]*) free_kb=0 ;; esac
+        if [ "$free_kb" -gt 0 ] && [ "$free_kb" -lt "$need" ]; then
+            need_mb=$(awk -v k="$need" 'BEGIN{printf "%.1f", k/1024}')
+            free_mb=$(awk -v k="$free_kb" 'BEGIN{printf "%.1f", k/1024}')
+            die "overlay 空间不够安装 $(component_cn "$what")：约需 ${need_mb} MB，当前剩余 ${free_mb} MB；请先卸载不用的组件或清理旧备份"
+        fi
+    fi
     echo "使用安装包: $pkg"
     sh "$pkg/install.sh" --component "$what" --install-deps
 }
@@ -904,6 +1538,7 @@ component_remove() {
                 camo_off >/dev/null 2>&1 || true
                 rm -f /usr/bin/ua2f /etc/init.d/ua2f /etc/config/ua2f /tmp/grayrouter-owrt-ua2f.log
                 rm -f "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig"
+                manifest_refresh
                 echo "已卸载伪装组件：UA2F 程序、服务、配置及 4 张伪装 nft 表已移除，NTP 服务开关已恢复原值。"
             else
                 echo "伪装组件本来就未安装，无需卸载。"
@@ -917,6 +1552,7 @@ component_remove() {
                 rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
                 rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
                 rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
+                manifest_refresh
                 echo "已卸载深澜认证组件：bitsrun 压缩程序、grayrouter-srun 值守服务与运行时日志已移除。"
             else
                 rm -f "$GR_SRUN_MARK"
@@ -947,7 +1583,9 @@ component_remove() {
                 /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
             fi
             rm -f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt
+            rm -f "$GR_MANIFEST"
             if [ "$purge" = "1" ]; then
+                rm -f "$GR_KEEP_FILE"
                 rm -rf "$GR_ETC"
                 echo "已删除配置目录 $GR_ETC"
             else
@@ -977,6 +1615,7 @@ component_remove() {
             fi
             # 删除总控脚本自身放在最后（ash 仍持有已打开的文件描述符，可继续执行）
             rm -f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt
+            rm -f "$GR_MANIFEST"
             rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
             rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
             rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
@@ -985,6 +1624,7 @@ component_remove() {
                 nft delete table $t >/dev/null 2>&1 || true
             done
             if [ "$purge" = "1" ]; then
+                rm -f "$GR_KEEP_FILE"
                 rm -rf "$GR_ETC"
                 echo "已按 --purge-config 删除整个配置目录 $GR_ETC（含 srun.yaml 账号密码）。"
             else
@@ -1000,13 +1640,14 @@ component_remove() {
 }
 
 show_status() {
-    local mode lan proto wan_ip ua_state
+    local mode lan proto wan_ip ua_state wan_if
     mode=$(current_mode)
     lan=$(uci -q get network.lan.ipaddr 2>/dev/null || echo unknown)
+    wan_if=$(wan_iface)
     echo "GrayRouter OpenWrt Lite 状态"
     echo "  模式        : $mode"
     echo "  LAN 地址    : $lan"
-    echo "  WAN         : proto=$(uci -q get network.wan.proto 2>/dev/null || echo none) ip=$(ip -4 addr show eth0.2 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
+    echo "  WAN         : iface=${wan_if:-未发现} proto=$(uci -q get network.wan.proto 2>/dev/null || echo none) ip=$(iface_ipv4 "$wan_if")"
     echo "  主机名/版本 : $(uci -q get system.@system[0].hostname 2>/dev/null || echo unknown) / $(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-?}")"
     echo "  OpenWrt Lite: $(gr_version)"
     echo "  系统时间    : $(date '+%F %T %Z')"
@@ -1041,12 +1682,24 @@ usage() {
                           手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
   srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
   version                 显示 OpenWrt Lite 程序版本（路由器端）
-  component status        查看组件（基础 / 伪装 / 深澜认证）安装、运行与版本状态
+  check-config [--json] [--expect-version V]
+                          配置体检 12 项（系统/组件/账号/模式/网口/联网/自动/空间/内存/版本）；
+                          退出码 0=配置够用，1=有不足项；--json 输出机器可读结果
+  capabilities [--json]   设备与能力探测：系统/版本/架构/包管理器/WAN 接口/交换芯片/空间/工具/组件支持
+  component status [--json]      查看组件安装、运行与版本状态（JSON 供电脑端/桌面端）
+  component list [--json]        组件表（id、中文名、是否安装/运行、当前设备是否支持、需求空间、说明）
+  component verify [--json]      按 manifest.sha256 校验已安装程序文件是否完整
+  component update [--from DIR] --expect-version V [--force] [--json]
+                          更新已安装组件到安装包版本（保留配置；同版本需 --force，拒绝降级）
   component install camo|srun|all|base
                           安装、修复或更新组件（需本地已有安装包，如 /tmp/openwrt-lite）
   component remove camo|srun|base|all [--purge-config]
                           卸载组件（卸载深澜默认保留 srun.yaml 账号配置）
   diag                    排障信息
+
+说明：改 root 密码、网络接口、Wi-Fi、重启、sysupgrade 固件升级等，请直接用 OpenWrt 原生方式
+      （LuCI 网页 http://<路由器IP>/ 、uci 命令或 /etc/init.d/network restart）；
+      本脚本只读这些配置，不接管它们。sysupgrade 保留清单：/lib/upgrade/keep.d/grayrouter-owrt
 EOF
 }
 
@@ -1090,9 +1743,20 @@ case "$cmd" in
             *) usage; exit 2 ;;
         esac
         ;;
+    check-config)
+        shift
+        check_config "$@"
+        ;;
+    capabilities)
+        shift
+        capabilities "$@"
+        ;;
     component)
         case "${2:-status}" in
-            status) component_status ;;
+            status) component_status "${3:-}" ;;
+            list) component_list "${3:-}" ;;
+            verify) component_verify "${3:-}" ;;
+            update) shift 2; component_update "$@" ;;
             install) shift 2; component_install "$@" ;;
             remove) shift 2; component_remove "$@" ;;
             *) usage; exit 2 ;;

@@ -6,28 +6,24 @@
 
   功能（全中文菜单）：
     自动探测路由器（AP: 192.168.60.2 / router: 192.168.168.1），并精确检测系统是否为 OpenWrt
-      （要求 /etc/openwrt_release 中 DISTRIB_ID=OpenWrt；横幅显示系统版本/架构与程序版本，不是 OpenWrt 则拒绝操作）
-    组件存在性预检：每个操作前先检测所需组件是否已安装、overlay 空间是否够；缺组件时直接中文提示，不会硬执行报错
+      （要求 /etc/openwrt_release 中 DISTRIB_ID=OpenWrt；非 OpenWrt 拒绝操作）
+    组件存在性预检：操作前检测组件是否已安装、overlay 空间是否够；缺组件时直接中文提示
     【伪装组件】 安装/修复、开启(camo on)、关闭(camo off)、卸载
-    【深澜认证组件】 安装/修复、填写账号（门户/学号/运营商/密码）、测试登录、开启/关闭自动认证、卸载
-    【查看与维护】 全部状态、深澜日志、诊断、配置体检（账号/模式/网口/空间/内存够不够）、
-                   更新 OpenWrt Lite（把路由器端更新到本电脑安装包版本，保留账号与配置）
+    【深澜认证组件】 安装/修复、填写账号（门户/学号/运营商/密码）、测试登录、开关自动认证、卸载
+    【查看与维护】 状态、深澜日志、诊断、配置体检、更新（保留配置）、打开 OpenWrt 网页（o）、原生功能指示（h）
+    体检与更新由路由器端 grayrouter-owrt 完成（check-config / component update），
+    本脚本只负责中文菜单、确认与 SSH 转发，不重复后端业务逻辑。
 
-  非交互用法（供自动化/测试）：
-    -Action status | components | install-camo | remove-camo | camo-on | camo-off
-            | install-srun | remove-srun | srun-check | srun-fill | srun-login
-            | srun-auto-on | srun-auto-off | logs | diag | check-config | update
-    -Action srun-fill 需同时给出 -Domain -Username -UserType -Password（或已保存默认值）。
-    -Action update 需加 -Yes 确认；版本一致时需再加 -Force 才会重装/修复。
-    -Action remove-srun 时加 -PurgeConfig 会同时删除路由器上的 srun.yaml 账号密码。
-    -Yes 非交互确认（跳过交互式询问）。
+  非交互用法：-Action status|components|install-camo|remove-camo|camo-on|camo-off|install-srun|remove-srun|
+            srun-check|srun-fill|srun-login|srun-auto-on|srun-auto-off|logs|diag|check-config|update|web|native-help
+    -Action srun-fill 需给出 -Domain -Username -UserType -Password；-Action update 需加 -Yes（同版本需再加 -Force）。
+    -Action remove-srun 加 -PurgeConfig 会同时删除路由器上的 srun.yaml 账号密码；-Yes 跳过交互确认。
+    -Json 与 -Action 连用：标准输出只输出一行 JSON（供 Flutter 桌面端解析），中文提示静默。
 
-  说明：
-    * 安装/更新组件时会把本地 openwrt-lite 目录打包上传到路由器 /tmp/gr-pkg 再安装，用完即删；
-      卸载组件由路由器上的总控脚本直接完成，不上传安装包。
-    * 不会自动切换 router 模式，也不会修改 IP/Wi-Fi 等网络配置。
-    * 密码只经 SSH 标准输入传给路由器，不进入命令行、不写入本地文件、不回显。
+  说明：安装/更新时把本地 openwrt-lite 打包上传到路由器 /tmp/gr-pkg 再安装，用完即删；
+        不会自动切换 router 模式，也不改 IP/Wi-Fi；密码只经 SSH 标准输入传输，不进命令行、不落盘、不回显。
 #>
+
 [CmdletBinding()]
 param(
     [string]$Router = "",
@@ -43,12 +39,20 @@ param(
     [switch]$PurgeConfig,
     [switch]$Force,
     [switch]$Yes,
-    [switch]$NoTest
+    [switch]$NoTest,
+    [switch]$Json
 )
 
 $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 try { $OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+$script:JsonMode = $Json.IsPresent
+$script:JsonPayload = $null
+if ($script:JsonMode) {
+    # JSON 模式：覆盖 Write-Host 静默中文提示，标准输出只留给最终一行 JSON
+    function Write-Host { param([Parameter(ValueFromRemainingArguments = $true)]$Rest, $ForegroundColor, $BackgroundColor, [switch]$NoNewline, $Separator) }
+}
 
 if (-not $PkgDir) { $PkgDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
 if (-not (Test-Path (Join-Path $PkgDir "install.sh"))) {
@@ -176,6 +180,100 @@ function Get-State {
     return [pscustomobject]@{ Map = $map; Text = $r.Out }
 }
 
+# ---------- JSON / 网页 / 原生提示 辅助（0.5.0） ----------
+
+function ConvertFrom-JsonText {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $null }
+    $t = $Text.Trim()
+    if (-not ($t.StartsWith('{') -or $t.StartsWith('['))) {
+        $i = $t.IndexOfAny([char[]]@('{', '['))
+        if ($i -lt 0) { return $null }
+        $j = [Math]::Max($t.LastIndexOf('}'), $t.LastIndexOf(']'))
+        if ($j -le $i) { return $null }
+        $t = $t.Substring($i, $j - $i + 1)
+    }
+    try { return ($t | ConvertFrom-Json) } catch { return $null }
+}
+
+function Write-JsonPayload {
+    param($Payload)
+    $json = $Payload | ConvertTo-Json -Depth 8 -Compress
+    [Console]::Out.WriteLine($json)
+}
+
+function Get-StateJson {
+    # 优先用路由器端 component status --json（单一数据源）；旧版后端回退到 KV 文本转换
+    $r = Invoke-Remote "if [ -x /usr/sbin/grayrouter-owrt ]; then grayrouter-owrt component status --json 2>/dev/null; else echo '{}'; fi"
+    $obj = ConvertFrom-JsonText $r.Out
+    if ($null -ne $obj -and ($obj.PSObject.Properties.Name -contains 'base')) { return $obj }
+    $st = Get-State
+    $o = [ordered]@{}
+    foreach ($k in @('base', 'camo', 'camo_run', 'srun', 'srun_cfg', 'srun_auto', 'watch', 'mode', 'iface', 'has_ipv4', 'online', 'ver')) {
+        $v = "-"
+        if ($st.Map.ContainsKey($k)) { $v = $st.Map[$k] }
+        $o[$k] = $v
+    }
+    $o['verify'] = "na"
+    return [pscustomobject]$o
+}
+
+function Get-ComponentListJson {
+    $r = Invoke-Remote "if [ -x /usr/sbin/grayrouter-owrt ]; then grayrouter-owrt component list --json 2>/dev/null; else echo '[]'; fi"
+    $obj = ConvertFrom-JsonText $r.Out
+    if ($null -eq $obj) { return @() }
+    return $obj
+}
+
+function Get-CheckJson {
+    param([string]$ExpectVersion = "")
+    $cmd = "grayrouter-owrt check-config --json"
+    if ($ExpectVersion) { $cmd += " --expect-version " + (Quote-Remote $ExpectVersion) }
+    $r = Invoke-Remote $cmd
+    return [pscustomobject]@{ Json = (ConvertFrom-JsonText $r.Out); Text = $r.Out; Code = $r.Code }
+}
+
+function Get-LuCiUrl {
+    return "http://$($script:Router)/"
+}
+
+function Open-OpenWrtWeb {
+    $url = Get-LuCiUrl
+    Write-Host "正在用默认浏览器打开 OpenWrt 网页后台（LuCI）：$url" -ForegroundColor Cyan
+    try {
+        Start-Process $url
+        return $true
+    } catch {
+        Write-Host "× 无法自动打开浏览器：$($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host "  请手动在浏览器地址栏输入：$url" -ForegroundColor Cyan
+        return $false
+    }
+}
+
+function Get-NativeHelpText {
+    $url = Get-LuCiUrl
+    $lines = @(
+        "================ OpenWrt 原生功能（本工具不接管，请用 OpenWrt 自带方式） ================",
+        "  以下操作属于 OpenWrt 系统本身，本管理器只读取、不修改；请直接用网页后台（LuCI）或原生命令：",
+        "    1) 打开网页后台（LuCI）  ：菜单 o，或浏览器访问 $url",
+        "    2) 修改 root 密码        ：LuCI「系统 → 管理权 → 路由器密码」，或 SSH 登录后执行 passwd",
+        "    3) 网络 / 接口 / DHCP    ：LuCI「网络 → 接口」，或 uci show network；修改后 /etc/init.d/network restart",
+        "    4) Wi-Fi 无线设置        ：LuCI「网络 → 无线」（改 SSID / 密码 / 信道）",
+        "    5) 重启路由器            ：LuCI「系统 → 重启」，或 SSH 执行 reboot",
+        "    6) 固件升级（sysupgrade）：LuCI「系统 → 备份/升级」；本工具配置已写入 /lib/upgrade/keep.d/grayrouter-owrt，",
+        "                               固件升级后保留 /etc/grayrouter-owrt/ 与 /etc/config/ua2f",
+        "    7) 系统日志 / 启动项     ：LuCI「状态 → 系统日志」「系统 → 启动项 / 计划任务」，或 logread",
+        "    8) 时间同步（NTP）       ：LuCI「系统 → 系统 → 时间同步」，或 grayrouter-owrt timesync（HTTP 校时）",
+        "",
+        "  SSH 登录路由器（在电脑终端执行）：",
+        "    ssh -i <私钥文件> root@$($script:Router)",
+        "  本工具只负责两个组件：伪装组件（UA2F / TTL / IPID / NTP 劫持）与深澜认证组件（srun）。",
+        "    它们的安装、开启、关闭、卸载、账号、测试登录、自动认证与更新，请用本管理器菜单或 grayrouter-owrt 命令。",
+        "====================================================================================="
+    )
+    return ($lines -join "`n")
+}
+
 function Get-ModeCn {
     param([string]$m)
     if ($m -eq 'router') { return "router 路由模式" }
@@ -260,7 +358,9 @@ function Show-Menu {
     Write-Host "  【查看与维护】" -ForegroundColor Yellow
     Write-Host "    s) 查看全部状态              l) 查看深澜最近日志"
     Write-Host "    c) 配置体检（配置够不够）    u) 更新 OpenWrt Lite（保留配置）"
-    Write-Host "    d) 诊断信息（nft/UA2F/网络） 0) 退出"
+    Write-Host "    d) 诊断信息（nft/UA2F/网络）  o) 打开 OpenWrt 网页（LuCI）"
+    Write-Host "    h) OpenWrt 原生功能指示      0) 退出"
+    Write-Host "  提示：改密码/网络/Wi-Fi/重启/固件升级等 OpenWrt 原生功能请选 h 或 o。" -ForegroundColor DarkGray
     Write-Host ""
 }
 
@@ -341,22 +441,32 @@ function Send-Package {
     return "/tmp/gr-pkg/$PkgLeaf"
 }
 
+function Test-BackendNew {
+    # 路由器端是否为 0.5.0+（支持组件表空间预检与 component update 新通道）
+    param($Map = $null)
+    if ($null -eq $Map) { $Map = (Get-State).Map }
+    $v = "unknown"
+    if ($Map.ContainsKey('ver')) { $v = $Map['ver'] }
+    if ($v -notmatch '^\d+(\.\d+)*$') { return $false }
+    try { return ([version]$v -ge [version]'0.5.0') } catch { return $false }
+}
+
 function Install-Component {
     param([string]$Component)
-    if (-not (Test-OverlaySpace -Components @($Component) -What "安装$(Get-ComponentCn $Component)")) { return 9 }
     try {
         $remotePkg = Send-Package
     } catch {
         Write-Host "错误：$($_.Exception.Message)" -ForegroundColor Red
         return 1
     }
-    $nameCn = "全部组件（基础 + 伪装 + 深澜）"
-    if ($Component -eq "camo") { $nameCn = "伪装组件" }
-    elseif ($Component -eq "srun") { $nameCn = "深澜认证组件" }
-    elseif ($Component -eq "base") { $nameCn = "基础组件" }
+    $nameCn = Get-ComponentCn $Component
     Write-Host "正在安装/修复 $nameCn ..." -ForegroundColor Cyan
-    $cmd = "sh $remotePkg/install.sh --component $Component --install-deps; rc=`$?; rm -rf /tmp/gr-pkg; exit `$rc"
-    $r = Invoke-Remote $cmd
+    if (Test-BackendNew) {
+        # 0.5.0+ 后端：overlay 空间预检（组件表估算）与安装统一由 grayrouter-owrt component install 完成
+        $r = Invoke-Remote "GR_PKG_DIR=$remotePkg grayrouter-owrt component install $Component; rc=`$?; rm -rf /tmp/gr-pkg; exit `$rc"
+    } else {
+        $r = Invoke-Remote "sh $remotePkg/install.sh --component $Component --install-deps; rc=`$?; rm -rf /tmp/gr-pkg; exit `$rc"
+    }
     Write-Host $r.Out
     if ($r.Code -eq 0) {
         Write-Host "$nameCn 安装完成。" -ForegroundColor Green
@@ -620,7 +730,7 @@ function Show-Logs {
     $cmd = "echo '--- 最近一次认证结果 ---'; cat /tmp/grayrouter-srun.last 2>/dev/null || echo '(暂无记录)'; echo; echo '--- 认证输出（最近 30 行，已脱敏）---'; if [ -f /tmp/grayrouter-srun.log ]; then sed -e 's/password.*/password: ******/g' -e 's/passwd.*/passwd: ******/g' /tmp/grayrouter-srun.log | tail -n 30; else echo '(暂无输出日志)'; fi; echo; echo '--- 自动守护日志（最近 15 行）---'; tail -n 15 /tmp/grayrouter-srun-watch.log 2>/dev/null || echo '(暂无守护日志)'"
     $r = Invoke-Remote $cmd
     $txt = $r.Out -replace '(?i)(password\s*[:=]\s*)\S+', '$1******'
-    Write-Host $txt
+    return $txt
 }
 
 # ---------- 组件存在性预检 / 配置体检 / 更新（0.4.0） ----------
@@ -682,76 +792,6 @@ function Assert-Component {
     return $false
 }
 
-function Get-OverlayInfo {
-    $r = Invoke-Remote "df -k /overlay 2>/dev/null | awk 'NR==2{print `$2, `$3, `$4}'"
-    $t = ($r.Out -replace "`r", "").Trim()
-    $parts = @($t -split '\s+')
-    if ($parts.Count -ge 3 -and $parts[0] -match '^\d+$' -and $parts[1] -match '^\d+$' -and $parts[2] -match '^\d+$') {
-        return [pscustomobject]@{ TotalKb = [int64]$parts[0]; UsedKb = [int64]$parts[1]; FreeKb = [int64]$parts[2] }
-    }
-    return $null
-}
-
-function Get-MemAvailableKb {
-    $r = Invoke-Remote "awk '/^MemAvailable:/{print `$2}' /proc/meminfo 2>/dev/null"
-    $t = ($r.Out -replace "`r", "").Trim()
-    if ($t -match '^\d+$') { return [int64]$t }
-    return $null
-}
-
-function Get-ComponentNeedKb {
-    param([string[]]$Components)
-    $sum = 0
-    foreach ($c in $Components) {
-        switch ($c) {
-            "base" { $sum += 300 }
-            "camo" { $sum += 1000 }
-            "srun" { $sum += 3300 }
-            "all"  { $sum += 4200 }
-            default { $sum += 300 }
-        }
-    }
-    if ($sum -le 0) { $sum = 300 }
-    return $sum
-}
-
-function Get-UpdateNeedKb {
-    # 更新时：已安装组件是原位覆盖（旧文件备份很小），只需少量余量；未安装组件按全新安装算
-    param([string[]]$Components, $Map)
-    $sum = 0
-    foreach ($c in $Components) {
-        if ($c -eq 'all') { $sum += 4200; continue }
-        if (Test-HasComponent $Map $c) { $sum += 200; continue }
-        switch ($c) {
-            "base" { $sum += 300 }
-            "camo" { $sum += 1000 }
-            "srun" { $sum += 3300 }
-            default { $sum += 300 }
-        }
-    }
-    if ($sum -le 0) { $sum = 200 }
-    return $sum
-}
-
-function Format-Mb {
-    param([int64]$Kb)
-    return ("{0:0.0} MB" -f ($Kb / 1024.0))
-}
-
-function Test-OverlaySpace {
-    param([string[]]$Components, [string]$What = "安装", [int64]$NeedKb = 0)
-    $ov = Get-OverlayInfo
-    if ($null -eq $ov) { return $true }
-    $need = $NeedKb
-    if ($need -le 0) { $need = Get-ComponentNeedKb $Components }
-    if ($ov.FreeKb -lt $need) {
-        Write-Host "× 路由器 overlay 空间不够，无法$What：约需 $(Format-Mb $need)，当前只剩 $(Format-Mb $ov.FreeKb)。" -ForegroundColor Red
-        Write-Host "  → 请先卸载不用的组件（菜单 4 / 9），清理路由器上的旧日志后再试。" -ForegroundColor Yellow
-        return $false
-    }
-    return $true
-}
-
 function Test-SrunReady {
     param([string]$What = "深澜认证")
     $st = Get-State
@@ -769,180 +809,60 @@ function Test-SrunReady {
 }
 
 function Show-Readiness {
-    $st = Get-State
-    $m = $st.Map
-    $chk = Get-SrunCheck
-    $c = $chk.Map
-    $ov = Get-OverlayInfo
-    $memKb = Get-MemAvailableKb
-    $remoteVer = "unknown"
-    if ($m.ContainsKey('ver')) { $remoteVer = $m['ver'] }
     $localVer = $script:LocalVersion
-
+    $res = Get-CheckJson -ExpectVersion $localVer
+    $j = $res.Json
+    if ($null -eq $j -or -not ($j.PSObject.Properties.Name -contains 'items')) {
+        # 旧版路由器端（< 0.5.0）没有 check-config --json
+        $r2 = Invoke-Remote ("if [ -x /usr/sbin/grayrouter-owrt ]; then grayrouter-owrt check-config --expect-version " + (Quote-Remote $localVer) + "; else echo NO_CMD; fi")
+        if ($r2.Out -match '用法:|NO_CMD') {
+            Write-Host "× 路由器端版本较旧，不支持配置体检（check-config）。请先选菜单 u 更新 OpenWrt Lite。" -ForegroundColor Yellow
+        } else {
+            Write-Host $r2.Out
+        }
+        return 1
+    }
+    $st = Get-State
+    $rv = "unknown"
+    if ($st.Map.ContainsKey('ver')) { $rv = $st.Map['ver'] }
     Write-Host ""
     Write-Host "================= 配置体检（检测配置够不够） =================" -ForegroundColor Cyan
     Write-Host "  路由器: $($script:Router)    系统: $($script:OsInfo)" -ForegroundColor Gray
-    Write-Host "  程序版本: 路由器端 $(Get-VersionText $remoteVer) / 电脑安装包 $(Get-VersionText $localVer)" -ForegroundColor Gray
+    Write-Host "  程序版本: 路由器端 $(Get-VersionText $rv) / 电脑安装包 $(Get-VersionText $localVer)" -ForegroundColor Gray
     Write-Host "  ------------------------------------------------------------"
-
-    $lack = @()
-    $warns = @()
-
-    # 1. 系统
-    Write-Host "  [通过] 系统是 OpenWrt（$($script:OsInfo)）" -ForegroundColor Green
-
-    # 2. 基础组件
-    if (Test-HasComponent $m 'base') {
-        Write-Host "  [通过] 基础组件已安装" -ForegroundColor Green
-    } else {
-        Write-Host "  [不足] 基础组件未安装：路由器上没有总控脚本" -ForegroundColor Red
-        Write-Host "         修复：选菜单 u 更新/安装 OpenWrt Lite（未安装时会安装全部组件）" -ForegroundColor Yellow
-        $lack += "基础组件未安装"
-    }
-
-    # 3. 伪装组件（可选，不影响深澜登录）
-    if (Test-HasComponent $m 'camo') {
-        if ($m['camo_run'] -eq 'on') {
-            Write-Host "  [通过] 伪装组件已安装并运行中（camo on）" -ForegroundColor Green
-        } else {
-            Write-Host "  [警告] 伪装组件已安装但未开启（camo off）；需要伪装时选菜单 2 开启" -ForegroundColor Yellow
-            $warns += "伪装组件未开启"
+    foreach ($it in $j.items) {
+        $tag = "提示"; $color = "DarkGray"
+        switch ("$($it.status)") {
+            "pass" { $tag = "通过"; $color = "Green" }
+            "warn" { $tag = "警告"; $color = "Yellow" }
+            "fail" { $tag = "不足"; $color = "Red" }
         }
-    } else {
-        Write-Host "  [提示] 伪装组件未安装（可选项，不影响深澜认证；需要时选菜单 1 安装）" -ForegroundColor DarkGray
+        Write-Host ("  [{0}] {1}：{2}" -f $tag, $it.name, $it.text) -ForegroundColor $color
+        if ($it.hint) { Write-Host "         修复：$($it.hint)" -ForegroundColor Yellow }
     }
-
-    # 4. 深澜认证组件
-    $hasSrun = Test-HasComponent $m 'srun'
-    if ($hasSrun) {
-        Write-Host "  [通过] 深澜认证组件已安装" -ForegroundColor Green
-    } else {
-        Write-Host "  [不足] 深澜认证组件未安装：无法做校园网认证" -ForegroundColor Red
-        Write-Host "         修复：选菜单 5 安装/修复 深澜认证组件" -ForegroundColor Yellow
-        $lack += "深澜认证组件未安装"
-    }
-
-    # 5. 深澜账号配置
-    if ($hasSrun) {
-        if ($c['config'] -eq 'ok') {
-            $dom = ""; $usr = ""; $typ = ""
-            if ($c.ContainsKey('domain')) { $dom = $c['domain'] }
-            if ($c.ContainsKey('username')) { $usr = $c['username'] }
-            if ($c.ContainsKey('usertype')) { $typ = $c['usertype'] }
-            if ($dom -eq 'www.msftconnecttest.com') {
-                Write-Host "  [不足] 深澜账号：门户还是示例默认值 www.msftconnecttest.com（未改成学校门户）" -ForegroundColor Red
-                Write-Host "         修复：选菜单 6 重新填写学校深澜门户域名/IP" -ForegroundColor Yellow
-                $lack += "门户仍是示例默认值"
-            } else {
-                Write-Host "  [通过] 深澜账号已填完整：门户 $dom / 学号 $usr / 运营商 $(Operator-Cn $typ) / 密码已设置" -ForegroundColor Green
-            }
-        } else {
-            $miss = ""
-            if ($chk.Text -match '配置\s*:\s*未完成（(.+?)）') { $miss = $Matches[1] }
-            if (-not $miss) { $miss = "domain / username / password 未填全" }
-            Write-Host "  [不足] 深澜账号未填完整：$miss" -ForegroundColor Red
-            Write-Host "         修复：选菜单 6 填写深澜账号（学校门户、学号、运营商、密码）" -ForegroundColor Yellow
-            $lack += "深澜账号未填完整（$miss）"
-        }
-    } else {
-        Write-Host "  [提示] 深澜账号：组件未安装，未检查" -ForegroundColor DarkGray
-    }
-
-    # 6. 运行模式
-    if ($m['mode'] -eq 'router') {
-        Write-Host "  [通过] 当前是 router 路由模式（可以做校园网认证）" -ForegroundColor Green
-    } else {
-        Write-Host "  [不足] 当前是 $(Get-ModeCn $m['mode'])：AP 桥接模式只能保存配置，不能登录校园网" -ForegroundColor Red
-        Write-Host "         修复：现场把校园网线插原 WAN 口 → grayrouter-owrt router on → 180 秒内用 192.168.168.1 登录并 router confirm" -ForegroundColor Yellow
-        $lack += "不是 router 模式"
-    }
-
-    # 7. 认证接口 IPv4
-    $iface = $m['iface']
-    if ($m['has_ipv4'] -eq 'yes') {
-        Write-Host "  [通过] 认证接口 $iface 已取得 IPv4" -ForegroundColor Green
-    } else {
-        Write-Host "  [不足] 认证接口 $iface 没有 IPv4（校园网未接入 / 不是 DHCP / 网线未插好）" -ForegroundColor Red
-        Write-Host "         修复：确认校园网网线插在路由器原 WAN 口；router 模式下用 ifstatus wan 检查" -ForegroundColor Yellow
-        $lack += "接口 $iface 没有 IPv4"
-    }
-
-    # 8. 联网状态（提示，不作为「够不够」的硬条件）
-    if ($m['online'] -eq 'yes') {
-        Write-Host "  [通过] 联网探测：已在线（HTTP 204），当前已通过认证" -ForegroundColor Green
-    } elseif ($m['has_ipv4'] -eq 'yes') {
-        Write-Host "  [提示] 联网探测：尚未在线（HTTP 未返回 204），需要登录校园网后才通" -ForegroundColor Gray
-    } else {
-        Write-Host "  [提示] 联网探测：接口无 IPv4，无法探测" -ForegroundColor DarkGray
-    }
-
-    # 9. 自动认证（建议项）
-    if ($hasSrun) {
-        if ($m['srun_auto'] -eq 'on') {
-            if ($m['watch'] -eq 'on') {
-                Write-Host "  [通过] 自动认证已开启（开机自动登录 + 掉线重登，守护进程运行中）" -ForegroundColor Green
-            } else {
-                Write-Host "  [警告] 自动认证已开启，但守护进程未运行（可先选菜单 8 关闭，再选菜单 8 开启）" -ForegroundColor Yellow
-                $warns += "自动认证守护进程未运行"
-            }
-        } else {
-            Write-Host "  [警告] 自动认证未开启：断线后不会自动重登（确认能登录后建议选菜单 8 开启）" -ForegroundColor Yellow
-            $warns += "自动认证未开启"
-        }
-    }
-
-    # 10. 存储空间
-    if ($null -ne $ov) {
-        $freeMb = Format-Mb $ov.FreeKb
-        if ($ov.FreeKb -lt 1024) {
-            Write-Host "  [警告] 存储空间：overlay 已用 $(Format-Mb $ov.UsedKb) / 共 $(Format-Mb $ov.TotalKb)，仅剩 $freeMb（不足 1 MB，后续安装/更新可能失败）" -ForegroundColor Yellow
-            $warns += "overlay 剩余不足 1MB"
-        } else {
-            Write-Host "  [通过] 存储空间：overlay 已用 $(Format-Mb $ov.UsedKb) / 共 $(Format-Mb $ov.TotalKb)，剩余 $freeMb" -ForegroundColor Green
-        }
-    }
-
-    # 11. 内存
-    if ($null -ne $memKb) {
-        if ($memKb -lt 10240) {
-            Write-Host "  [警告] 内存：可用 $(Format-Mb $memKb)（低于 10 MB；登录时需临时解压 bitsrun 约 9.4MB，可能偏紧）" -ForegroundColor Yellow
-            $warns += "可用内存偏低"
-        } else {
-            Write-Host "  [通过] 内存：可用 $(Format-Mb $memKb)" -ForegroundColor Green
-        }
-    }
-
-    # 12. 版本一致性
-    if (-not (Test-HasComponent $m 'base')) {
-        Write-Host "  [提示] 程序版本：基础组件未安装" -ForegroundColor DarkGray
-    } elseif ($remoteVer -eq 'unknown' -or $remoteVer -eq 'na') {
-        Write-Host "  [警告] 路由器端没有版本记录（旧版安装）；可用菜单 u 更新到 $(Get-VersionText $localVer)" -ForegroundColor Yellow
-        $warns += "路由器端为旧版，可更新"
-    } elseif ($localVer -ne 'unknown' -and $remoteVer -ne $localVer) {
-        Write-Host "  [警告] 版本不一致：路由器端 $(Get-VersionText $remoteVer)，电脑安装包 $(Get-VersionText $localVer)（建议选菜单 u 更新，保留配置）" -ForegroundColor Yellow
-        $warns += "路由器端与安装包版本不一致"
-    } else {
-        Write-Host "  [通过] 程序版本一致：$(Get-VersionText $localVer)" -ForegroundColor Green
-    }
-
     Write-Host "  ------------------------------------------------------------"
-    if ($lack.Count -eq 0) {
+    if ($j.ok) {
         Write-Host "  结论：配置足够，可以登录校园网。" -ForegroundColor Green
-        if ($m['online'] -ne 'yes') {
+        if ($st.Map['online'] -ne 'yes') {
             Write-Host "        下一步：选菜单 7 测试深澜登录；成功后选菜单 8 开启自动认证。" -ForegroundColor Cyan
         }
-        if ($warns.Count -gt 0) {
-            Write-Host "        另有 $($warns.Count) 项提醒（不影响登录）：$($warns -join '；')" -ForegroundColor Yellow
+        if ([int]$j.warn -gt 0) {
+            $ws = @()
+            foreach ($it in $j.items) { if ($it.status -eq 'warn') { $ws += $it.text } }
+            Write-Host "        另有 $($j.warn) 项提醒（不影响登录）：$($ws -join '；')" -ForegroundColor Yellow
         }
         return 0
     }
-    Write-Host "  结论：配置还不够，共缺 $($lack.Count) 项：$($lack -join '；')" -ForegroundColor Red
+    $lack = @()
+    foreach ($it in $j.items) { if ($it.status -eq 'fail') { $lack += $it.text } }
+    Write-Host "  结论：配置还不够，共缺 $($j.fail) 项：$($lack -join '；')" -ForegroundColor Red
     Write-Host "        请按上面每项后面的「修复」提示处理，改完后重新选菜单 c 体检。" -ForegroundColor Yellow
     return 1
 }
 
 function Update-RouterLite {
     param([bool]$NonInteractive = $false)
+    $script:JsonPayload = $null
     $st = Get-State
     $m = $st.Map
     $localVer = $script:LocalVersion
@@ -953,79 +873,66 @@ function Update-RouterLite {
     Write-Host "================= 更新 OpenWrt Lite（保留配置） =================" -ForegroundColor Cyan
     Write-Host "  路由器: $($script:Router)（$($script:OsInfo)）"
     Write-Host "  路由器端版本: $(Get-VersionText $remoteVer)    电脑安装包版本: $(Get-VersionText $localVer)"
+    Write-Host "  保留：深澜账号配置 srun.yaml、基础配置 config；旧程序文件备份到 /etc/grayrouter-owrt/backup-install-*。" -ForegroundColor Gray
+    Write-Host "  说明：不会改动网络 / IP / Wi-Fi / 模式（当前 $(Get-ModeCn $m['mode'])）。" -ForegroundColor Gray
+
+    $failJson = {
+        param([string]$Reason, [string]$Message, [string]$To = "")
+        if ($script:JsonMode) {
+            $o = [ordered]@{ ok = $false; updated = $false; reason = $Reason; message = $Message }
+            if ($To) { $o['to'] = $To }
+            $script:JsonPayload = [pscustomobject]$o
+        } else {
+            Write-Host $Message -ForegroundColor Red
+        }
+    }
 
     if ($localVer -eq 'unknown' -or $localVer -eq 'na') {
-        Write-Host "× 本电脑的安装包缺少 VERSION 文件（或未随仓库更新），无法确定要更新到的版本：$PkgDir" -ForegroundColor Red
-        Write-Host "  → 请先在仓库目录执行 git pull 更新安装包。" -ForegroundColor Yellow
+        & $failJson "pkg-version-missing" "× 本电脑的安装包缺少 VERSION 文件（或未随仓库更新），无法确定要更新到的版本：$PkgDir。请先在仓库目录执行 git pull 更新安装包。"
         return 1
     }
-
-    $baseOn = Test-HasComponent $m 'base'
-    $camoOn = Test-HasComponent $m 'camo'
-    $srunOn = Test-HasComponent $m 'srun'
-    $wasCamoRun = ($m['camo_run'] -eq 'on')
-    $wasAuto = ($m['srun_auto'] -eq 'on')
-    $wasWatch = ($m['watch'] -eq 'on')
-
-    $comps = @()
-    if ($camoOn) { $comps += "camo" }
-    if ($srunOn) { $comps += "srun" }
-    if (-not $baseOn -and $comps.Count -eq 0) {
-        $comps = @("all")
-        Write-Host "  状态：路由器上尚未安装 OpenWrt Lite，将全新安装全部组件（基础 + 伪装 + 深澜）。" -ForegroundColor Yellow
-    } elseif ($comps.Count -eq 0) {
-        $comps = @("base")
-        Write-Host "  状态：只安装了基础组件，本次只更新基础组件。"
-    } else {
-        $names = @()
-        foreach ($x in $comps) { $names += (Get-ComponentCn $x) }
-        Write-Host "  状态：将更新 $($names -join ' + ')（会自动带上基础组件）。"
-    }
-    Write-Host "  保留：深澜账号配置 srun.yaml、基础配置 config；旧程序文件备份到 /etc/grayrouter-owrt/backup-install-*。"
-    Write-Host "  说明：不会改动网络 / IP / Wi-Fi / 模式（当前 $(Get-ModeCn $m['mode'])）。"
 
     $sameVer = (($remoteVer -ne 'unknown') -and ($remoteVer -ne 'na') -and ($remoteVer -eq $localVer))
     $downgrade = $false
     if (-not $sameVer -and $remoteVer -ne 'unknown' -and $remoteVer -ne 'na') {
         if (($remoteVer -match '^\d+(\.\d+)*$') -and ($localVer -match '^\d+(\.\d+)*$')) {
-            try {
-                $rv = [version]$remoteVer
-                $lv = [version]$localVer
-                if ($lv -lt $rv) { $downgrade = $true }
-            } catch { }
+            try { if ([version]$localVer -lt [version]$remoteVer) { $downgrade = $true } } catch { }
         }
     }
 
-    if ($sameVer) {
-        Write-Host "  版本一致：路由器端已经是 v$localVer。" -ForegroundColor Green
-    }
-    if ($downgrade) {
-        Write-Host "  警告：电脑安装包（$(Get-VersionText $localVer)）比路由器上的（$(Get-VersionText $remoteVer)）更旧，" -ForegroundColor Yellow
-        Write-Host "        直接覆盖会把路由器降级；请先在本电脑仓库目录执行 git pull 更新安装包。"
-    }
-
+    # --- 确认与版本守卫 ---
+    $forceFlag = $false
     if ($NonInteractive) {
         if (-not $Yes) {
-            Write-Host "非交互更新需要加 -Yes 确认；本次未做改动。" -ForegroundColor Yellow
+            & $failJson "not-confirmed" "非交互更新需要加 -Yes 确认；本次未做改动。"
             return 0
         }
         if ($sameVer -and -not $Force) {
-            Write-Host "已是最新版本（v$localVer），未做改动。需要强制重装/修复请加 -Force。" -ForegroundColor Green
+            if ($script:JsonMode) {
+                $script:JsonPayload = [pscustomobject]@{ ok = $true; updated = $false; reason = "same-version"; ver = $localVer; message = "已是最新版本（v$localVer）；需要强制重装/修复请加 -Force" }
+            } else {
+                Write-Host "版本一致：路由器端已经是 v$localVer，未做改动。需要强制重装/修复请加 -Force。" -ForegroundColor Green
+            }
             return 0
         }
         if ($downgrade -and -not $Force) {
-            Write-Host "安装包比路由器端旧，已取消（未做改动）。确认要降级请加 -Force。" -ForegroundColor Yellow
-            return 0
+            & $failJson "downgrade" "安装包（$(Get-VersionText $localVer)）比路由器端（$(Get-VersionText $remoteVer)）旧，拒绝降级（未做改动）。确认要降级请加 -Force。" $localVer
+            return 1
         }
+        $forceFlag = $Force.IsPresent
     } else {
         if ($sameVer) {
+            Write-Host "  版本一致：路由器端已经是 v$localVer。" -ForegroundColor Green
             if (-not (Read-YesNo "仍要重装/修复一遍（覆盖程序文件、保留配置）吗？" "N")) {
                 Write-Host "已取消，未做改动。"
                 return 0
             }
+            $forceFlag = $true
         }
         if ($downgrade) {
+            Write-Host "  警告：电脑安装包（$(Get-VersionText $localVer)）比路由器上的（$(Get-VersionText $remoteVer)）更旧，直接覆盖会把路由器降级；建议先 git pull。" -ForegroundColor Yellow
             if (-not (Read-YesNo "仍要降级覆盖吗？" "N")) { Write-Host "已取消，未做改动。"; return 0 }
+            $forceFlag = $true
         }
         if (-not $Yes) {
             if (-not (Read-YesNo "开始更新？（保留账号与配置，不会改网络）" "Y")) {
@@ -1035,66 +942,116 @@ function Update-RouterLite {
         }
     }
 
-    $updateNeed = Get-UpdateNeedKb -Components $comps -Map $m
-    if (-not (Test-OverlaySpace -Components $comps -What "更新" -NeedKb $updateNeed)) { return 1 }
-
+    # --- 上传安装包 ---
     try {
         $remotePkg = Send-Package
     } catch {
-        Write-Host "错误：$($_.Exception.Message)" -ForegroundColor Red
+        & $failJson "upload-failed" "错误：$($_.Exception.Message)"
         return 1
     }
-    $compNames = @()
-    foreach ($x in $comps) { $compNames += (Get-ComponentCn $x) }
-    Write-Host "正在更新：$($compNames -join ' + ') → $(Get-VersionText $localVer) ..." -ForegroundColor Cyan
+
+    # --- 0.5.0+ 路由器端：component update 统一处理（空间预检 / 逐组件 / 恢复服务 / 校验） ---
+    if (Test-BackendNew $m) {
+        $cmd = "grayrouter-owrt component update --from $remotePkg --expect-version $(Quote-Remote $localVer)"
+        if ($forceFlag) { $cmd += " --force" }
+        $cmd += " --json"
+        $r2 = Invoke-Remote ($cmd + "; rc=`$?; rm -rf /tmp/gr-pkg; exit `$rc")
+        $j = ConvertFrom-JsonText $r2.Out
+        if ($null -eq $j) {
+            if (-not $script:JsonMode) { Write-Host $r2.Out }
+            & $failJson "bad-response" "× 更新返回无法解析（返回码 $($r2.Code)）：$($r2.Out)"
+            return 1
+        }
+        if ($script:JsonMode) { $script:JsonPayload = $j } else { Show-UpdateResult $j }
+        if ($j.ok) { return 0 } else { return 1 }
+    }
+
+    # --- 旧版路由器端（< 0.5.0）：按已安装组件逐个执行上传包里的 install.sh ---
+    $wasCamoRun = ($m['camo_run'] -eq 'on')
+    $wasAuto = ($m['srun_auto'] -eq 'on')
+    $wasWatch = ($m['watch'] -eq 'on')
+    $comps = @()
+    if (Test-HasComponent $m 'camo') { $comps += "camo" }
+    if (Test-HasComponent $m 'srun') { $comps += "srun" }
+    if (-not (Test-HasComponent $m 'base') -and $comps.Count -eq 0) {
+        $comps = @("all")
+        Write-Host "  状态：路由器上尚未安装 OpenWrt Lite，将全新安装全部组件（基础 + 伪装 + 深澜）。" -ForegroundColor Yellow
+    } elseif ($comps.Count -eq 0) {
+        $comps = @("base")
+        Write-Host "  状态：只安装了基础组件，本次只更新基础组件。"
+    } else {
+        Write-Host "  状态：将更新已安装组件（$($comps -join ' + ')，会自动带上基础组件）。"
+    }
     $scriptTxt = "ok=1; "
     foreach ($x in $comps) {
         $scriptTxt += "echo '--- install --component $x ---'; sh $remotePkg/install.sh --component $x --install-deps || ok=0; "
     }
     $scriptTxt += "rm -rf /tmp/gr-pkg; if [ `$ok = 1 ]; then echo GR_UPDATE_OK; else exit 1; fi"
     $r = Invoke-Remote $scriptTxt
-    Write-Host $r.Out
     if ($r.Code -ne 0 -or $r.Out -notmatch 'GR_UPDATE_OK') {
-        Write-Host "× 更新失败（返回码 $($r.Code)）。旧程序文件备份在路由器 /etc/grayrouter-owrt/backup-install-*/，可查看上面的输出。" -ForegroundColor Red
+        if (-not $script:JsonMode) { Write-Host $r.Out }
+        & $failJson "install-failed" "× 更新失败（返回码 $($r.Code)）。旧程序文件备份在路由器 /etc/grayrouter-owrt/backup-install-*/，可查看上面的输出。"
         return 1
     }
-
-    # 更新后：恢复此前正在运行的伪装层 / 自动认证守护
     $after = Get-State
     $am = $after.Map
     if ($wasCamoRun -and $am['camo_run'] -ne 'on') {
         Write-Host "更新后伪装层未在运行，正在用新程序重新开启（camo on）..." -ForegroundColor Yellow
-        $rc = Invoke-Remote "grayrouter-owrt camo on"
-        Write-Host $rc.Out
-        $after = Get-State
-        $am = $after.Map
+        [void](Invoke-Remote "grayrouter-owrt camo on")
+        $after = Get-State; $am = $after.Map
     }
     if ($wasAuto -and $wasWatch -and $am['watch'] -ne 'on') {
         Write-Host "更新后自动认证守护未运行，正在重启 grayrouter-srun 服务..." -ForegroundColor Yellow
         [void](Invoke-Remote "/etc/init.d/grayrouter-srun restart")
-        $after = Get-State
-        $am = $after.Map
+        $after = Get-State; $am = $after.Map
     }
-
     $newVer = "unknown"
     if ($am.ContainsKey('ver')) { $newVer = $am['ver'] }
-    Write-Host "  ------------------------------------------------------------"
     if ($newVer -eq $localVer) {
+        if ($script:JsonMode) {
+            $script:JsonPayload = [pscustomobject]@{
+                ok = $true; updated = $true; from = $remoteVer; to = $localVer; ver = $newVer; legacy = $true
+                camo = $am['camo']; camo_run = $am['camo_run']; srun = $am['srun']; srun_cfg = $am['srun_cfg']
+                srun_auto = $am['srun_auto']; watch = $am['watch']; verify = "na"; restored = ""
+                message = "已更新到 v$newVer（旧版后端逐组件更新）"
+            }
+            return 0
+        }
         Write-Host "更新完成：路由器端 OpenWrt Lite 已更新到 v$newVer（配置与账号已保留）。" -ForegroundColor Green
-        if ($am['srun'] -eq 'on') {
-            $cfgTxt = "账号未填"
-            if ($am['srun_cfg'] -eq 'ok') { $cfgTxt = "账号已填（srun.yaml 保留）" }
-            Write-Host "  深澜：$cfgTxt；自动认证 auto=$($am['srun_auto'])，守护进程 watch=$($am['watch'])" -ForegroundColor Gray
-        }
-        if ($am['camo'] -eq 'on') {
-            Write-Host "  伪装：$(if ($am['camo_run'] -eq 'on') {'运行中'} else {'已安装未开启'})" -ForegroundColor Gray
-        }
         Write-Host "  当前模式：$(Get-ModeCn $am['mode'])；建议选菜单 c 做一次配置体检。" -ForegroundColor Gray
         return 0
     }
-    Write-Host "更新命令已执行，但路由器端版本显示为 $(Get-VersionText $newVer)（预期 $(Get-VersionText $localVer)）。" -ForegroundColor Yellow
-    Write-Host "请选菜单 s 查看状态，或选菜单 d 查看诊断。" -ForegroundColor Yellow
-    return 0
+    & $failJson "version-mismatch" "更新命令已执行，但路由器端版本显示为 $(Get-VersionText $newVer)（预期 $(Get-VersionText $localVer)）。请选菜单 s 查看状态或 d 诊断。"
+    return 1
+}
+
+function Show-UpdateResult {
+    param($j)
+    if ($j.ok -and $j.updated) {
+        Write-Host "更新完成：路由器端 OpenWrt Lite 已从 $(Get-VersionText $j.from) 更新到 $(Get-VersionText $j.ver)（配置与账号已保留）。" -ForegroundColor Green
+        if ($j.components) { Write-Host "  本次安装组件: $($j.components -join ' + ')" -ForegroundColor Gray }
+        if ($j.camo -eq 'on') {
+            if ($j.camo_run -eq 'on') { Write-Host "  伪装: 已安装，运行中" -ForegroundColor Gray }
+            else { Write-Host "  伪装: 已安装，未开启（需要时选菜单 2 开启）" -ForegroundColor Gray }
+        }
+        if ($j.srun -eq 'on') {
+            if ($j.srun_cfg -eq 'ok') { Write-Host "  深澜: 已安装，账号已填（srun.yaml 保留）；自动认证 auto=$($j.srun_auto)，守护进程 watch=$($j.watch)" -ForegroundColor Gray }
+            else { Write-Host "  深澜: 已安装，账号未填完整；自动认证 auto=$($j.srun_auto)，守护进程 watch=$($j.watch)" -ForegroundColor Gray }
+        }
+        if ($j.verify -eq 'ok') { Write-Host "  校验: 已安装程序文件 sha256 校验通过" -ForegroundColor Gray }
+        else { Write-Host "  校验: $($j.verify)" -ForegroundColor Yellow }
+        if ($j.restored) { Write-Host "  已恢复服务: $($j.restored)" -ForegroundColor Gray }
+        if ($j.legacy) { Write-Host "  （路由器端为旧版后端，已按已安装组件逐项更新；升级后下次将使用新的更新通道）" -ForegroundColor Gray }
+        Write-Host "  建议再选菜单 c 做一次配置体检。" -ForegroundColor Gray
+        return
+    }
+    if ($j.ok -and -not $j.updated) {
+        Write-Host "$($j.message)" -ForegroundColor Green
+        return
+    }
+    Write-Host "× 更新未执行：$($j.reason)" -ForegroundColor Red
+    if ($j.message) { Write-Host "  $($j.message)" -ForegroundColor Yellow }
+    if ($j.log) { Write-Host "  完整日志（路由器上）: $($j.log)" -ForegroundColor Yellow }
 }
 
 # ============================ 入口 ============================
@@ -1111,6 +1068,12 @@ if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
 Write-Host "正在探测路由器（192.168.60.2 / 192.168.168.1）..."
 $found = Find-Router
 if ($null -eq $found) {
+    if ($script:JsonMode) {
+        $msg = "没有找到可管理的 OpenWrt 路由器"
+        if ($script:ProbeNotOpenWrt) { $msg = "目标设备有响应，但系统不是 OpenWrt（要求 /etc/openwrt_release 中 DISTRIB_ID=OpenWrt），已拒绝操作" }
+        Write-JsonPayload ([pscustomobject]@{ ok = $false; reason = "router-not-found"; message = $msg })
+        exit 1
+    }
     Write-Host ""
     Write-Host "错误：没有找到可管理的 OpenWrt 路由器。请检查：" -ForegroundColor Red
     Write-Host "  1) 电脑与路由器是否在同一网络（AP 模式在 192.168.60.x；router 模式在 192.168.168.x）"
@@ -1130,12 +1093,24 @@ Write-Host "已连接路由器: $found" -ForegroundColor Green
 if ($Action) {
     $act = $Action.Trim().ToLower()
     $stBefore = Get-State
-    Show-Banner $stBefore
-    Write-Host ""
+    if (-not $script:JsonMode) {
+        Show-Banner $stBefore
+        Write-Host ""
+    }
     $exitCode = 0
     switch ($act) {
         "status" {
-            if (-not (Test-HasComponent $stBefore.Map "base")) {
+            if ($script:JsonMode) {
+                $sj = Get-StateJson
+                $hasBase = Test-HasComponent $stBefore.Map "base"
+                $list = @()
+                $chk = $null
+                if ($hasBase) {
+                    $list = Get-ComponentListJson
+                    $chk = (Get-CheckJson -ExpectVersion $script:LocalVersion).Json
+                }
+                $script:JsonPayload = [pscustomobject]@{ ok = $true; router = $script:Router; os = $script:OsInfo; local_version = $script:LocalVersion; state = $sj; list = $list; verify = $sj.verify; check = $chk }
+            } elseif (-not (Test-HasComponent $stBefore.Map "base")) {
                 Show-MissingHint -Name "base" -What "查看状态"
                 $exitCode = 1
             } else {
@@ -1145,9 +1120,18 @@ if ($Action) {
             }
         }
         "components" {
-            $s = Get-State
-            Write-Host $s.Text
-            if (-not (Test-HasComponent $s.Map "base")) { $exitCode = 1 }
+            if ($script:JsonMode) {
+                $sj = Get-StateJson
+                $hasBase = Test-HasComponent $stBefore.Map "base"
+                $list = @()
+                if ($hasBase) { $list = Get-ComponentListJson }
+                $script:JsonPayload = [pscustomobject]@{ ok = $hasBase; state = $sj; list = $list }
+                if (-not $hasBase) { $exitCode = 1 }
+            } else {
+                $s = Get-State
+                Write-Host $s.Text
+                if (-not (Test-HasComponent $s.Map "base")) { $exitCode = 1 }
+            }
         }
         "install-camo" { $exitCode = Install-Component "camo" }
         "install-srun" { $exitCode = Install-Component "srun" }
@@ -1158,7 +1142,8 @@ if ($Action) {
                 $exitCode = 1
             } else {
                 $r = Invoke-Remote "grayrouter-owrt camo on"
-                Write-Host $r.Out; $exitCode = $r.Code
+                Write-Host $r.Out
+                $exitCode = $r.Code
             }
         }
         "camo-off" {
@@ -1167,39 +1152,51 @@ if ($Action) {
                 $exitCode = 0
             } else {
                 $r = Invoke-Remote "grayrouter-owrt camo off"
-                Write-Host $r.Out; $exitCode = $r.Code
+                Write-Host $r.Out
+                $exitCode = $r.Code
             }
         }
         "srun-check" {
             if (-not (Test-HasComponent $stBefore.Map "srun")) {
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "not-installed"; message = "深澜认证组件未安装" } }
                 Show-MissingHint -Name "srun" -What "深澜体检"
                 $exitCode = 1
             } else {
                 $chk = Get-SrunCheck
-                Write-Host $chk.Text
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $true; map = [pscustomobject]$chk.Map; text = $chk.Text } }
+                else { Write-Host $chk.Text }
             }
         }
         "srun-fill" { $exitCode = Set-SrunAccount -NonInteractive $true }
         "srun-login" {
             $pre = Test-SrunReady "测试深澜登录"
             if ($null -eq $pre) {
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "srun-not-ready"; message = "深澜组件未安装或账号未填完整" } }
                 $exitCode = 1
             } elseif ($pre.State.Map['mode'] -ne 'router') {
+                if ($script:JsonMode) {
+                    $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "not-router-mode"; mode = $pre.State.Map['mode']; message = "当前是 $(Get-ModeCn $pre.State.Map['mode'])，不能真正登录校园网" }
+                }
                 Write-Host "× 当前是 $(Get-ModeCn $pre.State.Map['mode'])，不能真正登录校园网。" -ForegroundColor Yellow
                 Write-Host "  → 请现场把校园网线插原 WAN 口，切到 router 模式（180 秒内用 192.168.168.1 登录并执行 router confirm）后再测试。" -ForegroundColor Yellow
                 $exitCode = 1
             } else {
                 $r = Invoke-Remote "grayrouter-owrt srun login --debug"
-                Write-Host $r.Out; $exitCode = $r.Code
+                $safe = $r.Out -replace '(?i)(password\s*[:=]\s*)\S+', '$1******'
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = ($r.Code -eq 0); code = $r.Code; output = $safe } }
+                else { Write-Host $r.Out }
+                $exitCode = $r.Code
             }
         }
         "srun-auto-on" {
             $pre = Test-SrunReady "开启自动认证"
             if ($null -eq $pre) {
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "srun-not-ready"; message = "深澜组件未安装或账号未填完整" } }
                 $exitCode = 1
             } else {
                 $r = Invoke-Remote "grayrouter-owrt srun auto on"
-                Write-Host $r.Out; $exitCode = $r.Code
+                Write-Host $r.Out
+                $exitCode = $r.Code
             }
         }
         "srun-auto-off" {
@@ -1208,34 +1205,74 @@ if ($Action) {
                 $exitCode = 0
             } else {
                 $r = Invoke-Remote "grayrouter-owrt srun auto off"
-                Write-Host $r.Out; $exitCode = $r.Code
+                Write-Host $r.Out
+                $exitCode = $r.Code
             }
         }
         "logs" {
             if (-not (Test-HasComponent $stBefore.Map "srun")) {
                 Write-Host "提示：深澜认证组件未安装，通常没有认证日志；下面显示路由器上残留的日志（如有）。" -ForegroundColor Yellow
             }
-            Show-Logs
+            $txt = Show-Logs
+            if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $true; text = $txt } }
+            else { Write-Host $txt }
         }
         "diag" {
             if (-not (Test-HasComponent $stBefore.Map "base")) {
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "base-not-installed"; message = "基础组件未安装，无法查看诊断信息" } }
                 Show-MissingHint -Name "base" -What "查看诊断信息"
                 $exitCode = 1
             } else {
                 $r = Invoke-Remote "grayrouter-owrt diag"
-                Write-Host $r.Out
+                if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = ($r.Code -eq 0); code = $r.Code; text = $r.Out } }
+                else { Write-Host $r.Out }
                 $exitCode = $r.Code
             }
         }
-        "check-config" { $exitCode = Show-Readiness }
+        "check-config" {
+            if ($script:JsonMode) {
+                $cres = Get-CheckJson -ExpectVersion $script:LocalVersion
+                if ($null -ne $cres.Json -and ($cres.Json.PSObject.Properties.Name -contains 'items')) {
+                    $script:JsonPayload = $cres.Json
+                    $exitCode = $(if ($cres.Json.ok) { 0 } else { 1 })
+                } else {
+                    $script:JsonPayload = [pscustomobject]@{ ok = $false; reason = "backend-too-old-or-error"; message = "路由器端不支持 check-config --json，请先更新 OpenWrt Lite" }
+                    $exitCode = 1
+                }
+            } else {
+                $exitCode = Show-Readiness
+            }
+        }
         "update" { $exitCode = Update-RouterLite -NonInteractive $true }
+        "web" {
+            $url = Get-LuCiUrl
+            $opened = Open-OpenWrtWeb
+            $script:JsonPayload = [pscustomobject]@{ ok = $opened; url = $url; action = "web" }
+            if ($script:JsonMode) { $exitCode = $(if ($opened) { 0 } else { 1 }) }
+        }
+        "native-help" {
+            $txt = Get-NativeHelpText
+            if ($script:JsonMode) { $script:JsonPayload = [pscustomobject]@{ ok = $true; text = $txt } }
+            else { Write-Host $txt }
+        }
         default {
             Write-Host "错误：未知的 -Action 值：$Action" -ForegroundColor Red
-            Write-Host "可用：status components install-camo remove-camo camo-on camo-off install-srun remove-srun srun-check srun-fill srun-login srun-auto-on srun-auto-off logs diag check-config update"
+            Write-Host "可用：status components install-camo remove-camo camo-on camo-off install-srun remove-srun srun-check srun-fill srun-login srun-auto-on srun-auto-off logs diag check-config update web native-help"
             $exitCode = 2
         }
     }
+    if ($script:JsonMode) {
+        if ($null -eq $script:JsonPayload) {
+            $script:JsonPayload = [pscustomobject]@{ ok = ($exitCode -eq 0); action = $act; code = $exitCode; state = (Get-StateJson) }
+        }
+        Write-JsonPayload $script:JsonPayload
+    }
     exit $exitCode
+}
+
+if ($script:JsonMode) {
+    Write-JsonPayload ([pscustomobject]@{ ok = $false; reason = "action-required"; message = "-Json 需要配合 -Action 使用" })
+    exit 2
 }
 
 # ---------- 交互式中文菜单 ----------
@@ -1413,7 +1450,17 @@ while ($running) {
             if ($st.Map['srun'] -ne 'on') {
                 Write-Host "提示：深澜认证组件未安装，通常没有认证日志；下面显示路由器上残留的日志（如有）。" -ForegroundColor Yellow
             }
-            Show-Logs
+            Write-Host (Show-Logs)
+            Pause-Menu
+        }
+        "o" {
+            Write-Host ""
+            [void](Open-OpenWrtWeb)
+            Pause-Menu
+        }
+        "h" {
+            Write-Host ""
+            Write-Host (Get-NativeHelpText)
             Pause-Menu
         }
         "d" {
@@ -1426,7 +1473,7 @@ while ($running) {
             Pause-Menu
         }
         default {
-            Write-Host "无效输入：请输入 1-9、s、l、d、c、u 或 0。示例：填账号选 6，配置体检选 c，更新选 u。" -ForegroundColor Yellow
+            Write-Host "无效输入：请输入 1-9、s、l、d、c、u、o、h 或 0。示例：填账号选 6，配置体检选 c，更新选 u，打开 OpenWrt 网页选 o。" -ForegroundColor Yellow
         }
     }
     $st = Get-State

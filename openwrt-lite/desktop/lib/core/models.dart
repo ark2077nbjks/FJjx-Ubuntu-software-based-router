@@ -1,0 +1,368 @@
+// 数据模型：与路由器端 grayrouter-owrt 的 --json / KV 输出一一对应。
+// 解析函数保持纯 Dart（不依赖 Flutter），可用 `dart test` 直接测。
+
+String _s(Object? v) => v == null ? '' : '$v';
+
+int? _i(Object? v) {
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse('${v ?? ''}');
+}
+
+class ExecResult {
+  final int code;
+  final String out;
+  final String err;
+  const ExecResult(this.code, this.out, this.err);
+
+  /// 合并输出：优先 stdout，stderr 有内容时一并带上（用于提示/日志）。
+  String get text {
+    final o = out.trim();
+    final e = err.trim();
+    if (o.isNotEmpty && e.isNotEmpty) return '$o\n$e';
+    return o.isNotEmpty ? o : e;
+  }
+}
+
+class Capabilities {
+  final String backend;
+  final String mode;
+  final String osId;
+  final String osRelease;
+  final String arch;
+  final String kernel;
+  final String model;
+  final String pkg;
+  final String wanIface;
+  final String wanIpv4;
+  final String lanIp;
+  final String switchStyle;
+  final int? overlayFreeKb;
+  final int? memAvailKb;
+  final Map<String, bool> tools;
+
+  const Capabilities({
+    required this.backend,
+    required this.mode,
+    required this.osId,
+    required this.osRelease,
+    required this.arch,
+    required this.kernel,
+    required this.model,
+    required this.pkg,
+    required this.wanIface,
+    required this.wanIpv4,
+    required this.lanIp,
+    required this.switchStyle,
+    required this.overlayFreeKb,
+    required this.memAvailKb,
+    required this.tools,
+  });
+
+  factory Capabilities.fromJson(Map<String, dynamic> j) {
+    final os = (j['os'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final tj = (j['tools'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final tools = <String, bool>{};
+    tj.forEach((k, v) => tools[k] = v == true);
+    return Capabilities(
+      backend: _s(j['backend']),
+      mode: _s(j['mode']),
+      osId: _s(os['id']),
+      osRelease: _s(os['release']),
+      arch: _s(os['arch']),
+      kernel: _s(os['kernel']),
+      model: _s(os['model']),
+      pkg: _s(j['pkg']),
+      wanIface: _s(j['wan_iface']),
+      wanIpv4: _s(j['wan_ipv4']),
+      lanIp: _s(j['lan_ip']),
+      switchStyle: _s(j['switch']),
+      overlayFreeKb: _i(j['overlay_free_kb']),
+      memAvailKb: _i(j['mem_avail_kb']),
+      tools: tools,
+    );
+  }
+
+  bool tool(String name) => tools[name] == true;
+
+  /// 例如：OpenWrt 25.12.6（内核 6.12.112，mipsel_24kc）
+  String get osText {
+    final rel = osRelease.isEmpty ? '?' : osRelease;
+    return 'OpenWrt $rel（内核 $kernel，$arch）';
+  }
+
+  String get switchText => switchStyle == 'swconfig' ? 'swconfig' : (switchStyle.isEmpty ? '-' : switchStyle);
+}
+
+class OsProbe {
+  final String id;
+  final String release;
+  final String arch;
+  const OsProbe(this.id, this.release, this.arch);
+  bool get isOpenWrt => id == 'OpenWrt';
+  String get text => '$id $release ${arch.isEmpty ? '' : '($arch)'}'.trim();
+}
+
+class RouterState {
+  final String base;
+  final String camo;
+  final String camoRun;
+  final String srun;
+  final String srunCfg;
+  final String srunAuto;
+  final String watch;
+  final String mode;
+  final String iface;
+  final String hasIpv4;
+  final String online;
+  final String ver;
+  final String verify;
+
+  const RouterState({
+    required this.base,
+    required this.camo,
+    required this.camoRun,
+    required this.srun,
+    required this.srunCfg,
+    required this.srunAuto,
+    required this.watch,
+    required this.mode,
+    required this.iface,
+    required this.hasIpv4,
+    required this.online,
+    required this.ver,
+    required this.verify,
+  });
+
+  factory RouterState.fromJson(Map<String, dynamic> j) => RouterState(
+        base: _s(j['base']),
+        camo: _s(j['camo']),
+        camoRun: _s(j['camo_run']),
+        srun: _s(j['srun']),
+        srunCfg: _s(j['srun_cfg']),
+        srunAuto: _s(j['srun_auto']),
+        watch: _s(j['watch']),
+        mode: _s(j['mode']),
+        iface: _s(j['iface']),
+        hasIpv4: _s(j['has_ipv4']),
+        online: _s(j['online']),
+        ver: _s(j['ver']),
+        verify: _s(j['verify']),
+      );
+
+  bool get baseOn => base == 'on';
+  bool get camoInstalled => camo == 'on';
+  bool get camoRunning => camoRun == 'on';
+  bool get srunInstalled => srun == 'on';
+  bool get srunCfgOk => srunCfg == 'ok';
+  bool get srunAutoOn => srunAuto == 'on';
+  bool get watchRunning => watch == 'on';
+  bool get isRouter => mode == 'router';
+  bool get hasIpv4On => hasIpv4 == 'yes';
+  bool get onlineYes => online == 'yes';
+  bool get verifyOk => verify == 'ok';
+
+  String get modeCn {
+    if (mode == 'router') return 'router 路由模式';
+    if (mode == 'ap') return 'AP 桥接模式';
+    return mode.isEmpty ? '未知模式' : mode;
+  }
+}
+
+class ComponentInfo {
+  final String id;
+  final String name;
+  final bool installed;
+  final bool running;
+  final bool supported;
+  final String reason;
+  final int needKb;
+  final String desc;
+
+  const ComponentInfo({
+    required this.id,
+    required this.name,
+    required this.installed,
+    required this.running,
+    required this.supported,
+    required this.reason,
+    required this.needKb,
+    required this.desc,
+  });
+
+  factory ComponentInfo.fromJson(Map<String, dynamic> j) => ComponentInfo(
+        id: _s(j['id']),
+        name: _s(j['name']),
+        installed: j['installed'] == true,
+        running: j['running'] == true,
+        supported: j['supported'] == true,
+        reason: _s(j['reason']),
+        needKb: _i(j['need_kb']) ?? 0,
+        desc: _s(j['desc']),
+      );
+}
+
+class CheckItem {
+  final String id;
+  final String name;
+  final String status; // pass | warn | fail | info
+  final String text;
+  final String hint;
+
+  const CheckItem({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.text,
+    required this.hint,
+  });
+
+  factory CheckItem.fromJson(Map<String, dynamic> j) => CheckItem(
+        id: _s(j['id']),
+        name: _s(j['name']),
+        status: _s(j['status']),
+        text: _s(j['text']),
+        hint: _s(j['hint']),
+      );
+}
+
+class CheckResult {
+  final bool ok;
+  final String ver;
+  final String expect;
+  final int pass;
+  final int warn;
+  final int fail;
+  final int info;
+  final List<CheckItem> items;
+
+  const CheckResult({
+    required this.ok,
+    required this.ver,
+    required this.expect,
+    required this.pass,
+    required this.warn,
+    required this.fail,
+    required this.info,
+    required this.items,
+  });
+
+  factory CheckResult.fromJson(Map<String, dynamic> j) {
+    final raw = (j['items'] as List?) ?? const <Object?>[];
+    final items = raw
+        .whereType<Map>()
+        .map((e) => CheckItem.fromJson(e.cast<String, dynamic>()))
+        .toList(growable: false);
+    return CheckResult(
+      ok: j['ok'] == true,
+      ver: _s(j['ver']),
+      expect: _s(j['expect']),
+      pass: _i(j['pass']) ?? 0,
+      warn: _i(j['warn']) ?? 0,
+      fail: _i(j['fail']) ?? 0,
+      info: _i(j['info']) ?? 0,
+      items: items,
+    );
+  }
+}
+
+class SrunCheck {
+  final Map<String, String> map;
+  final String text;
+  const SrunCheck(this.map, this.text);
+  static const empty = SrunCheck(<String, String>{}, '');
+
+  String get config => map['config'] ?? 'missing';
+  bool get configOk => config == 'ok';
+  String get domain => map['domain'] ?? '';
+  String get username => map['username'] ?? '';
+  String get usertype => map['usertype'] ?? '';
+  String get mode => map['mode'] ?? '';
+  String get iface => map['iface'] ?? '';
+  String get auto => map['auto'] ?? 'off';
+  String get watch => map['watch'] ?? 'off';
+  String get srunOk => map['srun_ok'] ?? 'no';
+  bool get installed => srunOk == 'yes';
+  bool get autoOn => auto == 'on';
+  bool get watchRunning => watch == 'on';
+}
+
+class UpdateOutcome {
+  final bool ok;
+  final bool updated;
+  final String reason;
+  final String message;
+  final Map<String, dynamic> raw;
+
+  const UpdateOutcome({
+    required this.ok,
+    required this.updated,
+    required this.reason,
+    required this.message,
+    required this.raw,
+  });
+
+  factory UpdateOutcome.fromJson(Map<String, dynamic> j) => UpdateOutcome(
+        ok: j['ok'] == true,
+        updated: j['updated'] == true,
+        reason: _s(j['reason']),
+        message: _s(j['message']),
+        raw: j,
+      );
+
+  String get from => _s(raw['from']);
+  String get to => _s(raw['to']);
+  String get verify => _s(raw['verify']);
+  String get restored => _s(raw['restored']);
+  List<String> get components {
+    final c = raw['components'];
+    if (c is List) return c.map((e) => '$e').toList(growable: false);
+    return const <String>[];
+  }
+}
+
+/// 从多行文本中取出以 `prefix ` 开头的机器可读 KV 行。
+String? findKvLine(String text, String prefix) {
+  for (final line in text.split('\n')) {
+    final t = line.trim();
+    if (t == prefix || t.startsWith('$prefix ')) return t;
+  }
+  return null;
+}
+
+/// 解析 `k=v k2=v2` 形式的 KV 行（值里不含空格）。
+Map<String, String> parseKv(String line) {
+  final out = <String, String>{};
+  for (final part in line.split(' ')) {
+    final i = part.indexOf('=');
+    if (i > 0) out[part.substring(0, i)] = part.substring(i + 1);
+  }
+  return out;
+}
+
+/// 语义化版本比较：0.5.0 < 0.10.0；无法解析返回 null。
+int? compareVersion(String a, String b) {
+  final ra = _versionParts(a);
+  final rb = _versionParts(b);
+  if (ra == null || rb == null) return null;
+  final n = ra.length > rb.length ? ra.length : rb.length;
+  for (var i = 0; i < n; i++) {
+    final x = i < ra.length ? ra[i] : 0;
+    final y = i < rb.length ? rb[i] : 0;
+    if (x != y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+List<int>? _versionParts(String v) {
+  final t = v.trim();
+  if (t.isEmpty || !RegExp(r'^\d+(\.\d+)*$').hasMatch(t)) return null;
+  return t.split('.').map(int.parse).toList(growable: false);
+}
+
+String formatKb(int? kb) {
+  if (kb == null) return '未知';
+  if (kb >= 1024 * 1024) return '${(kb / (1024 * 1024)).toStringAsFixed(2)} GB';
+  if (kb >= 1024) return '${(kb / 1024).toStringAsFixed(1)} MB';
+  return '$kb KB';
+}

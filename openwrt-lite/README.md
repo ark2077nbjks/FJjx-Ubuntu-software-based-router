@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.4.0`，GitHub Release：`openwrt-lite-v0.4.0`（资产 `grayrouter-openwrt-lite-0.4.0.tar.gz`）。
+当前版本：`0.5.0`，GitHub Release：`openwrt-lite-v0.5.0`（资产 `grayrouter-openwrt-lite-0.5.0.tar.gz` + 桌面端 `grayrouter-desk-0.5.0-windows-x64.zip`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
@@ -22,6 +22,10 @@
 **overlay 空间预检**、**更新 OpenWrt Lite**（菜单 `u` / `-Action update`，把路由器端更新到本电脑安装包版本，保留账号与配置）、
 **配置体检**（菜单 `c` / `-Action check-config`，检测账号/模式/网口/空间/内存够不够并给出结论）；
 路由器端记录安装版本（`/etc/grayrouter-owrt/version`、`grayrouter-owrt version`、`component status` 的 `ver=`）。
+
+0.5.0 起路由器端新增**机读接口**并做了**通用化**：`grayrouter-owrt capabilities [--json]`（后端/模式/系统/架构/内核/型号/包管理器/WAN 接口与 IPv4/LAN IP/overlay 余量/可用内存/工具探测）、`component status --json`、`component list --json`（组件支持矩阵：已安装/运行中/是否支持本机架构及原因/所需空间/说明）、`component verify --json`、`check-config [--json] [--expect-version V]`（12 项固定 id 的 `{id,name,status,text,hint}` + `pass/warn/fail/info` 汇总，有 fail 时返回 1）、`component update --from DIR --expect-version V [--force] --json`（同版本返回 `updated:false,reason:"same-version"`；版本不符/降级/空间不足/缺包/包校验失败分别给出中文 reason 并返回 1；成功返回 `from/to/ver/components/camo/camo_run/srun/srun_cfg/srun_auto/watch/verify/restored/log`）。`install.sh` 增加**架构守卫**（`--component all` 在非 `mipsel` 设备自动跳过 camo/srun；显式指定 camo/srun 则拒绝并提示，`--force-arch` 可覆盖）并同时适配 OpenWrt 25.12 的 `apk` 与旧版 `opkg`；AP 桥接模式下 `check-config` 的「运行模式」「认证接口」两项改为提示（info）而非不足（fail）。
+
+0.5.0 起新增电脑端 **GrayRouter Desk 桌面端**（`openwrt-lite/desktop/`，Flutter + `dartssh2` 直连路由器 SSH，Windows 发布包 `grayrouter-desk-0.5.0-windows-x64.zip`）：FlClash 风格深色侧栏 8 页（概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），业务规则仍只在路由器端一份，桌面端只做类型化调用（`--json`）、解析、展示与确认；内置更新包随安装包分发，更新时自动上传到路由器 `/tmp/gr-pkg` 解包并调用 `component update --json`；密码存入 Windows 凭据管理器（不落明文）、SSH 主机指纹 TOFU（首次信任、变化即拒绝）、输出脱敏、参数 `shellQuote` 转义；窗口由 Win32 runner 设置（1240×800、居中、最小 1020×680）。`tools/manage.ps1` 全部动作新增 `-Json` 机读输出，保留为 CLI / 兜底入口。详见 [`desktop/README.md`](desktop/README.md)。
 
 ## 一键部署
 

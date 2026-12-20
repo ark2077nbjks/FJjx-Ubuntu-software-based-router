@@ -1,0 +1,109 @@
+# GrayRouter Desk · OpenWrt Lite 桌面端
+
+FlClash 风格（Material 3 深色侧栏、8 页）的 Windows 桌面客户端：用 Flutter + `dartssh2` **直连路由器 SSH**，
+只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
+也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
+
+- 版本：`0.5.0`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.5.0-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
+- 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
+  `check-config --json`、`component update --from ... --expect-version ... --json`）。
+  若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
+
+## 8 个页面
+
+| 页面 | 做什么 |
+|---|---|
+| 概览 | 设备型号 / 系统 / 内核 / 架构、状态胶囊（模式 / 架构 / 程序校验 / 包管理）；6 张卡片：基础组件、伪装组件、深澜认证、存储与内存、配置体检、联网探测；常用操作入口 |
+| 组件 | `base` / `camo` / `srun` 支持矩阵（已安装 / 运行中 / 所需空间 / 是否支持本机架构及原因）；安装、修复（重装）、卸载（可选删除账号配置）、伪装开关、深澜配置入口 |
+| 伪装 | 伪装总开关（`camo on/off`）、AP 模式提示、`camo status` 实时输出（UA2F / TTL / IPID / NTP 劫持 / 生效范围）、四层原理说明 |
+| 深澜 | 门户域名、学号、运营商（移动 / 联通 / 电信 / 自定义）、密码（不回显，经 stdin 写入）；测试登录（`srun login --debug`，输出脱敏）；自动认证开关；深澜体检（`srun check`） |
+| 体检 | `check-config --json` 12 项逐项结果（通过 / 警告 / 不足 / 提示）、修复建议、版本对比（路由器端 vs 内置包） |
+| 更新 | 版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」 |
+| 日志 | 认证结果、认证输出（脱敏）、自动守护日志、诊断信息（`grayrouter-owrt diag`）、深澜体检；一键刷新 / 复制 |
+| 设置 | 连接（主机 / 端口 / 用户 / 私钥或密码）、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于 |
+
+## 安全模型
+
+- **密码不落明文**：勾选「记住密码」时写入 Windows 凭据管理器（`Credential Manager`，通用凭据
+  `GrayRouterDesk:<user>@<host>`，`lib/core/credential_store.dart` 通过 `advapi32` FFI 调用）；配置文件只存主机、端口、用户、登录方式、私钥路径、已信任指纹。
+- **私钥本机使用**：私钥只从本机路径读取并交给 `dartssh2`；私钥口令只在本次运行的内存里。
+- **主机指纹 TOFU**：首次连接自动记录 SSH 主机密钥指纹（`SHA256:...`，写入 `.config.json` 的 `hostKey` 并提示），
+  之后指纹变化会**拒绝连接**，防止中间人攻击；确认路由器重刷/换机后可在「设置 → 重置信任指纹」。
+- **输出脱敏**：`maskSecrets()` 把 `password:` / `passwd:` 之后的值替换为 `******`（日志、登录输出、写入回显都经过它）。
+- **参数转义**：所有拼进远端命令行的参数都过 `shellQuote()`（单引号包裹 + 单引号转义），密码只走 stdin（`--password-stdin`）。
+- **默认不改网络**：桌面端只调用 `grayrouter-owrt`；不切路由模式、不代理流量、不改防火墙以外的系统配置，任何破坏性操作（卸载、强制重装、重置指纹）都有中文确认弹窗。
+
+配置文件：`%APPDATA%\GrayRouterDesk\config.json`（不含密码）。
+
+## 架构
+
+```
+lib/
+  main.dart                    入口（MaterialApp + 主题 + 外壳）
+  core/                        纯 Dart 核心层（不依赖 Flutter，可单测）
+    models.dart                与 grayrouter-owrt --json / KV 输出一一对应的模型与解析
+    config.dart                AppConfig（%APPDATA%\GrayRouterDesk\config.json）+ kAppVersion
+    credential_store.dart      Windows 凭据管理器 FFI 封装（其它平台返回 false/null）
+    router_client.dart         RouterClient 抽象 + SshRouterClient（dartssh2，串行队列、TOFU、上传）
+    router_api.dart            RouterApi：probeOs / capabilities / status / listComponents / checkConfig /
+                               camo / srun / logs / diag / componentInstall / componentRemove + maskSecrets
+    package_ops.dart           内置包定位、上传解包、component install / update
+    app_state.dart             AppState（ChangeNotifier）：连接、刷新、所有操作的忙碌状态与提示
+  ui/
+    theme.dart                 GrColors + Material 3 深色主题
+    widgets.dart               卡片 / 状态胶囊 / 区块标题 / 滚动页 / 等宽输出框 / 确认弹窗等
+    shell.dart                 FlClash 风格左侧导航 + 顶栏 + 8 页切换 + 全局 SnackBar
+    pages/*.dart               overview / components / camo / srun / check / update / logs / settings
+assets/pkg/                    构建时生成的内置安装包（openwrt-lite.tar.gz + VERSION），不入库
+tool/
+  build_pkg_asset.py           把 openwrt-lite 打包进 assets/pkg/
+  probe_router.dart            核心层真机联调脚本（不依赖 GUI）
+test/core_test.dart            核心层单元测试（22 项）
+windows/                       Flutter Windows runner（窗口标题/尺寸/居中/最小尺寸由 Win32 设置）
+```
+
+设计取舍：**业务规则只在路由器端一份**（`grayrouter-owrt`），桌面端只做类型化调用、解析、展示与确认；
+不引入 `window_manager` / `nativeapi`（自带 C++ 原生钩子，构建更重），窗口标题、1240×800、居中、
+最小 1020×680 直接写在 `windows/runner/main.cpp` + `win32_window.cpp`（纯 Win32）。
+`tools/manage.ps1` 冻结为 CLI / 兜底；rpcd/ubus 留给 0.6。
+
+## 构建与测试
+
+```powershell
+cd openwrt-lite\desktop
+
+# 1. 生成内置安装包（VERSION / install.sh / uninstall.sh / bootstrap.sh / files / deps → assets/pkg/openwrt-lite.tar.gz）
+python tool\build_pkg_asset.py
+
+# 2. 依赖、静态检查、单元测试
+flutter pub get
+flutter analyze          # 0 issues
+flutter test             # 22 项通过
+
+# 3. 构建发布版
+flutter build windows --release
+# 产物：build\windows\x64\runner\Release\（grayrouter_desk.exe + flutter_windows.dll + data\，约 32 MB）
+# 内置包随 Flutter asset 打进 data\flutter_assets\assets\pkg\，运行时自动定位
+```
+
+注意：
+
+- **Flutter SDK 路径不要含中文 / 全角字符**（例如 `D:\Flutter SDK（stable）`）。否则 `impellerc` 编译 shader 时会报
+  `Included file not found ... flutter/runtime_effect.glsl`，`flutter test` / `flutter build` 都会失败。
+  可以在 ASCII 路径建目录联接绕过：`mklink /J D:\flutter_sdk "D:\Flutter SDK（stable）"`，然后用 `D:\flutter_sdk\bin\flutter.bat`。
+- 需要 VS 2026（MSVC + Windows SDK 10.0.26100 + CMake）与 Flutter 3.50+；开发者模式仅在需要调试/热重载时有用，发布构建不依赖。
+- `windows/runner` 的 C++ 源码只使用 ASCII 注释（MSVC 在 GBK 代码页下会把 UTF-8 中文注释当 C4819 错误）。
+
+## 真机联调
+
+- 核心层（连接、TOFU、`capabilities/status/list/check-config/verify`、`camo`/`srun` 检查、日志、诊断、上传/解包、强制重装更新）已用 R4AC（`192.168.60.2`，AP 模式，OpenWrt 25.12.6）实测通过。
+- GUI 8 页已在实际窗口中逐页打开核对（概览、组件、伪装、深澜、体检、更新、日志、设置），显示的是路由器实时数据。
+- 更新链路（`PackageOps.update(force: true)`，与界面「强制重装 / 修复」同一代码路径）实测：`ok=true updated=true from=0.5.0 to=0.5.0 verify=ok components=[camo, srun]`，更新后 `camo` 仍在运行、`check-config` 结果不变。
+
+## 已知限制
+
+- 只提供 Windows 的构建脚本与发布包（凭据管理器也是 Windows 专用）；Flutter 代码本身不依赖 Windows API（除 `credential_store.dart`）。
+- `camo` / `srun` 组件二进制目前只有 `mipsel_24kc`（R4AC / MT7628）版本；其它架构由路由器端 `component list --json` 给出 `supported=false` 与原因，桌面端据此禁用按钮并展示原因。
+- 真实学校深澜门户登录与 `router` 模式切换需要现场接校园网验证；桌面端在 AP 模式下会阻止「测试登录」并给出切换提示。
+- 更新页展示 `restored` 字段依赖路由器端返回该键；当前 0.5.0 省略空值时不显示（不影响结果判断，以 `verify=ok` 为准）。

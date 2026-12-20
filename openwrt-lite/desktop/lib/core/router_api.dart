@@ -1,0 +1,144 @@
+// 路由器端命令的类型化封装：全部走 grayrouter-owrt 的 --json / 固定文本输出。
+// 业务规则只在路由器端一份；这里只做调用、解析与脱敏。
+import 'models.dart';
+import 'router_client.dart';
+
+class RouterApi {
+  final RouterClient client;
+  RouterApi(this.client);
+
+  Future<OsProbe> probeOs() async {
+    final r = await client.exec(
+      "if [ -r /etc/openwrt_release ]; then . /etc/openwrt_release 2>/dev/null; fi; "
+      "printf 'GR_OS=%s|%s|%s\\n' \"\$DISTRIB_ID\" \"\$DISTRIB_RELEASE\" \"\$DISTRIB_ARCH\"",
+    );
+    for (final line in r.out.split('\n')) {
+      final t = line.trim();
+      if (t.startsWith('GR_OS=')) {
+        final parts = t.substring(6).split('|');
+        String at(int i) => i < parts.length ? parts[i].trim() : '';
+        return OsProbe(at(0), at(1), at(2));
+      }
+    }
+    return const OsProbe('', '', '');
+  }
+
+  /// 0.5.0+ 后端才有 capabilities；未安装基础组件（命令不存在）返回 null。
+  Future<Capabilities?> capabilitiesOrNull() async {
+    final r = await client.exec('grayrouter-owrt capabilities --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (r.code != 0 || j == null) return null;
+    return Capabilities.fromJson(j);
+  }
+
+  Future<RouterState> status() async {
+    final r = await client.exec('grayrouter-owrt component status --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (j == null) {
+      throw RouterException('读取组件状态失败（rc=${r.code}）：${r.text}', code: r.code);
+    }
+    return RouterState.fromJson(j);
+  }
+
+  Future<List<ComponentInfo>> listComponents() async {
+    final r = await client.exec('grayrouter-owrt component list --json');
+    final a = tryDecodeJsonArray(r.out);
+    if (a == null) return const <ComponentInfo>[];
+    return a.map(ComponentInfo.fromJson).toList(growable: false);
+  }
+
+  Future<CheckResult> checkConfig({String expectVersion = ''}) async {
+    var cmd = 'grayrouter-owrt check-config --json';
+    if (expectVersion.isNotEmpty) cmd += ' --expect-version ${shellQuote(expectVersion)}';
+    final r = await client.exec(cmd);
+    final j = tryDecodeJsonObject(r.out);
+    if (j == null || !j.containsKey('items')) {
+      throw RouterException('配置体检失败（rc=${r.code}）：${r.text}', code: r.code);
+    }
+    // 注意：有不足项时返回码为 1，不是错误
+    return CheckResult.fromJson(j);
+  }
+
+  Future<String> camoStatus() => _text('grayrouter-owrt camo status');
+  Future<String> camoOn() => _checked('grayrouter-owrt camo on');
+  Future<String> camoOff() => _checked('grayrouter-owrt camo off');
+
+  Future<SrunCheck> srunCheck() async {
+    final r = await client.exec('grayrouter-owrt srun check');
+    final line = findKvLine(r.out, 'CHECK');
+    final map = line == null ? <String, String>{} : parseKv(line);
+    return SrunCheck(map, r.text);
+  }
+
+  Future<String> srunSet({
+    required String domain,
+    required String username,
+    required String userType,
+    required String password,
+  }) async {
+    final cmd = 'grayrouter-owrt srun set --domain ${shellQuote(domain)} '
+        '--username ${shellQuote(username)} --user-type ${shellQuote(userType)} --password-stdin';
+    final r = await client.exec(cmd, stdinText: '$password\n');
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '写入深澜账号失败（rc=${r.code}）', code: r.code);
+    }
+    return maskSecrets(r.text);
+  }
+
+  /// 返回脱敏后的输出（成功/失败都返回文本，由界面展示）。
+  Future<String> srunLogin() async {
+    final r = await client.exec('grayrouter-owrt srun login --debug');
+    return maskSecrets(r.text);
+  }
+
+  Future<String> srunAutoOn() => _checked('grayrouter-owrt srun auto on');
+  Future<String> srunAutoOff() => _checked('grayrouter-owrt srun auto off');
+
+  Future<String> logs() async {
+    const cmd = "echo '--- 最近一次认证结果 ---'; cat /tmp/grayrouter-srun.last 2>/dev/null || echo '(暂无记录)'; "
+        "echo; echo '--- 认证输出（最近 30 行，已脱敏）---'; "
+        "if [ -f /tmp/grayrouter-srun.log ]; then sed -e 's/password.*/password: ******/g' -e 's/passwd.*/passwd: ******/g' /tmp/grayrouter-srun.log | tail -n 30; else echo '(暂无输出日志)'; fi; "
+        "echo; echo '--- 自动守护日志（最近 15 行）---'; tail -n 15 /tmp/grayrouter-srun-watch.log 2>/dev/null || echo '(暂无守护日志)'";
+    final r = await client.exec(cmd);
+    return maskSecrets(r.text);
+  }
+
+  Future<String> diag() async {
+    final r = await client.exec('grayrouter-owrt diag');
+    return r.text;
+  }
+
+  Future<String> componentInstall(String id, String remotePkgDir) async {
+    final r = await client.exec('GR_PKG_DIR=$remotePkgDir grayrouter-owrt component install $id');
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '安装失败（rc=${r.code}）', code: r.code);
+    }
+    return r.text;
+  }
+
+  Future<String> componentRemove(String id, {bool purge = false}) async {
+    final cmd = 'grayrouter-owrt component remove $id${purge ? ' --purge-config' : ''}';
+    final r = await client.exec(cmd);
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '卸载失败（rc=${r.code}）', code: r.code);
+    }
+    return r.text;
+  }
+
+  Future<String> _text(String cmd) async {
+    final r = await client.exec(cmd);
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '命令失败（rc=${r.code}）', code: r.code);
+    }
+    return r.text;
+  }
+
+  Future<String> _checked(String cmd) => _text(cmd);
+}
+
+/// 把输出里的密码打码（与 PS 端一致）。
+/// 注意：Dart 的 replaceAll 不支持 $1 捕获组，必须用 replaceAllMapped。
+String maskSecrets(String s) => s.replaceAllMapped(
+      RegExp(r'(password\s*[:=]\s*)\S+', caseSensitive: false),
+      (m) => '${m[1]}******',
+    );

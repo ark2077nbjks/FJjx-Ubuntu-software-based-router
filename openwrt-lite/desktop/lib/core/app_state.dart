@@ -1,0 +1,661 @@
+// 桌面端全局状态：连接、探测、组件、体检、深澜、更新。
+// 界面只读状态 + 调动作；所有业务规则仍在路由器端 grayrouter-owrt。
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'config.dart';
+import 'credential_store.dart';
+import 'models.dart';
+import 'package_ops.dart';
+import 'router_api.dart';
+import 'router_client.dart';
+
+class Toast {
+  final String text;
+  final bool error;
+  const Toast(this.text, {this.error = false});
+}
+
+class AppState extends ChangeNotifier {
+  static const Map<String, String> componentNames = {
+    'base': '基础组件',
+    'camo': '伪装组件',
+    'srun': '深澜认证组件',
+    'all': '全部组件',
+  };
+
+  AppConfig config;
+  late final SshRouterClient client;
+  late final RouterApi api;
+  late final PackageOps pkg;
+
+  bool connected = false;
+  bool connecting = false;
+  bool busy = false;
+  String? busyLabel;
+  String? connError;
+
+  Capabilities? caps;
+  RouterState? state;
+  List<ComponentInfo> components = const <ComponentInfo>[];
+  CheckResult? check;
+  UpdateOutcome? lastUpdate;
+  String? lastUpdateError;
+  String packageVersion = '';
+  DateTime? lastSync;
+  String? camoText;
+  SrunCheck? srunCheck;
+  String? logsText;
+  String? diagText;
+
+  String? _password;
+  String? _passphrase;
+
+  final StreamController<Toast> _toasts = StreamController<Toast>.broadcast();
+  Stream<Toast> get toasts => _toasts.stream;
+
+  AppState._(this.config) {
+    client = SshRouterClient(
+      SshConnectOptions(host: config.host, port: config.port, user: config.user),
+      onNewFingerprint: _onNewFingerprint,
+    );
+    api = RouterApi(client);
+    pkg = PackageOps(api);
+  }
+
+  static Future<AppState> create() async {
+    final cfg = await AppConfig.load();
+    final s = AppState._(cfg);
+    await s._init();
+    return s;
+  }
+
+  Future<void> _init() async {
+    if (config.authType == 'password' && config.rememberPassword) {
+      _password = CredStore.read(CredStore.keyFor(config.user, config.host));
+    }
+    packageVersion = await PackageOps.packageVersion();
+  }
+
+  @override
+  void dispose() {
+    unawaited(client.close());
+    unawaited(_toasts.close());
+    super.dispose();
+  }
+
+  void _toast(String text, {bool error = false}) {
+    if (!_toasts.isClosed) _toasts.add(Toast(text, error: error));
+  }
+
+  void _onNewFingerprint(String fp) {
+    config.hostKey = fp;
+    unawaited(config.save());
+    _toast('已首次信任路由器主机密钥（TOFU）：$fp');
+  }
+
+  String get webUrl => 'http://${config.host}/';
+
+  String componentName(String id) => componentNames[id] ?? id;
+
+  bool get baseInstalled => state?.baseOn == true;
+  bool get baseAbsent => connected && state == null;
+
+  // ---------------- 连接 ----------------
+
+  Future<SshConnectOptions> _buildOptions() async {
+    final cfg = config;
+    String? pem;
+    if (cfg.useKey) {
+      final p = cfg.keyPath.trim();
+      if (p.isEmpty) {
+        throw const RouterException('未填写私钥文件路径（设置 → 私钥文件）', kind: 'config');
+      }
+      final f = File(p);
+      if (!await f.exists()) {
+        throw RouterException('私钥文件不存在：$p（可在设置里重新选择）', kind: 'config');
+      }
+      try {
+        pem = await f.readAsString();
+      } catch (e) {
+        throw RouterException('读取私钥失败：$p（$e）', kind: 'config');
+      }
+    }
+    String? pw;
+    if (!cfg.useKey) {
+      pw = _password;
+      if ((pw == null || pw.isEmpty) && cfg.rememberPassword) {
+        _password = CredStore.read(CredStore.keyFor(cfg.user, cfg.host));
+        pw = _password;
+      }
+      if (pw == null || pw.isEmpty) {
+        throw const RouterException('未填写路由器密码（设置 → 密码）', kind: 'config');
+      }
+    }
+    return SshConnectOptions(
+      host: cfg.host,
+      port: cfg.port,
+      user: cfg.user,
+      privateKeyPem: pem,
+      passphrase: _passphrase,
+      password: pw,
+      knownFingerprint: cfg.hostKey,
+    );
+  }
+
+  Future<void> connect({bool silent = false}) async {
+    if (connecting || busy) return;
+    connecting = true;
+    connError = null;
+    notifyListeners();
+    try {
+      await client.updateOptions(await _buildOptions());
+      await client.ensureConnected();
+      final probe = await api.probeOs();
+      if (!probe.isOpenWrt) {
+        await client.close();
+        connected = false;
+        throw RouterException(
+          'SSH 已连上，但目标不是 OpenWrt 系统（检测到：${probe.text.isEmpty ? '未知系统' : probe.text}）。本工具只支持 OpenWrt 路由器。',
+          kind: 'not-openwrt',
+        );
+      }
+      connected = true;
+      connError = null;
+      await _refreshInner();
+      if (!silent) _toast('已连接 ${config.host}');
+    } on RouterException catch (e) {
+      connected = false;
+      connError = e.message;
+      if (!silent) _toast(e.message, error: true);
+    } catch (e) {
+      connected = false;
+      connError = '连接失败：$e';
+      if (!silent) _toast(connError!, error: true);
+    } finally {
+      connecting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> disconnect() async {
+    await client.close();
+    connected = false;
+    connError = null;
+    _clearData();
+    notifyListeners();
+  }
+
+  void _clearData() {
+    caps = null;
+    state = null;
+    components = const <ComponentInfo>[];
+    check = null;
+    camoText = null;
+    srunCheck = null;
+    logsText = null;
+    diagText = null;
+    lastSync = null;
+  }
+
+  void _onError(RouterException e) {
+    if (e.kind == 'connection' || e.kind == 'auth' || e.kind == 'fingerprint') {
+      connected = false;
+      connError = e.message;
+      _clearData();
+      notifyListeners();
+    }
+    _toast(e.message, error: true);
+  }
+
+  // ---------------- 状态读取 ----------------
+
+  Future<void> _refreshInner() async {
+    if (!connected) return;
+    final cap = await api.capabilitiesOrNull();
+    caps = cap;
+    if (cap == null) {
+      state = null;
+      components = const <ComponentInfo>[];
+      check = null;
+      camoText = null;
+      srunCheck = null;
+      lastSync = DateTime.now();
+      return;
+    }
+    final st = await api.status();
+    state = st;
+    if (st.baseOn) {
+      components = await api.listComponents();
+      check = await api.checkConfig(expectVersion: packageVersion);
+      camoText = await api.camoStatus();
+      srunCheck = await api.srunCheck();
+    } else {
+      components = const <ComponentInfo>[];
+      check = null;
+      camoText = null;
+      srunCheck = null;
+    }
+    lastSync = DateTime.now();
+  }
+
+  Future<void> refresh() async {
+    if (busy || connecting) return;
+    if (!connected) {
+      await connect(silent: true);
+      return;
+    }
+    busy = true;
+    busyLabel = '正在读取路由器状态…';
+    notifyListeners();
+    try {
+      await _refreshInner();
+    } on RouterException catch (e) {
+      _onError(e);
+    } catch (e) {
+      _toast('刷新失败：$e', error: true);
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+  }
+
+  /// 统一动作包装：忙碌提示、错误处理、成功后刷新状态、成功提示。
+  Future<void> _run(String label, Future<String?> Function() action) async {
+    if (busy || connecting) {
+      _toast('还有操作在进行，请稍候', error: true);
+      return;
+    }
+    if (!connected) {
+      _toast('尚未连接路由器', error: true);
+      return;
+    }
+    busy = true;
+    busyLabel = label;
+    notifyListeners();
+    String? okMsg;
+    try {
+      okMsg = await action();
+      try {
+        await _refreshInner();
+      } on RouterException catch (e) {
+        _onError(e);
+        okMsg = null;
+      }
+    } on RouterException catch (e) {
+      _onError(e);
+    } catch (e) {
+      _toast('操作失败：$e', error: true);
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+      if (okMsg != null && okMsg.isNotEmpty) _toast(okMsg);
+    }
+  }
+
+  // ---------------- 组件 ----------------
+
+  Future<void> installComponent(String id) async {
+    final cn = componentName(id);
+    await _run('正在上传安装包并安装 $cn …', () async {
+      await pkg.installComponent(id);
+      return '$cn 安装完成';
+    });
+  }
+
+  Future<void> installFromScratch() async {
+    await _run('正在上传安装包并安装 OpenWrt Lite（约 1 分钟）…', () async {
+      await pkg.installFromScratch();
+      return 'OpenWrt Lite 安装完成';
+    });
+  }
+
+  Future<void> removeComponent(String id, {bool purge = false}) async {
+    final cn = componentName(id);
+    await _run('正在卸载 $cn …', () async {
+      await api.componentRemove(id, purge: purge);
+      return '$cn 已卸载';
+    });
+  }
+
+  // ---------------- 伪装 ----------------
+
+  Future<void> camoOn() async {
+    await _run('正在开启伪装层…', () async {
+      await api.camoOn();
+      return '伪装层已开启';
+    });
+  }
+
+  Future<void> camoOff() async {
+    await _run('正在关闭伪装层…', () async {
+      await api.camoOff();
+      return '伪装层已关闭';
+    });
+  }
+
+  Future<void> loadCamoStatus() async {
+    if (!connected || busy) return;
+    try {
+      camoText = await api.camoStatus();
+      notifyListeners();
+    } on RouterException catch (e) {
+      _onError(e);
+    }
+  }
+
+  // ---------------- 深澜 ----------------
+
+  Future<bool> saveSrun({
+    required String domain,
+    required String username,
+    required String userType,
+    required String password,
+  }) async {
+    if (busy || connecting || !connected) {
+      _toast('尚未连接路由器', error: true);
+      return false;
+    }
+    busy = true;
+    busyLabel = '正在保存深澜账号…';
+    notifyListeners();
+    var ok = false;
+    try {
+      await api.srunSet(domain: domain, username: username, userType: userType, password: password);
+      ok = true;
+      try {
+        await _refreshInner();
+      } on RouterException catch (e) {
+        _onError(e);
+      }
+      _toast('深澜账号已保存');
+    } on RouterException catch (e) {
+      _onError(e);
+    } catch (e) {
+      _toast('保存失败：$e', error: true);
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  /// 测试深澜登录：返回输出文本；前置条件不满足或连接失败返回 null（已提示）。
+  Future<String?> testSrunLogin() async {
+    if (busy || connecting) {
+      _toast('还有操作在进行，请稍候', error: true);
+      return null;
+    }
+    if (!connected) {
+      _toast('尚未连接路由器', error: true);
+      return null;
+    }
+    final st = state;
+    if (st == null || !st.srunInstalled) {
+      _toast('深澜认证组件未安装', error: true);
+      return null;
+    }
+    if (!st.srunCfgOk) {
+      _toast('请先填写并保存深澜账号', error: true);
+      return null;
+    }
+    if (!st.isRouter) {
+      _toast('当前是 ${st.modeCn}，不能真正登录校园网。请现场把校园网线插原 WAN 口并切到 router 模式后再测试。', error: true);
+      return null;
+    }
+    busy = true;
+    busyLabel = '正在测试深澜登录（可能需要十几秒）…';
+    notifyListeners();
+    try {
+      final out = await api.srunLogin();
+      try {
+        await _refreshInner();
+      } on RouterException catch (e) {
+        _onError(e);
+      }
+      return out;
+    } on RouterException catch (e) {
+      _onError(e);
+      return null;
+    } catch (e) {
+      _toast('测试登录失败：$e', error: true);
+      return null;
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> srunAuto(bool on) async {
+    await _run(on ? '正在开启自动认证…' : '正在关闭自动认证…', () async {
+      if (on) {
+        await api.srunAutoOn();
+      } else {
+        await api.srunAutoOff();
+      }
+      return on ? '自动认证已开启' : '自动认证已关闭';
+    });
+  }
+
+  Future<void> loadSrunCheck() async {
+    if (!connected || busy) return;
+    try {
+      srunCheck = await api.srunCheck();
+      notifyListeners();
+    } on RouterException catch (e) {
+      _onError(e);
+    }
+  }
+
+  // ---------------- 更新 ----------------
+
+  Future<void> updatePackage({bool force = false}) async {
+    lastUpdate = null;
+    lastUpdateError = null;
+    await _run(force ? '正在强制重装/修复（保留配置）…' : '正在上传安装包并更新…', () async {
+      try {
+        final outcome = await pkg.update(force: force);
+        lastUpdate = outcome;
+        if (!outcome.ok) {
+          final msg = outcome.message.isNotEmpty ? outcome.message : _updateReasonText(outcome.reason);
+          lastUpdateError = msg;
+          throw RouterException(msg);
+        }
+        if (!outcome.updated) {
+          return outcome.message.isNotEmpty ? outcome.message : '已是最新版本，未做改动';
+        }
+        final to = outcome.to.isNotEmpty ? outcome.to : (state?.ver ?? '');
+        final extra = outcome.verify.isNotEmpty ? '，校验 ${outcome.verify}' : '';
+        return '更新完成：v$to（账号与配置已保留$extra）';
+      } on RouterException catch (e) {
+        lastUpdateError ??= e.message;
+        rethrow;
+      }
+    });
+  }
+
+  static String _updateReasonText(String reason) {
+    switch (reason) {
+      case 'not-confirmed':
+        return '更新未确认';
+      case 'same-version':
+        return '已是最新版本';
+      case 'downgrade':
+        return '安装包比路由器端旧（拒绝降级；确认要降级请用「强制重装」）';
+      case 'expect-mismatch':
+        return '安装包版本与预期不一致';
+      case 'space':
+        return 'overlay 空间不足';
+      case 'pkg-missing':
+      case 'pkg-invalid':
+        return '安装包无效';
+      case 'install-failed':
+        return '组件安装失败';
+      default:
+        return reason.isEmpty ? '更新失败' : reason;
+    }
+  }
+
+  // ---------------- 日志 / 诊断 ----------------
+
+  Future<void> loadLogs() async {
+    if (!connected || busy) return;
+    busy = true;
+    busyLabel = '正在读取认证日志…';
+    notifyListeners();
+    try {
+      logsText = await api.logs();
+    } on RouterException catch (e) {
+      _onError(e);
+    } catch (e) {
+      _toast('读取日志失败：$e', error: true);
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadDiag() async {
+    if (!connected || busy) return;
+    busy = true;
+    busyLabel = '正在读取诊断信息…';
+    notifyListeners();
+    try {
+      diagText = await api.diag();
+    } on RouterException catch (e) {
+      _onError(e);
+    } catch (e) {
+      _toast('读取诊断失败：$e', error: true);
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
+  }
+
+  // ---------------- 打开网页 / 原生功能 ----------------
+
+  Future<void> openWeb() async {
+    final url = webUrl;
+    try {
+      if (Platform.isWindows) {
+        await Process.run('cmd', ['/c', 'start', '', url]);
+      } else if (Platform.isMacOS) {
+        await Process.run('open', [url]);
+      } else {
+        await Process.run('xdg-open', [url]);
+      }
+    } catch (e) {
+      _toast('无法自动打开浏览器：$e\n请手动访问 $url', error: true);
+    }
+  }
+
+  String get nativeHelpText {
+    final h = config.host;
+    return '''================ OpenWrt 原生功能（本工具不接管，请用 OpenWrt 自带方式） ================
+  以下操作属于 OpenWrt 系统本身，本工具只读取、不修改；请直接用网页后台（LuCI）或原生命令：
+    1) 打开网页后台（LuCI）  ：点「打开 OpenWrt 网页」按钮，或浏览器访问 http://$h/
+    2) 修改 root 密码        ：LuCI「系统 → 管理权 → 路由器密码」，或 SSH 登录后执行 passwd
+    3) 网络 / 接口 / DHCP    ：LuCI「网络 → 接口」，或 uci show network；改完 /etc/init.d/network restart
+    4) Wi-Fi 无线设置        ：LuCI「网络 → 无线」（改 SSID / 密码 / 信道）
+    5) 重启路由器            ：LuCI「系统 → 重启」，或 SSH 执行 reboot
+    6) 固件升级（sysupgrade）：LuCI「系统 → 备份/升级」；本工具已写 /lib/upgrade/keep.d/grayrouter-owrt，
+                               固件升级后保留 /etc/grayrouter-owrt/ 与 /etc/config/ua2f
+    7) 系统日志 / 启动项     ：LuCI「状态 → 系统日志」「系统 → 启动项 / 计划任务」，或 logread
+    8) 时间同步（NTP）       ：LuCI「系统 → 系统 → 时间同步」，或 grayrouter-owrt timesync（HTTP 校时）
+
+  SSH 登录路由器（在电脑终端执行）：
+    ssh -i <私钥文件> root@$h
+  本工具只负责两个组件：伪装组件（UA2F / TTL / IPID / NTP 劫持）与深澜认证组件（srun）。
+    它们的安装、开启、关闭、卸载、账号、测试登录、自动认证与更新，请用本桌面端或 grayrouter-owrt 命令。
+=====================================================================================''';
+  }
+
+  // ---------------- 配置与信任 ----------------
+
+  Future<void> resetHostKey() async {
+    config.hostKey = '';
+    await config.save();
+    await client.close();
+    connected = false;
+    connError = null;
+    _clearData();
+    notifyListeners();
+    _toast('已清除信任的主机密钥；下次连接会重新信任（TOFU）');
+  }
+
+  Future<void> applyConfig({
+    required String host,
+    required int port,
+    required String user,
+    required String authType,
+    required String keyPath,
+    required String passphrase,
+    required String password,
+    required bool rememberPassword,
+  }) async {
+    final newHost = host.trim();
+    final newUser = user.trim().isEmpty ? 'root' : user.trim();
+    if (newHost.isEmpty) {
+      _toast('路由器地址不能为空', error: true);
+      return;
+    }
+    if (port <= 0 || port > 65535) {
+      _toast('端口应为 1-65535', error: true);
+      return;
+    }
+    final endpointChanged = newHost != config.host || newUser != config.user;
+    final mode = authType == 'password' ? 'password' : 'key';
+    if (mode == 'key' && keyPath.trim().isEmpty) {
+      _toast('私钥方式需要填写私钥文件路径', error: true);
+      return;
+    }
+    if (mode == 'password') {
+      final existing = password.isEmpty ? CredStore.read(CredStore.keyFor(newUser, newHost)) : password;
+      if (existing == null || existing.isEmpty) {
+        _toast('密码方式需要填写路由器密码', error: true);
+        return;
+      }
+      _password = existing;
+    }
+
+    config.host = newHost;
+    config.port = port;
+    config.user = newUser;
+    config.authType = mode;
+    config.keyPath = keyPath.trim();
+    config.rememberPassword = rememberPassword;
+    _passphrase = passphrase.isEmpty ? null : passphrase;
+    if (endpointChanged) config.hostKey = '';
+
+    try {
+      if (mode == 'password') {
+        final key = CredStore.keyFor(newUser, newHost);
+        if (rememberPassword) {
+          final saved = CredStore.write(key, _password!);
+          if (!saved) {
+            _toast('未能写入 Windows 凭据管理器：密码仅本次运行有效', error: true);
+          }
+        } else {
+          CredStore.delete(key);
+        }
+      }
+    } catch (_) {
+      // 凭据管理器异常不影响连接（密码在内存中）
+    }
+    await config.save();
+    await client.close();
+    connected = false;
+    connError = null;
+    _clearData();
+    notifyListeners();
+    await connect();
+  }
+}

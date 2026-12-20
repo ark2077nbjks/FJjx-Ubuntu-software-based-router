@@ -1,3 +1,27 @@
+## OpenWrt Lite v0.5.0 · 2026-12-20
+
+### 机读接口 + 通用化 + GrayRouter Desk 桌面端
+
+- **路由器端机读接口**（`files/usr/sbin/grayrouter-owrt`，约 1765 行）：
+  - `capabilities [--json]`：`backend / mode / os{id,release,arch,kernel,model} / pkg / wan_iface / wan_ipv4 / lan_ip / switch / overlay_free_kb / mem_avail_kb / tools{nft,sha256sum,nc,swconfig}`；WAN 接口按 `GR_SRUN_IFACE > uci network.wan.device/ifname > 默认路由 dev` 判定。
+  - `component status --json`：`base / camo / camo_run / srun / srun_cfg / srun_auto / watch / mode / iface / has_ipv4 / online / ver / verify`。
+  - `component list --json`：组件支持矩阵数组，每项 `{id,name,installed,running,supported,reason,need_kb,desc}`（不支持的架构如实给出原因）。
+  - `component verify --json`：按 `/etc/grayrouter-owrt/manifest.sha256` 校验程序文件。
+  - `check-config [--json] [--expect-version V]`：12 项固定 id（`system/base/camo/srun/srun_account/mode/iface/online/auto/overlay/memory/version`），JSON `{ok,ver,expect,pass,warn,fail,info,items:[{id,name,status,text,hint}]}`；有 `fail` 时返回码 1（不足不算命令错误）；AP 模式下「运行模式」「认证接口」改为 `info`（提示）。
+  - `component update --from DIR --expect-version V [--force] [--json]`：同版本返回 `{ok:true,updated:false,reason:"same-version"}`（rc=0）；`expect-mismatch / downgrade / space / pkg-missing / pkg-invalid / install-failed` 返回 rc=1 并带中文 reason；成功返回 `{ok:true,updated:true,from,to,ver,components[],camo,camo_run,srun,srun_cfg,srun_auto,watch,verify,restored,log}`。
+- **通用化（多设备/多系统）**：`install.sh` 增加架构守卫（`--component all` 在非 `mipsel` 设备自动跳过 camo/srun；显式指定 camo/srun 则拒绝并说明；`--force-arch` 可覆盖），包管理器自动识别 OpenWrt 25.12 的 `apk` 与旧版 `opkg`；`component install` 增加 overlay 空间预检与支持矩阵守卫。
+- **电脑端 `tools/manage.ps1`**：全部动作新增 `-Json` 机读输出（`status/components/check-config/update/install-*/remove-*/camo-*/srun-*/logs/diag/native-help` 等），保持中文菜单与非交互入口，定位为 CLI / 兜底（功能冻结）。
+- **GrayRouter Desk 桌面端**（新增 `openwrt-lite/desktop/`，Flutter + `dartssh2` 直连 SSH，Windows 发布包 `grayrouter-desk-0.5.0-windows-x64.zip`）：
+  - FlClash 风格 Material 3 深色侧栏 8 页：概览（设备/状态胶囊/6 张统计卡/快捷操作）、组件（支持矩阵 + 安装/修复/卸载/开关）、伪装（总开关 + `camo status` + 四层原理）、深澜（账号表单 + 测试登录 + 自动认证 + 体检）、体检（12 项逐项 + 建议 + 版本对比）、更新（版本对比 + 上传更新 + 强制重装/修复 + 结果卡）、日志（认证/诊断/深澜体检 + 复制）、设置（连接/TOFU 指纹/OpenWrt 原生网页/关于）。
+  - 业务规则只在路由器端一份：桌面端仅调用 `grayrouter-owrt --json` / 固定文本接口（`RouterApi`），不重复实现逻辑。
+  - 安全：密码存 Windows 凭据管理器（`advapi32` FFI，配置文件不含密码）；SSH 私钥仅本机读取、口令仅内存；主机密钥指纹 TOFU（首次信任写入 `config.json`，变化即拒绝连接，可在设置中重置）；输出脱敏 `maskSecrets()`；参数 `shellQuote()` 转义、密码只走 stdin。
+  - 更新：`tool/build_pkg_asset.py` 把 `VERSION/install.sh/uninstall.sh/bootstrap.sh/files/deps` 打进 `assets/pkg/openwrt-lite.tar.gz`（约 3.3 MB，随 Flutter asset 打包进 `data/flutter_assets/assets/pkg/`）；更新时上传到 `/tmp/gr-pkg` 解包 → `component update --from ... --expect-version ... [--force] --json` → 清理。
+  - 窗口：标题 `GrayRouter Desk`、1240×800、工作区居中、最小 1020×680，全部由 `windows/runner` 纯 Win32 设置（不引入 `window_manager`/`nativeapi`，构建链更短；新应用图标）。
+  - 依赖：`material_ui`、`dartssh2`、`ffi`、`cupertino_icons`；无其它原生插件。
+- 文档：`openwrt-lite/README.md`、`AI_DEPLOY.md`、根 `README.md`、`docs/HANDOFF.md`、新增 `openwrt-lite/desktop/README.md`、桌面文档同步 0.5.0。
+- 实测（R4AC，AP 模式，`192.168.60.2`，OpenWrt 25.12.6）：路由器端 0.5.0 已部署，`capabilities / status / list / verify / check-config / component update`（同版本、`--force` 重装、错误分支）均按预期；桌面端核心层真机联调通过（TOFU 指纹 `SHA256:7LlwXMDb…ZQdY`、JSON 解析、上传解包 2524 ms、清理）；`flutter analyze` 0 issues；`flutter test` 22 项通过（含发现并修复 `maskSecrets` 误用 `replaceAll` 的 `$1` 问题）；`flutter build windows --release` 成功（发布目录约 32 MB，内置包在 `data/flutter_assets/assets/pkg/`）；实际窗口逐页核对 8 页显示真机数据；`PackageOps.update(force: true)` 实测 `ok=true updated=true from=0.5.0 to=0.5.0 verify=ok components=[camo, srun]`，更新后 `camo` 仍运行、体检结果不变。
+- 未验证 / 限制：桌面端 GUI 上的破坏性操作（卸载、重置指纹、强制重装弹窗确认）未逐个人工点击（其调用的 API 已实测）；Linux/macOS 桌面构建未提供；`camo`/`srun` 二进制仍只有 `mipsel_24kc`（多架构交叉编译留待后续）；rpcd/ubus 接口未做（计划 0.6）；真实学校深澜门户登录与 `router` 模式切换仍需现场验证。另：Flutter SDK 路径含中文/全角字符时 `impellerc` 编译 shader 会失败，需放到纯 ASCII 路径（或建目录联接）。
+
 ## OpenWrt Lite v0.4.0 · 2026-12-19
 
 ### 组件管理器 · 组件存在性预检 + 更新功能 + 配置体检
