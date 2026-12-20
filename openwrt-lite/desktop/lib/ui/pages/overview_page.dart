@@ -20,6 +20,8 @@ class OverviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 给各卡片提供跳转回调（通过 state.onNavigateOf 调用，不改子卡构造签名）
+    state.onNavigateOf = onNavigate;
     if (!state.connected) {
       return PageScroll(
         children: [
@@ -404,7 +406,7 @@ class _SpeedCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '接口 ${caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface} · 两次刷新间平均速度',
+            '接口 ${caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface}',
             style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
           ),
         ],
@@ -421,11 +423,35 @@ class _CamoSwitchCard extends StatelessWidget {
 
   const _CamoSwitchCard({required this.state, required this.st});
 
+  /// 模块 id → camo status 文本的判定关键字（未来新模块在此登记映射）
+  static const Map<String, List<String>> _moduleKeys = {
+    'ua2f': ['UA2F'],
+    'ttl': ['TTL 统一'],
+    'ipid': ['IPID 随机化'],
+    'ntp': ['123劫持=on'],
+  };
+
+  bool _moduleOn(String id, String text) {
+    final keys = _moduleKeys[id];
+    if (keys == null || text.isEmpty) return false;
+    for (final l in text.split('\n')) {
+      final t = l.trim();
+      if (keys.any(t.contains)) {
+        final v = t.contains('：') ? t.split('：').last : t;
+        return v.contains('running') || v.contains('on');
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final running = st.camoRunning;
     final installed = st.camoInstalled;
+    // 分项按注册表动态渲染：模块清单来自 camo modules --json，状态来自 camo status 文本
+    final modules = state.camoModules.where((m) => m.implemented).toList();
+    final text = state.camoText ?? '';
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(18),
@@ -445,9 +471,41 @@ class _CamoSwitchCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  !installed ? '未安装' : (running ? 'UA2F / TTL / IPID / NTP 已生效' : '已关闭，点击开关开启'),
+                  !installed ? '未安装' : (running ? '各伪装模块已生效' : '已关闭，点击开关开启'),
                   style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
                 ),
+                if (modules.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      for (final m in modules)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              m.name,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: cs.onSurfaceVariant, fontSize: 11),
+                            ),
+                            const SizedBox(width: 4),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: installed && _moduleOn(m.id, text)
+                                    ? cs.success
+                                    : cs.outline,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -537,10 +595,44 @@ class _IpCard extends StatelessWidget {
 
   const _IpCard({required this.state, required this.caps});
 
+  Future<void> _modeAction(BuildContext context, String action) async {
+    final s = state;
+    if (s.busy || s.connecting || !s.connected) return;
+    if (action == 'on') {
+      final ok = await confirmDialog(
+        context,
+        title: '切换到 Router 模式',
+        message: '将执行 grayrouter-owrt router on：\n\n· LAN 会变更为 192.168.168.1，本软件连接会断开；\n· 需在 180 秒内用 192.168.168.1 重新连上并点「确认模式」，否则自动回滚 AP；\n· 切换后可用「设置 → 自动探测路由器」找回。\n\n确认切换？',
+        confirmLabel: '切换 Router',
+        danger: true,
+      );
+      if (ok != true) return;
+      await s.routerOn();
+      if (context.mounted) {
+        showGrBanner(context, '已下发 router on：180 秒内用 192.168.168.1 连上后点「确认模式」');
+      }
+    } else if (action == 'off') {
+      final ok = await confirmDialog(
+        context,
+        title: '切回 AP 桥接模式',
+        message: '将执行 grayrouter-owrt router off：LAN 恢复 192.168.60.2，本软件连接会断开，可用「自动探测路由器」找回。\n\n确认切回 AP？',
+        confirmLabel: '切回 AP',
+        danger: true,
+      );
+      if (ok != true) return;
+      await s.routerOff();
+      if (context.mounted) showGrBanner(context, '已切回 AP 桥接模式');
+    } else {
+      await s.routerConfirm();
+      if (context.mounted) showGrBanner(context, '已确认网络模式（不再自动回滚）');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final lan = caps?.lanIp.isEmpty ?? true ? '-' : caps!.lanIp;
+    final isRouter = state.state?.isRouter == true;
     final rows = <(String, String)>[
       ('出口接口', caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface),
       ('网关', caps?.gateway.isEmpty ?? true ? '-' : caps!.gateway),
@@ -599,6 +691,42 @@ class _IpCard extends StatelessWidget {
               ],
             ),
           ],
+          const SizedBox(height: 14),
+          _DashHeader(accent: cs.primary, title: '网络模式'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.swap,
+                  label: isRouter ? 'Router ✓' : '切 Router',
+                  onPressed: state.busy ? null : () => _modeAction(context, isRouter ? 'confirm' : 'on'),
+                ),
+              ),
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.undo,
+                  label: '切回 AP',
+                  onPressed: !isRouter || state.busy ? null : () => _modeAction(context, 'off'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isRouter
+                ? 'Router 模式：若尚未点「Router ✓」确认，180 秒后会自动回滚 AP。'
+                : 'AP 桥接模式：伪装仅对本机流量生效；接入校园网请切 Router。',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+          ),
         ],
       ),
     );
@@ -656,7 +784,7 @@ class _StoreCard extends StatelessWidget {
 
 // ---------------- 服务状态（绿） ----------------
 
-class _ServiceCard extends StatelessWidget {
+class _ServiceCard extends StatefulWidget {
   final AppState state;
   final RouterState st;
   final Capabilities? caps;
@@ -664,10 +792,27 @@ class _ServiceCard extends StatelessWidget {
   const _ServiceCard({required this.state, required this.st, required this.caps});
 
   @override
+  State<_ServiceCard> createState() => _ServiceCardState();
+}
+
+class _ServiceCardState extends State<_ServiceCard> {
+  bool _expanded = false;
+
+  static const List<(String, String)> _baseItems = [
+    ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新都由它执行'),
+    ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护'),
+    ('ua2f 程序', '明文 HTTP UA 改写引擎（伪装核心二进制）'),
+    ('/etc/grayrouter-owrt 配置', 'config、伪装开关标志、NTP 备份、深澜账号模板'),
+  ];
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final st = widget.st;
+    final caps = widget.caps;
     final cs = context.colorScheme;
-    final os = (caps != null && caps!.osId.isNotEmpty)
-        ? '${caps!.osId} ${caps!.osRelease}'
+    final os = (caps != null && caps.osId.isNotEmpty)
+        ? '${caps.osId} ${caps.osRelease}'
         : 'OpenWrt';
     return GrCard(
       radius: 28,
@@ -678,11 +823,24 @@ class _ServiceCard extends StatelessWidget {
           _DashHeader(
             accent: cs.success,
             title: '服务状态',
-            trailing: Text(
-              (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(width: 6),
+                MinIconButtonTheme(
+                  child: IconButton(
+                    tooltip: '打开体检页',
+                    onPressed: () => state.onNavigateOf?.call(4),
+                    icon: GlyphIcon(AppGlyphs.chevronForward, size: 16),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -709,6 +867,80 @@ class _ServiceCard extends StatelessWidget {
               StatusPill('运行 ${_fmtUptime(caps?.uptimeS)}', tone: GrTone.neutral, glyph: AppGlyphs.clock),
             ],
           ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  GlyphIcon(
+                    _expanded ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
+                    size: 15,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '基础组件包含什么？（点击${_expanded ? '收起' : '展开'}）',
+                      style: AppTextStyle.caption1
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Easing.standard,
+            alignment: Alignment.topCenter,
+            child: _expanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      for (final (i, item) in _baseItems.indexed) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              margin: const EdgeInsets.only(top: 6),
+                              decoration:
+                                  BoxDecoration(color: cs.success, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.$1,
+                                    style: AppTextStyle.footnote
+                                        .of(context, emphasized: true)
+                                        .copyWith(color: cs.onSurface),
+                                  ),
+                                  Text(
+                                    item.$2,
+                                    style: AppTextStyle.caption1
+                                        .of(context)
+                                        .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );
@@ -717,59 +949,137 @@ class _ServiceCard extends StatelessWidget {
 
 // ---------------- 运行状态 ----------------
 
-class _RunCard extends StatelessWidget {
+class _RunCard extends StatefulWidget {
   final AppState state;
 
   const _RunCard({required this.state});
 
   @override
+  State<_RunCard> createState() => _RunCardState();
+}
+
+class _RunCardState extends State<_RunCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final cs = context.colorScheme;
     final caps = state.caps;
     final cpu = state.cpuPercent;
     final cpuColor = cpu == null
         ? cs.outline
         : (cpu >= 90 ? cs.destructive : (cpu >= 70 ? cs.warning : cs.success));
-    final rows = <(String, String)>[
-      ('CPU 占用', cpu == null ? '—' : '${cpu.round()}%'),
-      ('负载 1/5/15', caps == null
-          ? '—'
-          : '${caps.load1?.toStringAsFixed(2) ?? '-'} / ${caps.load5?.toStringAsFixed(2) ?? '-'} / ${caps.load15?.toStringAsFixed(2) ?? '-'}'),
-      ('连接数', caps?.conntrack == null ? '—' : '${caps!.conntrack}'),
-      ('在线设备', caps?.leases == null ? '—' : '${caps!.leases}'),
-      ('进程数', caps?.procs == null ? '—' : '${caps!.procs}'),
-      ('温度', '设备无传感器'),
-    ];
+    final l1 = caps?.load1, l5 = caps?.load5, l15 = caps?.load15;
+
+    Widget miniBar(double? pct, Color color) {
+      final v = (pct?.clamp(0.0, 100.0) ?? 0).round();
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          height: 6,
+          child: Row(
+            children: [
+              Expanded(flex: v, child: ColoredBox(color: color)),
+              Expanded(flex: 100 - v, child: ColoredBox(color: cs.surfaceContainerHighest)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget row(String label, String value, {Widget? bar}) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 72,
+                child: Text(
+                  label,
+                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.right,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: cs.onSurface, fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
+          if (bar != null) ...[const SizedBox(height: 5), bar],
+        ],
+      );
+    }
+
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
+      onTap: () => setState(() => _expanded = !_expanded),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DashHeader(accent: cpuColor, title: '运行状态'),
-          const SizedBox(height: 10),
-          for (final (i, r) in rows.indexed) ...[
-            if (i > 0) const SizedBox(height: 6),
-            Row(
-              children: [
-                SizedBox(
-                  width: 76,
-                  child: Text(
-                    r.$1,
-                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    r.$2,
-                    style: AppTextStyle.footnote
-                        .of(context)
-                        .copyWith(color: cs.onSurface, fontSize: 12.5),
-                  ),
-                ),
-              ],
+          _DashHeader(
+            accent: cpuColor,
+            title: '运行状态',
+            trailing: GlyphIcon(
+              _expanded ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
+              size: 16,
+              color: cs.onSurfaceVariant,
             ),
-          ],
+          ),
+          const SizedBox(height: 10),
+          row('CPU 占用', cpu == null ? '—' : '${cpu.round()}%', bar: miniBar(cpu, cpuColor)),
+          const SizedBox(height: 8),
+          row('负载 1 分钟', l1 == null ? '—' : l1.toStringAsFixed(2),
+              bar: miniBar(l1 == null ? null : l1 * 100, cs.primary)),
+          const SizedBox(height: 6),
+          row('负载 5 分钟', l5 == null ? '—' : l5.toStringAsFixed(2),
+              bar: miniBar(l5 == null ? null : l5 * 100, cs.primary)),
+          const SizedBox(height: 6),
+          row('负载 15 分钟', l15 == null ? '—' : l15.toStringAsFixed(2),
+              bar: miniBar(l15 == null ? null : l15 * 100, cs.primary)),
+          const SizedBox(height: 8),
+          row('连接数', caps?.conntrack == null ? '—' : '${caps!.conntrack}'),
+          const SizedBox(height: 6),
+          row('在线设备', caps?.leases == null ? '—（AP 由上级分配）' : '${caps!.leases}'),
+          const SizedBox(height: 6),
+          row('进程数', caps?.procs == null ? '—' : '${caps!.procs}'),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Easing.standard,
+            alignment: Alignment.topCenter,
+            child: _expanded
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in [
+                          '温度：R4AC（MT7628）无温度传感器，无法读取；可用 CPU 占用率与负载代替热度判断。',
+                          if ((caps?.dns.isNotEmpty ?? false)) 'DNS：${caps!.dns.join('  ·  ')}',
+                          if ((caps?.gateway.isNotEmpty ?? false))
+                            '网关：${caps!.gateway}　接口：${caps.netIface}',
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              line,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );

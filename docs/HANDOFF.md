@@ -3,8 +3,9 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
-## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.11`）
+## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.12`）
 
+- 窗口边缘缩放修复（0.6.12，2026-12-20）：main.dart 用 window_manager 官方 `DragToResizeArea(resizeEdgeSize: 6)` 包裹窗口内容（FlClash 同款），无边框窗口边缘可拖拽缩放、上下边双击垂直最大化。发布 `openwrt-lite-v0.6.12`（路由器端无改动）。
 - 仪表盘移除快捷按钮栏（0.6.11，2026-12-20）：删去中部「组件/体检/日志/更新」玻璃快捷条，导航走侧栏。发布 `openwrt-lite-v0.6.11`。
 - CLI 并入桌面端（0.6.10，2026-12-20）：核对 manage.ps1 全部 19 个 Action 均有 GUI 对应页面后，删除 `openwrt-lite/tools/`（manage.ps1、srun-setup.ps1）与电脑侧 `组件管理器.cmd`、`srun-fill.cmd`，安装包不再含 tools/；路由器端文案统一为"桌面软件 GrayRouter Desk 对应页面"（脚本无逻辑改动）。发布 `openwrt-lite-v0.6.10`。
 - 仪表盘 v2（0.6.9，2026-12-20）：启动本机 FlClash v0.9.3 截图对照真实布局重排——全宽玻璃 Hero（大 IP + 84px 大圆伪装开关）、上传/下载双卡（capabilities 新增 net_iface/net_rx_bytes/net_tx_bytes，桌面端差分算速度）、伪装/深澜自动认证开关卡、内网 IP 大字卡（可复制）、存储/内存/服务/运行卡。真机部署 0.6.9 并截图核对。发布 `openwrt-lite-v0.6.9`。

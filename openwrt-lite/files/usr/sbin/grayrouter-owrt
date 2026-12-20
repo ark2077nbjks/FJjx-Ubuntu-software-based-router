@@ -658,6 +658,32 @@ srun_auto_off() {
     echo "已关闭深澜自动认证（不影响手动 srun login）。"
 }
 
+camo_modules() {
+    # 伪装模块注册表：implemented=false 的模块仅展示不可开关。
+    # 未来新增伪装能力时：在此登记一条，并在 camo_on/camo_off/status 中实现对应逻辑，桌面端自动出现。
+    local json=0
+    [ "${1:-}" = "--json" ] && json=1
+    if [ "$json" = "1" ]; then
+        cat <<'GR_JSON'
+{"ok":true,"modules":[
+{"id":"ua2f","name":"UA2F 明文 HTTP UA 改写","implemented":true,"desc":"把明文 HTTP 流量的 User-Agent 改写成统一值"},
+{"id":"ttl","name":"TTL 统一","implemented":true,"desc":"出口 TTL 统一为 128，隐藏经过软路由的痕迹"},
+{"id":"ipid","name":"IPID 随机化","implemented":true,"desc":"未分片包的 IPID 随机化，防指纹比对"},
+{"id":"ntp","name":"NTP 服务器 / 123 劫持","implemented":true,"desc":"内置 NTP 服务器并劫持 123 端口，统一设备时钟"},
+{"id":"flash","name":"Flash Cookie 拦截","implemented":false,"desc":"无通用规则，需按学校 AC 抓包后定向实现"}
+]}
+GR_JSON
+    else
+        echo "伪装模块注册表:"
+        echo "  ua2f : UA2F 明文 HTTP UA 改写（已实现）"
+        echo "  ttl  : TTL 统一（已实现）"
+        echo "  ipid : IPID 随机化（已实现）"
+        echo "  ntp  : NTP 服务器 / 123 劫持（已实现）"
+        echo "  flash: Flash Cookie 拦截（未实现：需按学校 AC 抓包）"
+    fi
+    return 0
+}
+
 srun_status() {
     local miss="" auto=off svc=off iface ip last="暂无（本次开机未认证过）"
     echo "深澜(srun)认证:"
@@ -1838,6 +1864,7 @@ case "$cmd" in
             on) camo_on ;;
             off) camo_off ;;
             status) camo_status ;;
+            modules) shift 2; camo_modules "$@" ;;
             rules) camo_rules ;;
             *) usage; exit 2 ;;
         esac

@@ -62,6 +62,21 @@ class RouterApi {
   }
 
   Future<String> camoStatus() => _text('grayrouter-owrt camo status');
+
+  /// 伪装模块注册表（未来新增伪装模块后桌面端自动出现）。
+  Future<List<CamoModule>> camoModules() async {
+    final r = await client.exec('grayrouter-owrt camo modules --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (j == null || j['ok'] != true) return const <CamoModule>[];
+    final list = j['modules'];
+    if (list is! List) return const <CamoModule>[];
+    return [for (final e in list) if (e is Map) CamoModule.fromJson(e.cast<String, dynamic>())];
+  }
+
+  /// 网络模式切换（router on / off / confirm）。
+  Future<String> routerOn() => _checked('grayrouter-owrt router on');
+  Future<String> routerOff() => _checked('grayrouter-owrt router off');
+  Future<String> routerConfirm() => _checked('grayrouter-owrt router confirm');
   Future<String> camoOn() => _checked('grayrouter-owrt camo on');
   Future<String> camoOff() => _checked('grayrouter-owrt camo off');
 

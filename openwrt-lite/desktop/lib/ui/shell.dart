@@ -124,12 +124,51 @@ class _ShellState extends State<Shell> {
       builder: (context, _) {
         final cs = context.colorScheme;
         final busy = s.busy || s.connecting;
+        // FlClash 同款响应式导航：窄窗口（<600px）隐藏侧栏，底部导航条出现。
+        final mobile = ViewScope.isMobileOf(context);
+        final busyBar = Padding(
+          padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              // 上传安装包时为确定性进度（0..1），其余操作为不定进度。
+              value: s.busyProgress,
+              minHeight: 3,
+              backgroundColor: Color(0x00000000),
+            ),
+          ),
+        );
         return Surface(
           color: cs.surface,
           child: Stack(
             children: [
               const Positioned.fill(child: _GrAmbient()),
-              Row(
+              mobile
+                  ? Column(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              _TopBar(item: item, state: s),
+                              if (busy) busyBar,
+                              Expanded(child: _page(s)),
+                            ],
+                          ),
+                        ),
+                        NavigationBar(
+                          destinations: [
+                            for (final nav in kNavItems)
+                              NavigationDestination(
+                                icon: GlyphIcon(nav.glyph, size: 20),
+                                label: nav.label,
+                              ),
+                          ],
+                          selectedIndex: _index,
+                          onDestinationSelected: _go,
+                        ),
+                      ],
+                    )
+                  : Row(
                 children: [
                   _Sidebar(
                     state: s,
@@ -142,19 +181,7 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       children: [
                         _TopBar(item: item, state: s),
-                        if (busy)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                // 上传安装包时为确定性进度（0..1），其余操作为不定进度。
-                                value: s.busyProgress,
-                                minHeight: 3,
-                                backgroundColor: Color(0x00000000),
-                              ),
-                            ),
-                          ),
+                        if (busy) busyBar,
                         Expanded(child: _page(s)),
                       ],
                     ),

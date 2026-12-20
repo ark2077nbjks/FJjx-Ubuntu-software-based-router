@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.12 · 2026-12-20
+
+### 修复：无边框窗口可拖拽边缘缩放（FlClash 同款逻辑）
+
+- 补上 window_manager 官方的 `DragToResizeArea`（6px 边缘热区）包裹窗口内容——此前隐藏标题栏后没有包这个组件，导致窗口边缘不能手动拖拽调整宽度/高度。
+- 行为与 FlClash 一致：上/下/左/右/四角均可拖拽缩放，边缘双击上下边=垂直最大化；鼠标悬停边缘显示缩放光标。
+- 版本统一 `0.6.12`；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.12`。
+
 ## OpenWrt Lite v0.6.11 · 2026-12-20
 
 ### 仪表盘移除快捷按钮栏

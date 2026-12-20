@@ -322,6 +322,21 @@ class CheckResult {
   }
 }
 
+/// 伪装模块注册表（camo modules --json）：桌面端按清单动态渲染分项。
+class CamoModule {
+  final String id;
+  final String name;
+  final bool implemented;
+  final String desc;
+  const CamoModule({required this.id, required this.name, required this.implemented, required this.desc});
+  factory CamoModule.fromJson(Map<String, dynamic> j) => CamoModule(
+        id: _s(j['id']),
+        name: _s(j['name']),
+        implemented: j['implemented'] == true,
+        desc: _s(j['desc']),
+      );
+}
+
 /// 校园网门户检测结果（srun detect --json）。
 class SrunDetect {
   final String mode;

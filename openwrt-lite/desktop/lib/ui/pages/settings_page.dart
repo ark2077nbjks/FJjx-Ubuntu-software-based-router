@@ -495,11 +495,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       .copyWith(color: cs.onSurface),
                 ),
               ),
-              TonalButton(
-                size: TonalButtonSize.section,
-                glyph: AppGlyphs.openExternal,
-                label: '打开 OpenWrt 网页',
-                onPressed: s.openWeb,
+              Text(
+                ' LuCI 入口见顶栏 ↗',
+                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),

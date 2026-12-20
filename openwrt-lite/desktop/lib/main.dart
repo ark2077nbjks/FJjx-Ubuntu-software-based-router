@@ -17,7 +17,7 @@ Future<void> main() async {
   const WindowOptions windowOptions = WindowOptions(
     title: 'GrayRouter Desk',
     titleBarStyle: TitleBarStyle.hidden,
-    minimumSize: Size(1020, 680),
+    minimumSize: Size(520, 640),
     center: false,
   );
   await windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -53,7 +53,8 @@ class GrayRouterApp extends StatelessWidget {
         return ViewScope(
           size: size,
           isMobile: size.width < 600,
-          child: child!,
+          // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件）。
+          child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
       },
       home: Shell(state: state),

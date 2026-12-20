@@ -33,6 +33,9 @@ class AppState extends ChangeNotifier {
 
   bool connected = false;
   bool connecting = false;
+
+  /// 页面跳转回调（由外壳注入，卡片跳转用）；不持久化。
+  void Function(int index)? onNavigateOf;
   bool busy = false;
   String? busyLabel;
 
@@ -60,6 +63,9 @@ class AppState extends ChangeNotifier {
   Capabilities? caps;
   RouterState? state;
   List<ComponentInfo> components = const <ComponentInfo>[];
+
+  /// 伪装模块注册表（camo modules --json），仪表盘/伪装页按清单动态渲染。
+  List<CamoModule> camoModules = const <CamoModule>[];
   CheckResult? check;
   UpdateOutcome? lastUpdate;
   String? lastUpdateError;
@@ -309,6 +315,7 @@ class AppState extends ChangeNotifier {
     caps = null;
     state = null;
     components = const <ComponentInfo>[];
+    camoModules = const <CamoModule>[];
     check = null;
     camoText = null;
     srunCheck = null;
@@ -371,6 +378,11 @@ class AppState extends ChangeNotifier {
       components = await api.listComponents();
       check = await api.checkConfig(expectVersion: packageVersion);
       camoText = await api.camoStatus();
+      try {
+        camoModules = await api.camoModules();
+      } catch (_) {
+        // 注册表读取失败不阻塞状态刷新（旧版脚本无该命令）
+      }
       srunCheck = await api.srunCheck();
     } else {
       components = const <ComponentInfo>[];
@@ -525,6 +537,41 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
     return ok;
+  }
+
+  /// 网络模式切换：router on / off / confirm（危险操作由界面弹窗确认后调用）。
+  Future<String?> routerOn() => _runCommand('正在切换到 Router 模式…', () => api.routerOn());
+  Future<String?> routerOff() => _runCommand('正在切回 AP 桥接模式…', () => api.routerOff());
+  Future<String?> routerConfirm() => _runCommand('正在确认网络模式…', () => api.routerConfirm());
+
+  Future<String?> _runCommand(String label, Future<String> Function() action) async {
+    if (busy || connecting || !connected) {
+      _toast('尚未连接路由器', error: true);
+      return null;
+    }
+    busy = true;
+    busyLabel = label;
+    busyProgress = null;
+    notifyListeners();
+    try {
+      final out = await action();
+      try {
+        await _refreshInner();
+      } on RouterException catch (e) {
+        _onError(e);
+      }
+      return out;
+    } on RouterException catch (e) {
+      _onError(e);
+      return null;
+    } catch (e) {
+      _toast('操作失败：$e', error: true);
+      return null;
+    } finally {
+      busy = false;
+      busyLabel = null;
+      notifyListeners();
+    }
   }
 
   /// 自动检测校园网门户地址（srun detect）：成功返回结果，失败返回 null（已提示）。

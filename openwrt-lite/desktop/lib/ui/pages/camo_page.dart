@@ -155,13 +155,6 @@ class CamoPage extends StatelessWidget {
               ],
             ),
           ),
-        if (st.isRouter == false) ...[
-          const SizedBox(height: 14),
-          const InfoBanner(
-            '当前是 AP 桥接模式：客户端二层转发流量不经过本机 L3 伪装规则，只有路由器自身发起的流量生效。要对下游设备生效，需要现场切到 router 路由模式。',
-            tone: GrTone.warn,
-          ),
-        ],
         const SizedBox(height: 16),
         SectionTitle(
           '当前生效情况',
@@ -193,7 +186,6 @@ class CamoPage extends StatelessWidget {
             (AppGlyphs.clock, 'TTL 统一', '把出站 IP 包的 TTL 设为统一值，避免不同系统（Windows 128 / Linux 64）TTL 差异被识别。'),
             (AppGlyphs.shuffle, 'IPID 随机化', '用 nftables 原生随机 IPID（仅未分片包），替代 rkp-ipid 内核模块。'),
             (AppGlyphs.target, 'NTP 服务器 / 123 劫持', '局域网 UDP 123 重定向到路由器，统一时间戳；同时打开 OpenWrt 的 NTP 服务开关。'),
-            (AppGlyphs.block, 'Flash Cookie 拦截', '未实现：没有通用规则，需要按学校 AC 抓包定向。'),
           ],
         ),
       ],
