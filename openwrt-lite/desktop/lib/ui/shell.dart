@@ -15,7 +15,6 @@ import 'pages/components_page.dart';
 import 'pages/logs_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/settings_page.dart';
-import 'pages/update_page.dart';
 import 'widgets.dart';
 
 class NavItem {
@@ -25,13 +24,12 @@ class NavItem {
   const NavItem(this.glyph, this.label, this.desc);
 }
 
-// 0.7.2：伪装页与深澜页并入组件页，导航 8 → 6。
+// 0.7.2：伪装页与深澜页并入组件页（8→6）；0.7.7：更新页并入日志页（6→5）。
 const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.dashboard, '仪表盘', '设备运行状态一屏总览'),
   NavItem(AppGlyphs.puzzle, '组件', '安装卸载、开关修复与详细配置'),
   NavItem(AppGlyphs.verified, '体检', '配置是否够用（12 项逐项检查）'),
-  NavItem(AppGlyphs.cloudDownload, '更新', '上传内置安装包并更新（保留配置）'),
-  NavItem(AppGlyphs.logs, '日志', '认证日志、诊断信息与深澜体检'),
+  NavItem(AppGlyphs.logs, '日志', '日志、诊断、深澜体检与软件更新'),
   NavItem(AppGlyphs.settings, '设置', '连接、安全信任与 OpenWrt 原生功能'),
 ];
 
@@ -90,9 +88,7 @@ class _ShellState extends State<Shell> {
       case 2:
         page = CheckPage(state: s, onNavigate: _go);
       case 3:
-        page = UpdatePage(state: s, onNavigate: _go);
-      case 4:
-        page = LogsPage(state: s);
+        page = LogsPage(state: s, onNavigate: _go);
       default:
         page = SettingsPage(state: s);
     }

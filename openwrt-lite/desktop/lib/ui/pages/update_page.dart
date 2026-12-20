@@ -1,4 +1,4 @@
-// 更新页：显示路由器端版本 vs 内置安装包版本，上传内置包并调用后端 component update（保留配置）。
+// 软件更新面板（0.7.7 并入日志页）：显示路由器端版本 vs 内置安装包版本，上传内置包并调用后端 component update（保留配置）。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -8,16 +8,19 @@ import '../../core/models.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
 
-class UpdatePage extends StatelessWidget {
+/// 软件更新面板（0.7.7：并入日志页第四页签，不再单独一页）。
+/// 内容与原更新页完全一致；返回 Column，可嵌入任意滚动容器。
+class UpdatePanel extends StatelessWidget {
   final AppState state;
   final void Function(int index) onNavigate;
 
-  const UpdatePage({super.key, required this.state, required this.onNavigate});
+  const UpdatePanel({super.key, required this.state, required this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
     if (!state.connected) {
-      return PageScroll(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
@@ -33,13 +36,14 @@ class UpdatePage extends StatelessWidget {
       );
     }
     if (state.state == null) {
-      return PageScroll(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '路由器端尚未安装 OpenWrt Lite',
-            desc: '先到「概览」点「上传安装包并安装」，把内置安装包装到路由器上；之后就可以在这里做版本更新。',
-            action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去概览安装')),
+            desc: '先到「仪表盘」点「上传安装包并安装」，把内置安装包装到路由器上；之后就可以在这里做版本更新。',
+            action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去仪表盘安装')),
           ),
         ],
       );
@@ -86,7 +90,8 @@ class UpdatePage extends StatelessWidget {
     final fill = Color.alphaBlend(accent.withValues(alpha: 0.14), SurfaceLevel.card.colorOf(cs));
     final canRun = !busy && pkgVer.isNotEmpty;
 
-    return PageScroll(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [

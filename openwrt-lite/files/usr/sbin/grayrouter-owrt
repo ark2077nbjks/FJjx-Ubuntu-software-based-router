@@ -1908,6 +1908,72 @@ config_import() {
     fi
 }
 
+# ---------------- 连接设备（0.7.7：Wi-Fi 关联站点 + ARP 邻居 + DHCP 主机名） ----------------
+
+devices() {
+    local json=0
+    [ "${1:-}" = "--json" ] && json=1
+    command -v iw >/dev/null 2>&1 || { echo "devices: iw 不可用" >&2; exit 1; }
+    local tmp="/tmp/gr-devs.$$"
+    mkdir -p "$tmp"
+    # 1) Wi-Fi 关联站点（仅 AP 接口；频段由信道频率判定）
+    local ifc freq band wifi_n=0
+    for ifc in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
+        case "$ifc" in *ap*) ;; *) continue ;; esac
+        freq=$(iw dev "$ifc" info 2>/dev/null | awk '/channel/{print $2; exit}')
+        case "$freq" in
+            2[0-9][0-9][0-9]) band="2.4G" ;;
+            [456][0-9][0-9][0-9]) band="5G" ;;
+            *) band="?" ;;
+        esac
+        iw dev "$ifc" station dump 2>/dev/null | awk -v ifc="$ifc" -v band="$band" '
+            /^Station/ { mac=tolower($2); sig="-"; conn="-" }
+            /signal:/  { sig=$2 }
+            /connected time:/ { conn=$3 }
+            /^$/ || /^Station/ { next }
+            {
+                if (mac != "" && sig != "-") { print "wifi\t" ifc "\t" band "\t" mac "\t" sig "\t" conn; mac="" }
+            }
+        ' >> "$tmp/wifi"
+    done
+    # 2) ARP 邻居（只取已解析的完整表项）
+    awk 'NR>1 && $3=="0x2" && $1!="-" {print "arp\tbr-lan\t-\t" tolower($4) "\t-\t-\t" $1}' /proc/net/arp 2>/dev/null > "$tmp/arp"
+    # 3) DHCP 主机名（Router 模式才有；AP 模式 DHCP 在上级，主机名显示 -）
+    if [ -f /tmp/dhcp.leases ]; then
+        awk '{gsub(/ /,"_",$4); if ($4=="") $4="-"; print tolower($2) "\t" $4}' /tmp/dhcp.leases > "$tmp/leases"
+    else
+        : > "$tmp/leases"
+    fi
+    # 4) 合并去重（按 MAC）：Wi-Fi 记录优先（带频段/信号），IP 由 ARP 补，主机名由 leases 补
+    awk -F'\t' '
+        FILENAME==ARGV[1] && $1=="wifi" { m=tolower($4); t[m]="wifi"; ifc[m]=$2; band[m]=$3; sig[m]=$5; conn[m]=$6; if (!(m in ord)) ord[++n]=m; next }
+        FILENAME==ARGV[2] && $1=="arp"  { m=tolower($4); ip[m]=$7; if (!(m in t)) { t[m]="wired"; ifc[m]=$2; band[m]="-"; sig[m]="-"; conn[m]="-"; ord[++n]=m } next }
+        FILENAME==ARGV[3]               { hm[tolower($1)]=$2; next }
+        END {
+            for (i=1; i<=n; i++) {
+                m=ord[i]
+                printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", t[m], band[m], ifc[m], m, sig[m], conn[m], (ip[m]==""?"-":ip[m]), (hm[m]==""?"-":hm[m])
+            }
+        }
+    ' "$tmp/wifi" "$tmp/arp" "$tmp/leases" > "$tmp/all"
+    local count
+    count=$(grep -c . "$tmp/all" 2>/dev/null || echo 0)
+    if [ "$json" = "1" ]; then
+        local arr
+        arr=$(awk -F'\t' 'BEGIN{printf "["} {printf "%s{\"type\":\"%s\",\"band\":\"%s\",\"iface\":\"%s\",\"mac\":\"%s\",\"signal\":\"%s\",\"connected\":\"%s\",\"ip\":\"%s\",\"hostname\":\"%s\"}", (NR>1?",":""), $1,$2,$3,$4,$5,$6,$7,$8} END{printf "]"}' "$tmp/all")
+        [ -n "$arr" ] || arr="[]"
+        printf '{"ok":true,"count":%s,"devices":%s}\n' "$count" "$arr"
+    else
+        local wf wr
+        wf=$(awk -F'\t' '$1=="wifi"' "$tmp/all" | wc -l)
+        wr=$(awk -F'\t' '$1=="wired"' "$tmp/all" | wc -l)
+        echo "连接设备（$count）：Wi-Fi $wf / 有线邻居 $wr"
+        echo "  注：AP 模式显示关联到本路由器的 Wi-Fi 设备与同网段 ARP 邻居（DHCP 在上级）"
+        awk -F'\t' '{printf "  [%s %s] %s  信号 %s  IP %s  主机 %s\n", $1, $2, $4, $5, $7, $8}' "$tmp/all"
+    fi
+    rm -rf "$tmp"
+}
+
 usage() {
     cat <<EOF
 用法: grayrouter-owrt <命令>
@@ -1943,6 +2009,8 @@ usage() {
   config import --from /tmp/x.tar.gz [--json]
                           导入配置包覆盖 /etc/grayrouter-owrt（导入前自动备份到 /tmp），
                           并按当前安装状态重启伪装与深澜守护
+  devices [--json]        连接设备：Wi-Fi 关联站点（频段/信号）+ 同网段 ARP 邻居
+                          （AP 模式 DHCP 在上级，主机名仅 Router 模式可显示）
   diag                    排障信息
 
 说明：改 root 密码、网络接口、Wi-Fi、重启、sysupgrade 固件升级等，请直接用 OpenWrt 原生方式
@@ -2018,6 +2086,10 @@ case "$cmd" in
             import) shift 2; config_import "$@" ;;
             *) usage; exit 2 ;;
         esac
+        ;;
+    devices)
+        shift
+        devices "$@"
         ;;
     version|--version) echo "OpenWrt Lite $(gr_version)" ;;
     -h|--help|help) usage ;;

@@ -63,6 +63,17 @@ class RouterApi {
 
   Future<String> camoStatus() => _text('grayrouter-owrt camo status');
 
+  /// 连接设备（0.7.7）：Wi-Fi 关联站点 + ARP 邻居合并（按 MAC 去重）。
+  /// 旧版本路由器端无该命令 → 返回空列表。
+  Future<List<LanDevice>> devices() async {
+    final r = await client.exec('grayrouter-owrt devices --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (r.code != 0 || j == null || j['ok'] != true) return const <LanDevice>[];
+    final list = j['devices'];
+    if (list is! List) return const <LanDevice>[];
+    return [for (final e in list) if (e is Map) LanDevice.fromJson(e.cast<String, dynamic>())];
+  }
+
   /// 伪装模块注册表（未来新增伪装模块后桌面端自动出现）。
   Future<List<CamoModule>> camoModules() async {
     final r = await client.exec('grayrouter-owrt camo modules --json');

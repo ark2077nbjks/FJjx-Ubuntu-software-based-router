@@ -43,7 +43,7 @@ class OverviewPage extends StatelessWidget {
                     size: TonalButtonSize.section,
                     glyph: AppGlyphs.settings,
                     label: '连接设置',
-                    onPressed: () => onNavigate(5),
+                    onPressed: () => onNavigate(4),
                   ),
                 ],
               ),
@@ -83,11 +83,10 @@ class OverviewPage extends StatelessWidget {
   static const double _gap = 14;
   static const double _maxColumnWidth = 440;
   static const int _gridColumns = 4;
-  // 行高（FlClash DashboardRowHeights standard 档）
+  // 行高（FlClash DashboardRowHeights standard 档；summary 行 0.7.7 起并入 middle）
   static const double _hTop = 208;
   static const double _hControl = 64;
   static const double _hMiddle = 176;
-  static const double _hSummary = 120;
 
   Widget _desktopGrid(RouterState st, AppState state) {
     return LayoutBuilder(
@@ -136,12 +135,13 @@ class OverviewPage extends StatelessWidget {
             ]),
             const SizedBox(height: _gap),
             row([
-              cell(_IpSummaryCard(state: state, caps: state.caps), 2, _hSummary),
+              cell(_DevicesCard(state: state), 2, _hMiddle),
               cell(
                 _ServiceSummaryCard(state: state, st: st, caps: state.caps),
-                2,
-                _hSummary,
+                1,
+                _hMiddle,
               ),
+              cell(_IpSummaryCard(state: state, caps: state.caps), 1, _hMiddle),
             ]),
           ],
         );
@@ -191,6 +191,7 @@ class OverviewPage extends StatelessWidget {
           _MemCard(state: state, caps: state.caps),
           _StoreCard(state: state, caps: state.caps),
         ]),
+        _DevicesCard(state: state),
         _row(context, [
           _IpCard(state: state, caps: state.caps),
           _ServiceCard(state: state, st: st, caps: state.caps),
@@ -213,6 +214,7 @@ class OverviewPage extends StatelessWidget {
         _RunCard(state: state),
         _MemCard(state: state, caps: state.caps),
         _StoreCard(state: state, caps: state.caps),
+        _DevicesCard(state: state),
         _IpCard(state: state, caps: state.caps),
         _ServiceCard(state: state, st: st, caps: state.caps),
       ],
@@ -1094,6 +1096,134 @@ class _IpCard extends StatelessWidget {
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 连接设备（0.7.7：Wi-Fi 关联站点 + ARP 邻居，span 2 × 176） ----------------
+
+GrDetailSpec _devicesDetailSpec(AppState state) => GrDetailSpec(
+      title: '连接设备 · 详情',
+      build: () {
+        final devs = state.devices;
+        final wifi = devs.where((d) => d.isWifi).toList();
+        final wired = devs.where((d) => !d.isWifi).toList();
+        GrDetailRow row(LanDevice d) => GrDetailRow(
+              label: d.label,
+              value: d.isWifi ? '${d.band} ${d.signal}dBm' : (d.band == '-' ? '有线/邻居' : d.band),
+              note: '${d.mac} · 接口 ${d.iface}${d.hostname != '-' ? ' · 主机 ${d.hostname}' : ''}',
+            );
+        return [
+          GrDetailSection(title: 'Wi-Fi 关联站点（${wifi.length}）', rows: [
+            if (wifi.isEmpty)
+              const GrDetailRow(label: '暂无设备关联到本路由器 Wi-Fi', value: '—')
+            else
+              for (final d in wifi) row(d),
+          ]),
+          GrDetailSection(title: '有线 / ARP 邻居（${wired.length}）', rows: [
+            if (wired.isEmpty)
+              const GrDetailRow(label: '暂无邻居记录', value: '—')
+            else
+              for (final d in wired) row(d),
+          ]),
+          const GrDetailSection(title: '', rows: [
+            GrDetailRow(
+              label: '数据范围',
+              value: '',
+              note: 'AP 模式显示关联到本路由器 Wi-Fi 的设备与同网段 ARP 邻居（DHCP 在上级，主机名仅 Router 模式可显示）。',
+            ),
+          ]),
+        ];
+      },
+    );
+
+class _DevicesCard extends StatelessWidget {
+  final AppState state;
+
+  const _DevicesCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final devs = state.devices;
+    final wifi = devs.where((d) => d.isWifi).length;
+    final wired = devs.length - wifi;
+    final shown = devs.take(3).toList();
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      onDetail: () => state.showDetail(_devicesDetailSpec(state)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                '${devs.length}',
+                style: AppTextStyle.largeTitle
+                    .of(context, emphasized: true)
+                    .copyWith(color: cs.onSurface, letterSpacing: -0.5),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '台连接设备',
+                style: AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: cs.onSurfaceVariant),
+              ),
+              const Spacer(),
+              StatusPill('Wi-Fi $wifi', tone: GrTone.info),
+              const SizedBox(width: 6),
+              StatusPill('有线邻居 $wired', tone: GrTone.neutral),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (shown.isEmpty)
+            Text(
+              '暂无设备记录（关联 Wi-Fi 或产生流量后出现）',
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+            )
+          else
+            for (final (i, d) in shown.indexed) ...[
+              if (i > 0) const SizedBox(height: 5),
+              Row(
+                children: [
+                  GlyphIcon(
+                    d.isWifi ? AppGlyphs.wifi : AppGlyphs.target,
+                    size: 14,
+                    color: d.isWifi ? cs.primary : cs.outline,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      d.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: cs.onSurface, fontSize: 12.5),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    d.isWifi ? '${d.band} ${d.signal}dBm' : '有线/邻居',
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          const SizedBox(height: 8),
+          Text(
+            'AP 模式：关联本机 Wi-Fi 的设备 + 同网段 ARP 邻居（DHCP 在上级）',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.outline, fontSize: 11),
           ),
         ],
       ),

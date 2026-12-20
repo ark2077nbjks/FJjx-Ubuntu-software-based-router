@@ -1,4 +1,5 @@
-// 日志页：认证日志 / 诊断信息 / 深澜体检 三个页签（FlClash 同款 SegmentedControl，支持刷新与复制）。
+// 日志页：认证日志 / 诊断信息 / 深澜体检 / 软件更新 四个页签（0.7.7 更新页并入；FlClash 同款 SegmentedControl）。
+import 'update_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
@@ -10,7 +11,9 @@ import '../widgets.dart';
 
 class LogsPage extends StatefulWidget {
   final AppState state;
-  const LogsPage({super.key, required this.state});
+  final void Function(int index)? onNavigate;
+
+  const LogsPage({super.key, required this.state, this.onNavigate});
 
   @override
   State<LogsPage> createState() => _LogsPageState();
@@ -50,6 +53,51 @@ class _LogsPageState extends State<LogsPage> {
     }
   }
 
+  Widget _buildHeader(BuildContext context, AppState s, {required bool hasText, bool tabOnly = false}) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 480,
+          child: SegmentedControl<int>(
+            segments: const [(0, '认证日志'), (1, '诊断信息'), (2, '深澜体检'), (3, '软件更新')],
+            value: _tab,
+            onChanged: (i) {
+              if (i == _tab) return;
+              setState(() => _tab = i);
+              _load();
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        if (!tabOnly)
+          TonalButtonTheme(
+            glass: true,
+            size: TonalButtonSize.bar,
+            child: TonalButtonGroup(
+              size: TonalButtonSize.bar,
+              children: [
+                IconButton(
+                  tooltip: '刷新',
+                  onPressed: s.busy ? null : _load,
+                  icon: const GlyphIcon(AppGlyphs.refresh),
+                ),
+                IconButton(
+                  tooltip: '复制到剪贴板',
+                  onPressed: hasText
+                      ? () async {
+                          await Clipboard.setData(ClipboardData(text: _text!));
+                          if (context.mounted) showGrBanner(context, '已复制到剪贴板');
+                        }
+                      : null,
+                  icon: const GlyphIcon(AppGlyphs.copy),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.state.connected) {
@@ -61,51 +109,21 @@ class _LogsPageState extends State<LogsPage> {
     }
     final cs = context.colorScheme;
     final s = widget.state;
+    // 0.7.7：更新并入本页第四页签（更新面板自带连接检查与全部内容）。
+    if (_tab == 3) {
+      return PageScroll(
+        children: [
+          _buildHeader(context, s, hasText: false, tabOnly: true),
+          const SizedBox(height: 14),
+          UpdatePanel(state: s, onNavigate: widget.onNavigate ?? (_) {}),
+        ],
+      );
+    }
     final text = _text;
     final hasText = text != null && text.trim().isNotEmpty;
     return PageScroll(
       children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 400,
-              child: SegmentedControl<int>(
-                segments: const [(0, '认证日志'), (1, '诊断信息'), (2, '深澜体检')],
-                value: _tab,
-                onChanged: (i) {
-                  if (i == _tab) return;
-                  setState(() => _tab = i);
-                  _load();
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            TonalButtonTheme(
-              glass: true,
-              size: TonalButtonSize.bar,
-              child: TonalButtonGroup(
-                size: TonalButtonSize.bar,
-                children: [
-                  IconButton(
-                    tooltip: '刷新',
-                    onPressed: s.busy ? null : _load,
-                    icon: const GlyphIcon(AppGlyphs.refresh),
-                  ),
-                  IconButton(
-                    tooltip: '复制到剪贴板',
-                    onPressed: hasText
-                        ? () async {
-                            await Clipboard.setData(ClipboardData(text: text));
-                            if (context.mounted) showGrBanner(context, '已复制到剪贴板');
-                          }
-                        : null,
-                    icon: const GlyphIcon(AppGlyphs.copy),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        _buildHeader(context, s, hasText: hasText),
         const SizedBox(height: 14),
         GrCard(
           radius: 28,

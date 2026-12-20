@@ -238,6 +238,47 @@ class GrDetailPanelAction {
   const GrDetailPanelAction({required this.label, required this.onTap});
 }
 
+/// 连接设备（capabilities.devices / `devices --json`，0.7.7）：
+/// type = wifi | wired；band = 2.4G | 5G | -；signal = dBm 或 -；
+/// AP 模式 DHCP 在上级，hostname 为 -。
+class LanDevice {
+  final String type;
+  final String band;
+  final String iface;
+  final String mac;
+  final String signal;
+  final String connected;
+  final String ip;
+  final String hostname;
+
+  const LanDevice({
+    required this.type,
+    required this.band,
+    required this.iface,
+    required this.mac,
+    required this.signal,
+    required this.connected,
+    required this.ip,
+    required this.hostname,
+  });
+
+  factory LanDevice.fromJson(Map<String, dynamic> j) => LanDevice(
+        type: _s(j['type']),
+        band: _s(j['band']),
+        iface: _s(j['iface']),
+        mac: _s(j['mac']),
+        signal: _s(j['signal']),
+        connected: _s(j['connected']),
+        ip: _s(j['ip']),
+        hostname: _s(j['hostname']),
+      );
+
+  bool get isWifi => type == 'wifi';
+  String get label => hostname != '-' && hostname.isNotEmpty
+      ? hostname
+      : (ip != '-' ? ip : mac);
+}
+
 class RouterState {
   final String base;
   final String camo;

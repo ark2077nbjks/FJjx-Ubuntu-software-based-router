@@ -72,6 +72,9 @@ class AppState extends ChangeNotifier {
 
   /// 伪装模块注册表（camo modules --json），仪表盘/伪装页按清单动态渲染。
   List<CamoModule> camoModules = const <CamoModule>[];
+
+  /// 连接设备（0.7.7）：Wi-Fi 关联站点 + ARP 邻居；旧版本路由器端为空。
+  List<LanDevice> devices = const <LanDevice>[];
   CheckResult? check;
   UpdateOutcome? lastUpdate;
   String? lastUpdateError;
@@ -391,11 +394,17 @@ class AppState extends ChangeNotifier {
         // 注册表读取失败不阻塞状态刷新（旧版脚本无该命令）
       }
       srunCheck = await api.srunCheck();
+      try {
+        devices = await api.devices();
+      } catch (_) {
+        // 旧版本路由器端无 devices 命令 → 保持为空，不阻塞刷新
+      }
     } else {
       components = const <ComponentInfo>[];
       check = null;
       camoText = null;
       srunCheck = null;
+      devices = const <LanDevice>[];
     }
     lastSync = DateTime.now();
   }

@@ -99,12 +99,22 @@ class _IdChip extends StatelessWidget {
   }
 }
 
-class _ComponentCard extends StatelessWidget {
+class _ComponentCard extends StatefulWidget {
   final AppState state;
   final ComponentInfo c;
   final void Function(int index) onNavigate;
 
   const _ComponentCard({required this.state, required this.c, required this.onNavigate});
+
+  @override
+  State<_ComponentCard> createState() => _ComponentCardState();
+}
+
+class _ComponentCardState extends State<_ComponentCard> {
+  bool _expanded = false;
+
+  AppState get state => widget.state;
+  ComponentInfo get c => widget.c;
 
   Glyph get _glyph {
     switch (c.id) {
@@ -135,6 +145,7 @@ class _ComponentCard extends StatelessWidget {
     final cs = context.colorScheme;
     final tone = _tone(context);
     final blocked = state.busy || !c.supported;
+    final st = state.state!;
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
@@ -209,11 +220,53 @@ class _ComponentCard extends StatelessWidget {
               children: _actions(context, blocked),
             ),
           ),
-          // 0.7.2：伪装/深澜详细配置直接内嵌在组件卡里（不再单独一页）。
-          if (c.installed && c.supported && (c.id == 'camo' || c.id == 'srun')) ...[
-            const Divider(height: 28),
-            if (c.id == 'camo') CamoConfigSection(state: state),
-            if (c.id == 'srun') SrunConfigSection(state: state),
+          // 0.7.7：详细配置默认折叠（chevron + AnimatedSize 展开），节省页面空间；
+          // 基础卡展开显示 4 项功能说明，伪装/深澜展开各自的完整配置。
+          if (c.installed && c.supported &&
+              (c.id == 'base' || c.id == 'camo' || c.id == 'srun')) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    GlyphIcon(
+                      _expanded ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
+                      size: 15,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _expanded ? '收起详细配置' : '展开详细配置与说明',
+                        style: AppTextStyle.caption1
+                            .of(context, emphasized: true)
+                            .copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Easing.standard,
+              alignment: Alignment.topCenter,
+              child: _expanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (c.id == 'base') _BaseInfoSection(state: state, st: st),
+                          if (c.id == 'camo') CamoConfigSection(state: state),
+                          if (c.id == 'srun') SrunConfigSection(state: state),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
           ],
         ],
       ),
@@ -344,6 +397,72 @@ class _ComponentCard extends StatelessWidget {
     );
     if (choice == null) return;
     await state.removeComponent('srun', purge: choice == 'purge');
+  }
+}
+
+/// 基础组件功能说明（0.7.7：基础卡展开内容，逐项标明是什么、干什么）。
+class _BaseInfoSection extends StatelessWidget {
+  final AppState state;
+  final RouterState st;
+
+  const _BaseInfoSection({required this.state, required this.st});
+
+  static const List<(String, String)> _items = [
+    ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新、导出导入都由它执行'),
+    ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护（procd 服务）'),
+    ('ua2f 程序', '明文 HTTP User-Agent 改写引擎（伪装核心二进制，GPL-3.0 上游）'),
+    ('/etc/grayrouter-owrt 配置', 'config 总配置、伪装开关标志、NTP 备份、深澜账号模板与 manifest 校验清单'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, item) in _items.indexed) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(top: 6),
+                decoration: BoxDecoration(color: cs.success, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.$1,
+                      style: AppTextStyle.footnote
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurface),
+                    ),
+                    Text(
+                      item.$2,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          '程序文件校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'} · 固件升级（sysupgrade）按 keep.d 自动保留本组件配置。',
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
+        ),
+      ],
+    );
   }
 }
 
