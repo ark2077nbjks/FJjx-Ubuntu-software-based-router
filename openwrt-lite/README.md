@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.5.0`，GitHub Release：`openwrt-lite-v0.5.0`（资产 `grayrouter-openwrt-lite-0.5.0.tar.gz` + 桌面端 `grayrouter-desk-0.5.0-windows-x64.zip`）。
+当前版本：`0.6.0`，GitHub Release：`openwrt-lite-v0.6.0`（资产 `grayrouter-openwrt-lite-0.6.0.tar.gz` + 桌面端 `grayrouter-desk-0.6.0-windows-x64.zip`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
@@ -26,6 +26,8 @@
 0.5.0 起路由器端新增**机读接口**并做了**通用化**：`grayrouter-owrt capabilities [--json]`（后端/模式/系统/架构/内核/型号/包管理器/WAN 接口与 IPv4/LAN IP/overlay 余量/可用内存/工具探测）、`component status --json`、`component list --json`（组件支持矩阵：已安装/运行中/是否支持本机架构及原因/所需空间/说明）、`component verify --json`、`check-config [--json] [--expect-version V]`（12 项固定 id 的 `{id,name,status,text,hint}` + `pass/warn/fail/info` 汇总，有 fail 时返回 1）、`component update --from DIR --expect-version V [--force] --json`（同版本返回 `updated:false,reason:"same-version"`；版本不符/降级/空间不足/缺包/包校验失败分别给出中文 reason 并返回 1；成功返回 `from/to/ver/components/camo/camo_run/srun/srun_cfg/srun_auto/watch/verify/restored/log`）。`install.sh` 增加**架构守卫**（`--component all` 在非 `mipsel` 设备自动跳过 camo/srun；显式指定 camo/srun 则拒绝并提示，`--force-arch` 可覆盖）并同时适配 OpenWrt 25.12 的 `apk` 与旧版 `opkg`；AP 桥接模式下 `check-config` 的「运行模式」「认证接口」两项改为提示（info）而非不足（fail）。
 
 0.5.0 起新增电脑端 **GrayRouter Desk 桌面端**（`openwrt-lite/desktop/`，Flutter + `dartssh2` 直连路由器 SSH，Windows 发布包 `grayrouter-desk-0.5.0-windows-x64.zip`）：FlClash 风格深色侧栏 8 页（概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），业务规则仍只在路由器端一份，桌面端只做类型化调用（`--json`）、解析、展示与确认；内置更新包随安装包分发，更新时自动上传到路由器 `/tmp/gr-pkg` 解包并调用 `component update --json`；密码存入 Windows 凭据管理器（不落明文）、SSH 主机指纹 TOFU（首次信任、变化即拒绝）、输出脱敏、参数 `shellQuote` 转义；窗口由 Win32 runner 设置（1240×800、居中、最小 1020×680）。`tools/manage.ps1` 全部动作新增 `-Json` 机读输出，保留为 CLI / 兜底入口。详见 [`desktop/README.md`](desktop/README.md)。
+
+0.6.0 起桌面端 **GrayRouter Desk** 前端整体改用 FlClash 同款 **prism_ui** 设计系统（`prism_ui ^0.1.3`，GPL-3.0，含 `shaders/liquid_glass.frag` 液态玻璃着色器）：`PrismApp`（`LiquidGlassQuality.ultra`）+ 可收起 `NavigationSidebar`（48/220 宽）+ 环境光背景 + `LiquidGlass` 玻璃面板 + `TonalButtonTheme(glass: true)` 玻璃按钮 + `TonalChip` 状态胶囊 + `GlyphIcon` 自绘图标 + `SegmentedControl` / `Chip` / `Switch` + `BannerHost` 顶部通知横幅 + `showFloatingDialog` 弹窗；8 页（概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置）全部重写为 FlClash 仪表盘风格（`SurfaceLevel.page/card/block/inset`、卡片圆角 24–32、等宽输出区 `SurfaceLevel.inset` + JetBrains Mono）。路由器端脚本与桌面端核心层逻辑不变（本版为界面与版本号升级，内置安装包同步重建为 0.6.0，安全模型不变）。
 
 ## 一键部署
 

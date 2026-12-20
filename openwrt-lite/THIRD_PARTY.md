@@ -31,3 +31,15 @@ OpenWrt 各 APK 的源码与完整许可证信息见 OpenWrt 源码树
 其他内核/架构请勿直接混用。
 
 `libatomic.so.1` 由 R4AC 原系统镜像提供，未随本包分发。
+
+## 桌面端（GrayRouter Desk）第三方组件
+
+| 组件 | 版本 | 来源 | 许可 | 仓库内位置 |
+|---|---|---|---|---|
+| prism_ui | 0.1.3 | <https://github.com/chen08209/prism_ui> | GPL-3.0 | pub 依赖（随桌面端二进制分发）；许可证全文 `openwrt-lite/desktop/assets/licenses/prism_ui-GPL-3.0.txt` |
+| AppGlyphs 图标库（来自 FlClash） | FlClash v0.9.3 | <https://github.com/chen08209/FlClash> | GPL-3.0 | `openwrt-lite/desktop/lib/ui/glyphs.dart`；许可证全文 `openwrt-lite/desktop/assets/licenses/FlClash-GPL-3.0.txt` |
+| JetBrains Mono | Regular | <https://github.com/JetBrains/JetBrainsMono> | OFL-1.1 | `openwrt-lite/desktop/assets/fonts/JetBrainsMono-Regular.ttf` + `OFL.txt` |
+| dartssh2 / ffi 等 pub 依赖 | 见 `pubspec.lock` | pub.dev | 各自开源许可（MIT/BSD 等） | 构建时拉取，不单独入库 |
+
+`prism_ui` 与 FlClash 均以 GPL-3.0 授权；桌面端二进制发布物按 GPL-3.0 分发，对应源码即本仓库 `openwrt-lite/desktop/`。
+GPL-3.0 许可证全文见 <https://www.gnu.org/licenses/gpl-3.0.txt>，随桌面端放入 `assets/licenses/`。

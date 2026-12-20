@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.5.0`，单独走 Release
-`openwrt-lite-v0.5.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.0`，单独走 Release
+`openwrt-lite-v0.6.0`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
@@ -18,6 +18,7 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 `srun` 深澜认证（bitsrun + 值守服务 + srun.yaml）；`camo`/`srun` 依赖 `base`，安装时自动带上。
 
 0.5.0：路由器端提供机读接口（`capabilities --json`、`component status|list|verify --json`、`check-config [--json] [--expect-version V]`、`component update --from DIR --expect-version V [--force] --json`），面向任意 OpenWrt 设备（`install.sh` 架构守卫：`--component all` 在非 `mipsel` 自动跳过 camo/srun，`--force-arch` 可覆盖；包管理器自动识别 `apk` / `opkg`；AP 模式下体检的「运行模式 / 认证接口」为 info）。电脑端新增 **GrayRouter Desk 桌面端**（`openwrt-lite/desktop/`，Flutter + dartssh2 直连 SSH，Windows 发布包 `grayrouter-desk-0.5.0-windows-x64.zip`；8 页：概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），用于小白双击使用；`tools/manage.ps1` 保留为 CLI / 兜底。桌面端文档见 `openwrt-lite/desktop/README.md`。
+0.6.0：桌面端 **GrayRouter Desk** 前端改用 FlClash 同款 **prism_ui** 设计系统（`prism_ui ^0.1.3`，GPL-3.0，液态玻璃着色器 `liquid_glass.frag`；`PrismApp` + `NavigationSidebar` + `LiquidGlass` 面板/按钮 + `TonalChip` + `GlyphIcon` + `BannerHost` + `showFloatingDialog`），8 页全部重写为 FlClash 仪表盘风格；移除 `material_ui` / `cupertino_icons` 依赖，新增 JetBrains Mono 字体（OFL-1.1）与 `assets/licenses/`（prism_ui、FlClash 的 GPL-3.0 全文）。路由器端脚本无功能改动，仅版本号与内置安装包同步到 0.6.0；桌面端安全模型（凭据管理器 / TOFU / 脱敏 / shellQuote）不变。桌面端发布包 `grayrouter-desk-0.6.0-windows-x64.zip`，桌面端文档见 `openwrt-lite/desktop/README.md`。
 
 ## 一键部署（二选一）
 

@@ -1,11 +1,11 @@
 # GrayRouter Desk · OpenWrt Lite 桌面端
 
-FlClash 风格（Material 3 深色侧栏、8 页）的 Windows 桌面客户端：用 Flutter + `dartssh2` **直连路由器 SSH**，
+**FlClash 同款液态玻璃界面**（Flutter + `prism_ui` 设计系统，深色 8 页）的 Windows 桌面客户端：用 Flutter + `dartssh2` **直连路由器 SSH**，
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.5.0`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.5.0-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
+- 版本：`0.6.0`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.0-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -22,6 +22,18 @@ FlClash 风格（Material 3 深色侧栏、8 页）的 Windows 桌面客户端�
 | 更新 | 版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」 |
 | 日志 | 认证结果、认证输出（脱敏）、自动守护日志、诊断信息（`grayrouter-owrt diag`）、深澜体检；一键刷新 / 复制 |
 | 设置 | 连接（主机 / 端口 / 用户 / 私钥或密码）、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于 |
+
+## 界面：FlClash 同款 `prism_ui` 液态玻璃
+
+0.6.0 起全部界面（`lib/main.dart`、`lib/ui/*`、8 个页面）改用 FlClash 及其子模块 **prism_ui**（`chen08209/prism_ui` 0.1.3，GPL-3.0）的设计系统与组件，不再依赖 `material_ui` / `cupertino_icons`：
+
+- **外壳**：`PrismApp(liquidGlass: LiquidGlassQuality.ultra)`（种子色 `0xFF007AFF` + `ColorStyle.vivid`，中文本地化由 `lib/ui/l10n.dart` 的 `GrUiLocalizations` 提供），`builder` 里注入 `ViewScope(size, isMobile: <600)`；深色页面底色 `SurfaceLevel.page` + 环境光层（左上/右上/右下三团低透明蓝紫径向光晕，为玻璃面板提供折射/高光素材）。
+- **侧栏**：`NavigationSidebar`（紧凑 48 / 展开 220，250ms 动画；`SidebarDestination` 使用 FlClash 自绘 `AppGlyphs` 图标，复制自 `lib/ui/glyphs.dart`）；底部浮一块 `LiquidGlass(style: LiquidGlassStyle.regular)` 状态卡（连接状态点、主机、OpenWrt 版本、刷新/打开网页）。
+- **顶栏**：`AppTextStyle.pageTitle` 标题 + `footnote` 副标题 + 忙碌 `ActivityIndicator`；右侧按钮包在 `TonalButtonTheme(glass: true, size: bar)` 里成为玻璃按钮；忙碌时标题栏下显示 3px 进度条。
+- **卡片与文字**：`GrCard`（`SurfaceLevel.card` 填充 + `AppShape.all(24–32)` + `PressSurface`；`glass: true` 时改用 `LiquidGlass` 真实液态玻璃）为默认容器；`GrIconBox`（圆角 0.3×size、16% 同色底 + `GlyphIcon`）做图标；`StatusPill` 用 `TonalChip`；文字统一用 `AppTextStyle.{title1,title2,title3,headline,body,callout,subheadline,footnote,caption1}`。
+- **表单与弹窗**：`TextField`、`Chip`（运营商）、`Switch`（总开关/自动认证）、`Checkbox`（记住密码）、`SegmentedControl`（日志标签、登录方式）；确认弹窗 `showFloatingDialog` + `AlertDialog(destructive: ...)`；操作结果用 `BannerHost.maybeOf(context)?.show(...)`（iOS 风格顶部横幅）。
+- **等宽输出**：`MonoBox` 用 `SurfaceLevel.inset` 底色 + `SelectableText`，字体 `JetBrainsMono`（`assets/fonts/JetBrainsMono-Regular.ttf`，OFL-1.1，回退 Consolas）。
+- **许可**：`prism_ui` 与 FlClash 的 `AppGlyphs` 均为 GPL-3.0，许可证全文已随桌面端放入 `assets/licenses/prism_ui-GPL-3.0.txt`、`assets/licenses/FlClash-GPL-3.0.txt`（见 `openwrt-lite/THIRD_PARTY.md`）。
 
 ## 安全模型
 
@@ -40,7 +52,7 @@ FlClash 风格（Material 3 深色侧栏、8 页）的 Windows 桌面客户端�
 
 ```
 lib/
-  main.dart                    入口（MaterialApp + 主题 + 外壳）
+  main.dart                    入口（PrismApp + 主题 + 本地化 + 外壳）
   core/                        纯 Dart 核心层（不依赖 Flutter，可单测）
     models.dart                与 grayrouter-owrt --json / KV 输出一一对应的模型与解析
     config.dart                AppConfig（%APPDATA%\GrayRouterDesk\config.json）+ kAppVersion
@@ -51,11 +63,16 @@ lib/
     package_ops.dart           内置包定位、上传解包、component install / update
     app_state.dart             AppState（ChangeNotifier）：连接、刷新、所有操作的忙碌状态与提示
   ui/
-    theme.dart                 GrColors + Material 3 深色主题
-    widgets.dart               卡片 / 状态胶囊 / 区块标题 / 滚动页 / 等宽输出框 / 确认弹窗等
-    shell.dart                 FlClash 风格左侧导航 + 顶栏 + 8 页切换 + 全局 SnackBar
+    theme.dart                 buildGrTheme：ColorScheme.fromSeed(0xFF007AFF, vivid) + 字体回退
+    l10n.dart                  GrUiLocalizations：prism_ui 所需的 20 个中英文字符串
+    glyphs.dart                AppGlyphs 自绘图标库（来自 FlClash v0.9.3，GPL-3.0）
+    widgets.dart               GrCard(LiquidGlass) / StatusPill / SectionTitle / GrIconBox / MonoBox /
+                               InfoBanner / EmptyHint / confirmDialog / showGrBanner
+    shell.dart                 NavigationSidebar（可收起）+ 环境光 + 玻璃顶栏 + 8 页切换 + 通知横幅
     pages/*.dart               overview / components / camo / srun / check / update / logs / settings
 assets/pkg/                    构建时生成的内置安装包（openwrt-lite.tar.gz + VERSION），不入库
+assets/fonts/                  JetBrainsMono-Regular.ttf + OFL.txt
+assets/licenses/               prism_ui / FlClash 的 GPL-3.0 许可证全文
 tool/
   build_pkg_asset.py           把 openwrt-lite 打包进 assets/pkg/
   probe_router.dart            核心层真机联调脚本（不依赖 GUI）
@@ -83,7 +100,7 @@ flutter test             # 22 项通过
 
 # 3. 构建发布版
 flutter build windows --release
-# 产物：build\windows\x64\runner\Release\（grayrouter_desk.exe + flutter_windows.dll + data\，约 32 MB）
+# 产物：build\windows\x64\runner\Release\（grayrouter_desk.exe + flutter_windows.dll + data\，约 35 MB）
 # 内置包随 Flutter asset 打进 data\flutter_assets\assets\pkg\，运行时自动定位
 ```
 
@@ -98,10 +115,12 @@ flutter build windows --release
 ## 真机联调
 
 - 核心层（连接、TOFU、`capabilities/status/list/check-config/verify`、`camo`/`srun` 检查、日志、诊断、上传/解包、强制重装更新）已用 R4AC（`192.168.60.2`，AP 模式，OpenWrt 25.12.6）实测通过。
-- GUI 8 页已在实际窗口中逐页打开核对（概览、组件、伪装、深澜、体检、更新、日志、设置），显示的是路由器实时数据。
+- GUI 8 页已在实际窗口中逐页打开核对（概览、组件、伪装、深澜、体检、更新、日志、设置），显示的是路由器实时数据；0.6.0 改用 `prism_ui` 液态玻璃界面后已重新逐页核对（`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功）。
 - 更新链路（`PackageOps.update(force: true)`，与界面「强制重装 / 修复」同一代码路径）实测：`ok=true updated=true from=0.5.0 to=0.5.0 verify=ok components=[camo, srun]`，更新后 `camo` 仍在运行、`check-config` 结果不变。
 
 ## 已知限制
+
+- 桌面端因使用 GPL-3.0 的 `prism_ui` 与 FlClash 图标库（`AppGlyphs`），二进制发布物按 GPL-3.0 分发；源码即本仓库 `openwrt-lite/desktop/`。
 
 - 只提供 Windows 的构建脚本与发布包（凭据管理器也是 Windows 专用）；Flutter 代码本身不依赖 Windows API（除 `credential_store.dart`）。
 - `camo` / `srun` 组件二进制目前只有 `mipsel_24kc`（R4AC / MT7628）版本；其它架构由路由器端 `component list --json` 给出 `supported=false` 与原因，桌面端据此禁用按钮并展示原因。

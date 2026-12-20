@@ -1,74 +1,124 @@
-// 通用小组件：卡片、状态胶囊、区块标题、空态、横幅、确认框、等宽文本块。
-import 'package:material_ui/material_ui.dart';
+// 通用组件：基于 prism_ui（与 FlClash 同一套设计系统）的卡片、胶囊、横幅、空态、确认框与等宽文本块。
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/icons/icons.dart';
+import 'package:prism_ui/prism_ui.dart';
 
-import 'theme.dart';
+import 'glyphs.dart';
 
+/// 语义色调：成功 / 警告 / 失败 / 信息 / 中性 / 主色。
+enum GrTone { ok, warn, fail, info, neutral, primary }
+
+({Color fg, Color bg}) grToneColors(BuildContext context, GrTone tone) {
+  final c = context.colorScheme;
+  return switch (tone) {
+    GrTone.ok => (fg: c.onSuccessContainer, bg: c.successContainer),
+    GrTone.warn => (fg: c.onWarningContainer, bg: c.warningContainer),
+    GrTone.fail => (fg: c.onErrorContainer, bg: c.errorContainer),
+    GrTone.info => (fg: c.onPrimaryContainer, bg: c.primaryContainer),
+    GrTone.primary => (fg: c.onPrimary, bg: c.primary),
+    GrTone.neutral => (fg: c.onSurfaceVariant, bg: c.surfaceContainerHighest),
+  };
+}
+
+/// 色调对应的前景色（用于图标、强调文字）。
+Color grToneFg(BuildContext context, GrTone tone) {
+  final c = context.colorScheme;
+  return switch (tone) {
+    GrTone.ok => c.success,
+    GrTone.warn => c.warning,
+    GrTone.fail => c.error,
+    GrTone.info => c.primary,
+    GrTone.primary => c.primary,
+    GrTone.neutral => c.outline,
+  };
+}
+
+/// 卡片投影：FlClash 仪表盘同款的一层柔和阴影（深色下更轻）。
+List<BoxShadow> grShadow(BuildContext context) {
+  final dark = context.colorScheme.brightness == Brightness.dark;
+  return dark
+      ? const [
+          BoxShadow(color: Color(0x30000000), offset: Offset(0, 8), blurRadius: 24),
+        ]
+      : const [
+          BoxShadow(color: Color(0x14000000), offset: Offset(0, 8), blurRadius: 24),
+        ];
+}
+
+/// 圆角大卡片（FlClash 仪表盘 32 dp 圆角、SurfaceLevel.card 填充）。
 class GrCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color? color;
-  final Color? borderColor;
+  final Color? fill;
   final VoidCallback? onTap;
   final double radius;
+  final Color? border;
+  final bool glass;
 
   const GrCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(18),
-    this.color,
-    this.borderColor,
+    this.padding = const EdgeInsets.all(20),
+    this.fill,
     this.onTap,
-    this.radius = 14,
+    this.radius = 28,
+    this.border,
+    this.glass = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? GrColors.card;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: borderColor ?? GrColors.border),
-    );
-    if (onTap != null) {
-      return Material(
-        color: c,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    final cs = context.colorScheme;
+    final shape = AppShape.all(radius);
+    final content = Padding(padding: padding, child: child);
+    if (glass) {
+      return LiquidGlass(
+        style: LiquidGlassStyle.regular(cs),
+        borderRadius: BorderRadius.circular(radius),
+        shadows: grShadow(context),
+        child: content,
       );
     }
-    return Material(color: c, shape: shape, child: Padding(padding: padding, child: child));
+    final side = border == null
+        ? BorderSide.none
+        : BorderSide(color: border!, width: 1);
+    final box = Container(
+      decoration: ShapeDecoration(
+        color: fill ?? SurfaceLevel.card.colorOf(cs),
+        shape: shape.copyWith(side: side),
+        shadows: grShadow(context),
+      ),
+      child: onTap == null
+          ? content
+          : PressSurface(
+              fill: const Color(0x00000000),
+              shape: shape,
+              onPressed: onTap,
+              childFills: true,
+              child: content,
+            ),
+    );
+    return box;
   }
 }
 
+/// 状态胶囊（TonalChip，与 FlClash 的 "Running / Quality Good" 同款）。
 class StatusPill extends StatelessWidget {
   final String label;
-  final Color color;
-  final IconData? icon;
+  final GrTone tone;
+  final Glyph? glyph;
 
-  const StatusPill(this.label, this.color, {super.key, this.icon});
+  const StatusPill(this.label, {super.key, this.tone = GrTone.neutral, this.glyph});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: color, height: 1.15),
-          ),
-        ],
-      ),
+    final t = grToneColors(context, tone);
+    final chip = TonalChip(label: label, color: t.bg, foregroundColor: t.fg);
+    if (glyph == null) return chip;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [GlyphIcon(glyph!, size: 14, color: t.fg), chip],
     );
   }
 }
@@ -76,25 +126,30 @@ class StatusPill extends StatelessWidget {
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;
-  final IconData? icon;
+  final Glyph? glyph;
 
-  const SectionTitle(this.text, {super.key, this.trailing, this.icon});
+  const SectionTitle(this.text, {super.key, this.trailing, this.glyph});
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 4),
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
       child: Row(
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16, color: GrColors.primary),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            text,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: GrColors.subtext, letterSpacing: 0.4),
+          if (glyph != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GlyphIcon(glyph!, size: 16, color: cs.onSurfaceVariant),
+            ),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyle.footnote
+                  .of(context, emphasized: true)
+                  .copyWith(color: cs.onSurfaceVariant),
+            ),
           ),
-          const Spacer(),
           ?trailing,
         ],
       ),
@@ -109,56 +164,75 @@ class PageScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(26, 18, 26, 30),
+      padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 }
 
 class GrIconBox extends StatelessWidget {
-  final IconData icon;
+  final Glyph glyph;
   final Color color;
   final double size;
 
-  const GrIconBox(this.icon, this.color, {super.key, this.size = 40});
+  const GrIconBox(this.glyph, this.color, {super.key, this.size = 44});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(11),
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: color.withValues(alpha: 0.16),
+        shape: AppShape.all(size * 0.3),
       ),
-      child: Icon(icon, color: color, size: size * 0.52),
+      child: GlyphIcon(glyph, size: size * 0.5, color: color),
     );
   }
 }
 
 class EmptyHint extends StatelessWidget {
-  final IconData icon;
+  final Glyph glyph;
   final String title;
   final String desc;
   final Widget? action;
 
-  const EmptyHint({super.key, required this.icon, required this.title, required this.desc, this.action});
+  const EmptyHint({
+    super.key,
+    required this.glyph,
+    required this.title,
+    required this.desc,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     return GrCard(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 42),
       child: Column(
         children: [
-          GrIconBox(icon, GrColors.primary, size: 56),
-          const SizedBox(height: 16),
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: GrColors.text)),
+          GrIconBox(glyph, cs.primary, size: 64),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            style: AppTextStyle.title3
+                .of(context, emphasized: true)
+                .copyWith(color: cs.onSurface),
+          ),
           const SizedBox(height: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Text(desc, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: GrColors.subtext, height: 1.6)),
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Text(
+              desc,
+              textAlign: TextAlign.center,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: cs.onSurfaceVariant, height: 1.55),
+            ),
           ),
-          if (action != null) ...[const SizedBox(height: 18), action!],
+          if (action != null) ...[const SizedBox(height: 20), action!],
         ],
       ),
     );
@@ -167,27 +241,37 @@ class EmptyHint extends StatelessWidget {
 
 class InfoBanner extends StatelessWidget {
   final String text;
-  final Color color;
-  final IconData icon;
+  final GrTone tone;
+  final Glyph glyph;
 
-  const InfoBanner(this.text, {super.key, this.color = GrColors.warn, this.icon = Icons.info_outline});
+  const InfoBanner(
+    this.text, {
+    super.key,
+    this.tone = GrTone.warn,
+    this.glyph = AppGlyphs.warning,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final t = grToneColors(context, tone);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: ShapeDecoration(color: t.bg, shape: AppShape.all(18)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 9),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: GlyphIcon(glyph, size: 17, color: t.fg),
+          ),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: TextStyle(fontSize: 12.5, color: color.withValues(alpha: 0.95), height: 1.55)),
+            child: Text(
+              text,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: t.fg, height: 1.5, fontSize: 12.8),
+            ),
           ),
         ],
       ),
@@ -195,6 +279,7 @@ class InfoBanner extends StatelessWidget {
   }
 }
 
+/// 等宽只读文本块（日志、诊断、体检、原理说明）。
 class MonoBox extends StatelessWidget {
   final String text;
   final double maxHeight;
@@ -203,23 +288,23 @@ class MonoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: GrColors.bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: GrColors.border),
+      decoration: ShapeDecoration(
+        color: SurfaceLevel.inset.colorOf(cs),
+        shape: AppShape.all(18),
       ),
       child: SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
         child: SelectableText(
           text,
-          style: const TextStyle(
-            fontFamily: 'Consolas',
-            fontFamilyFallback: ['Cascadia Mono', 'Courier New'],
-            fontSize: 12,
-            color: Color(0xFFC9D3E3),
-            height: 1.55,
+          style: TextStyle(
+            fontFamily: 'JetBrainsMono',
+            fontFamilyFallback: const ['Consolas', 'Cascadia Mono', 'Courier New'],
+            fontSize: 12.5,
+            height: 1.6,
+            color: cs.onSurface.withValues(alpha: 0.9),
           ),
         ),
       ),
@@ -227,29 +312,29 @@ class MonoBox extends StatelessWidget {
   }
 }
 
-Color checkStatusColor(String status) {
+GrTone checkTone(String status) {
   switch (status) {
     case 'pass':
-      return GrColors.ok;
+      return GrTone.ok;
     case 'warn':
-      return GrColors.warn;
+      return GrTone.warn;
     case 'fail':
-      return GrColors.fail;
+      return GrTone.fail;
     default:
-      return GrColors.info;
+      return GrTone.info;
   }
 }
 
-IconData checkStatusIcon(String status) {
+Glyph checkGlyph(String status) {
   switch (status) {
     case 'pass':
-      return Icons.check_circle_rounded;
+      return AppGlyphs.checkCircle;
     case 'warn':
-      return Icons.warning_amber_rounded;
+      return AppGlyphs.warning;
     case 'fail':
-      return Icons.cancel_rounded;
+      return AppGlyphs.error;
     default:
-      return Icons.info_rounded;
+      return AppGlyphs.info;
   }
 }
 
@@ -266,6 +351,7 @@ String checkStatusCn(String status) {
   }
 }
 
+/// iOS 27 风格确认框（prism_ui AlertDialog，开启液态玻璃后自动为玻璃面板）。
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -273,26 +359,37 @@ Future<bool> confirmDialog(
   String confirmLabel = '确认',
   bool danger = false,
 }) async {
-  final r = await showDialog<bool>(
+  final r = await showFloatingDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Text(message),
+    child: Builder(
+      builder: (ctx) => AlertDialog(
+        title: title,
+        destructive: danger,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 14),
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('取消', style: TextStyle(color: GrColors.subtext)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: danger ? GrColors.fail : GrColors.primary),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(confirmLabel),
-        ),
-      ],
     ),
   );
   return r ?? false;
+}
+
+/// 顶部 iOS 风格通知横幅（成功/错误）。
+void showGrBanner(BuildContext context, String text, {bool error = false}) {
+  BannerHost.maybeOf(context)?.show(
+    text,
+    level: error ? BannerLevel.error : BannerLevel.success,
+  );
 }

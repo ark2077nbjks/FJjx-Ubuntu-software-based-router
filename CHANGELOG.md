@@ -1,3 +1,16 @@
+## OpenWrt Lite v0.6.0 · 2026-12-20
+
+### GrayRouter Desk 前端：FlClash 同款液态玻璃（prism_ui）
+
+- **设计系统替换**：桌面端前端整体改用 FlClash 及其子模块 **prism_ui**（`prism_ui ^0.1.3`，GPL-3.0，含真实液态玻璃着色器 `shaders/liquid_glass.frag`），移除 `material_ui` / `cupertino_icons` 依赖。
+- **外壳**：`PrismApp(liquidGlass: LiquidGlassQuality.ultra)` + 种子色 `0xFF007AFF`（`ColorStyle.vivid` 深色）+ `ViewScope`；页面底色 `SurfaceLevel.page` + 三团低透明蓝紫环境光；可收起 `NavigationSidebar`（48/220 宽，250ms 动画）；侧栏底部浮一块 `LiquidGlass` 状态卡（连接状态 / 主机 / OpenWrt 版本 / 刷新 / 打开网页）；顶栏 `TonalButtonTheme(glass: true)` 玻璃按钮 + 3px 进度条。
+- **组件**：`lib/ui/l10n.dart`（`GrUiLocalizations` 提供 prism_ui 所需 20 个中英文案）、`lib/ui/glyphs.dart`（复制自 FlClash v0.9.3 的自绘 `AppGlyphs` 图标库，1800 行）；`widgets.dart` 重写为 `GrCard`（`SurfaceLevel.card` 或 `LiquidGlass(style: regular)`）、`StatusPill`（`TonalChip`）、`SectionTitle`、`GrIconBox`、`EmptyHint`、`InfoBanner`、`MonoBox`（`SurfaceLevel.inset` + `JetBrainsMono`）、`confirmDialog`（`showFloatingDialog` + `AlertDialog`）、`showGrBanner`（`BannerHost` 顶部横幅）。
+- **8 页全部重写为 FlClash 仪表盘风格**：概览（渐变 Hero 卡 + 6 张统计卡 + 玻璃快捷操作栏）、组件（支持矩阵卡 + 图标/胶囊/按钮组）、伪装（总开关卡 + `camo status` 等宽输出 + 四层原理行）、深澜（账号表单 + `Chip` 运营商 + `Switch` 自动认证 + 体检输出）、体检（汇总卡 + 逐项卡）、更新（版本对比 + 结果/流程卡）、日志（`SegmentedControl` 三标签 + 复制）、设置（连接/TOFU 指纹/原生功能/关于四卡）；业务逻辑、核心层与安全模型不变。
+- **资产与许可**：新增 `assets/fonts/JetBrainsMono-Regular.ttf`（OFL-1.1）与 `assets/licenses/prism_ui-GPL-3.0.txt`、`assets/licenses/FlClash-GPL-3.0.txt`；`THIRD_PARTY.md` 增补桌面端第三方组件表（prism_ui / AppGlyphs / JetBrains Mono / dartssh2）。
+- **版本**：`openwrt-lite/VERSION`、`install.sh`/`uninstall.sh` 头注释、`desktop/pubspec.yaml`（`0.6.0+1`）、`kAppVersion` 统一升到 `0.6.0`；内置安装包 `assets/pkg/openwrt-lite.tar.gz` 重新打包为 0.6.0；路由器端脚本无功能改动。
+- **实测**：`flutter analyze` 0 issues；`flutter test` 22 项通过；`flutter build windows --release` 成功；R4AC（`192.168.60.2`，AP，OpenWrt 25.12.6）实际窗口逐页核对 8 页，液态玻璃/侧栏/卡片/胶囊/等宽输出均正常并显示实时数据；清理 `tmp/` 与 `tmp-api/` 草稿。
+- **发布**：GitHub Release `openwrt-lite-v0.6.0`，资产 `grayrouter-openwrt-lite-0.6.0.tar.gz` + `.sha256`、`grayrouter-desk-0.6.0-windows-x64.zip` + `.sha256`。
+
 ## OpenWrt Lite v0.5.0 · 2026-12-20
 
 ### 机读接口 + 通用化 + GrayRouter Desk 桌面端

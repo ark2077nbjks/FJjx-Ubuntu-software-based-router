@@ -1,9 +1,11 @@
 // 组件页：基础 / 伪装 / 深澜 三个组件的安装、修复、卸载与开关。
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/icons/icons.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
-import '../theme.dart';
+import '../glyphs.dart';
 import '../widgets.dart';
 
 class ComponentsPage extends StatelessWidget {
@@ -18,7 +20,7 @@ class ComponentsPage extends StatelessWidget {
       return const PageScroll(
         children: [
           EmptyHint(
-            icon: Icons.wifi_off_rounded,
+            glyph: AppGlyphs.wifiOff,
             title: '尚未连接路由器',
             desc: '连接成功后才会显示组件列表，请先到「设置」完成连接。',
           ),
@@ -29,7 +31,7 @@ class ComponentsPage extends StatelessWidget {
       return PageScroll(
         children: [
           EmptyHint(
-            icon: Icons.download_rounded,
+            glyph: AppGlyphs.cloudDownload,
             title: '基础组件未安装',
             desc: '路由器上还没有 OpenWrt Lite 基础组件，先到「概览」点「上传安装包并安装」。',
             action: FilledButton(
@@ -45,23 +47,23 @@ class ComponentsPage extends StatelessWidget {
       children: [
         const InfoBanner(
           '组件统一由路由器端管理：安装/修复时桌面端会把内置安装包上传到路由器 /tmp 临时目录，完成后自动清理；卸载某个组件不会影响其它组件与账号配置。',
-          color: GrColors.info,
-          icon: Icons.info_outline_rounded,
+          tone: GrTone.info,
+          glyph: AppGlyphs.info,
         ),
         const SizedBox(height: 14),
         if (list.isEmpty)
           const EmptyHint(
-            icon: Icons.extension_outlined,
+            glyph: AppGlyphs.puzzle,
             title: '没有组件信息',
             desc: '路由器端未返回组件表（可能是旧版后端），请先到「更新」页升级到 0.5.0。',
           )
         else
           for (final c in list)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 14),
               child: _ComponentCard(state: state, c: c, onNavigate: onNavigate),
             ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         _MaintenanceCard(state: state),
       ],
     );
@@ -74,16 +76,18 @@ class _IdChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: GrColors.bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: GrColors.border),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: ShapeDecoration(color: SurfaceLevel.inset.colorOf(cs), shape: AppShape.sm),
       child: Text(
         text,
-        style: const TextStyle(fontFamily: 'Consolas', fontSize: 11.5, color: GrColors.subtext),
+        style: TextStyle(
+          fontFamily: 'JetBrainsMono',
+          fontFamilyFallback: const ['Consolas', 'Courier New'],
+          fontSize: 11.5,
+          color: cs.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -96,44 +100,45 @@ class _ComponentCard extends StatelessWidget {
 
   const _ComponentCard({required this.state, required this.c, required this.onNavigate});
 
-  IconData get _icon {
+  Glyph get _glyph {
     switch (c.id) {
       case 'base':
-        return Icons.memory_rounded;
+        return AppGlyphs.memory;
       case 'camo':
-        return Icons.masks_rounded;
+        return AppGlyphs.vpn;
       case 'srun':
-        return Icons.wifi_tethering_rounded;
+        return AppGlyphs.wifi;
       default:
-        return Icons.extension_rounded;
+        return AppGlyphs.puzzle;
     }
   }
 
-  Color get _color {
+  GrTone _tone(BuildContext context) {
     switch (c.id) {
-      case 'base':
-        return GrColors.primary;
       case 'camo':
-        return c.installed && c.running ? GrColors.ok : (c.installed ? GrColors.warn : GrColors.faint);
+        return c.installed && c.running ? GrTone.ok : (c.installed ? GrTone.warn : GrTone.neutral);
       case 'srun':
-        return c.installed ? (c.running ? GrColors.ok : GrColors.info) : GrColors.faint;
+        return c.installed ? (c.running ? GrTone.ok : GrTone.info) : GrTone.neutral;
       default:
-        return GrColors.primary;
+        return GrTone.info;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final tone = _tone(context);
     final blocked = state.busy || !c.supported;
     return GrCard(
-      padding: const EdgeInsets.all(18),
+      radius: 28,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GrIconBox(_icon, _color, size: 44),
+              GrIconBox(_glyph, grToneFg(context, tone), size: 48),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -144,22 +149,35 @@ class _ComponentCard extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(c.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: GrColors.text)),
+                        Text(
+                          c.name,
+                          style: AppTextStyle.title3
+                              .of(context, emphasized: true)
+                              .copyWith(color: cs.onSurface),
+                        ),
                         _IdChip(c.id),
-                        if (c.installed) StatusPill('已安装', GrColors.ok, icon: Icons.check_rounded) else StatusPill('未安装', GrColors.faint, icon: Icons.remove_rounded),
-                        if (c.installed) _runningPill(),
+                        if (c.installed)
+                          StatusPill('已安装', tone: GrTone.ok, glyph: AppGlyphs.check)
+                        else
+                          StatusPill('未安装', tone: GrTone.neutral),
+                        if (c.installed) _runningPill(context),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(c.desc, style: const TextStyle(fontSize: 12.5, color: GrColors.subtext, height: 1.55)),
+                    Text(
+                      c.desc,
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.sd_storage_outlined, size: 14, color: GrColors.faint),
+                        GlyphIcon(AppGlyphs.layers, size: 14, color: cs.outline),
                         const SizedBox(width: 5),
                         Text(
                           '安装约需 ${formatKb(c.needKb)} 空间${c.id == 'base' ? ' · 程序版本 v${state.state?.ver ?? '?'}' : ''}',
-                          style: const TextStyle(fontSize: 11.5, color: GrColors.faint),
+                          style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
                         ),
                       ],
                     ),
@@ -172,11 +190,11 @@ class _ComponentCard extends StatelessWidget {
             const SizedBox(height: 12),
             InfoBanner(
               '当前设备不支持：${c.reason.isEmpty ? '不满足该组件的运行条件' : c.reason}。基础组件及体检、更新等通用功能仍可正常使用。',
-              color: GrColors.warn,
-              icon: Icons.block_rounded,
+              tone: GrTone.warn,
+              glyph: AppGlyphs.block,
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -187,28 +205,29 @@ class _ComponentCard extends StatelessWidget {
     );
   }
 
-  Widget _runningPill() {
+  Widget _runningPill(BuildContext context) {
     if (c.id == 'camo') {
       return c.running
-          ? StatusPill('运行中', GrColors.ok, icon: Icons.play_arrow_rounded)
-          : StatusPill('未开启', GrColors.warn, icon: Icons.pause_rounded);
+          ? StatusPill('运行中', tone: GrTone.ok)
+          : StatusPill('未开启', tone: GrTone.warn);
     }
     if (c.id == 'srun') {
       return c.running
-          ? StatusPill('守护运行中', GrColors.ok, icon: Icons.play_arrow_rounded)
-          : StatusPill('未开启自动认证', GrColors.subtext, icon: Icons.pause_rounded);
+          ? StatusPill('守护运行中', tone: GrTone.ok)
+          : StatusPill('未开启自动认证', tone: GrTone.neutral);
     }
-    return StatusPill('程序 v${state.state?.ver ?? '?'}', GrColors.info, icon: Icons.verified_rounded);
+    return StatusPill('程序 v${state.state?.ver ?? '?'}', tone: GrTone.info);
   }
 
   List<Widget> _actions(BuildContext context, bool blocked) {
+    final cs = context.colorScheme;
     final busy = state.busy;
     switch (c.id) {
       case 'base':
         return [
           FilledButton.icon(
             onPressed: blocked ? null : () => state.installComponent('base'),
-            icon: const Icon(Icons.build_rounded, size: 17),
+            icon: GlyphIcon(AppGlyphs.wrench, size: 18),
             label: const Text('重装基础组件（保留配置）'),
           ),
         ];
@@ -217,7 +236,7 @@ class _ComponentCard extends StatelessWidget {
           return [
             FilledButton.icon(
               onPressed: blocked ? null : () => state.installComponent('camo'),
-              icon: const Icon(Icons.download_rounded, size: 17),
+              icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
               label: const Text('安装伪装组件'),
             ),
           ];
@@ -226,24 +245,24 @@ class _ComponentCard extends StatelessWidget {
           if (c.running)
             OutlinedButton.icon(
               onPressed: busy ? null : state.camoOff,
-              icon: const Icon(Icons.pause_rounded, size: 17),
+              icon: GlyphIcon(AppGlyphs.block, size: 17),
               label: const Text('关闭伪装'),
             )
           else
             FilledButton.icon(
               onPressed: busy ? null : state.camoOn,
-              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+              icon: GlyphIcon(AppGlyphs.bolt, size: 17),
               label: const Text('开启伪装'),
             ),
           OutlinedButton.icon(
             onPressed: busy ? null : () => state.installComponent('camo'),
-            icon: const Icon(Icons.build_rounded, size: 17),
+            icon: GlyphIcon(AppGlyphs.wrench, size: 17),
             label: const Text('修复安装'),
           ),
           TextButton.icon(
             onPressed: busy ? null : () => _removeCamo(context),
-            style: TextButton.styleFrom(foregroundColor: GrColors.fail),
-            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+            style: ButtonStyle.from(foregroundColor: cs.destructive),
+            icon: GlyphIcon(AppGlyphs.delete, size: 17),
             label: const Text('卸载'),
           ),
         ];
@@ -252,7 +271,7 @@ class _ComponentCard extends StatelessWidget {
           return [
             FilledButton.icon(
               onPressed: blocked ? null : () => state.installComponent('srun'),
-              icon: const Icon(Icons.download_rounded, size: 17),
+              icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
               label: const Text('安装深澜认证组件'),
             ),
           ];
@@ -260,18 +279,18 @@ class _ComponentCard extends StatelessWidget {
         return [
           FilledButton.icon(
             onPressed: () => onNavigate(3),
-            icon: const Icon(Icons.edit_rounded, size: 17),
+            icon: GlyphIcon(AppGlyphs.edit, size: 17),
             label: const Text('配置账号'),
           ),
           OutlinedButton.icon(
             onPressed: busy ? null : () => state.installComponent('srun'),
-            icon: const Icon(Icons.build_rounded, size: 17),
+            icon: GlyphIcon(AppGlyphs.wrench, size: 17),
             label: const Text('修复安装'),
           ),
           TextButton.icon(
             onPressed: busy ? null : () => _removeSrun(context),
-            style: TextButton.styleFrom(foregroundColor: GrColors.fail),
-            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+            style: ButtonStyle.from(foregroundColor: cs.destructive),
+            icon: GlyphIcon(AppGlyphs.delete, size: 17),
             label: const Text('卸载'),
           ),
         ];
@@ -292,27 +311,33 @@ class _ComponentCard extends StatelessWidget {
   }
 
   Future<void> _removeSrun(BuildContext context) async {
-    final choice = await showDialog<String>(
+    final cs = context.colorScheme;
+    final choice = await showFloatingDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('卸载深澜认证组件'),
-        content: const Text('将移除 bitsrun 程序、值守服务与运行时日志，并关闭自动认证。\n\n账号配置 /etc/grayrouter-owrt/srun.yaml 默认保留，重装组件后可直接使用；如不再使用，可选择一并删除。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消', style: TextStyle(color: GrColors.subtext)),
+      child: Builder(
+        builder: (ctx) => AlertDialog(
+          title: '卸载深澜认证组件',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('purge'),
+              style: ButtonStyle.from(foregroundColor: cs.destructive),
+              child: const Text('卸载并删除账号'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('keep'),
+              child: const Text('仅卸载（保留账号）'),
+            ),
+          ],
+          child: const Text(
+            '将移除 bitsrun 程序、值守服务与运行时日志，并关闭自动认证。\n\n账号配置 /etc/grayrouter-owrt/srun.yaml 默认保留，重装组件后可直接使用；如不再使用，可选择一并删除。',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14),
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: GrColors.fail),
-            onPressed: () => Navigator.pop(ctx, 'purge'),
-            child: const Text('卸载并删除账号配置'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: GrColors.fail),
-            onPressed: () => Navigator.pop(ctx, 'keep'),
-            child: const Text('仅卸载（保留账号）'),
-          ),
-        ],
+        ),
       ),
     );
     if (choice == null) return;
@@ -326,30 +351,32 @@ class _MaintenanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     final st = state.state;
     if (st == null) return const SizedBox.shrink();
     return GrCard(
-      padding: const EdgeInsets.all(18),
+      radius: 28,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('校验与维护', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: GrColors.text)),
+          Text(
+            '校验与维护',
+            style: AppTextStyle.title3.of(context, emphasized: true).copyWith(color: cs.onSurface),
+          ),
           const SizedBox(height: 6),
           Text(
             '已安装程序文件按 /etc/grayrouter-owrt/manifest.sha256 校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'}。'
             '固件升级（sysupgrade）会按 /lib/upgrade/keep.d/grayrouter-owrt 保留 /etc/grayrouter-owrt/ 与 /etc/config/ua2f。',
-            style: const TextStyle(fontSize: 12.5, color: GrColors.subtext, height: 1.6),
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, height: 1.55, fontSize: 13),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: state.busy ? null : state.refresh,
-                icon: const Icon(Icons.refresh_rounded, size: 17),
-                label: const Text('重新校验状态'),
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: state.busy ? null : state.refresh,
+            icon: GlyphIcon(AppGlyphs.refresh, size: 17),
+            label: const Text('重新校验状态'),
           ),
         ],
       ),
