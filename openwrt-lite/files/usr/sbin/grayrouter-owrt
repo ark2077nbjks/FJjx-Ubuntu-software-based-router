@@ -1088,6 +1088,7 @@ capabilities() {
     local load1="" load5="" load15="" l1=null l5=null l15=null
     local uptime_s="" ut=null procs="" pj=null conntrack="" cj=null leases="" lj=null
     local stat_idle="" stat_total="" sij=null stj=null
+    local net_if="" net_rx="" net_tx="" nrx=null ntx=null
     if [ -f /etc/openwrt_release ]; then
         id=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ID:-OpenWrt}")
         rel=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-unknown}")
@@ -1157,15 +1158,26 @@ capabilities() {
     case "$stat_total" in ''|*[!0-9]*) stat_total="" ;; esac
     [ -n "$stat_idle" ] && sij=$stat_idle
     [ -n "$stat_total" ] && stj=$stat_total
+    # 出口接口累计收发字节数（/proc/net/dev），电脑端做差分得上/下行速度
+    net_if=$(wan_iface)
+    if [ -n "$net_if" ]; then
+        nt2=$(awk -v i="$net_if" '$1 == i":" {gsub(":","",$1); print $2, $10}' /proc/net/dev 2>/dev/null)
+        net_rx=${nt2% *}; net_tx=${nt2#* }
+        case "$net_rx" in ''|*[!0-9]*) net_rx="" ;; esac
+        case "$net_tx" in ''|*[!0-9]*) net_tx="" ;; esac
+        [ -n "$net_rx" ] && nrx=$net_rx
+        [ -n "$net_tx" ] && ntx=$net_tx
+    fi
     command -v nft >/dev/null 2>&1 && b_nft=true
     command -v sha256sum >/dev/null 2>&1 && b_sha=true
     command -v nc >/dev/null 2>&1 && b_nc=true
     command -v swconfig >/dev/null 2>&1 && b_sw=true
     if [ "$json" = "1" ]; then
-        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"net_iface":"%s","net_rx_bytes":%s,"net_tx_bytes":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
             "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
             "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
             "$gw_json" "$dns_json" "$l1" "$l5" "$l15" "$ut" "$pj" "$cj" "$lj" "$sij" "$stj" \
+            "$(json_esc "$net_if")" "$nrx" "$ntx" \
             "$b_nft" "$b_sha" "$b_nc" "$b_sw"
     else
         echo "设备与能力探测（GrayRouter OpenWrt Lite $(gr_version)）:"
@@ -1178,6 +1190,7 @@ capabilities() {
         echo "  交换芯片  : $sw（router on/off 自动切换仅支持 swconfig）"
         echo "  网关/DNS  : ${gw:-未知} / ${dns_str:-未知}"
         echo "  负载/运行 : ${load1:-?} ${load5:-?} ${load15:-?}（运行 ${uptime_s:-?} 秒，连接 ${conntrack:-?}，在线设备 ${leases:-?}）"
+        echo "  流量累计  : ${net_if:-未知} 接收 ${net_rx:-?} B，发送 ${net_tx:-?} B"
         echo "  空间/内存  : overlay ${ov_used:-?}/${ov_total:-?} KB（余 ${ov_free:-未知} KB），内存 ${mem:-?}/${mem_total:-?} KB 可用"
         for c in base camo srun; do
             if component_supported "$c"; then

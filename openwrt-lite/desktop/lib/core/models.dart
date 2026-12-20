@@ -58,6 +58,9 @@ class Capabilities {
   final int? leases;
   final int? statIdle;
   final int? statTotal;
+  final String netIface;
+  final int? netRxBytes;
+  final int? netTxBytes;
   final Map<String, bool> tools;
 
   const Capabilities({
@@ -89,6 +92,9 @@ class Capabilities {
     this.leases,
     this.statIdle,
     this.statTotal,
+    this.netIface = '',
+    this.netRxBytes,
+    this.netTxBytes,
     required this.tools,
   });
 
@@ -126,6 +132,9 @@ class Capabilities {
       leases: _i(j['leases']),
       statIdle: _i(j['stat_idle']),
       statTotal: _i(j['stat_total']),
+      netIface: _s(j['net_iface']),
+      netRxBytes: _i(j['net_rx_bytes']),
+      netTxBytes: _i(j['net_tx_bytes']),
       tools: tools,
     );
   }

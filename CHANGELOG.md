@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.9 · 2026-12-20
+
+### 仪表盘按 FlClash 实机截图重排
+
+- 启动本机 FlClash v0.9.3 截图对照真实布局后重排仪表盘：**全宽玻璃 Hero**（状态胶囊 + 大号当前 IP + 设备/运行/出口 + 右侧 84px 大圆形伪装开关）、**上传/下载双卡**（累计流量 + 平均速度）、**伪装层 / 深澜自动认证开关卡对**、**内网 IP 卡**（大字 + 复制 + 网关/DNS/WAN）、存储与内存进度卡、服务状态与运行状态卡。
+- 路由器端 capabilities 新增 `net_iface / net_rx_bytes / net_tx_bytes`（出口接口累计收发字节），桌面端两次刷新差分换算上传/下载速度（B/s）。
+- 版本统一 `0.6.9`，内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功；真机部署并截图核对。Release `openwrt-lite-v0.6.9`：`grayrouter-openwrt-lite-0.6.9.tar.gz` + `grayrouter-desk-0.6.9-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.8 · 2026-12-20
 
 ### 概览页 → FlClash 同款「仪表盘」

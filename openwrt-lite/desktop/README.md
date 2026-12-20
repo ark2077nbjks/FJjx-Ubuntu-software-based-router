@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.8`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.8-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.6.9`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.9-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -64,6 +64,13 @@
 - **布局**：4 列（≥880px）/ 2 列（≥560）/ 1 列，导航第一项改名「仪表盘」。卡片：服务状态（绿，占 2 格：系统/SSH/校验/组件版本/运行时长）、伪装组件（玻璃卡占 2 格：`GrSwitch` 大开关 + UA2F/TTL/IPID/NTP 分项状态点，从 `camo status` 文本解析）、网络信息（模式/出口/LAN/网关/DNS/WAN）、运行内存（紫条）、存储 overlay（橙条）、运行状态（CPU 占用率、负载、连接数、在线设备、进程数、温度如实标注"设备无传感器"）、玻璃快捷操作条。
 - **数据**：capabilities 新增 `gateway/dns/load1/5/15/uptime_s/procs/conntrack/leases/stat_idle/stat_total`；CPU 占用率由桌面端对 `/proc/stat` jiffies 两次刷新做差分（`AppState.cpuPercent`，首刷为 `—`）。
 - **边界**：对 OpenWrt 原生功能只读不接管；伪装开关即 `camo on/off`。
+
+### 仪表盘 v2（0.6.9，按 FlClash 实机截图排版）
+
+- **Hero 全宽玻璃卡**：状态胶囊（伪装/模式/校验）+ **大号当前 IP**（router 模式显示 WAN，AP 显示 LAN）+ 设备/运行时长/出口 + 右侧 **84px 大圆形按钮**（闪电图标，点击切换伪装开关，运行=绿）。
+- **上传/下载双卡**：图标 + 累计流量 + 大号平均速度（capabilities 新增 `net_iface/net_rx_bytes/net_tx_bytes`，桌面端对两次刷新差分换算 B/s）。
+- **开关卡对**：伪装层 / 深澜自动认证（内嵌 `GrSwitch`，未填账号时禁用并提示）。
+- **内网 IP 卡**：大字 IP + 玻璃复制按钮 + 出口/网关/DNS/WAN 明细行；**存储/内存**为进度卡；服务状态与运行状态（CPU/负载/连接/设备/温度如实标注）保留。
 - **视觉**：`widgets.dart GrBar` 复刻 FlClash `_MemoryBar`——`ClipRRect(999)`、8 高、分段间 2px 间隔、`TweenAnimationBuilder` 按整百分比 `Expanded(flex:)` 变宽（250ms `Easing.standard`，两次轮询漂移不重放动画）；概览页 `_ResBarBlock` = 彩点 + 名称 + 百分比 / 进度条 / 明细行；胶囊显示「存储充足 · 内存充足」等阈值状态（≥90% 或余 <1MB 紧张，≥80% 或 <2MB 偏紧）。
 
 ### 无边框窗口（0.6.4，FlClash 同款）

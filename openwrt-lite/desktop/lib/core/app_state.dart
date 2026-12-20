@@ -44,6 +44,13 @@ class AppState extends ChangeNotifier {
   int? _lastStatIdle;
   int? _lastStatTotal;
 
+  /// 出口接口上/下行速度（B/s）与累计字节：两次刷新差分；首次刷新速度为 null。
+  double? netDownBps;
+  double? netUpBps;
+  int? _lastRx;
+  int? _lastTx;
+  DateTime? _lastNetAt;
+
   void _reportUploadProgress(int sent, int total) {
     busyProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : null;
     notifyListeners();
@@ -335,6 +342,20 @@ class AppState extends ChangeNotifier {
     }
     _lastStatIdle = sIdle;
     _lastStatTotal = sTotal;
+    final rx = cap?.netRxBytes;
+    final tx = cap?.netTxBytes;
+    if (rx != null && tx != null && _lastRx != null && _lastTx != null && _lastNetAt != null) {
+      final elapsed = DateTime.now().difference(_lastNetAt!).inMilliseconds / 1000.0;
+      if (elapsed >= 0.5) {
+        final dr = (rx - _lastRx!).clamp(0, 1 << 60);
+        final dt = (tx - _lastTx!).clamp(0, 1 << 60);
+        netDownBps = dr / elapsed;
+        netUpBps = dt / elapsed;
+      }
+    }
+    _lastRx = rx;
+    _lastTx = tx;
+    _lastNetAt = DateTime.now();
     if (cap == null) {
       state = null;
       components = const <ComponentInfo>[];
