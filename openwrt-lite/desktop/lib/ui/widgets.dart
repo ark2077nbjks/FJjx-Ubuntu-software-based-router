@@ -103,6 +103,55 @@ class GrCard extends StatelessWidget {
 }
 
 /// 状态胶囊（TonalChip，与 FlClash 的 "Running / Quality Good" 同款）。
+/// FlClash 内存卡同款分段进度条：整圆角、8 高、分段间 2px 间隔，
+/// 数值变化时按整百分比做 250ms Easing.standard 动画（与 FlClash _MemoryBar 一致）。
+class GrBar extends StatelessWidget {
+  final List<({int kb, Color color})> segments;
+
+  const GrBar({super.key, required this.segments});
+
+  static const double _gap = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final total = segments.fold<int>(0, (sum, s) => sum + (s.kb > 0 ? s.kb : 0));
+    Widget bar;
+    if (total <= 0) {
+      bar = ColoredBox(color: cs.surfaceContainerHighest);
+    } else {
+      bar = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, s) in segments.indexed) ...[
+            if (i > 0)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Easing.standard,
+                width: s.kb > 0 && segments.take(i).any((p) => p.kb > 0) ? _gap : 0,
+              ),
+            TweenAnimationBuilder<double>(
+              // 整百分比：两次轮询之间的微小漂移不会反复重放动画。
+              tween: Tween(end: ((s.kb > 0 ? s.kb : 0) * 100 / total).roundToDouble()),
+              duration: const Duration(milliseconds: 250),
+              curve: Easing.standard,
+              builder: (_, percent, child) => Expanded(
+                flex: (percent * 100).round(),
+                child: child!,
+              ),
+              child: ColoredBox(color: s.color),
+            ),
+          ],
+        ],
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(height: 8, child: bar),
+    );
+  }
+}
+
 class StatusPill extends StatelessWidget {
   final String label;
   final GrTone tone;

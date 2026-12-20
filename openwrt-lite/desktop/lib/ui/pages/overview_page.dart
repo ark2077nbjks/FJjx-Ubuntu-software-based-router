@@ -137,13 +137,116 @@ class OverviewPage extends StatelessWidget {
     );
   }
 
-  Widget _resCard(BuildContext context, Capabilities? caps) => _StatCard(
-        glyph: AppGlyphs.dataUsage,
-        tone: GrTone.info,
-        title: '存储与内存',
-        value: 'overlay 剩余 ${formatKb(caps?.overlayFreeKb)}',
-        sub: '可用内存 ${formatKb(caps?.memAvailKb)}',
-      );
+  Widget _resCard(BuildContext context, Capabilities? caps) {
+    final cs = context.colorScheme;
+    final usedKb = caps?.overlayUsedKb;
+    final totalKb = caps?.overlayTotalKb;
+    final freeKb = caps?.overlayFreeKb;
+    final memAvail = caps?.memAvailKb;
+    final memTotal = caps?.memTotalKb;
+    final memUsed = (memTotal != null && memAvail != null && memTotal >= memAvail)
+        ? memTotal - memAvail
+        : null;
+
+    int? pct(int? part, int? total) =>
+        (part == null || total == null || total <= 0) ? null : (part * 100 / total).round();
+
+    GrTone storageTone;
+    String storageLabel;
+    if (usedKb == null || totalKb == null || freeKb == null) {
+      storageTone = GrTone.neutral;
+      storageLabel = '未知';
+    } else {
+      final usedPct = pct(usedKb, totalKb) ?? 0;
+      if (freeKb < 1024 || usedPct >= 90) {
+        storageTone = GrTone.fail;
+        storageLabel = '紧张';
+      } else if (freeKb < 2048 || usedPct >= 80) {
+        storageTone = GrTone.warn;
+        storageLabel = '偏紧';
+      } else {
+        storageTone = GrTone.ok;
+        storageLabel = '充足';
+      }
+    }
+
+    GrTone memTone;
+    String memLabel;
+    final memUsedPct = pct(memUsed, memTotal);
+    if (memUsed == null || memTotal == null) {
+      memTone = GrTone.neutral;
+      memLabel = '未知';
+    } else if (memUsedPct != null && memUsedPct >= 90) {
+      memTone = GrTone.fail;
+      memLabel = '紧张';
+    } else if (memUsedPct != null && memUsedPct >= 80) {
+      memTone = GrTone.warn;
+      memLabel = '偏紧';
+    } else {
+      memTone = GrTone.ok;
+      memLabel = '充足';
+    }
+
+    Color toneColor(GrTone t) => switch (t) {
+          GrTone.ok => cs.success,
+          GrTone.warn => cs.warning,
+          GrTone.fail => cs.destructive,
+          _ => cs.onSurfaceVariant,
+        };
+
+    GrTone worseTone(GrTone a, GrTone b) {
+      const rank = {GrTone.fail: 0, GrTone.warn: 1, GrTone.ok: 2, GrTone.neutral: 3, GrTone.info: 3, GrTone.primary: 3};
+      return (rank[a] ?? 3) <= (rank[b] ?? 3) ? a : b;
+    }
+
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.dataUsage, size: 17, color: cs.onSurfaceVariant),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  '存储与内存',
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+              StatusPill('存储$storageLabel · 内存$memLabel', tone: worseTone(storageTone, memTone)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _ResBarBlock(
+            color: toneColor(storageTone),
+            label: '存储 overlay',
+            percentText: '${pct(usedKb, totalKb) ?? '-'}%',
+            detail:
+                '已用 ${formatKb(usedKb)} / 共 ${formatKb(totalKb)}（余 ${formatKb(freeKb)}）',
+            segments: [
+              (kb: usedKb ?? 0, color: toneColor(storageTone)),
+              (kb: freeKb ?? 0, color: cs.surfaceContainerHighest),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _ResBarBlock(
+            color: toneColor(memTone),
+            label: '运行内存',
+            percentText: '${memUsedPct ?? '-'}%',
+            detail: '已用 ${formatKb(memUsed)} / 共 ${formatKb(memTotal)}（余 ${formatKb(memAvail)}）',
+            segments: [
+              (kb: memUsed ?? 0, color: toneColor(memTone)),
+              (kb: memAvail ?? 0, color: cs.surfaceContainerHighest),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _checkCard(BuildContext context, CheckResult? chk, VoidCallback onTap) {
     final tone = chk == null
@@ -241,6 +344,68 @@ class _HeroCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// FlClash 内存卡同款资源行：彩点 + 名称 + 百分比在上，分段进度条居中，明细在下。
+class _ResBarBlock extends StatelessWidget {
+  final Color color;
+  final String label;
+  final String percentText;
+  final String detail;
+  final List<({int kb, Color color})> segments;
+
+  const _ResBarBlock({
+    required this.color,
+    required this.label,
+    required this.percentText,
+    required this.detail,
+    required this.segments,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: cs.onSurface),
+              ),
+            ),
+            Text(
+              percentText,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        GrBar(segments: segments),
+        const SizedBox(height: 5),
+        Text(
+          detail,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyle.caption1
+              .of(context)
+              .copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+        ),
+      ],
     );
   }
 }

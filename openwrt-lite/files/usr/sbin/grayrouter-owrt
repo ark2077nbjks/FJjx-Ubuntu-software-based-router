@@ -1027,7 +1027,7 @@ capabilities() {
     [ "${1:-}" = "--json" ] && json=1
     local id=OpenWrt rel=unknown arch kernel model pkg iface ip lan sw ov_free="" mem="" c
     local b_nft=false b_sha=false b_nc=false b_sw=false
-    local ov_json=null mem_json=null
+    local ov_json=null mem_json=null ov_used_json=null ov_total_json=null mem_total_json=null
     if [ -f /etc/openwrt_release ]; then
         id=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ID:-OpenWrt}")
         rel=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-unknown}")
@@ -1044,20 +1044,29 @@ capabilities() {
     sw=$(switch_style)
     if [ -d /overlay ]; then
         ov_free=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+        ov_used=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $3}')
+        ov_total=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $2}')
     fi
     case "$ov_free" in ''|*[!0-9]*) ov_free="" ;; esac
+    case "$ov_used" in ''|*[!0-9]*) ov_used="" ;; esac
+    case "$ov_total" in ''|*[!0-9]*) ov_total="" ;; esac
     [ -n "$ov_free" ] && ov_json=$ov_free
+    [ -n "$ov_used" ] && ov_used_json=$ov_used
+    [ -n "$ov_total" ] && ov_total_json=$ov_total
     mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
     case "$mem" in ''|*[!0-9]*) mem="" ;; esac
     [ -n "$mem" ] && mem_json=$mem
+    mem_total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null)
+    case "$mem_total" in ''|*[!0-9]*) mem_total="" ;; esac
+    [ -n "$mem_total" ] && mem_total_json=$mem_total
     command -v nft >/dev/null 2>&1 && b_nft=true
     command -v sha256sum >/dev/null 2>&1 && b_sha=true
     command -v nc >/dev/null 2>&1 && b_nc=true
     command -v swconfig >/dev/null 2>&1 && b_sw=true
     if [ "$json" = "1" ]; then
-        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"mem_avail_kb":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
             "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
-            "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$mem_json" \
+            "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
             "$b_nft" "$b_sha" "$b_nc" "$b_sw"
     else
         echo "设备与能力探测（GrayRouter OpenWrt Lite $(gr_version)）:"
@@ -1068,7 +1077,7 @@ capabilities() {
         echo "  出口/WAN  : ${iface:-未发现}（IPv4 ${ip:-无}）"
         echo "  LAN 地址  : $lan"
         echo "  交换芯片  : $sw（router on/off 自动切换仅支持 swconfig）"
-        echo "  剩余空间  : overlay ${ov_free:-未知} KB，内存可用 ${mem:-未知} KB"
+        echo "  空间/内存  : overlay ${ov_used:-?}/${ov_total:-?} KB（余 ${ov_free:-未知} KB），内存 ${mem:-?}/${mem_total:-?} KB 可用"
         for c in base camo srun; do
             if component_supported "$c"; then
                 echo "  组件 $c  : 支持"

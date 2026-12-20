@@ -3,8 +3,9 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
-## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.4`）
+## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.5`）
 
+- 存储/内存进度条（0.6.5，2026-12-20）：后端 capabilities 增加 overlay_used/total、mem_total 字段；前端 `GrBar`（FlClash _MemoryBar 同款）+ `_ResBarBlock` 重做概览页「存储与内存」卡（两条分段条 + 图例百分比 + 明细 + 阈值胶囊）。发布 `openwrt-lite-v0.6.5`。路由器端需更新到 0.6.5 才显示已用/总量。
 - 无边框窗口（0.6.4，2026-12-20）：`window_manager 0.4.0`（固定版本，0.5+ 依赖已移除的 nativeapi 不回引）隐藏原生标题栏；顶栏标题区拖拽 + 双击最大化，右上角 `WindowCaptionButton`（最小化/最大化·还原/关闭，监听 onWindowMaximize/onWindowUnmaximize 切图标）。真机截图确认与 FlClash 同款；analyze 0 issues、test 22 通过、release 构建成功。发布 `openwrt-lite-v0.6.4`：`grayrouter-openwrt-lite-0.6.4.tar.gz` + `grayrouter-desk-0.6.4-windows-x64.zip`（+ `.sha256`）。另：路由器端已由用户于 16:14 通过 GUI 更新到 0.6.3（更新页一键，保留配置，产生 backup-install-20261220-161407）。
 - 上传进度可视化（0.6.3，2026-12-20）：`uploadBytes(onProgress:)` → `PackageOps` 透传 → `AppState.busyProgress`（0..1）→ 顶栏 3px `LinearProgressIndicator(value:)` + 百分比文本；上传类操作（更新/组件安装/首次安装）为确定性进度，其余短操作保持不定进度。版本统一 `0.6.3`，内置包重建；analyze 0 issues、test 22 通过、release 构建成功。发布 `openwrt-lite-v0.6.3`：`grayrouter-openwrt-lite-0.6.3.tar.gz` + `grayrouter-desk-0.6.3-windows-x64.zip`（+ `.sha256`）。工作区清理：`xiaomi\backups` 杂项（保留 stock_2.18.67 原厂全分区备份）、`port\backups`、`skill\dist`、`_release` 0.6.2 以外全部旧包与旧说明（33 个文件）已删除。
 - 页面动画与许可证合规（0.6.2，2026-12-20）：`shell.dart` 页面切换改为 `AnimatedSwitcher` + 200ms `FadeTransition`（进入 `Easing.standardDecelerate` / 退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 同款；侧栏 250ms 展开/收起与组件内建动画不变。修复发布包缺少许可证的问题：`pubspec.yaml` 新增 `assets/licenses/README.md`（组件/许可/源码地址表）、两份 GPL-3.0 全文、`assets/fonts/OFL.txt` 到 `flutter.assets`，打包进二进制。版本统一 `0.6.2`（`VERSION`/脚本头/`pubspec 0.6.2+1`/`kAppVersion`），内置包重建；analyze 0 issues、test 22 通过、release 构建成功。发布 `openwrt-lite-v0.6.2`：`grayrouter-openwrt-lite-0.6.2.tar.gz` + `grayrouter-desk-0.6.2-windows-x64.zip`（+ `.sha256`）。

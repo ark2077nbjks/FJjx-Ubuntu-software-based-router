@@ -39,6 +39,9 @@ class Capabilities {
   final String switchStyle;
   final int? overlayFreeKb;
   final int? memAvailKb;
+  final int? overlayUsedKb;
+  final int? overlayTotalKb;
+  final int? memTotalKb;
   final Map<String, bool> tools;
 
   const Capabilities({
@@ -56,6 +59,9 @@ class Capabilities {
     required this.switchStyle,
     required this.overlayFreeKb,
     required this.memAvailKb,
+    this.overlayUsedKb,
+    this.overlayTotalKb,
+    this.memTotalKb,
     required this.tools,
   });
 
@@ -79,6 +85,9 @@ class Capabilities {
       switchStyle: _s(j['switch']),
       overlayFreeKb: _i(j['overlay_free_kb']),
       memAvailKb: _i(j['mem_avail_kb']),
+      overlayUsedKb: _i(j['overlay_used_kb']),
+      overlayTotalKb: _i(j['overlay_total_kb']),
+      memTotalKb: _i(j['mem_total_kb']),
       tools: tools,
     );
   }

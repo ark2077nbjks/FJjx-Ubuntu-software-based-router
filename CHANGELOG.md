@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.5 · 2026-12-20
+
+### 概览页存储/内存 FlClash 同款分段进度条
+
+- **路由器端**：`grayrouter-owrt capabilities --json` 新增 `overlay_used_kb` / `overlay_total_kb` / `mem_total_kb`（df -k /overlay 与 /proc/meminfo MemTotal），文本输出同步「已用/共」格式；旧版脚本兼容（字段缺失时前端显示 `-`）。
+- **桌面端**：`widgets.dart` 新增 `GrBar`（FlClash `_MemoryBar` 同款分段进度条：整圆角、8 高、2px 分段间隔、整百分比 `TweenAnimationBuilder` + `Easing.standard` 动画）；概览页「存储与内存」卡改为两条 `_ResBarBlock`（存储 overlay：已用/剩余；运行内存：已用/可用），彩点图例 + 右侧百分比 + 明细行，胶囊阈值状态（紧张/偏紧/充足）。
+- **版本**：统一 `0.6.5`，内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.5`：`grayrouter-openwrt-lite-0.6.5.tar.gz` + `grayrouter-desk-0.6.5-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.4 · 2026-12-20
 
 ### GrayRouter Desk：FlClash 同款无边框窗口
