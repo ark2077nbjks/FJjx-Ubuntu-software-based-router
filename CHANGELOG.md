@@ -1,3 +1,15 @@
+## OpenWrt Lite v0.7.0（体验版） · 2026-12-20
+
+### 响应式导航 + 模式切换 + 卡片展开 + 伪装模块接口
+
+- **响应式导航**：窗口 <600px 时侧栏消失、底部 `NavigationBar` 出现（8 入口）；最小窗口放宽 520×640。
+- **AP/Router 模式切换**：网络信息卡玻璃按钮组——切 Router（危险确认：LAN 变 192.168.168.1、180 秒确认、自动回滚）、Router ✓ 确认、切回 AP；`AppState.routerOn/Off/Confirm`。
+- **卡片点击分级**：服务状态卡展开"基础组件包含什么"（总控/开机服务/ua2f/配置 4 项逐条说明）+ 右上跳体检；运行状态卡展开温度/DNS/网关明细；`AppState.onNavigateOf` 钩子。
+- **进度条化**：CPU 占用率与负载 1/5/15 全部进度条（阈值变色）。
+- **伪装模块接口**：路由器端新增 `camo modules [--json]` 注册表（ua2f/ttl/ipid/ntp 实现，flash 预留）；桌面端分项按注册表动态渲染。
+- **精简**：移除伪装页 AP 横幅与 Flash Cookie 行、速度卡冗余小字、设置页重复打开网页按钮。
+- **版本**：统一 `0.7.0`；真机部署（camo modules 验证通过、伪装运行），宽/窄双布局截图核对；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.7.0`。
+
 ## OpenWrt Lite v0.6.12 · 2026-12-20
 
 ### 修复：无边框窗口可拖拽边缘缩放（FlClash 同款逻辑）
