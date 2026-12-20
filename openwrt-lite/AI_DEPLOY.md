@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.7.3`，单独走 Release
-`openwrt-lite-v0.7.3`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.7.4`，单独走 Release
+`openwrt-lite-v0.7.4`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起

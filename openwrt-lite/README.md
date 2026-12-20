@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.7.3`，GitHub Release：`openwrt-lite-v0.7.3`（资产 `grayrouter-openwrt-lite-0.7.3.tar.gz` + 桌面端 `grayrouter-desk-0.7.3-windows-x64.zip`）。
+当前版本：`0.7.4`，GitHub Release：`openwrt-lite-v0.7.4`（资产 `grayrouter-openwrt-lite-0.7.4.tar.gz` + 桌面端 `grayrouter-desk-0.7.4-windows-x64.zip`）。
 
 > **⚠️ 0.6.10 起命令行组件管理器（manage.ps1 / srun-setup.ps1 / 组件管理器.cmd）已移除，全部功能并入桌面端 GrayRouter Desk：** 状态→仪表盘与体检页；组件安装/修复/卸载→「组件」页；伪装开关→「伪装」页；深澜账号/测试登录/自动认证→「深澜」页（支持门户自动检测）；更新→「更新」页；日志与诊断→「日志」页；打开 LuCI→「设置」页。下文历史章节中涉及命令行的内容仅为存档参考。
 
@@ -19,6 +19,7 @@
 0.7.1：仪表盘卡片行为全面分级为 FlClash 仪表盘同款——卡片右上角固定「>」玻璃按钮，点击后仪表盘压上黑色 45% 遮罩（250ms 渐入）、液态玻璃详情面板从右侧滑入（easeOutCubic 250ms），左侧导航不遮不暗；×/点遮罩/ESC/再点「>」四种方式关闭；窄窗（<600px）面板自动改为底部升起。内存/存储、运行状态、上传/下载、服务状态四张卡接入详情面板：内存面板为 FlClash 内存卡同款分组（应用=进程 RSS 合计 / 内核 slab / 缓存 / 缓冲 / 可用）+「进程占用 Top」；服务状态卡原 inline 展开（基础组件 4 项说明）迁移进面板；capabilities 新增 `mem_cached_kb`/`mem_buffers_kb`/`mem_slab_kb`、`procs_detail`（/proc/*/statm 进程内存 Top6）、`net_devs`（/proc/net/dev 逐接口收发字节），旧版本路由器端对应行显示「—」。
 0.7.2：①**伪装页与深澜页并入组件页**（导航 8 → 6：仪表盘/组件/体检/更新/日志/设置），伪装总开关+生效情况+四层原理、深澜账号表单+门户检测+测试登录+自动认证+体检全部内嵌在对应组件卡里；②新增 **config export/import**（`grayrouter-owrt config export` 把 /etc/grayrouter-owrt 与 ua2f 配置打成 tar.gz 直接输出 stdout——R4AC busybox 无 base64，桌面端传输层新增 execBytes 读原始字节；`config import --from` 恢复并按当前安装状态重启伪装与守护，导入前自动备份到 /tmp），桌面端组件页维护卡「导出配置/导入配置」（file_selector 系统对话框，导出含深澜账号并提示妥善保管）；③仪表盘网络模式改 **FlClash 出站模式同款 SegmentedControl**（AP 桥接|Router 路由，切另一段弹危险确认，Router 模式再点当前段=确认不回滚），删除原两颗切换按钮与重复说明；④视觉对齐走查（FlClash 实机截图对照，prism_ui 同源组件继承观感）；⑤**许可改为双层**：原创部分 MIT + NOCLAUDE 附加条款（禁 Claude 训练/生成/代理执行，见 LICENSE），第三方组件保留原许可（prism_ui/FlClash 图标/UA2F GPL-3.0、bitsrun AGPL-3.0、JetBrains Mono OFL）。
 0.7.3：**仪表盘按开源热门方案调研重排（信息零重复）**——调研 FlClash（唯一主开关、信息只出现一次）、UniFi（先结论再分栏、低频收二级）、1Panel/linux-dash（资源监控首屏中部）、B 端 Dashboard 设计指南（概览只放最关注指标、低频收抽屉）后因地制宜：①**资源三卡上移**（运行状态 CPU/负载 + 内存 + 存储 一行，放第二屏；宽屏三卡/中屏两卡/窄屏单列）；②**伪装层卡去开关**（Hero 大圆是唯一伪装开关，卡片只留运行状态 + UA2F/TTL/IPID/NTP 分项点）；③**内网 IP 卡去重**（删大字 IP / 出口接口 / 复制按钮——Hero 已有，只留网关/DNS/WAN IPv4 + 模式分段控件）；④**服务状态卡去重**（删校验/运行时长/型号——Hero 已有，只留系统版本·内核 / SSH 连接 / 组件版本），卡片右上角只剩唯一「>」，**「打开体检页」入口挪进详情面板顶部**（GrDetailSpec 新增 action 主按钮能力）；⑤后端零改动，纯桌面端发布。
+0.7.4：**仪表盘内容总宽封顶居中（FlClash 同款）**——FlClash 源码做法是每列宽度封顶（`_maxColumnWidth=440`），超出部分变成两侧留白居中，卡片不随窗口无限拉宽；我们的卡片此前全是 `Expanded` 铺满行宽，窗口多宽卡片就多宽。现仪表盘内容加 `ConstrainedBox(maxWidth: 1100)` + `Center`，超宽窗口下卡片停止变宽、整体居中（真机 1500 宽窗口截图验证）。后端零改动。
 0.7.0 体验版：①窄窗口（<600px）导航自动移到底部 NavigationBar（FlClash 手机版同款），最小窗口放宽 520×640；②网络信息卡新增 AP/Router 模式切换（玻璃按钮 + 危险确认弹窗：180 秒确认/自动回滚/切回 AP/确认模式）；③卡片点击分级——服务状态卡可展开"基础组件包含什么"（总控/开机服务/ua2f/配置逐项说明）、运行状态卡可展开温度与 DNS/网关明细，CPU 与负载 1/5/15 进度条化（阈值变色）；④伪装分项按 `camo modules --json` 模块注册表动态渲染（未来新增伪装能力登记即出现在界面）；⑤精简重复提示（伪装页 AP 横幅、Flash Cookie 行、设置页重复按钮）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。

@@ -59,14 +59,25 @@ class OverviewPage extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: PageScroll(
-            children: [
-              _HeroCard(state: state, st: st, caps: state.caps),
-              const SizedBox(height: 14),
-              LayoutBuilder(
-                builder: (context, c) => _grid(context, c.maxWidth),
+          // 0.7.4：FlClash 同款做法——内容总宽封顶后整体居中（多余宽度变成两侧留白），
+          // 卡片不会随窗口无限拉宽（FlClash _maxColumnWidth=440/列，此处按双列布局取 1100 总宽）。
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _HeroCard(state: state, st: st, caps: state.caps),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, c) => _grid(context, c.maxWidth),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
         // 卡片右侧详情面板图层（FlClash 仪表盘同款）：遮罩只盖仪表盘，导航不受影响。
