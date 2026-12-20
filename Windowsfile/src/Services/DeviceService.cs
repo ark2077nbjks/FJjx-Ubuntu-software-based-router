@@ -64,9 +64,21 @@ public sealed class DeviceService : IDeviceService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            // 本机邻居表没有拉黑信息；合并各网段后只读一次软路由设备表。
+            string? blockListWarning = null;
+            if (!remoteConfig.IsConfigured)
+                blockListWarning = "未配置软路由连接，请先在连接页配置后重新扫描。";
+            else
+            {
+                progress?.Invoke("正在读取拉黑状态…");
+                var list = await RunCommandAsync("读取拉黑状态", "dev-list", remoteConfig, cancellationToken);
+                if (!list.IsSuccess || list.Value is null || !DeviceBlockList.TryApply(list.Value, merged))
+                    blockListWarning = "无法确认拉黑状态，请检查连接和设备管理脚本后重新扫描。";
+            }
             return Result<DeviceScanResult>.Success(new DeviceScanResult
             {
                 Devices = merged,
+                BlockListWarning = blockListWarning,
                 RequestedCidrs = cidrs,
                 LocalCidrs = localCidrs,
                 NetworkMismatch = mismatch,
@@ -110,7 +122,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return Task.FromResult(InvalidInput("设置固定租约", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址"));
         if (!IPAddress.TryParse(ip, out var address) || address.AddressFamily != AddressFamily.InterNetwork)
             return Task.FromResult(InvalidInput("设置固定租约", "IPv4 地址格式无效", "请输入设备所在 LAN 网段中的 IPv4 地址"));
@@ -128,7 +140,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return Task.FromResult(InvalidInput("清除固定租约", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址"));
 
         return SaveAndApplyLeaseAsync(
@@ -146,7 +158,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("设置设备限速", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
         if (!IsSupportedLimit(downKbps) || !IsSupportedLimit(upKbps))
             return InvalidInput("设置设备限速", "限速值无效", "限速值需为 0 或 64 至 999999 Kbit/s");
@@ -170,7 +182,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("清除设备限速", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
         var ipResult = await FindDeviceIpAsync(normalizedMac, remoteConfig, cancellationToken);
@@ -190,7 +202,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput("唤醒设备", "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
         try
@@ -231,7 +243,7 @@ public sealed class DeviceService : IDeviceService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2 || !TryNormalizeMac(parts[0], out var mac)) continue;
+            if (parts.Length < 2 || !DeviceAddressRules.TryNormalizeMac(parts[0], out var mac)) continue;
             if (!IPAddress.TryParse(parts[1], out var address) || address.AddressFamily != AddressFamily.InterNetwork) continue;
             leases[mac] = address.ToString();
         }
@@ -273,7 +285,7 @@ public sealed class DeviceService : IDeviceService
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryNormalizeMac(mac, out var normalizedMac))
+        if (!DeviceAddressRules.TryNormalizeMac(mac, out var normalizedMac))
             return InvalidInput(action, "MAC 地址格式无效", "请输入完整的六组十六进制 MAC 地址");
 
         return await RunCommandAsync(action, $"{command} {normalizedMac}", remoteConfig, cancellationToken);
@@ -382,16 +394,6 @@ public sealed class DeviceService : IDeviceService
             "读取设备地址失败",
             "邻居表、活动 DHCP 租约和固定租约中都没有该设备的 IPv4 地址",
             "刷新设备列表并确认设备已获得或预留 IPv4 地址后重试");
-    }
-
-    private static bool TryNormalizeMac(string? mac, out string normalized)
-    {
-        normalized = "";
-        if (string.IsNullOrWhiteSpace(mac)) return false;
-        var value = mac.Trim().Replace('-', ':').ToLowerInvariant();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")) return false;
-        normalized = value;
-        return true;
     }
 
     private static bool IsSupportedLimit(int value) => value == 0 || value is >= 64 and <= 999999;

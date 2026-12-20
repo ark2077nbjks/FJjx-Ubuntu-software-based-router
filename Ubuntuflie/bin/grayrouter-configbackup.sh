@@ -18,7 +18,7 @@
 #   2. 预演目录用 mktemp -d，trap 清理
 #   3. manifest 包内 + 包外各一份，verify 交叉校验（防自证/防错配）
 #   4. restore 前先把当前配置打包进 restore-points/ 并校验它（唯一退路）
-#   5. 覆盖前旧文件存 .bak_还原_<时间戳>，umask 077
+#   5. 同盘暂存和逆序回滚，umask 077
 #   6. 只还原文件 + daemon-reload，不重启任何服务（断网动作由人按）
 # ============================================================
 set -uo pipefail
@@ -35,6 +35,7 @@ MAINT=""
 # 所有 mktemp 目录都登记进来，退出时统一清（单个全局变量会被后续赋值覆盖，留下孤儿目录）
 TMP_DIRS=()
 cleanup_tmp() {
+  gr_finish
   rm -f "${MAINT:-}" 2>/dev/null
   local d
   for d in "${TMP_DIRS[@]:-}"; do
@@ -113,15 +114,17 @@ in_whitelist() {
 collect_files() {
   local item f sub
   for item in "${ITEMS[@]}"; do
-    for f in $item; do
-      [ -e "${ROOT}${f}" ] || continue
-      if [ -d "${ROOT}${f}" ]; then
-        while IFS= read -r sub; do
-          [ -n "$sub" ] || continue
-          printf '%s/%s\n' "${f%/}" "${sub#./}"
-        done < <(cd "${ROOT}${f}" && find . -type f 2>/dev/null)
+    # 通配符只在指定的根目录下展开，枚举失败必须传播到调用者。
+    for f in "$ROOT"$item; do
+      [ -e "$f" ] || continue
+      if [ -d "$f" ]; then
+        find "$f" -type f -print0 > "$STAGE/found" || return 1
+        while IFS= read -r -d '' sub; do
+          [[ $sub != *$'\n'* ]] || return 1
+          printf '%s\n' "${sub#"$ROOT"}" || return 1
+        done < "$STAGE/found"
       else
-        printf '%s\n' "$f"
+        printf '%s\n' "${f#"$ROOT"}" || return 1
       fi
     done
   done
@@ -234,7 +237,8 @@ do_save() {
   build_intent "$STAGE/intent.json" || die "生成恢复意图失败"
 
   local files=()
-  while IFS= read -r l; do [ -n "$l" ] && files+=("$l"); done < <(collect_files)
+  collect_files > "$STAGE/collected" || die "无法完整枚举备份文件"
+  mapfile -t files < "$STAGE/collected" || die "读取备份列表失败"
   [ "${#files[@]}" -gt 0 ] || die "白名单里一个文件都没找到，拒绝生成空备份"
 
   id="grayrouter-config-$TS"
@@ -248,20 +252,17 @@ do_save() {
 
   # 1) 清单（文件哈希）
   {
-    local missing=0
     for f in "${files[@]}"; do
       if [ -f "${ROOT}${f}" ]; then
         jq -n --arg p "$f" \
           --arg h "$(sha256sum "${ROOT}${f}" | cut -d' ' -f1)" \
           --arg s "$(stat -c %s "${ROOT}${f}")" \
           --arg m "$(stat -c %a "${ROOT}${f}")" \
-          '{path:$p, sha256:$h, size:($s|tonumber), mode:$m}'
+          '{path:$p, sha256:$h, size:($s|tonumber), mode:$m}' || die "生成文件清单失败"
       else
-        missing=$((missing+1))
-        jq -n --arg p "$f" '{path:$p, missing:true}'
+        die "待备份文件消失：$f"
       fi
     done > "$STAGE/files.jsonl"
-    [ "$missing" -eq 0 ] || warn "有 $missing 个白名单项在快照时不存在（已记入清单）"
   }
 
   jq -s --arg id "$id" --arg ts "$(date '+%F %T')" --arg note "$note" \
@@ -286,12 +287,13 @@ do_save() {
   tar -rf "$tmptar" -C "$STAGE" manifest.json intent.json 2>/dev/null \
     || die "清单入包失败"
   gzip -c "$tmptar" > "$tarf" || die "压缩失败"
-  chmod 600 "$tarf" "$man" 2>/dev/null || true
+  chmod 600 "$tarf" "$man" || die "备份权限设置失败"
 
   # 3) 包外哈希（校验链：包外 sha256 → 包 → 包内 manifest → 每个文件）
-  sha256sum "$tarf" | cut -d' ' -f1 > "$(sha_path "$id")"
-  chmod 600 "$(sha_path "$id")" 2>/dev/null || true
+  sha256sum "$tarf" | cut -d' ' -f1 > "$(sha_path "$id")" || die "写入哈希失败"
+  chmod 600 "$(sha_path "$id")" || die "哈希权限设置失败"
 
+  do_verify "$id" >/dev/null || die "生成的备份校验失败"
   ok "已生成备份：$id"
   say "  包：$tarf（$(du -h "$tarf" | cut -f1)）"
   say "  清单：$man（${#files[@]} 个文件）"
@@ -352,6 +354,15 @@ do_verify() {
   fi
 
   # 2) 包完整性 + 成员路径安全
+  local frozen
+  frozen=$(mktemp -d "${TMPDIR:-/tmp}/grverify.XXXXXX") || die "创建验证目录失败"
+  TMP_DIRS+=("$frozen")
+  cp -- "$tarf" "$frozen/input.tar.gz" || die "暂存备份失败"
+  tarf="$frozen/input.tar.gz"
+  if [ -n "$shaexp" ]; then
+    [ "$(sha256sum "$tarf" | cut -d' ' -f1)" = "$shaexp" ] || die "暂存包哈希不匹配"
+  fi
+  tar -tvzf "$tarf" | awk 'substr($0,1,1)!="-" {exit 1}' || die "配置快照只接受普通文件"
   tar -tzf "$tarf" >/dev/null 2>&1 || die "包损坏（gzip 解不开）"
   local bad=0 member
   while IFS= read -r member; do
@@ -374,21 +385,29 @@ do_verify() {
   TMP_DIRS+=("$STAGE")
   tar -xzf "$tarf" -C "$STAGE" --no-same-owner 2>/dev/null || die "解包失败"
   [ -f "$STAGE/manifest.json" ] || die "包内没有 manifest.json"
-  jq -e '.files' "$STAGE/manifest.json" >/dev/null 2>&1 || die "manifest 解析失败"
 
-  local total=0 badf=0
-  while IFS= read -r line; do
-    local p h miss
-    p=$(printf '%s' "$line" | jq -r '.path')
-    h=$(printf '%s' "$line" | jq -r '.sha256 // empty')
-    miss=$(printf '%s' "$line" | jq -r '.missing // false')
-    total=$((total+1))
-    [ "$miss" = "true" ] && continue
-    [ -f "$STAGE${p}" ] || { warn "  包里缺文件：$p"; badf=$((badf+1)); continue; }
-    [ "$(sha256sum "$STAGE${p}" | cut -d' ' -f1)" = "$h" ] || { warn "  哈希不符：$p"; badf=$((badf+1)); }
-  done < <(jq -c '.files[]' "$STAGE/manifest.json")
-  files_n=$total
-  [ "$badf" -eq 0 ] || die "$badf 个文件校验失败"
+
+  python3 - "$STAGE" > "$frozen/entries" <<'PY' || die "清单不完整或路径、模式无效"
+import hashlib, json, re, sys
+sys.stdout.reconfigure(newline="\n")
+from pathlib import Path
+root=Path(sys.argv[1])
+files=json.loads((root/'manifest.json').read_bytes())['files']
+paths=set()
+for f in files:
+    p=f['path']
+    if not p.startswith('/') or any(x in ('','.','..') for x in p[1:].split('/')) or p in paths or any(ord(ch)<32 or ch=='=' for ch in p):
+        raise SystemExit(1)
+    if not re.fullmatch('[0-7]{3}',f['mode']) or not re.fullmatch('[0-9a-f]{64}',f['sha256']): raise SystemExit(1)
+    paths.add(p)
+actual={'/'+p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+if not paths or actual-{'/manifest.json','/intent.json'} != paths: raise SystemExit(1)
+for f in files:
+    if hashlib.sha256((root/f['path'][1:]).read_bytes()).hexdigest()!=f['sha256']: raise SystemExit(1)
+    print(f['path'],f['sha256'],f['mode'],sep='\t')
+PY
+  VERIFIED_ENTRIES="$frozen/entries"
+  files_n=$(wc -l < "$VERIFIED_ENTRIES") || die "清单读取失败"
   ok "校验通过：$files_n 个文件全部一致"
   return 0
 }
@@ -425,6 +444,7 @@ do_restore() {
 
   # 1) 先校验要还原的包
   do_verify "$id" || die "校验未通过，拒绝还原"
+  WORK=$STAGE
 
   # 还原期间挂「维护中」标记（看门狗将来可读取跳过自愈；当前版本不读，仅预留）
   if [ -z "$ROOT" ] && [ -d /run/grayrouter ]; then
@@ -435,33 +455,28 @@ do_restore() {
   # 2) 把「当前配置」打成还原点（唯一退路），并校验它
   say "== 还原前快照当前配置 =="
   mkdir -p "$RESTORE_DIR" || die "无法创建 $RESTORE_DIR"
-  pre="$RESTORE_DIR/pre-restore-$TS.tar.gz"
+  pre=$(mktemp "$RESTORE_DIR/pre-restore-$TS.XXXXXX.tar.gz") || die "无法创建还原点"
   # 复用 save 的逻辑会写到 BK_DIR，这里单独打一份到 restore-points
   STAGE=$(mktemp -d "${TMPDIR:-/tmp}/grpr.XXXXXX") || die "无法创建临时目录"
   TMP_DIRS+=("$STAGE")
-  local files=()
-  while IFS= read -r l; do [ -n "$l" ] && files+=("$l"); done < <(collect_files)
-  local rel=()
-  for f in "${files[@]}"; do rel+=("${f#/}"); done
-  printf '%s\n' "${rel[@]}" > "$STAGE/files.txt"
-  tar -czf "$pre" -C "${ROOT:-/}" --files-from="$STAGE/files.txt" 2>/dev/null \
-    || die "生成还原点失败，已中止（当前配置未动）"
-  chmod 600 "$pre" 2>/dev/null || true
-  tar -tzf "$pre" >/dev/null 2>&1 || die "还原点校验失败，已中止（当前配置未动）"
+  # 只快照会被覆盖的文件，路径来自已校验清单。
+  local rel=() mappings=() p
+  while IFS=$'\t' read -r p _; do
+    in_whitelist "$p" || die "拒绝清单路径"
+    if [ -e "${ROOT}$p" ]; then
+      rel+=("${p#/}")
+      mappings+=("${p#/}=${p#/}")
+    fi
+  done < "$VERIFIED_ENTRIES"
+  printf '%s\n' "${rel[@]}" > "$STAGE/files.txt" || die "还原点清单写入失败"
+  tar -czf "$pre" -C "${ROOT:-/}" --files-from="$STAGE/files.txt" || die "生成还原点失败"
+  gr_verify_pre "$pre" "$ROOT" "${mappings[@]}" || die "还原点校验失败，已中止"
   ok "当前配置已存为：$pre"
 
-  # 3) 解包到临时目录，逐文件与当前比对
-  WORK=$(mktemp -d "${TMPDIR:-/tmp}/grrs.XXXXXX") || die "无法创建临时目录"
-  TMP_DIRS+=("$WORK")
-  tar -xzf "$tarf" -C "$WORK" --no-same-owner 2>/dev/null || die "解包失败，已中止"
+  # 复用校验通过的私有目录，不二次读取可被替换的输入文件。
   local changed=() added=() p h cur m
   local -A modes=()
-  while IFS= read -r line; do
-    p=$(printf '%s' "$line" | jq -r '.path')
-    h=$(printf '%s' "$line" | jq -r '.sha256 // empty')
-    m=$(printf '%s' "$line" | jq -r '.mode // "600"')
-    [ -n "$h" ] || continue
-    [ -f "$WORK${p}" ] || continue
+  while IFS=$'\t' read -r p h m; do
     modes["$p"]="$m"
     if [ -f "${ROOT}${p}" ]; then
       cur=$(sha256sum "${ROOT}${p}" | cut -d' ' -f1)
@@ -469,7 +484,7 @@ do_restore() {
     else
       added+=("$p")
     fi
-  done < <(jq -c '.files[]' "$WORK/manifest.json")
+  done < "$VERIFIED_ENTRIES"
 
   say "== 变更预览 =="
   if [ "${#changed[@]}" -eq 0 ] && [ "${#added[@]}" -eq 0 ]; then
@@ -486,25 +501,13 @@ do_restore() {
     [ "$ans" = "y" ] || { say "已取消，配置未动"; return 0; }
   fi
 
-  # 5) 两阶段提交：先全部写成 .tmp_还原，全部成功后再逐个原子 mv
-  #    任何一步失败都不会动到现有配置（失败时只留下 .tmp 文件）
-  local bakts; bakts=$(date '+%Y%m%d-%H%M%S')
-  local f cnt=0
+  local f
   for f in "${changed[@]}" "${added[@]}"; do
-    [ -f "$WORK${f}" ] || continue
-    mkdir -p "$(dirname "${ROOT}${f}")" || die "无法创建目录：$(dirname "$f")"
-    if [ -f "${ROOT}${f}" ]; then
-      cp -a "${ROOT}${f}" "${ROOT}${f}.bak_还原_${bakts}" 2>/dev/null || die "备份旧文件失败：$f"
-    fi
-    cp -a "$WORK${f}" "${ROOT}${f}.tmp_还原_${bakts}" || die "写入失败：$f（现有配置未动）"
-    chmod "${modes[$f]:-600}" "${ROOT}${f}.tmp_还原_${bakts}" 2>/dev/null || true
+    gr_stage "$WORK$f" "${ROOT}$f" "${modes[$f]}" || die "暂存失败：$f"
   done
-  for f in "${changed[@]}" "${added[@]}"; do
-    [ -f "${ROOT}${f}.tmp_还原_${bakts}" ] || continue
-    mv -f "${ROOT}${f}.tmp_还原_${bakts}" "${ROOT}${f}" || die "替换失败：$f（旧文件在 .bak_还原_${bakts}）"
-    cnt=$((cnt+1))
-  done
-  ok "已还原 $cnt 个文件（旧文件后缀 .bak_还原_$bakts）"
+  gr_replace || die "替换失败，正在回滚；还原点 $pre"
+  gr_done=0
+  ok "已还原 ${#gr_targets[@]} 个文件（还原点 $pre）"
 
   # 6) 不重启服务；只做 daemon-reload（仅真实环境）
   if [ -z "$ROOT" ] && command -v systemctl >/dev/null 2>&1; then
@@ -542,9 +545,7 @@ do_export() {
   fi
   dst="$home/grayrouter-export-$id.tar.gz"
   do_verify "$tarf" || die "备份校验失败，拒绝导出"
-  export_stage=$(mktemp -d "${TMPDIR:-/tmp}/grex.XXXXXX") || die "无法创建导出临时目录"
-  TMP_DIRS+=("$export_stage")
-  tar -xzf "$tarf" -C "$export_stage" --no-same-owner 2>/dev/null || die "读取备份失败"
+  export_stage=$STAGE
   export_root="$export_stage/package"
   mkdir -p "$export_root/meta" "$export_root/connections" || die "无法创建导出目录"
   while IFS=$'\t' read -r source root; do
@@ -589,9 +590,14 @@ PY
     roots+=("$root")
   done < <(grayrouter_backup_restore_roots)
   [ ! -f "$export_root/intent.json" ] || roots+=("intent.json")
-  tar -czf "$dst" -C "$export_root" "${roots[@]}" || die "导出包生成失败：$dst"
-  chown "$who:$who" "$dst" 2>/dev/null || true
-  chmod 600 "$dst" 2>/dev/null || true
+  local publish
+  publish=$(mktemp -d "$home/.grayrouter-export.XXXXXX") || die "导出暂存失败"
+  TMP_DIRS+=("$publish")
+  tar -czf "$publish/new" -C "$export_root" "${roots[@]}" || die "导出包生成失败：$dst"
+  tar -tzf "$publish/new" >/dev/null || die "导出包校验失败"
+  chmod 600 "$publish/new" || die "导出包权限设置失败"
+  if [ -z "$ROOT" ]; then chown "$who:$who" "$publish/new" || die "导出包属主设置失败"; fi
+  mv -fT -- "$publish/new" "$dst" || die "导出包替换失败"
   say "$dst"
   return 0
 }

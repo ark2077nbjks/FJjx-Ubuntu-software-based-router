@@ -25,10 +25,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="设备" />
-            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="扫描本机网段并查看发现的设备" />
-        </StackPanel>
+        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Height="32" Padding="12,0" Style="{StaticResource BtnSecondary}" Command="{Binding ExportCsvCommand}" Content="导出 CSV" ToolTip="将当前设备列表导出到数据目录" />
+                <Button Height="32" Padding="12,0" Margin="8,0,0,0" Style="{StaticResource BtnSecondary}" Command="{Binding UnblockAllCommand}" Content="全部解除" ToolTip="解除全部设备的拉黑，包括离线设备" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Text="设备" />
+                <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource TextSecondary}" Text="扫描本机网段并查看发现的设备" />
+            </StackPanel>
+        </DockPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
@@ -68,7 +74,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="本机网段" />
-                <TextBox Grid.Column="1" Height="32" Padding="8,4" VerticalContentAlignment="Center" Text="{Binding ScanCidr, UpdateSourceTrigger=PropertyChanged}" ToolTip="可输入多个网段，以逗号分隔" />
+                <TextBox Grid.Column="1" Height="32" Padding="8,4" VerticalContentAlignment="Center" IsEnabled="{Binding IsIdle}" Text="{Binding ScanCidr, UpdateSourceTrigger=PropertyChanged}" ToolTip="可输入多个网段，以逗号分隔" />
                 <Button Grid.Column="2" Margin="8,0,0,0" Padding="14,0" Height="32" Command="{Binding ScanCommand}" Content="扫描" Cursor="Hand" Style="{StaticResource BtnPrimary}" />
                 <Button Grid.Column="3" Margin="6,0,0,0" Padding="12,0" Height="32" Command="{Binding StopScanCommand}" Content="停止" Cursor="Hand" Style="{StaticResource BtnSecondary}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
                 <StackPanel Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
@@ -80,9 +86,9 @@
 
         <Border Grid.Row="3" Margin="0,0,0,12" Padding="12,10" Background="{DynamicResource DangerSoft}" CornerRadius="{StaticResource RadiusMd}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" Text="{Binding ErrorReason}" />
-                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorPossibleCause}" />
-                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" Text="{Binding ErrorSolution}" />
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" TextWrapping="Wrap" Text="{Binding ErrorReason}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Text="{Binding ErrorPossibleCause}" />
+                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Text="{Binding ErrorSolution}" />
             </StackPanel>
         </Border>
 
@@ -126,14 +132,16 @@
                     <DataGridTextColumn Binding="{Binding Rate}" Header="实时速率" Width="1*" />
                     <DataGridTextColumn Binding="{Binding Traffic}" Header="累计流量" Width="1*" />
                     <DataGridTextColumn Binding="{Binding Rtt}" Header="延迟" Width="0.55*" />
-                    <DataGridTemplateColumn Header="操作" Width="0.65*">
+                    <DataGridTemplateColumn Header="操作" Width="Auto" MinWidth="64">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Button
                                     Height="32"
                                     Padding="8,0"
-                                    Content="操作"
-                                    IsEnabled="{Binding DataContext.ActionsReady, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    Style="{StaticResource BtnSecondary}"
+                                    Content="{Binding ActionText}"
+                                    Command="{Binding DataContext.DeviceActionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                    CommandParameter="{Binding}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -150,7 +158,10 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Foreground="{DynamicResource TextSecondary}" Text="{Binding ActionsHint}" ToolTip="{Binding ActionsHint}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Foreground="{DynamicResource WarningText}" Text="{Binding BlockListWarning}" TextWrapping="Wrap" />
+            </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningText}" Text="{Binding PinsStatusText}" />
                 <Button Padding="10,0" Height="32" Command="{Binding LoadPinsCommand}" Content="刷新固定租约" Cursor="Hand" Style="{StaticResource BtnSecondary}" />

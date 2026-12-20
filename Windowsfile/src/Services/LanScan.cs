@@ -35,7 +35,8 @@ public sealed class LanDevice : System.ComponentModel.INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(PinText)));
         }
     }
-    public string ActionText => Blocked ? "解除" : "拉黑";
+    public bool BlockStateKnown { get; set; } = true;
+    public string ActionText => !BlockStateKnown ? "未知" : Blocked ? "解除" : "拉黑";
 }
 
 /// <summary>

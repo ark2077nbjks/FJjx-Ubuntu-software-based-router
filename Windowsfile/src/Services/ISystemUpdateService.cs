@@ -17,6 +17,9 @@ public sealed record SystemVersions(
     string? DataSchemaCurrent,
     string? DataSchemaAvailable);
 
+/// <summary>只有更新器进程已启动时，面板才能退出。设计态和已最新都不退出。</summary>
+public sealed record PanelUpdateOutcome(bool UpdaterStarted, string Message);
+
 public sealed record ScriptPackPreview(
     string? FromVersion,
     string? ToVersion,
@@ -26,9 +29,9 @@ public sealed record ScriptPackPreview(
 public interface ISystemUpdateService
 {
     Task<Result<SystemVersions>> GetVersionsAsync(CancellationToken cancellationToken);
-    Task<Result<string>> UpdatePanelAsync(CancellationToken cancellationToken);
+    Task<Result<PanelUpdateOutcome>> UpdatePanelAsync(CancellationToken cancellationToken);
     Task<Result<IReadOnlyList<string>>> ListPanelVersionsAsync(CancellationToken cancellationToken);
-    Task<Result<string>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken);
+    Task<Result<PanelUpdateOutcome>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken);
     Task<Result<ScriptPackPreview>> PreviewScriptPackAsync(CancellationToken cancellationToken);
     Task<Result<string>> ApplyScriptPackAsync(CancellationToken cancellationToken);
     Task<Result<string>> RollbackScriptPackAsync(string targetVersion, CancellationToken cancellationToken);
@@ -52,14 +55,14 @@ public static class SystemUpdateServiceDefaults
             Result<SystemVersions>.Success(new SystemVersions(
                 "1.51.9", "1.52.0", "1.51.9", "1.52.0", "2", "未知")), cancellationToken);
 
-        public Task<Result<string>> UpdatePanelAsync(CancellationToken cancellationToken) => Complete(
-            Result<string>.Success("面板已更新到 1.52.0"), cancellationToken);
+        public Task<Result<PanelUpdateOutcome>> UpdatePanelAsync(CancellationToken cancellationToken) => Complete(
+            Result<PanelUpdateOutcome>.Success(new(false, "模拟面板更新到 1.52.0")), cancellationToken);
 
         public Task<Result<IReadOnlyList<string>>> ListPanelVersionsAsync(CancellationToken cancellationToken) => Complete(
             Result<IReadOnlyList<string>>.Success(new[] { "1.51.8", "1.51.7" }), cancellationToken);
 
-        public Task<Result<string>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken) => Complete(
-            Result<string>.Success("已切换到面板目录 " + version), cancellationToken);
+        public Task<Result<PanelUpdateOutcome>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken) => Complete(
+            Result<PanelUpdateOutcome>.Success(new(false, "模拟切换到面板目录 " + version)), cancellationToken);
 
         public Task<Result<ScriptPackPreview>> PreviewScriptPackAsync(CancellationToken cancellationToken) => Complete(
             Result<ScriptPackPreview>.Success(new ScriptPackPreview(
@@ -91,9 +94,9 @@ public static class SystemUpdateServiceDefaults
     private sealed class NotConnectedSystemUpdateService : ISystemUpdateService
     {
         public Task<Result<SystemVersions>> GetVersionsAsync(CancellationToken cancellationToken) => NotConnected<SystemVersions>(cancellationToken);
-        public Task<Result<string>> UpdatePanelAsync(CancellationToken cancellationToken) => NotConnected<string>(cancellationToken);
+        public Task<Result<PanelUpdateOutcome>> UpdatePanelAsync(CancellationToken cancellationToken) => NotConnected<PanelUpdateOutcome>(cancellationToken);
         public Task<Result<IReadOnlyList<string>>> ListPanelVersionsAsync(CancellationToken cancellationToken) => NotConnected<IReadOnlyList<string>>(cancellationToken);
-        public Task<Result<string>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken) => NotConnected<string>(cancellationToken);
+        public Task<Result<PanelUpdateOutcome>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken) => NotConnected<PanelUpdateOutcome>(cancellationToken);
         public Task<Result<ScriptPackPreview>> PreviewScriptPackAsync(CancellationToken cancellationToken) => NotConnected<ScriptPackPreview>(cancellationToken);
         public Task<Result<string>> ApplyScriptPackAsync(CancellationToken cancellationToken) => NotConnected<string>(cancellationToken);
         public Task<Result<string>> RollbackScriptPackAsync(string targetVersion, CancellationToken cancellationToken) => NotConnected<string>(cancellationToken);

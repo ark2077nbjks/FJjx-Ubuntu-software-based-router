@@ -5,6 +5,16 @@ namespace NetPanel.Services;
 
 public static class DeviceAddressRules
 {
+    public static bool TryNormalizeMac(string? mac, out string normalized)
+    {
+        normalized = "";
+        if (string.IsNullOrWhiteSpace(mac)) return false;
+        var value = mac.Trim().Replace('-', ':').ToLowerInvariant();
+        if (!Regex.IsMatch(value, @"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")) return false;
+        normalized = value;
+        return true;
+    }
+
     public static List<string> SplitCidrs(string text) => text
         .Split(new[] { ',', '，', ' ', ';', '；' }, StringSplitOptions.RemoveEmptyEntries)
         .Select(value => value.Trim())

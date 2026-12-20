@@ -17,8 +17,12 @@
 # ============================================================
 set -uo pipefail
 
-SNAP_DIR=${GR_SNAP_DIR:-/var/lib/grayrouter/snapshots}
-LOG=/var/log/grayrouter-restore-scripts.log
+umask 077
+ROOT=${GR_TEST_ROOT:-}
+SCRIPT_PATH=$(readlink -f -- "${BASH_SOURCE[0]}") || exit 1
+. "$(dirname -- "$SCRIPT_PATH")/grayrouter-backup-paths.sh" || exit 1
+SNAP_DIR=${GR_SNAP_DIR:-$ROOT/var/lib/grayrouter/snapshots}
+LOG=$ROOT/var/log/grayrouter-restore-scripts.log
 SELF=$(basename "$0")
 
 say()  { printf '%s\n' "$*"; }
@@ -26,7 +30,7 @@ ok()   { printf '✓ %s\n' "$*"; }
 warn() { printf '! %s\n' "$*"; }
 die()  { printf '✗ %s\n' "$*" >&2; exit 1; }
 log()  { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null || true; }
-need_root() { [ "$(id -u)" -eq 0 ] || die "需要 root：sudo bash $0 $*"; }
+need_root() { [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || die "需要 root：sudo bash $0 $*"; }
 
 # 把名字解析成快照路径：支持 full name / 前缀 / latest
 resolve_snap() {
@@ -97,24 +101,54 @@ do_restore() {
     [ "$ans" = "y" ] || { say "已取消，脚本未动"; return 0; }
   fi
 
-  # 恢复前先把当前脚本再存一份（防二次翻车）
-  local pre
-  pre="$SNAP_DIR/scripts-$(date '+%Y%m%d_%H%M%S')_pre-restore.tar.gz"
-  local list
-  list=$(mktemp 2>/dev/null || echo /tmp/gr-restore-list.$$)
-  { ls /usr/local/bin/grayrouter-*.sh 2>/dev/null; ls /opt/grayrouter/bin/grayrouter-*.sh 2>/dev/null; } > "$list"
-  if [ -s "$list" ]; then
-    tar czf "$pre" -P -T "$list" 2>/dev/null && ok "当前脚本已存为：$(basename "$pre")" || warn "当前脚本快照失败（继续）"
-  fi
-  rm -f "$list"
-
-  # 解包到 /（快照里是绝对路径，-P 保留）
-  tar xzf "$p" -C / -P 2>/dev/null || die "解包失败"
-  ok "已恢复脚本"
+  # 旧快照是绝对路径，只展开安装器的两个精确目录，绝不直接向 / 解包。
+  local work pre rel target
+  work=$(mktemp -d) || die "无法创建暂存目录"
+  GR_WORK=$work
+  trap 'gr_finish; rm -rf -- "$GR_WORK"' EXIT
+  python3 - "$p" "$work" <<'PY' > "$work/list" || die "脚本快照无效"
+import re,sys,tarfile
+sys.stdout.reconfigure(newline="\n")
+from pathlib import Path
+seen=set()
+with tarfile.open(sys.argv[1],'r:gz') as archive:
+    for m in archive:
+        if not re.fullmatch(r'/?(usr/local|opt/grayrouter)/bin/grayrouter-[A-Za-z0-9_.-]+\.sh',m.name): raise SystemExit(1)
+        name=m.name.lstrip('/')
+        if name in seen: raise SystemExit(1)
+        seen.add(name)
+        target=Path(sys.argv[2])/name
+        if m.issym() and name.startswith('usr/local/') and m.linkname=='/opt/grayrouter/bin/'+target.name:
+            print('link',name)
+            continue
+        if not m.isfile(): raise SystemExit(1)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(archive.extractfile(m).read())
+        print('file',name)
+if not seen: raise SystemExit(1)
+PY
+  local files=() mappings=() kind
+  while read -r kind rel; do
+    target="$ROOT/$rel"
+    if [ "$kind" = link ]; then
+      [ "$(readlink "$target")" = "/opt/grayrouter/bin/${rel##*/}" ] || die "兼容链接不匹配，已停止"
+      continue
+    fi
+    bash -n "$work/$rel" || die "脚本语法无效"
+    gr_stage "$work/$rel" "$target" 755 || die "脚本暂存失败：$rel"
+    if [ -e "$target" ]; then files+=("$rel"); mappings+=("$rel=$rel"); fi
+  done < "$work/list"
+  [ "${#gr_targets[@]}" -gt 0 ] || die "没有可恢复的脚本"
+  pre=$(mktemp "$SNAP_DIR/scripts-$(date '+%Y%m%d_%H%M%S')_pre-restore.XXXXXX.tar.gz") || die "无法创建还原点"
+  printf '%s\n' "${files[@]}" > "$work/pre" || die "快照清单失败"
+  tar czf "$pre" -C "${ROOT:-/}" -T "$work/pre" && gr_verify_pre "$pre" "$ROOT" "${mappings[@]}" || die "当前脚本快照不完整，未替换"
+  gr_replace || die "脚本替换失败，正在回滚；还原点 $pre"
+  gr_done=0
+  ok "已恢复脚本，原件保存在 $pre"
   log "restore $(basename "$p")"
 
   # 让 systemd 感知
-  systemctl daemon-reload 2>/dev/null && say "  已 daemon-reload（未重启任何服务）" || true
+  [ -z "$ROOT" ] && systemctl daemon-reload 2>/dev/null && say "  已 daemon-reload（未重启任何服务）" || true
   say ""
   say "提示：脚本已换回旧版，但服务还在跑新版的进程。"
   say "  需要重启对应服务才完全生效，例如："

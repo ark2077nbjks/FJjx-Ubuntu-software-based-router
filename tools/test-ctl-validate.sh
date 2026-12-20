@@ -259,7 +259,7 @@ fi
 if [ -n "$r1b_id" ] && [ -f "$r1b_export" ]; then
   r1b_external_stub_ok=0
   if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_live" GR_RESTORE_TMPDIR="$TASK_TMP" \
-      GR_RESTORE_LOG="$r1b_root/restore.log" GR_BACKUP_BIN=none \
+      GR_RESTORE_LOG="$r1b_root/restore.log" GR_BACKUP_BIN="$ROOT/Ubuntuflie/bin/grayrouter-backup.sh" \
       GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
       GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
       GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
@@ -308,6 +308,8 @@ data = json.load(open(path, encoding="utf-8"))
 data["version"] = 999
 json.dump(data, open(path, "w", encoding="utf-8"))
 PY
+  # 此用例专测旧包的意图兼容性，修改意图后去掉已失效的校验清单。
+  rm -f "$r1b_root/unknown/meta/manifest.json"
   tar -czf "$r1b_root/unknown.tar.gz" -C "$r1b_root/unknown" etc-grayrouter dnsmasq-shared.d connections meta intent.json
   mkdir -p "$r1b_root/unknown-live/etc/grayrouter"
   echo UNKNOWN_TTL_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/ttl.nft"
@@ -316,7 +318,7 @@ PY
   echo UNKNOWN_DEVICES_MUST_REMAIN > "$r1b_root/unknown-live/etc/grayrouter/devices.json"
   : > "$MOCK_EXTERNAL_LOG"
   if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/unknown-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
-      GR_RESTORE_LOG="$r1b_root/unknown.log" GR_BACKUP_BIN= \
+      GR_RESTORE_LOG="$r1b_root/unknown.log" GR_BACKUP_BIN="$ROOT/Ubuntuflie/bin/grayrouter-backup.sh" \
       GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
       GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
       GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
@@ -362,6 +364,8 @@ data["devices"] = [
 data["unexpected-setting"] = "skip-marker"
 json.dump(data, open(path, "w", encoding="utf-8"))
 PY
+# 此用例专测旧包的意图兼容性，修改意图后去掉已失效的校验清单。
+rm -f "$r1b_root/fields/meta/manifest.json"
 tar -czf "$r1b_root/fields.tar.gz" -C "$r1b_root/fields" etc-grayrouter dnsmasq-shared.d connections meta intent.json
 mkdir -p "$r1b_root/fields-live/etc/grayrouter"
 echo LIVE_TTL_MUST_REMAIN > "$r1b_root/fields-live/etc/grayrouter/ttl.nft"
@@ -369,7 +373,7 @@ echo router > "$r1b_root/fields-live/etc/grayrouter/boot-mode"
 printf '%s\n' '{"devices":{"aa:bb:cc:dd:ee:03":{"blocked":false}}}' > "$r1b_root/fields-live/etc/grayrouter/devices.json"
 : > "$MOCK_EXTERNAL_LOG"
 if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/fields-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
-    GR_RESTORE_LOG="$r1b_root/fields.log" GR_BACKUP_BIN= \
+    GR_RESTORE_LOG="$r1b_root/fields.log" GR_BACKUP_BIN="$ROOT/Ubuntuflie/bin/grayrouter-backup.sh" \
     GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
     GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
     GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
@@ -413,12 +417,14 @@ data["ua3f"]["ipid"] = "true"
 data["ua3f"]["l3-rewrite"]["ipid"] = "false"
 json.dump(data, open(path, "w", encoding="utf-8"))
 PY
+# 此用例专测旧包的意图兼容性，修改意图后去掉已失效的校验清单。
+rm -f "$r1b_root/no-valid-ua3f/meta/manifest.json"
 tar -czf "$r1b_root/no-valid-ua3f.tar.gz" -C "$r1b_root/no-valid-ua3f" etc-grayrouter dnsmasq-shared.d connections meta intent.json
 mkdir -p "$r1b_root/no-valid-ua3f-live/etc/grayrouter"
 echo LIVE_UA3F_MUST_REMAIN > "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml"
 cp "$r1b_live/opt/grayrouter/etc/ua3f.yaml" "$r1b_root/no-valid-ua3f-live/etc/grayrouter/ua3f.yaml"
 if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/no-valid-ua3f-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
-    GR_RESTORE_LOG="$r1b_root/no-valid-ua3f.log" GR_BACKUP_BIN= \
+    GR_RESTORE_LOG="$r1b_root/no-valid-ua3f.log" GR_BACKUP_BIN="$ROOT/Ubuntuflie/bin/grayrouter-backup.sh" \
     GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
     GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
     GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
@@ -448,7 +454,7 @@ echo router > "$r1b_root/legacy-live/etc/grayrouter/boot-mode"
 echo '{"devices":{"aa:bb:cc:dd:ee:ff":{"blocked":false}}}' > "$r1b_root/legacy-live/etc/grayrouter/devices.json"
 tar -czf "$r1b_root/legacy.tar.gz" -C "$r1b_root/legacy" etc-grayrouter dnsmasq-shared.d connections meta
 if PATH="$r1b_bin:$PATH" GR_RESTORE_ROOT="$r1b_root/legacy-live" GR_RESTORE_TMPDIR="$TASK_TMP" \
-    GR_RESTORE_LOG="$r1b_root/legacy.log" GR_BACKUP_BIN= \
+    GR_RESTORE_LOG="$r1b_root/legacy.log" GR_BACKUP_BIN="$ROOT/Ubuntuflie/bin/grayrouter-backup.sh" \
     GR_HARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-harden.sh" \
     GR_UNHARDEN_SCRIPT="$r1b_live/opt/grayrouter/bin/grayrouter-unharden.sh" \
     GR_UA3F_TEMPLATE="$r1b_live/opt/grayrouter/etc/ua3f.yaml" GR_SANDBOX=1 \
@@ -512,9 +518,21 @@ mkdir -p "$generic_bin" "$generic_root/etc/grayrouter" "$generic_root/home/panel
 printf 'GR_USER="panel"\n' > "$generic_root/etc/grayrouter/ctl.conf"
 printf 'config\n' > "$generic_root/home/panel/config.yaml"
 generic_id="grayrouter-config-20261128-010203"
-mkdir -p "$generic_root/archive"
-printf '{"files":[]}\n' > "$generic_root/archive/manifest.json"
-tar -czf "$generic_root/var/lib/grayrouter/backups/$generic_id.tar.gz" -C "$generic_root/archive" manifest.json
+mkdir -p "$generic_root/archive/etc/grayrouter"
+printf 'sample=1\n' > "$generic_root/archive/etc/grayrouter/sample.conf"
+python3 - "$generic_root/archive" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+f = root / "etc/grayrouter/sample.conf"
+manifest = {"files": [{"path": "/etc/grayrouter/sample.conf",
+                       "sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+                       "mode": "644"}]}
+(root / "manifest.json").write_text(
+    json.dumps(manifest, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
+PY
+tar -czf "$generic_root/var/lib/grayrouter/backups/$generic_id.tar.gz" \
+  -C "$generic_root/archive" manifest.json etc/grayrouter/sample.conf
 cat > "$generic_bin/getent" <<'GETENT'
 #!/usr/bin/env bash
 if [ "${1:-}" = passwd ] && [ "${2:-}" = panel ]; then

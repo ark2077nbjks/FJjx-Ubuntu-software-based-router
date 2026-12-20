@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using NetPanel.ViewModels;
 
@@ -9,6 +10,12 @@ public partial class DeviceView : UserControl
     {
         InitializeComponent();
         DataContext = viewModel;
-        Unloaded += (_, _) => viewModel.CancelScan();
+        Loaded += (_, _) => viewModel.ConfirmAction = (title, impact) =>
+            DangerConfirm.AskB(Window.GetWindow(this), title, impact);
+        Unloaded += (_, _) =>
+        {
+            viewModel.ConfirmAction = null;
+            viewModel.CancelScan();
+        };
     }
 }

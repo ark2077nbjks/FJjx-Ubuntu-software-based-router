@@ -36,7 +36,9 @@ namespace NetPanel.ViewModels
         private string _errorCause = string.Empty;
         private string _errorSolution = string.Empty;
         private string? _panelAvailableRaw;
-        private string? _scriptPackRollbackTargetRaw;
+        private bool _shutdownRequested;
+        private bool CanStart => !IsBusy && !_shutdownRequested && !_lifetime.IsCancellationRequested;
+        public Action? ShutdownRequested { get; set; }
 
         public SystemViewModel(
             ISystemUpdateService? service = null,
@@ -48,17 +50,17 @@ namespace NetPanel.ViewModels
                 ?? new AuthWatchdogStatusService(new LogService());
             _lifetime = lifetime;
 
-            CheckCommand = new AsyncCommand(CheckAsync, () => !IsBusy, label: "检查系统版本");
-            PreviewScriptPackCommand = new AsyncCommand(PreviewScriptPackAsync, () => !IsBusy, label: "预览脚本包");
-            UpdatePanelCommand = new AsyncCommand(UpdatePanelAsync, () => !IsBusy && IsKnown(_panelAvailableRaw), label: "更新面板");
-            ApplyScriptPackCommand = new AsyncCommand(ApplyScriptPackAsync, () => !IsBusy, label: "更新脚本包");
+            CheckCommand = new AsyncCommand(CheckAsync, () => CanStart, label: "检查系统版本");
+            PreviewScriptPackCommand = new AsyncCommand(PreviewScriptPackAsync, () => CanStart, label: "预览脚本包");
+            UpdatePanelCommand = new AsyncCommand(UpdatePanelAsync, () => CanStart && IsKnown(_panelAvailableRaw), label: "更新面板");
+            ApplyScriptPackCommand = new AsyncCommand(ApplyScriptPackAsync, () => CanStart, label: "更新脚本包");
             RollbackScriptPackCommand = new AsyncParameterCommand<string>(
                 RollbackScriptPackAsync,
-                () => !IsBusy && IsKnown(_scriptPackRollbackTargetRaw));
-            RunRescueCommand = new AsyncParameterCommand<RescueKind>(RunRescueAsync, () => !IsBusy);
-            SwitchPanelVersionCommand = new AsyncParameterCommand<string>(SwitchPanelVersionAsync, () => !IsBusy);
-            RestoreDataBackupCommand = new AsyncParameterCommand<string>(RestoreDataBackupAsync, () => !IsBusy);
-            OpenRescueFolderCommand = new AsyncCommand(OpenRescueFolderAsync, () => !IsBusy, label: "打开救援工具文件夹");
+                () => CanStart && ScriptPackRollbackTargetVersion is not null);
+            RunRescueCommand = new AsyncParameterCommand<RescueKind>(RunRescueAsync, () => CanStart);
+            SwitchPanelVersionCommand = new AsyncParameterCommand<string>(SwitchPanelVersionAsync, () => CanStart);
+            RestoreDataBackupCommand = new AsyncParameterCommand<string>(RestoreDataBackupAsync, () => CanStart);
+            OpenRescueFolderCommand = new AsyncCommand(OpenRescueFolderAsync, () => CanStart, label: "打开救援工具文件夹");
             CancelCommand = new AsyncCommand(CancelAsync, () => IsBusy, label: "取消");
         }
 
@@ -172,7 +174,10 @@ namespace NetPanel.ViewModels
             private set => SetProperty(ref _routesAffectedText, value);
         }
 
-        public string ScriptPackRollbackTargetVersion => DisplayVersion(_scriptPackRollbackTargetRaw);
+        // ctl 负责按时间选择上一份快照，预览的 FromVersion 是当前版本，不能作回退目标。
+        public string? ScriptPackRollbackTargetVersion =>
+            Version.TryParse(ScriptPackCurrent, out var current) && current.Build >= 0 && current.Revision < 0
+                ? "previous" : null;
 
         public string ErrorReason
         {
@@ -196,6 +201,7 @@ namespace NetPanel.ViewModels
 
         public async Task LoadAsync()
         {
+            if (!CanStart) return;
             await CheckAsync();
             try
             {
@@ -212,6 +218,9 @@ namespace NetPanel.ViewModels
         {
             await ExecuteAsync("检查", async cancellationToken =>
             {
+                ClearPreview();
+                SetCurrentScriptVersion(null);
+                _panelAvailableRaw = null;
                 var hasFailure = false;
 
                 var versions = await _service.GetVersionsAsync(cancellationToken);
@@ -268,20 +277,33 @@ namespace NetPanel.ViewModels
             _panelAvailableRaw = versions.PanelAvailable;
             PanelCurrent = DisplayVersion(versions.PanelCurrent);
             PanelAvailable = DisplayVersion(versions.PanelAvailable);
-            ScriptPackCurrent = DisplayVersion(versions.ScriptPackCurrent);
+            SetCurrentScriptVersion(versions.ScriptPackCurrent);
             ScriptPackAvailable = DisplayVersion(versions.ScriptPackAvailable);
             DataCurrent = DisplayVersion(versions.DataSchemaCurrent);
             DataAvailable = DisplayVersion(versions.DataSchemaAvailable);
+        }
+
+        private void SetCurrentScriptVersion(string? version)
+        {
+            ScriptPackCurrent = DisplayVersion(version);
+            OnPropertyChanged(nameof(ScriptPackRollbackTargetVersion));
+        }
+
+        private void ClearPreview()
+        {
+            IsPreviewVisible = false;
+            ChangedFiles.Clear();
+            ScriptPackPreviewFromVersion = ScriptPackPreviewToVersion = RoutesAffectedText = "未知";
         }
 
         private async Task PreviewScriptPackAsync()
         {
             await ExecuteAsync("预览", async cancellationToken =>
             {
+                ClearPreview();
                 var result = await _service.PreviewScriptPackAsync(cancellationToken);
                 if (!TryGet(result, "预览脚本包失败", out var preview)) return;
 
-                ChangedFiles.Clear();
                 foreach (var file in preview.ChangedFiles.Where(file => !string.IsNullOrWhiteSpace(file)))
                 {
                     ChangedFiles.Add(file);
@@ -290,9 +312,7 @@ namespace NetPanel.ViewModels
                 ScriptPackPreviewFromVersion = DisplayVersion(preview.FromVersion);
                 ScriptPackPreviewToVersion = DisplayVersion(preview.ToVersion);
                 RoutesAffectedText = preview.RoutesAffected ? "会影响路由" : "不影响路由";
-                _scriptPackRollbackTargetRaw = preview.FromVersion;
-                OnPropertyChanged(nameof(ScriptPackRollbackTargetVersion));
-                RaiseCommands();
+                SetCurrentScriptVersion(preview.FromVersion);
 
                 IsPreviewVisible = true;
                 StatusText = ChangedFiles.Count == 0 ? "预览完成，没有变更文件" : "预览完成";
@@ -303,48 +323,50 @@ namespace NetPanel.ViewModels
         {
             if (!IsKnown(_panelAvailableRaw)) return;
             var version = _panelAvailableRaw!;
-            if (!await RequestConfirmationAsync(new SystemActionConfirmation(
+            await ExecutePanelAsync(new SystemActionConfirmation(
                     "更新面板",
                     $"面板将切换到 {version}，旧版文件夹会保留，可再切回。",
                     "约 10 秒",
-                    "我知道面板会重启"))) return;
-
-            await ExecuteResultAsync("更新面板", cancellationToken => _service.UpdatePanelAsync(cancellationToken));
+                    "我知道面板会重启"),
+                cancellationToken => _service.UpdatePanelAsync(cancellationToken));
         }
 
         private async Task SwitchPanelVersionAsync(string version)
         {
             if (!IsKnown(version)) return;
-            if (!await RequestConfirmationAsync(new SystemActionConfirmation(
+            await ExecutePanelAsync(new SystemActionConfirmation(
                     "切换旧目录",
                     $"面板将切换到旧版目录 {version} 并重启，当前版本目录会保留。",
                     "约 10 秒",
-                    "我知道面板会重启"))) return;
-
-            await ExecuteResultAsync("切换旧目录", cancellationToken => _service.SwitchPanelVersionAsync(version, cancellationToken));
+                    "我知道面板会重启"),
+                cancellationToken => _service.SwitchPanelVersionAsync(version, cancellationToken));
         }
 
         private async Task ApplyScriptPackAsync()
         {
-            if (!await RequestConfirmationAsync(new SystemActionConfirmation(
+            await ExecuteResultAsync(new SystemActionConfirmation(
                     "更新脚本包",
                     "脚本与服务会重启，安装后会自动校验，不通过时退回上一版。",
                     "约 2 分钟",
-                    "我知道软路由服务会重启"))) return;
-
-            await ExecuteResultAsync("更新脚本包", cancellationToken => _service.ApplyScriptPackAsync(cancellationToken));
+                    "我知道软路由服务会重启"),
+                cancellationToken => _service.ApplyScriptPackAsync(cancellationToken));
         }
 
         private async Task RollbackScriptPackAsync(string targetVersion)
         {
-            if (!IsKnown(targetVersion)) return;
-            if (!await RequestConfirmationAsync(new SystemActionConfirmation(
+            if (targetVersion != ScriptPackRollbackTargetVersion) return;
+            await ExecuteResultAsync(new SystemActionConfirmation(
                     "回退脚本包",
-                    $"脚本包将回退到 {targetVersion}，软路由服务会重启。",
+                    "将使用软路由保留的上一份脚本快照，软路由服务会重启。",
                     "约 1 分钟",
-                    "我知道软路由服务会重启"))) return;
-
-            await ExecuteResultAsync("回退脚本包", cancellationToken => _service.RollbackScriptPackAsync(targetVersion, cancellationToken));
+                    "我知道软路由服务会重启"),
+                cancellationToken =>
+                {
+                    // ctl 的 previous 会随回退前快照而变化。请求发出后须重新检查，不能复用旧状态。
+                    ClearPreview();
+                    SetCurrentScriptVersion(null);
+                    return _service.RollbackScriptPackAsync(targetVersion, cancellationToken);
+                });
         }
 
         private async Task RunRescueAsync(RescueKind kind)
@@ -369,20 +391,18 @@ namespace NetPanel.ViewModels
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
             };
 
-            if (!await RequestConfirmationAsync(confirmation)) return;
-            await ExecuteResultAsync(confirmation.Title, cancellationToken => _service.RunRescueAsync(kind, cancellationToken));
+            await ExecuteResultAsync(confirmation, cancellationToken => _service.RunRescueAsync(kind, cancellationToken));
         }
 
         private async Task RestoreDataBackupAsync(string backup)
         {
             if (!IsKnown(backup)) return;
-            if (!await RequestConfirmationAsync(new SystemActionConfirmation(
+            await ExecuteResultAsync(new SystemActionConfirmation(
                     "恢复数据备份",
                     $"当前 data 会先备份，再用 {backup} 替换。恢复后需要重新检查版本。",
                     "约 5 秒",
-                    "我知道当前数据会被替换"))) return;
-
-            await ExecuteResultAsync("恢复数据备份", cancellationToken => _service.RestoreDataBackupAsync(backup, cancellationToken));
+                    "我知道当前数据会被替换"),
+                cancellationToken => _service.RestoreDataBackupAsync(backup, cancellationToken));
         }
 
         private async Task OpenRescueFolderAsync()
@@ -419,26 +439,40 @@ namespace NetPanel.ViewModels
             return Task.CompletedTask;
         }
 
-        private async Task ExecuteResultAsync<T>(
-            string operation,
-            Func<CancellationToken, Task<Result<T>>> action)
-        {
-            await ExecuteAsync(operation, async cancellationToken =>
+        private Task ExecutePanelAsync(SystemActionConfirmation confirmation,
+            Func<CancellationToken, Task<Result<PanelUpdateOutcome>>> action) =>
+            ExecuteAsync(confirmation.Title, async token =>
             {
-                var result = await action(cancellationToken);
-                if (!result.IsSuccess)
+                if (ShutdownRequested is not { } shutdown)
                 {
-                    ShowFailure(result, operation + "失败");
+                    ShowFailure("未执行面板更新", "退出入口尚未接线。", "请重新打开系统页后重试。");
                     return;
                 }
+                if (!await RequestConfirmationAsync(confirmation)) return;
+                token.ThrowIfCancellationRequested();
+                var result = await action(token);
+                if (!TryGet(result, confirmation.Title + "失败", out var outcome)) return;
+                StatusText = outcome.Message;
+                if (!outcome.UpdaterStarted) return;
 
-                StatusText = operation + "完成";
+                // 启动后即使收到迟到的取消，也必须释放可执行文件，且不能再次启动更新器。
+                _shutdownRequested = true;
+                shutdown();
             });
-        }
+
+        private Task ExecuteResultAsync(SystemActionConfirmation confirmation,
+            Func<CancellationToken, Task<Result<string>>> action) =>
+            ExecuteAsync(confirmation.Title, async token =>
+            {
+                if (!await RequestConfirmationAsync(confirmation)) return;
+                token.ThrowIfCancellationRequested();
+                var result = await action(token);
+                if (TryGet(result, confirmation.Title + "失败", out _)) StatusText = confirmation.Title + "完成";
+            });
 
         private async Task ExecuteAsync(string operation, Func<CancellationToken, Task> action)
         {
-            if (IsBusy) return;
+            if (!CanStart) return;
 
             IsBusy = true;
             HasError = false;
@@ -553,7 +587,8 @@ namespace NetPanel.ViewModels
             }
         }
 
-        private static bool IsKnown(string? value) => !string.IsNullOrWhiteSpace(value);
+        private static bool IsKnown(string? value) => !string.IsNullOrWhiteSpace(value)
+            && value != "未知" && !string.Equals(value, "unknown", StringComparison.OrdinalIgnoreCase);
 
         private static string DisplayVersion(string? value) => IsKnown(value) ? value! : "未知";
 

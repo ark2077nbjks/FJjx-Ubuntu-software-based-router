@@ -14,6 +14,8 @@
 #  回滚：恢复前的备份包路径会打印出来，再恢复它即回到原状
 # ============================================================
 set -uo pipefail
+umask 077
+die() { echo "× $*" >&2; exit 1; }
 
 SCRIPT_PATH=$(readlink -f -- "${BASH_SOURCE[0]}")
 SCRIPT_DIR=$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)
@@ -130,6 +132,7 @@ else:
 with open(output_path, "w", encoding="utf-8") as stream:
     json.dump(valid, stream, ensure_ascii=True, separators=(",", ":"))
 PY
+  [ "$?" -eq 0 ] || die "意图解析失败"
   sed '/^__skip_intent__$/d; s/^/! /' "$report"
 }
 
@@ -163,14 +166,12 @@ if "devices" in data:
     (root / "devices.json").write_text(json.dumps({"devices": devices}, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
 PY
 
+  [ "$?" -eq 0 ] || die "意图暂存失败"
   local name target
   for name in boot-mode devices.json; do
     [ -f "$TMP/$name" ] || continue
     target="$ROOT/etc/grayrouter/$name"
-    mkdir -p "$(dirname "$target")"
-    if [ -f "$target" ]; then cp -a "$target" "$target.bak_还原_$(date '+%Y%m%d-%H%M%S')"; fi
-    cp "$TMP/$name" "$target" && chmod 644 "$target" || echo "! 意图 $name 写入失败"
-    echo "意图 $name 已恢复"
+    gr_stage "$TMP/$name" "$target" 644 || die "意图暂存失败：$name"
   done
 
   template=$(ua3f_template)
@@ -218,11 +219,9 @@ output_path.write_text(text, encoding="utf-8")
 PY
   then
     target="$ROOT/etc/grayrouter/ua3f.yaml"
-    mkdir -p "$(dirname "$target")"
-    if [ -f "$target" ]; then cp -a "$target" "$target.bak_还原_$(date '+%Y%m%d-%H%M%S')"; fi
-    cp "$output" "$target" && chmod 644 "$target" && echo "意图 UA3F 已按可信模板生成"
+    gr_stage "$output" "$target" 644 || die "意图暂存失败"
   else
-    echo "! 可信 UA3F 模板无法安全映射，跳过 UA3F"
+    die "可信模板无法安全映射"
   fi
 
   harden=$(python3 - "$valid" <<'PY'
@@ -232,9 +231,14 @@ value = json.load(open(sys.argv[1], encoding="utf-8")).get("harden")
 print("true" if value is True else "false" if value is False else "skip")
 PY
 )
-  case "$harden" in
-    true) GR_ETC="$ROOT/etc/grayrouter" GR_OPT="$ROOT/opt/grayrouter" GR_SANDBOX="${GR_SANDBOX:-0}" bash "$HARDEN_SCRIPT" || echo "! 意图 harden 执行失败" ;;
-    false) GR_ETC="$ROOT/etc/grayrouter" GR_OPT="$ROOT/opt/grayrouter" GR_SANDBOX="${GR_SANDBOX:-0}" bash "$UNHARDEN_SCRIPT" || echo "! 意图取消 harden 执行失败" ;;
+  [ "$?" -eq 0 ] || die "意图读取失败"
+  HARDEN_ACTION=$harden
+}
+
+finish_intent() {
+  case "$HARDEN_ACTION" in
+    true) GR_ETC="$ROOT/etc/grayrouter" GR_OPT="$ROOT/opt/grayrouter" GR_SANDBOX="${GR_SANDBOX:-0}" bash "$HARDEN_SCRIPT" || die "! 意图 harden 执行失败" ;;
+    false) GR_ETC="$ROOT/etc/grayrouter" GR_OPT="$ROOT/opt/grayrouter" GR_SANDBOX="${GR_SANDBOX:-0}" bash "$UNHARDEN_SCRIPT" || die "! 意图取消 harden 执行失败" ;;
   esac
 }
 
@@ -243,8 +247,10 @@ PY
 [ -n "$ROOT" ] || [ "$(id -u)" = "0" ] || { echo "需要 root：sudo bash $0 $SRC"; exit 1; }
 
 TMP=$(mktemp -d "${GR_RESTORE_TMPDIR:-${TMPDIR:-/tmp}}/grrs.XXXXXX") || { echo "× 无法创建临时目录"; exit 1; }
-trap 'rm -rf "$TMP"' EXIT
+trap 'gr_finish; rm -rf "$TMP"' EXIT
 
+cp -- "$SRC" "$TMP/input.tgz" || die "暂存输入失败"
+SRC="$TMP/input.tgz"
 tar tzf "$SRC" > "$TMP/list.txt" 2>/dev/null || { echo "× 不是合法的 tar.gz"; exit 2; }
 
 # 只接受普通文件和目录，拒绝链接及其它特殊成员，避免解包时创建非普通文件。
@@ -303,67 +309,55 @@ then
   exit 3
 fi
 
+
+# 先检查所有输入和可恢复的配置，原始目录仍然不动。
+if [ -f "$TMP/meta/manifest.json" ]; then
+  python3 - "$TMP" <<'PY' || die "导出清单与配置不一致"
+import hashlib,json,sys
+from pathlib import Path
+root=Path(sys.argv[1])
+manifest=json.loads((root/'meta/manifest.json').read_bytes())
+expected={item['path']:item['sha256'] for item in manifest['files']}
+actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+        for d in ('etc-grayrouter','dnsmasq-shared.d','connections','meta','intent.json')
+        for p in ([root/d] if d=='intent.json' else (root/d).rglob('*'))
+        if p.is_file() and p!=root/'meta/manifest.json'}
+if manifest['schema']!=1 or expected!=actual or len(expected)!=len(manifest['files']): raise SystemExit(1)
+PY
+fi
 echo "① 恢复前先备份当前配置…"
-# 备份脚本可能只在用户家目录（面板「导出配置备份」用的就是它）
-BACKUP_BIN=${GR_BACKUP_BIN:-}
-if [ -z "${GR_BACKUP_BIN+x}" ]; then
-  for c in /usr/local/bin/grayrouter-backup.sh /usr/bin/grayrouter-backup.sh; do
-    [ -x "$c" ] && { BACKUP_BIN=$c; break; }
-  done
-  if [ -z "$BACKUP_BIN" ]; then
-    BACKUP_BIN=$(ls -1t /home/*/grayrouter-backup.sh 2>/dev/null | head -1)
-  fi
-fi
-PRE=""; BMSG=""
-if [ -n "$BACKUP_BIN" ]; then
-  mkdir -p "$ROOT/var/lib/grayrouter/backups"
-  BMSG=$(bash "$BACKUP_BIN" "$ROOT/var/lib/grayrouter/backups" 2>&1 | tail -2)
-  case "$BMSG" in
-    */grayrouter-backup-*.tar.gz) PRE=$(printf '%s' "$BMSG" | tail -1) ;;
-  esac
-fi
-if [ -n "$PRE" ]; then
-  echo "  已备份：$PRE"
-else
-  echo "  ! 恢复前备份失败：${BMSG:-找不到 grayrouter-backup.sh}"
-  echo "    继续恢复，但回滚只能靠 /var/lib/grayrouter/snapshots 里的旧快照"
-fi
+BACKUP_BIN=${GR_BACKUP_BIN-$SCRIPT_DIR/grayrouter-backup.sh}
+[ -f "$BACKUP_BIN" ] || die "找不到备份脚本"
+BK="$ROOT/var/lib/grayrouter/backups"
+mkdir -p "$BK" || die "无法创建备份目录"
+PRE=$(GR_RESTORE_ROOT="$ROOT" bash "$BACKUP_BIN" "$BK") || die "恢复前备份失败，未覆盖配置"
+[ -f "$PRE" ] && [ ! -L "$PRE" ] && [ "$(dirname -- "$PRE")" = "$BK" ] || die "备份路径无效"
+gr_verify_pre "$PRE" "$ROOT" etc/grayrouter=etc-grayrouter etc/NetworkManager/dnsmasq-shared.d=dnsmasq-shared.d || die "恢复前备份不完整，未覆盖配置"
+echo "  已备份：$PRE"
 
-if [ -d "$TMP/etc-grayrouter" ]; then
-  # 这些文件会被 root source，不能从不可信备份包恢复。
-  find "$TMP/etc-grayrouter" -mindepth 1 \
-    \( -name 'ctl.conf' -o -name 'config.env' -o -name '*.env' \
-       -o -name 'cron.conf' -o -name 'limits.conf' \) \
-    -exec rm -rf -- {} +
-  # 这些区域由 intent.json 白名单校验后从可信数据重新生成。
-  rm -f "$TMP/etc-grayrouter/ttl.nft" "$TMP/etc-grayrouter/ua3f.yaml" \
-    "$TMP/etc-grayrouter/devices.json" "$TMP/etc-grayrouter/boot-mode"
-  mkdir -p "$ROOT/etc/grayrouter"
-  cp -a "$TMP/etc-grayrouter/." "$ROOT/etc/grayrouter/" 2>/dev/null || true
-  chown -R root:root "$ROOT/etc/grayrouter" 2>/dev/null || true
-  find "$ROOT/etc/grayrouter" -type f -exec chmod 644 {} \; 2>/dev/null || true
-  echo "② /etc/grayrouter 已恢复（$(ls -1 "$TMP/etc-grayrouter" | wc -l) 项，属主已校正为 root）"
-else
-  echo "② 包里没有 etc-grayrouter，跳过"
-fi
-
-if [ -d "$TMP/dnsmasq-shared.d" ]; then
-  mkdir -p "$ROOT/etc/NetworkManager/dnsmasq-shared.d"
-  cp -a "$TMP/dnsmasq-shared.d/." "$ROOT/etc/NetworkManager/dnsmasq-shared.d/" 2>/dev/null || true
-  chown -R root:root "$ROOT/etc/NetworkManager/dnsmasq-shared.d" 2>/dev/null || true
-  find "$ROOT/etc/NetworkManager/dnsmasq-shared.d" -type f -exec chmod 644 {} \; 2>/dev/null || true
-  echo "③ 静态租约已恢复"
-else
-  echo "③ 包里没有静态租约，跳过"
-fi
-
+HARDEN_ACTION=skip
+while IFS=$'\t' read -r dest source; do
+  [ -d "$TMP/$source" ] || continue
+  find "$TMP/$source" -type f -print0 > "$TMP/files" || die "配置枚举失败"
+  while IFS= read -r -d '' file; do
+    rel=${file#"$TMP/$source/"}
+    if [ "$source" = etc-grayrouter ]; then
+      case "/$rel/" in */ctl.conf/*|*/config.env/*|*/*.env/*|*/cron.conf/*|*/limits.conf/*|*/ttl.nft/*|*/ua3f.yaml/*|*/devices.json/*|*/boot-mode/*) continue;; esac
+    fi
+    gr_stage "$file" "$ROOT/$dest/$rel" 644 || die "暂存失败：$rel"
+  done < "$TMP/files"
+done < <(grayrouter_backup_source_mappings)
 apply_intent
+[ "${#gr_targets[@]}" -gt 0 ] || [ "$HARDEN_ACTION" != skip ] || die "没有可恢复的配置"
 
+gr_replace || die "替换失败，正在回滚；还原点 $PRE"
+finish_intent
+gr_done=0
 echo "④ 重启 SQM 服务…"
 if [ -z "$ROOT" ] && systemctl restart grayrouter-sqm.service >/dev/null 2>&1; then
   echo "  ✓ grayrouter-sqm.service 已重启"
 else
-  echo "  ! SQM 服务重启失败（可能本来没装，不影响上网）"
+  [ -n "$ROOT" ] || echo "  ! SQM 服务重启失败，请检查服务状态"
 fi
 
 echo "--- 自检 ---"
@@ -375,7 +369,6 @@ if [ -z "$ROOT" ]; then
 fi
 
 echo
-echo "完成。要回到恢复前的状态，用下面这个包再恢复一次："
-if [ -n "$PRE" ]; then echo "  sudo bash /usr/local/bin/grayrouter-restore.sh $PRE";
-else echo "  （刚才的备份没成功，请手动检查 /etc/grayrouter）"; fi
-log "restore ok: $SRC (pre=$PRE)"
+echo "配置文件恢复完成。还原点保存在 $PRE，受保护的设置请单独检查。"
+
+log "restore ok (pre=$PRE)"

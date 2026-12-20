@@ -49,35 +49,37 @@ public sealed class SystemUpdateService : ISystemUpdateService
         }
     }
 
-    public async Task<Result<string>> UpdatePanelAsync(CancellationToken cancellationToken)
+    public async Task<Result<PanelUpdateOutcome>> UpdatePanelAsync(CancellationToken cancellationToken)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (release, error) = await Updater.CheckAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (release is null)
             {
-                return Failure<string>("检查面板更新失败。", error, "检查网络连接后重试。");
+                return Failure<PanelUpdateOutcome>("检查面板更新失败。", error, "检查网络连接后重试。");
             }
 
             if (!Updater.IsNewer(release.Tag))
             {
-                return Result<string>.Success("当前面板已是最新版本。");
+                return Result<PanelUpdateOutcome>.Success(new(false, "当前面板已是最新版本。"));
             }
 
             var availableVersion = NormalizeVersion(release.Tag);
             if (availableVersion is null)
             {
-                return Failure<string>("面板版本号无效。", release.Tag, "检查更新源的版本标签后重试。");
+                return Failure<PanelUpdateOutcome>("面板版本号无效。", release.Tag, "检查更新源的版本标签后重试。");
             }
 
             var currentExe = Updater.CurrentExePath();
             var currentVersion = Updater.CurrentVersion();
             var download = await Updater.DownloadAsync(release, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!download.Ok)
             {
-                return Failure<string>("下载面板更新失败。", download.Msg, "检查网络和磁盘空间后重试。");
+                return Failure<PanelUpdateOutcome>("下载面板更新失败。", download.Msg, "检查网络和磁盘空间后重试。");
             }
 
             await PreservePanelVersionAsync(currentExe, currentVersion, cancellationToken).ConfigureAwait(false);
@@ -90,10 +92,10 @@ public sealed class SystemUpdateService : ISystemUpdateService
                     : (Ok: false, Error: launchError), cancellationToken).ConfigureAwait(false);
             if (!launch.Ok)
             {
-                return Failure<string>("无法启动面板更新。", launch.Error, "关闭占用面板文件的程序后重试。");
+                return Failure<PanelUpdateOutcome>("无法启动面板更新。", launch.Error, "关闭占用面板文件的程序后重试。");
             }
 
-            return Result<string>.Success($"面板更新已准备到 {availableVersion}，程序退出后会自动替换并重启。");
+            return Result<PanelUpdateOutcome>.Success(new(true, $"面板更新已准备到 {availableVersion}，程序退出后会自动替换并重启。"));
         }
         catch (OperationCanceledException)
         {
@@ -101,7 +103,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
         }
         catch (Exception exception)
         {
-            return Failure<string>("面板更新失败。", exception.Message, "检查面板目录权限和磁盘空间后重试。");
+            return Failure<PanelUpdateOutcome>("面板更新失败。", exception.Message, "检查面板目录权限和磁盘空间后重试。");
         }
     }
 
@@ -140,7 +142,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
         }
     }
 
-    public async Task<Result<string>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken)
+    public async Task<Result<PanelUpdateOutcome>> SwitchPanelVersionAsync(string version, CancellationToken cancellationToken)
     {
         try
         {
@@ -148,13 +150,13 @@ public sealed class SystemUpdateService : ISystemUpdateService
             var normalizedVersion = NormalizeVersion(version);
             if (normalizedVersion is null)
             {
-                return Failure<string>("面板版本号无效。", version, "从已保留的版本列表中选择版本。");
+                return Failure<PanelUpdateOutcome>("面板版本号无效。", version, "从已保留的版本列表中选择版本。");
             }
 
             var versionExe = Path.Combine(PanelVersionsDirectory, normalizedVersion, "NetPanel.exe");
-            if (!File.Exists(versionExe))
+            if (!await Task.Run(() => File.Exists(versionExe), cancellationToken).ConfigureAwait(false))
             {
-                return Failure<string>("找不到要切换的面板版本。", normalizedVersion, "刷新版本列表后重试。");
+                return Failure<PanelUpdateOutcome>("找不到要切换的面板版本。", normalizedVersion, "刷新版本列表后重试。");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -164,8 +166,8 @@ public sealed class SystemUpdateService : ISystemUpdateService
                     ? (Ok: true, Error: string.Empty)
                     : (Ok: false, Error: launchError), cancellationToken).ConfigureAwait(false);
             return launch.Ok
-                ? Result<string>.Success($"已安排切换到面板版本 {normalizedVersion}。")
-                : Failure<string>("无法切换面板版本。", launch.Error, "关闭占用面板文件的程序后重试。");
+                ? Result<PanelUpdateOutcome>.Success(new(true, $"已安排切换到面板版本 {normalizedVersion}。"))
+                : Failure<PanelUpdateOutcome>("无法切换面板版本。", launch.Error, "关闭占用面板文件的程序后重试。");
         }
         catch (OperationCanceledException)
         {
@@ -173,7 +175,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
         }
         catch (Exception exception)
         {
-            return Failure<string>("切换面板版本失败。", exception.Message, "检查面板目录权限后重试。");
+            return Failure<PanelUpdateOutcome>("切换面板版本失败。", exception.Message, "检查面板目录权限后重试。");
         }
     }
 
@@ -294,32 +296,12 @@ public sealed class SystemUpdateService : ISystemUpdateService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var normalizedVersion = targetVersion == "previous" ? "previous" : NormalizeVersion(targetVersion);
-            if (normalizedVersion is null)
-            {
-                return Failure<string>("脚本包回退版本号无效。", targetVersion, "从已保留的脚本版本中选择版本。");
-            }
-
-            var config = RemoteConfig.Load();
-            var rollback = await RunRouterCommandAsync(
-                config, "script-rollback " + normalizedVersion, cancellationToken).ConfigureAwait(false);
-            if (!rollback.IsSuccess)
-            {
-                return Failure<string>("软路由脚本包回退失败。", rollback.DiagnosticText, "检查对应版本的脚本快照后重试。");
-            }
-
-            var resolvedVersion = ReadRollbackVersion(rollback.Value ?? string.Empty);
-            if (resolvedVersion is null)
-            {
-                return Failure<string>("软路由脚本已回退，但无法读取回退版本。", rollback.Value ?? string.Empty, "检查 grayrouter-rollback.sh 的结果行后重试。");
-            }
-
-            var displayVersion = resolvedVersion == "unknown" ? Unknown : resolvedVersion;
-            var marked = await RunRouterCommandAsync(
-                config, "scriptpack-version-set " + resolvedVersion, cancellationToken).ConfigureAwait(false);
-            return marked.IsSuccess
-                ? Result<string>.Success($"软路由脚本包已回退到 {displayVersion}。")
-                : Failure<string>("脚本已回退，但版本标记未更新。", marked.DiagnosticText, "检查 /var/lib/grayrouter/VERSION 的写入权限。");
+            var config = await Task.Run(RemoteConfig.Load, cancellationToken).ConfigureAwait(false);
+            if (!IsRemoteConfigured(config)) return NotConnected<string>();
+            var current = await ReadRemoteScriptVersionAsync(config, cancellationToken).ConfigureAwait(false);
+            return await SystemRecovery.RollbackAsync(targetVersion, current,
+                (command, token) => RouterCtl.RunSystemUpdateAsync(config, command, cancellationToken: token),
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -366,78 +348,8 @@ public sealed class SystemUpdateService : ISystemUpdateService
         }
     }
 
-    public async Task<Result<string>> RestoreDataBackupAsync(string backup, CancellationToken cancellationToken)
-    {
-        string? safetyBackup = null;
-        var currentMoved = false;
-        var hadCurrentData = false;
-        var dataDirectory = AppPaths.DataDir;
-
-        try
-        {
-            dataDirectory = Path.GetFullPath(AppPaths.DataDir);
-            hadCurrentData = Directory.Exists(dataDirectory);
-            cancellationToken.ThrowIfCancellationRequested();
-            var parent = Path.GetDirectoryName(dataDirectory);
-            var prefix = Path.GetFileName(dataDirectory) + ".bak-";
-            var pattern = @"^" + Regex.Escape(prefix) + @"[0-9]{8}-[0-9]{6}$";
-            if (parent is null || Path.GetFileName(backup) != backup || !Regex.IsMatch(backup, pattern))
-            {
-                return Failure<string>("数据备份名称无效。", backup, "从数据备份列表中选择备份。");
-            }
-
-            var backupDirectory = Path.Combine(parent, backup);
-            if (!Directory.Exists(backupDirectory))
-            {
-                return Failure<string>("找不到要恢复的数据备份。", backup, "刷新数据备份列表后重试。");
-            }
-
-            if (IsReparsePoint(backupDirectory) || (Directory.Exists(dataDirectory) && IsReparsePoint(dataDirectory)))
-            {
-                return Failure<string>(
-                    "数据目录包含不安全的重解析点。",
-                    "数据目录或备份目录不是普通文件夹。",
-                    "修复数据目录后再恢复备份。");
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            if (hadCurrentData)
-            {
-                safetyBackup = Path.Combine(parent, Path.GetFileName(dataDirectory) + ".bak-" +
-                    DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
-                if (Directory.Exists(safetyBackup) || File.Exists(safetyBackup))
-                {
-                    return Failure<string>("无法保留当前数据。", "同一秒内已存在同名数据备份。", "稍后重新恢复以生成新备份名称。");
-                }
-
-                await Task.Run(() => Directory.Move(dataDirectory, safetyBackup), cancellationToken)
-                    .ConfigureAwait(false);
-                currentMoved = true;
-            }
-
-            await CopyDirectoryAsync(backupDirectory, dataDirectory, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            var safetyName = currentMoved ? Path.GetFileName(safetyBackup) : "无";
-            return Result<string>.Success($"已恢复 {backup}，原数据保留在 {safetyName}。");
-        }
-        catch (OperationCanceledException)
-        {
-            await RestoreDataDirectoryAfterFailureAsync(dataDirectory, safetyBackup, currentMoved, hadCurrentData)
-                .ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception exception)
-        {
-            var rollback = await RestoreDataDirectoryAfterFailureAsync(dataDirectory, safetyBackup, currentMoved, hadCurrentData)
-                .ConfigureAwait(false);
-            return rollback is null
-                ? Failure<string>("恢复数据备份失败，原数据已保留。", exception.Message, "检查备份内容和磁盘空间后重试。")
-                : Failure<string>(
-                    "恢复数据备份失败，自动恢复原数据也未完成。",
-                    exception.Message + " " + rollback.Message,
-                    safetyBackup is null ? "检查数据目录后手动恢复。" : $"原数据备份仍位于 {safetyBackup}，请从该目录恢复。");
-        }
-    }
+    public Task<Result<string>> RestoreDataBackupAsync(string backup, CancellationToken cancellationToken) =>
+        Task.Run(() => SystemRecovery.RestoreAsync(AppPaths.DataDir, backup, cancellationToken), cancellationToken);
 
     public async Task<Result<string>> RunRescueAsync(RescueKind kind, CancellationToken cancellationToken)
     {
@@ -739,21 +651,6 @@ public sealed class SystemUpdateService : ISystemUpdateService
             or "grayrouter-wanfail.sh" or "grayrouter-rescue.sh";
     }
 
-    private static string? ReadRollbackVersion(string output)
-    {
-        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var parts = line.TrimEnd('\r').Split('|');
-            if (parts.Length == 3 && parts[0] == "ROLLBACK_OK")
-            {
-                if (parts[1] == "unknown") return "unknown";
-                return NormalizeVersion(parts[1]);
-            }
-        }
-
-        return null;
-    }
-
     private static async Task<Result<string>> RunRouterCommandAsync(
         RemoteConfig config,
         string command,
@@ -792,58 +689,6 @@ public sealed class SystemUpdateService : ISystemUpdateService
         && Regex.IsMatch(config.Host, @"^[A-Za-z0-9_.:-]+$")
         && Regex.IsMatch(config.User, @"^[A-Za-z_][A-Za-z0-9_.-]*$")
         && config.Port is >= 1 and <= 65535;
-
-    private static bool IsReparsePoint(string path) =>
-        (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
-
-    private static async Task CopyDirectoryAsync(
-        string sourceDirectory,
-        string destinationDirectory,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(destinationDirectory);
-
-        foreach (var sourcePath in Directory.EnumerateFileSystemEntries(sourceDirectory))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (IsReparsePoint(sourcePath)) throw new IOException("备份包含无法安全复制的重解析点。");
-
-            var destinationPath = Path.Combine(destinationDirectory, Path.GetFileName(sourcePath));
-            if (Directory.Exists(sourcePath))
-            {
-                await CopyDirectoryAsync(sourcePath, destinationPath, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await using var destination = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write,
-                FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static async Task<Exception?> RestoreDataDirectoryAfterFailureAsync(
-        string dataDirectory,
-        string? safetyBackup,
-        bool currentMoved,
-        bool hadCurrentData)
-    {
-        try
-        {
-            if (hadCurrentData && !currentMoved) return null;
-            if (Directory.Exists(dataDirectory))
-                await Task.Run(() => Directory.Delete(dataDirectory, recursive: true)).ConfigureAwait(false);
-            if (currentMoved && safetyBackup is not null)
-                await Task.Run(() => Directory.Move(safetyBackup, dataDirectory)).ConfigureAwait(false);
-            return null;
-        }
-        catch (Exception exception)
-        {
-            return exception;
-        }
-    }
 
     private static Result<T> NotConnected<T>() => Failure<T>(
         "软路由未连接。",

@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\Models\Result.cs" Link="Models\Result.cs" />
+    <Compile Include="..\..\src\Models\RouteDivState.cs" Link="Models\RouteDivState.cs" />
+    <Compile Include="..\..\src\Services\RouteTransaction.cs" Link="Services\RouteTransaction.cs" />
     <Compile Include="..\..\src\ViewModels\NetworkGateCore.cs" Link="ViewModels\NetworkGateCore.cs" />
     <Compile Include="..\..\src\ViewModels\NetworkGateState.cs" Link="ViewModels\NetworkGateState.cs" />
     <Compile Include="..\..\src\ViewModels\NetworkGateIslandViewModel.cs" Link="ViewModels\NetworkGateIslandViewModel.cs" />
@@ -32,6 +34,8 @@
     <Compile Include="..\..\src\ViewModels\CampusViewModel.cs" Link="ViewModels\CampusViewModel.cs" />
     <Compile Include="..\..\src\Services\CampusNetworkRules.cs" Link="Services\CampusNetworkRules.cs" />
     <Compile Include="..\..\src\Services\DeviceAddressRules.cs" Link="Services\DeviceAddressRules.cs" />
+    <Compile Include="..\..\src\Services\DeviceCsvService.cs" Link="Services\DeviceCsvService.cs" />
+    <Compile Include="..\..\src\Services\DeviceBlockList.cs" Link="Services\DeviceBlockList.cs" />
     <Compile Include="..\..\src\Services\AdapterKindRules.cs" Link="Services\AdapterKindRules.cs" />
     <Compile Include="..\..\src\Services\LanScanSubnetSelector.cs" Link="Services\LanScanSubnetSelector.cs" />
     <Compile Include="..\..\src\Services\ILogService.cs" Link="Services\ILogService.cs" />
@@ -57,6 +61,7 @@
     <Compile Include="..\..\src\Services\Remote.cs" Link="Services\Remote.cs" />
     <Compile Include="..\..\src\Services\Proc.cs" Link="Services\Proc.cs" />
     <Compile Include="..\..\src\Services\Traffic.cs" Link="Services\Traffic.cs" />
+    <Compile Include="..\..\src\Services\SystemRecovery.cs" Link="Services\SystemRecovery.cs" />
     <Compile Include="..\..\src\Services\ISystemUpdateService.cs" Link="Services\ISystemUpdateService.cs" />
   </ItemGroup>
 

@@ -23,6 +23,7 @@ public partial class SystemView : UserControl
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         DataContext = _viewModel;
+        _viewModel.ShutdownRequested = () => Application.Current?.Shutdown();
         _viewModel.ConfirmActionAsync = ShowConfirmationAsync;
         _viewModel.OpenRescueFolderAsyncCallback = OpenRescueFolderAsync;
         Loaded += OnLoaded;

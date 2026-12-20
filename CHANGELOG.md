@@ -223,6 +223,27 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## 未发布 · 2026-12-16
+
+### 文档 · HANDOFF 历史归档（2026-12-08）
+
+- 把 `docs/HANDOFF.md` 第 2 节的「各线状态」大表（12-01～12-07 历史，单行最长 10189 字符）与 12-02 网卡页记录搬到 `plan/reviews/handoff-历史-2026-12.md`；HANDOFF 第 2 节只留 2.1 当前状态表 + 归档引用。逐行比对零丢失（原 112 非空行，3 行刻意改写，其余 109 行原样）。
+
+### 后端 · 主树三批整合（2026-12-16）
+
+主工作树 HEAD `82c3fe7`，三批整合未提交。
+
+- **批次一（路由 · 备份）**：新增 `Windowsfile/src/Services/RouteTransaction.cs`、`Windowsfile/src/Services/WindowsRouteAdapter.cs`、`Windowsfile/tests/NetPanel.Tests/RouteTransactionTests.cs`；改 `Models/RouteDivState.cs`、`Views/Shell/MainWindow.Routing.cs`、`Ubuntuflie/bin/grayrouter-backup.sh`、`grayrouter-backup-paths.sh`、`grayrouter-restore.sh`、`grayrouter-configbackup.sh`、`grayrouter-restore-scripts.sh`；另改 `Windowsfile/src/assets/GrayRouter.zip`（内嵌候选包），新增 `tools/test-backup-transaction.sh`。`grayrouter-configbackup.sh` 的 do_verify 校验变严：空清单（`{"files":[]}`）与空备份一律拒绝，与 do_save 端 guard 一致。离线验证：路由 8/8、备份恢复 8/8、R1-b/R8 兼容 10/10（共 26 项）。
+- **批次二（设备页接线）**：新增 `Services/DeviceBlockList.cs`、`Services/DeviceCsvService.cs`、`tests/NetPanel.Tests/DeviceFeatureTests.cs`；改 `Models/DeviceScanResult.cs`、`Services/DeviceAddressRules.cs`、`Services/DeviceService.cs`、`Services/LanScan.cs`、`ViewModels/DeviceViewModel.cs`、`Views/DeviceView.xaml`、`Views/DeviceView.xaml.cs` 等。验证：`dotnet test` 119/119，Debug 0 错误。
+- **批次三（系统更新 · 恢复）**：新增 `Services/SystemRecovery.cs`、`tests/NetPanel.Tests/SystemRecoveryTests.cs`；改 `Services/ISystemUpdateService.cs`、`Services/SystemUpdateService.cs`、`ViewModels/SystemViewModel.cs`、`Views/SystemView.xaml.cs`。验证：`dotnet test` 150/150，Debug / Release 0 错误。
+- 三批报告：`tmp/main-batch1/报告.md`、`tmp/main-batch2-device/报告.md`、`tmp/main-batch3-system-update/报告.md`。
+- 遗留：`test-ctl-validate.sh` 1 项失败（已修，见下）；无 GUI 目视；无真机验证；batch1 报告称候选包禁止对外发布（缺 `grayrouter-update.sh`、`grayrouter-rollback.sh`）。
+
+### 测试 · 修复 test-ctl-validate 导出用例（2026-12-17）
+
+- `tools/test-ctl-validate.sh` 第 521-523 行的假备份是空清单 `{"files":[]}`，batch1 之后 `grayrouter-configbackup.sh` 的 do_verify 拒绝空清单 → `A detected account export destination` 失败（81/82）。
+- 修法：假备份改为带一条白名单内的真实文件（`/etc/grayrouter/sample.conf`，sha256 + mode 644，python3 计算），tar 显式列出成员避免目录条目；不动校验逻辑。
+- 验证：`bash tools/test-ctl-validate.sh` 82/82 通过。备份 `tools/test-ctl-validate.sh.bak_修导出用例_1217_2230`。
 
 ## 1.52.0 · 2026-12-08
 
