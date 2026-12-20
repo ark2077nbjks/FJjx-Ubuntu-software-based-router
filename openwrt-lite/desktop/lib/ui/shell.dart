@@ -78,24 +78,40 @@ class _ShellState extends State<Shell> {
   }
 
   Widget _page(AppState s) {
+    // 与 prism_ui FadePageRoute 一致：200ms 淡入淡出（FlClash 详情页切换同款）。
+    // 侧栏自身的 48/220 展开动画由 NavigationSidebar 在内部以 250ms Easing.standard 完成。
+    late final Widget page;
     switch (_index) {
       case 0:
-        return OverviewPage(state: s, onNavigate: _go);
+        page = OverviewPage(state: s, onNavigate: _go);
       case 1:
-        return ComponentsPage(state: s, onNavigate: _go);
+        page = ComponentsPage(state: s, onNavigate: _go);
       case 2:
-        return CamoPage(state: s, onNavigate: _go);
+        page = CamoPage(state: s, onNavigate: _go);
       case 3:
-        return SrunPage(state: s, onNavigate: _go);
+        page = SrunPage(state: s, onNavigate: _go);
       case 4:
-        return CheckPage(state: s, onNavigate: _go);
+        page = CheckPage(state: s, onNavigate: _go);
       case 5:
-        return UpdatePage(state: s, onNavigate: _go);
+        page = UpdatePage(state: s, onNavigate: _go);
       case 6:
-        return LogsPage(state: s);
+        page = LogsPage(state: s);
       default:
-        return SettingsPage(state: s);
+        page = SettingsPage(state: s);
     }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Easing.standardDecelerate,
+      switchOutCurve: Easing.standardAccelerate,
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        children: [
+          for (final child in previousChildren) Positioned.fill(child: child),
+          if (currentChild != null) Positioned.fill(child: currentChild),
+        ],
+      ),
+      child: KeyedSubtree(key: ValueKey<int>(_index), child: page),
+    );
   }
 
   @override

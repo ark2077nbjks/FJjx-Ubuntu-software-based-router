@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件安装脚本（v0.6.1）
+#  GrayRouter OpenWrt Lite 组件安装脚本（v0.6.2）
 #  适用：OpenWrt 25.12+（apk）及其他标准 OpenWrt（opkg 仅核心组件通用）
 #        核心组件（base）不挑硬件；伪装/深澜二进制目前仅支持 mipsel 架构
 #        R4AC（小米 4A 百兆版 / mipsel_24kc / OpenWrt 25.12.6）为完整验证平台

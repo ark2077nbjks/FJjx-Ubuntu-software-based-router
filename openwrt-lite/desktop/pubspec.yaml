@@ -1,7 +1,7 @@
 name: grayrouter_desk
 description: "GrayRouter Desk — OpenWrt Lite 桌面端（Flutter + prism_ui 液态玻璃界面 + dartssh2 直连 SSH）。"
 publish_to: 'none'
-version: 0.6.1+1
+version: 0.6.2+1
 
 environment:
   sdk: ^3.14.3
@@ -22,6 +22,11 @@ flutter:
   assets:
     - assets/pkg/openwrt-lite.tar.gz
     - assets/pkg/VERSION
+    # 随二进制分发 GPL-3.0 / OFL-1.1 许可证与源码获取说明（合规要求）
+    - assets/licenses/README.md
+    - assets/licenses/prism_ui-GPL-3.0.txt
+    - assets/licenses/FlClash-GPL-3.0.txt
+    - assets/fonts/OFL.txt
   fonts:
     - family: JetBrainsMono
       fonts:

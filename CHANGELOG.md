@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.2 · 2026-12-20
+
+### GrayRouter Desk：页面切换动画 + 发布包许可证合规
+
+- **动画**：`shell.dart` 的 8 页切换改为 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate` / 退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute`（FlClash 详情页切换）同款；侧栏 48/220 的 250ms `Easing.standard` 展开/收起与 `PressSurface`、`SegmentedControl`、`Switch`、`AlertDialog` 弹簧、`BannerHost`、`LiquidGlass` 高光等组件内建动画保持不变。
+- **版权合规修复**：此前 `assets/licenses/*.txt` 与 `assets/fonts/OFL.txt` 虽在源码中存在，但未列入 `pubspec.yaml` 的 `flutter.assets`，导致 Windows 二进制发布包未随附许可证。0.6.2 已把 `assets/licenses/README.md`（源码地址与组件许可表）、`prism_ui-GPL-3.0.txt`、`FlClash-GPL-3.0.txt`、`OFL.txt` 全部打进 `flutter_assets`，解压即可查看。
+- **版本与发布**：`VERSION` / 脚本头注释 / `pubspec.yaml`（`0.6.2+1`）/ `kAppVersion` 统一升到 `0.6.2`，内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.2`：`grayrouter-openwrt-lite-0.6.2.tar.gz` + `grayrouter-desk-0.6.2-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.1 · 2026-12-20
 
 ### GrayRouter Desk 控件对齐 FlClash（按钮 / 多选一 / 开关）

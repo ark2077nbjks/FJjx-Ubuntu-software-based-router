@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.1`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.1-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
+- 版本：`0.6.2`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.2-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -41,6 +41,13 @@
 - **顶栏与区块操作**：外壳顶栏「刷新 / 打开 OpenWrt 网页」是 `TonalButtonTheme(glass: true)` + `TonalButtonGroup(size: bar)` 的单块液态玻璃胶囊按钮组；日志页「刷新 / 复制」为同款 `bar` 玻璃图标按钮组（44 高，与 `SegmentedControl` 齐平）；伪装页 / 深澜页区块刷新为 `GrGlassIconButton`（`compact` 32 玻璃圆按钮）。
 - **多选一 / 三选一**：日志三标签（认证日志 / 诊断信息 / 深澜体检）与设置「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
 - **开 / 关**：所有开关用 `GrSwitch`（与 FlClash `DashboardSwitch` 相同的 `SizedBox(52×32) + OverflowBox` 包装，避免按下伸缩撑高行）；伪装总开关、深澜自动认证均为「整张卡片可点 + 右侧 `Switch` + 图标盒在开启时变为主色」的 FlClash 仪表盘开关卡；「记住密码」为 FlClash 表单行样式（标题在左、`Checkbox` 在右、整行可点）；密码框显示/隐藏沿用 FlClash 的 `MinIconButtonTheme + IconButton(eye/eyeOff)`。
+
+### 动画（0.6.2 补齐）
+
+- **侧栏展开/收起**：`NavigationSidebar` 内建 250ms `Easing.standard` 宽度动画（48 ↔ 220），外壳再用同参数 `TweenAnimationBuilder` 驱动布局宽度。
+- **页面切换**：`shell.dart` 用 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate`、退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 的 FlClash 详情页切换同款。
+- **其余动画**：`PressSurface` 按压/悬停、`TonalButton` / `SegmentedControl`（250ms 滑块）、`Switch` / `Checkbox`、`AlertDialog`（404ms 弹簧缩放）、`BannerHost`（顶部横幅进出）、`LiquidGlass` 按下高光，全部沿用 prism_ui 内建实现。
+- **发布包合规**：`pubspec.yaml` 将 `assets/licenses/README.md`、两份 GPL-3.0 全文和 `assets/fonts/OFL.txt` 一并打进 `flutter_assets`，解压即可离线查阅。
 
 ## 安全模型
 
