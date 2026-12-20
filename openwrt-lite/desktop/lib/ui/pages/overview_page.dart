@@ -1,8 +1,5 @@
-// 仪表盘 v2：按 FlClash v0.9.3 实机截图布局重排 ——
-// 全宽玻璃 Hero（状态 pill + 大 IP + 大圆形伪装开关）→ 上传/下载双卡 → 玻璃快捷条 →
-// 伪装/深澜自动认证开关卡 → 内网 IP/存储 → 服务状态/运行状态 → 内存。
-// 对 OpenWrt 原生功能只读不接管；组件管理仍限于本工具三层组件。
-import 'package:flutter/services.dart';
+// 仪表盘 v3（0.7.3）：按 FlClash + UniFi/1Panel/B 端 Dashboard 调研结论重排 ——
+// 信息零重复：Hero 只当状态总览+唯一主开关；资源三卡上移中部；低频入口全收「>」详情面板。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -98,6 +95,11 @@ class OverviewPage extends StatelessWidget {
     );
   }
 
+  /// 三卡一行（0.7.3 资源行：运行 / 内存 / 存储）。
+  Widget _row3(BuildContext context, List<Widget> children) {
+    return _row(context, children);
+  }
+
   Widget _grid4(BuildContext context) {
     final st = state.state!;
     return Column(
@@ -107,19 +109,20 @@ class OverviewPage extends StatelessWidget {
           _SpeedCard(state: state, up: true),
           _SpeedCard(state: state, up: false),
         ]),
+        // 0.7.3：资源行上移（1Panel/UniFi 模式：资源监控放首屏中部）。
+        _row3(context, [
+          _RunCard(state: state),
+          _MemCard(state: state, caps: state.caps),
+          _StoreCard(state: state, caps: state.caps),
+        ]),
         _row(context, [
           _CamoSwitchCard(state: state, st: st),
           _SrunAutoCard(state: state, st: st),
         ]),
         _row(context, [
           _IpCard(state: state, caps: state.caps),
-          _StoreCard(state: state, caps: state.caps),
-        ]),
-        _row(context, [
           _ServiceCard(state: state, st: st, caps: state.caps),
-          _RunCard(state: state),
         ]),
-        _MemCard(state: state, caps: state.caps),
       ],
     );
   }
@@ -134,18 +137,18 @@ class OverviewPage extends StatelessWidget {
           _SpeedCard(state: state, up: false),
         ]),
         _row(context, [
-          _CamoSwitchCard(state: state, st: st),
-          _SrunAutoCard(state: state, st: st),
-        ]),
-        _row(context, [
-          _IpCard(state: state, caps: state.caps),
-          _StoreCard(state: state, caps: state.caps),
-        ]),
-        _row(context, [
-          _ServiceCard(state: state, st: st, caps: state.caps),
           _RunCard(state: state),
+          _MemCard(state: state, caps: state.caps),
         ]),
-        _MemCard(state: state, caps: state.caps),
+        _row(context, [
+          _StoreCard(state: state, caps: state.caps),
+          _CamoSwitchCard(state: state, st: st),
+        ]),
+        _row(context, [
+          _SrunAutoCard(state: state, st: st),
+          _IpCard(state: state, caps: state.caps),
+        ]),
+        _ServiceCard(state: state, st: st, caps: state.caps),
       ],
     );
   }
@@ -157,13 +160,13 @@ class OverviewPage extends StatelessWidget {
       children: [
         _SpeedCard(state: state, up: true),
         _SpeedCard(state: state, up: false),
+        _RunCard(state: state),
+        _MemCard(state: state, caps: state.caps),
+        _StoreCard(state: state, caps: state.caps),
         _CamoSwitchCard(state: state, st: st),
         _SrunAutoCard(state: state, st: st),
         _IpCard(state: state, caps: state.caps),
-        _StoreCard(state: state, caps: state.caps),
         _ServiceCard(state: state, st: st, caps: state.caps),
-        _RunCard(state: state),
-        _MemCard(state: state, caps: state.caps),
       ],
     );
   }
@@ -407,6 +410,14 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
 
 GrDetailSpec _serviceDetailSpec(AppState state) => GrDetailSpec(
       title: '服务状态 · 详情',
+      // 0.7.3：体检页入口从卡片 header 挪进面板（低频入口收进抽屉）。
+      action: GrDetailPanelAction(
+        label: '打开体检页',
+        onTap: () {
+          state.closeDetail();
+          state.onNavigateOf?.call(2);
+        },
+      ),
       build: () {
         final st = state.state;
         const baseItems = [
@@ -679,7 +690,7 @@ class _SpeedCard extends StatelessWidget {
   }
 }
 
-// ---------------- 开关卡：伪装 / 深澜自动认证（FlClash 系统代理卡同构） ----------------
+// ---------------- 开关卡：伪装状态 / 深澜自动认证（FlClash 系统代理卡同构） ----------------
 
 class _CamoSwitchCard extends StatelessWidget {
   final AppState state;
@@ -716,6 +727,7 @@ class _CamoSwitchCard extends StatelessWidget {
     // 分项按注册表动态渲染：模块清单来自 camo modules --json，状态来自 camo status 文本
     final modules = state.camoModules.where((m) => m.implemented).toList();
     final text = state.camoText ?? '';
+    // 0.7.3：开关已去重（Hero 大圆是唯一伪装开关），本卡只展示状态与分项。
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(18),
@@ -727,15 +739,24 @@ class _CamoSwitchCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '伪装层',
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
+                Row(
+                  children: [
+                    Text(
+                      '伪装层',
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurface),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(
+                      !installed ? '未安装' : (running ? '运行中' : '已关闭'),
+                      tone: !installed ? GrTone.neutral : (running ? GrTone.ok : GrTone.warn),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  !installed ? '未安装' : (running ? '各伪装模块已生效' : '已关闭，点击开关开启'),
+                  !installed ? '未安装' : (running ? '各伪装模块已生效' : '已关闭，点上方大圆开关开启'),
                   style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
                 ),
                 if (modules.isNotEmpty) ...[
@@ -772,19 +793,6 @@ class _CamoSwitchCard extends StatelessWidget {
                 ],
               ],
             ),
-          ),
-          const SizedBox(width: 10),
-          GrSwitch(
-            value: running,
-            onChanged: !installed || state.busy
-                ? null
-                : (v) {
-                    if (v) {
-                      state.camoOn();
-                    } else {
-                      state.camoOff();
-                    }
-                  },
           ),
         ],
       ),
@@ -895,10 +903,9 @@ class _IpCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final lan = caps?.lanIp.isEmpty ?? true ? '-' : caps!.lanIp;
     final isRouter = state.state?.isRouter == true;
+    // 0.7.3 去重：内网 IP 与出口接口已在 Hero 卡展示，本卡只留网关/DNS/WAN 与模式切换。
     final rows = <(String, String)>[
-      ('出口接口', caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface),
       ('网关', caps?.gateway.isEmpty ?? true ? '-' : caps!.gateway),
       ('DNS', (caps?.dns.isEmpty ?? true) ? '-' : caps!.dns.take(2).join(' / ')),
       ('WAN IPv4', (caps?.wanIpv4.isEmpty ?? true) ? '—（AP 无）' : caps!.wanIpv4),
@@ -911,26 +918,7 @@ class _IpCard extends StatelessWidget {
         children: [
           _DashHeader(
             accent: cs.primary,
-            title: '内网 IP',
-            trailing: MinIconButtonTheme(
-              child: IconButton(
-                tooltip: '复制内网 IP',
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: lan));
-                  if (context.mounted) showGrBanner(context, '已复制 $lan');
-                },
-                icon: GlyphIcon(AppGlyphs.copy, size: 17),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            lan,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.title2
-                .of(context, emphasized: true)
-                .copyWith(color: cs.onSurface, letterSpacing: -0.3),
+            title: '网络信息',
           ),
           const SizedBox(height: 10),
           for (final (i, r) in rows.indexed) ...[
@@ -1066,30 +1054,10 @@ class _ServiceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 0.7.3：型号/校验/运行时长已去重（Hero 卡），右上角只留「>」；体检入口挪进详情面板。
           _DashHeader(
             accent: cs.success,
             title: '服务状态',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 34),
-                  child: Text(
-                    (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-                MinIconButtonTheme(
-                  child: IconButton(
-                    tooltip: '打开体检页',
-                    onPressed: () => state.onNavigateOf?.call(2),
-                    icon: GlyphIcon(AppGlyphs.target, size: 16),
-                  ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -1106,18 +1074,12 @@ class _ServiceCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               StatusPill('SSH 已连接', tone: GrTone.ok, glyph: AppGlyphs.checkCircle),
-              StatusPill(
-                st.verifyOk ? '校验 ok' : '校验 ${st.verify.isEmpty ? '未知' : st.verify}',
-                tone: st.verifyOk ? GrTone.ok : GrTone.warn,
-                glyph: AppGlyphs.verified,
-              ),
               StatusPill('组件 v${st.ver}', tone: GrTone.info, glyph: AppGlyphs.layers),
-              StatusPill('运行 ${_fmtUptime(caps?.uptimeS)}', tone: GrTone.neutral, glyph: AppGlyphs.clock),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            '基础组件是这套软件运行的前提（总控脚本 / 开机规则 / ua2f / 配置），点击右上角「>」查看各项用途。',
+            '基础组件是这套软件运行的前提（总控脚本 / 开机规则 / ua2f / 配置），点击右上角「>」查看各项用途与体检入口。',
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),

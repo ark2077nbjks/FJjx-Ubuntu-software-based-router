@@ -225,7 +225,17 @@ typedef GrDetailSections = List<GrDetailSection> Function();
 class GrDetailSpec {
   final String title;
   final GrDetailSections build;
-  const GrDetailSpec({required this.title, required this.build});
+
+  /// 面板顶部的主操作按钮（如「打开体检页」）；低频入口统一收进面板。
+  final GrDetailPanelAction? action;
+  const GrDetailSpec({required this.title, required this.build, this.action});
+}
+
+/// 详情面板顶部的主操作按钮（如「打开体检页」）。
+class GrDetailPanelAction {
+  final String label;
+  final void Function() onTap;
+  const GrDetailPanelAction({required this.label, required this.onTap});
 }
 
 class RouterState {

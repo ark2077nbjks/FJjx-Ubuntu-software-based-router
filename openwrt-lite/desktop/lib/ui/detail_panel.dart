@@ -205,6 +205,19 @@ class _PanelBody extends StatelessWidget {
               color: cs.outline.withValues(alpha: 0.25),
             ),
           ),
+          if (spec.action != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+              child: TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: FilledButton.icon(
+                  onPressed: spec.action!.onTap,
+                  icon: GlyphIcon(AppGlyphs.target, size: 17),
+                  label: Text(spec.action!.label),
+                ),
+              ),
+            ),
+          ],
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
