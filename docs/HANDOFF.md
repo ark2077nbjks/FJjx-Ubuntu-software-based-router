@@ -3,8 +3,9 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
-## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.9`）
+## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.10`）
 
+- CLI 并入桌面端（0.6.10，2026-12-20）：核对 manage.ps1 全部 19 个 Action 均有 GUI 对应页面后，删除 `openwrt-lite/tools/`（manage.ps1、srun-setup.ps1）与电脑侧 `组件管理器.cmd`、`srun-fill.cmd`，安装包不再含 tools/；路由器端文案统一为"桌面软件 GrayRouter Desk 对应页面"（脚本无逻辑改动）。发布 `openwrt-lite-v0.6.10`。
 - 仪表盘 v2（0.6.9，2026-12-20）：启动本机 FlClash v0.9.3 截图对照真实布局重排——全宽玻璃 Hero（大 IP + 84px 大圆伪装开关）、上传/下载双卡（capabilities 新增 net_iface/net_rx_bytes/net_tx_bytes，桌面端差分算速度）、伪装/深澜自动认证开关卡、内网 IP 大字卡（可复制）、存储/内存/服务/运行卡。真机部署 0.6.9 并截图核对。发布 `openwrt-lite-v0.6.9`。
 - 仪表盘重排（0.6.8，2026-12-20）：概览改名「仪表盘」，overview_page 重写为 FlClash 响应式网格（4/2/1 列、7 卡：服务状态/伪装玻璃开关卡（camo status 分项解析）/网络信息/内存/存储/运行状态（CPU 差分+负载+连接数+在线设备+进程数+无温度标注）/玻璃快捷条）；capabilities 增加 gateway/dns/load/uptime/procs/conntrack/leases/stat jiffies。真机部署 0.6.8 并截图核对。发布 `openwrt-lite-v0.6.8`。
 - 深澜校园网与门户检测（0.6.7，2026-12-20）：依据原项目 `CampusLogin.cs`（unicom/cmcc/telecom/空=校园网）——`srun set` 允许空 user_type，深澜页运营商加「校园网」胶囊；新增 `srun detect [--json]`（nc 探测 generate_204，3xx Location → portal_host），深澜页「自动检测门户」按钮自动填 domain。发布 `openwrt-lite-v0.6.7`；路由器端需更新。

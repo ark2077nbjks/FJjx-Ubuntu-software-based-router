@@ -188,7 +188,7 @@ camo_status() {
         echo "  IPID 随机化       : 未安装"
         echo "  NTP 服务器/劫持   : 未安装"
         echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
-        echo "  说明              : 伪装组件未安装；请用电脑端“组件管理器”安装，或执行："
+        echo "  说明              : 伪装组件未安装；请用电脑端桌面软件 GrayRouter Desk 安装，或执行："
         echo "                      grayrouter-owrt component install camo"
         return 0
     fi
@@ -216,7 +216,7 @@ camo_rules() {
 
 camo_on() {
     need_root
-    [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ] || die "伪装组件未安装（缺少 ua2f）。请用电脑端“组件管理器”安装伪装组件，或在安装包目录执行：sh install.sh --component camo"
+    [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ] || die "伪装组件未安装（缺少 ua2f）。请用电脑端桌面软件 GrayRouter Desk「组件」页安装伪装组件，或在安装包目录执行：sh install.sh --component camo"
     mkdir -p "$GR_ETC"
     write_ua2f_cfg
     if [ -x /etc/init.d/ua2f ]; then
@@ -560,7 +560,7 @@ srun_login_real() {
 srun_login() {
     need_root
     if ! srun_installed; then
-        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请用电脑端“组件管理器”安装深澜认证组件（菜单 5），或在安装包目录执行：sh install.sh --component srun"
+        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请用电脑端桌面软件 GrayRouter Desk「组件」页安装深澜认证组件，或在安装包目录执行：sh install.sh --component srun"
     fi
     [ -f "$GR_SRUN_CFG" ] || die "缺少配置 $GR_SRUN_CFG（重新运行 install.sh 会生成模板）"
     local miss iface="" explicit="" use_auto=0 use_debug=0 ip rc
@@ -629,7 +629,7 @@ srun_watch() {
 srun_auto_on() {
     need_root
     if ! srun_installed; then
-        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请用电脑端“组件管理器”安装深澜认证组件（菜单 5），或在安装包目录执行：sh install.sh --component srun"
+        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请用电脑端桌面软件 GrayRouter Desk「组件」页安装深澜认证组件，或在安装包目录执行：sh install.sh --component srun"
     fi
     local miss
     if miss=$(srun_cfg_missing); then
@@ -666,7 +666,7 @@ srun_status() {
         echo "  程序         : bitsrun (BitSrunLoginGo 1.6.8 softfloat, $(du -k "$GR_SRUN_GZ" 2>/dev/null | awk '{print $1}') KB 压缩存储)"
     else
         echo "  组件         : 未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）"
-        echo "  程序         : 未安装（请用电脑端“组件管理器”安装深澜认证组件）"
+        echo "  程序         : 未安装（请用电脑端桌面软件 GrayRouter Desk「组件」页安装深澜认证组件）"
     fi
     if [ ! -f "$GR_SRUN_CFG" ]; then
         echo "  配置         : 缺少 $GR_SRUN_CFG"
@@ -689,7 +689,7 @@ srun_status() {
 srun_set() {
     need_root
     if ! srun_installed; then
-        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请先安装深澜认证组件再写入账号：电脑端“组件管理器”菜单 5，或 sh install.sh --component srun"
+        die "深澜认证组件未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）。请先安装深澜认证组件再写入账号：电脑端桌面软件 GrayRouter Desk「组件」页，或 sh install.sh --component srun"
     fi
     [ -f "$GR_SRUN_CFG" ] || die "缺少配置 $GR_SRUN_CFG（重新运行 install.sh 会生成模板）"
     local domain="" username="" user_type="" password="" set_type=0 pw_stdin=0
@@ -878,9 +878,9 @@ srun_check() {
     echo "  自动认证   : auto=$auto | watch进程=$svc | 间隔=${GR_SRUN_INTERVAL}s"
     echo "  最近一次   : $last"
     if [ "$srun_comp" != "yes" ]; then
-        adv="深澜认证组件未安装：请用电脑端“组件管理器”菜单 5 安装，或执行 sh install.sh --component srun"
+        adv="深澜认证组件未安装：请用电脑端桌面软件 GrayRouter Desk「组件」页安装，或执行 sh install.sh --component srun"
     elif [ "$cfg" != "ok" ]; then
-        adv="先填账号密码：在电脑上运行组件管理器菜单 6，或 grayrouter-owrt srun set --domain D --username U --user-type T --password-stdin"
+        adv="先填账号密码：在电脑端桌面软件 GrayRouter Desk「深澜」页填写，或 grayrouter-owrt srun set --domain D --username U --user-type T --password-stdin"
     elif [ "$mode" != "router" ]; then
         adv="当前 AP 模式：配置已保存，但 AP 下探测走的是上游网络（在线不代表已过深澜）；需现场 router on 并把 WAN 口接校园网后再 srun login / srun auto on"
     elif [ "$has_ip" != "yes" ]; then
@@ -1070,7 +1070,7 @@ component_verify() {
                 echo "校验未通过：以下文件与 $GR_MANIFEST 不一致（被改动或损坏）："
                 out=$(sha256sum -c "$GR_MANIFEST" 2>&1 || true)
                 printf '%s\n' "$out" | awk '!/: OK$/'
-                echo "  → 请用电脑端组件管理器「更新 / 修复」，或重新安装对应组件。"
+                echo "  → 请用电脑端桌面软件 GrayRouter Desk「更新」页，或重新安装对应组件。"
             fi
             return 1 ;;
     esac
@@ -1579,7 +1579,7 @@ component_status() {
             "$base" "$camo" "$camo_run" "$srun" "$srun_cfg" "$srun_auto" "$svc" "$mode" "$iface" "$has_ip" "$online" "$ver" "$verify" "$(component_cn base)" "$(component_cn camo)" "$(component_cn srun)"
         return 0
     fi
-    # 机器可读首行（供电脑端组件管理器解析；不含密码）
+    # 机器可读首行（供电脑端桌面软件解析；不含密码）
     echo "COMPONENTS base=$base camo=$camo camo_run=$camo_run srun=$srun srun_cfg=$srun_cfg srun_auto=$srun_auto watch=$svc mode=$mode iface=$iface has_ipv4=$has_ip online=$online ver=$ver"
     echo "组件状态（GrayRouter OpenWrt Lite $ver）:"
     echo "  [基础组件] 已安装 | 程序版本 $ver"
@@ -1592,7 +1592,7 @@ component_status() {
         fi
         echo "             功能：UA2F 改明文 HTTP User-Agent + TTL=$GR_TTL + 随机 IPID + NTP 服务器/123 劫持"
     else
-        echo "  [伪装组件] 未安装（组件管理器选「安装伪装组件」，或执行 grayrouter-owrt component install camo）"
+        echo "  [伪装组件] 未安装（桌面软件「组件」页选「安装伪装组件」，或执行 grayrouter-owrt component install camo）"
     fi
     if [ "$srun" = "on" ]; then
         if [ "$srun_cfg" = "ok" ]; then
@@ -1603,7 +1603,7 @@ component_status() {
         echo "             自动认证 auto=$srun_auto | watch进程=$svc | 接口 $iface | 当前模式 $mode"
         echo "             运营商可选：1) 中国移动 cmcc   2) 中国联通 cucc   3) 中国电信 ctcc   4) 其他（学校自定义）"
     else
-        echo "  [深澜认证组件] 未安装（组件管理器选「安装深澜认证组件」，或执行 grayrouter-owrt component install srun）"
+        echo "  [深澜认证组件] 未安装（桌面软件「组件」页选「安装深澜认证组件」，或执行 grayrouter-owrt component install srun）"
         [ -f "$GR_SRUN_CFG" ] && echo "             提示：账号配置 $GR_SRUN_CFG 仍在，重装组件后可直接使用"
     fi
 }
@@ -1626,7 +1626,7 @@ component_install() {
             component_supported "$what" || die "当前设备不支持安装 $(component_cn "$what")：$(component_support_reason "$what")；基础组件及体检/更新等通用功能仍可使用"
             ;;
     esac
-    pkg=$(component_find_pkg) || die "未找到安装包（install.sh）。请从电脑端运行“组件管理器”（会自动上传安装包），或把 openwrt-lite 目录传到 /tmp/openwrt-lite 后重试"
+    pkg=$(component_find_pkg) || die "未找到安装包（install.sh）。请从电脑端运行“桌面软件 GrayRouter Desk”（会自动上传安装包），或把 openwrt-lite 目录传到 /tmp/openwrt-lite 后重试"
     # overlay 空间预检（与组件表估算一致；不足时拒绝安装）
     local need free_kb need_mb free_mb
     need=$(component_need_kb "$what")

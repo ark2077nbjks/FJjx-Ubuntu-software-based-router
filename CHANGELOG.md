@@ -1,3 +1,12 @@
+## OpenWrt Lite v0.6.10 · 2026-12-20
+
+### 命令行组件管理器并入桌面端（CLI 移除）
+
+- **功能核对**：manage.ps1 的 19 个 Action（status / components / install-camo / remove-camo / camo-on|off / install-srun / remove-srun / srun-check|fill|login|auto-on|auto-off / logs / diag / check-config / update / web / native-help）在桌面端 GrayRouter Desk 全部有对应页面与功能，且桌面端另有自动探测路由器、门户自动检测、百分比进度条等增强——CLI 无保留必要。
+- **移除**：`openwrt-lite/tools/`（manage.ps1、srun-setup.ps1）删除；电脑侧入口 `组件管理器.cmd`、`srun-fill.cmd` 删除；安装包不再包含 tools/。
+- **文案**：路由器端 grayrouter-owrt 全部"组件管理器"引导文案统一改为"桌面软件 GrayRouter Desk 对应页面"。
+- **版本**：统一 `0.6.10`；路由器端脚本无逻辑改动。`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.10`：`grayrouter-openwrt-lite-0.6.10.tar.gz` + `grayrouter-desk-0.6.10-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.9 · 2026-12-20
 
 ### 仪表盘按 FlClash 实机截图重排

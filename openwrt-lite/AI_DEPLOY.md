@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.9`，单独走 Release
-`openwrt-lite-v0.6.9`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.6.10`，单独走 Release
+`openwrt-lite-v0.6.10`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
@@ -28,6 +28,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 0.6.7：路由器端 `srun set` 允许空 user_type（=校园网）+ 新增 `srun detect [--json]`（nc 探测 generate_204，解析状态码与 Location → portal_host）；桌面端 `RouterApi.srunDetect` / `AppState.detectSrunPortal` / 深澜页「自动检测门户」按钮（204 提示直连、3xx 自动填 domain、AP 模式提示仅作参考）、运营商加「校园网」胶囊（映射空值）；发布包 `grayrouter-desk-0.6.7-windows-x64.zip`，路由器端需更新到 0.6.7。
 0.6.8：capabilities 增加 gateway/dns/load1/5/15/uptime_s/procs/conntrack/leases/stat_idle/stat_total（CPU% 由桌面端两次刷新差分计算，`AppState.cpuPercent`）；`overview_page.dart` 整页重写为 FlClash 响应式网格（_ServiceCard/_CamoCard 玻璃卡+GrSwitch+camo status 分项解析/_NetCard/_MemCard/_StoreCard/_RunCard/_QuickBar），导航第一项改名「仪表盘」；发布包 `grayrouter-desk-0.6.8-windows-x64.zip`，路由器端需更新到 0.6.8。
 0.6.9：按 FlClash 实机截图重排仪表盘（Hero 大卡 + 大圆开关 + 上/下双卡 + 开关卡对 + IP/存储 + 服务/运行 + 内存）；capabilities 增加 net_iface/net_rx_bytes/net_tx_bytes，AppState 差分得 netUpBps/netDownBps；发布包 `grayrouter-desk-0.6.9-windows-x64.zip`，路由器端需更新到 0.6.9。
+
+0.6.10：**命令行组件管理器（manage.ps1 / srun-setup.ps1 / 组件管理器.cmd）移除，全部功能并入桌面端 GrayRouter Desk**（功能核对：19 个 Action 全部有 GUI 入口，另含自动探测路由器与门户检测）；`tools/` 目录删除，脚本文案统一为“桌面软件 GrayRouter Desk 对应页面”；桌面端为唯一管理入口。
 
 ## 一键部署（二选一）
 
