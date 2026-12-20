@@ -1849,6 +1849,65 @@ show_diag() {
     echo "=== interfaces ==="; ip -4 addr 2>/dev/null | grep -E "^[0-9]+:|inet "
 }
 
+# ---------------- 配置导出/导入（0.7.2：打包恢复 /etc/grayrouter-owrt 与 ua2f 配置） ----------------
+
+config_export() {
+    command -v tar >/dev/null 2>&1 || { echo "config export: tar 不可用" >&2; exit 1; }
+    local files="" f
+    for f in "$GR_ETC" /etc/config/ua2f; do
+        [ -e "$f" ] && files="$files $f"
+    done
+    if [ -z "$files" ]; then
+        echo "config export: 没有可导出的配置" >&2
+        exit 1
+    fi
+    # tar.gz 直接输出到 stdout（电脑侧 ssh > 本地文件；桌面端 execBytes 读原始字节）。
+    # shellcheck disable=SC2086
+    tar czf - $files 2>/dev/null
+}
+
+config_import() {
+    local from="" json=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --from) from=${2:-}; shift 2 ;;
+            --json) json=1; shift ;;
+            *) echo "config import: 未知参数 $1" >&2; exit 2 ;;
+        esac
+    done
+    if [ -z "$from" ]; then
+        echo "config import: 需要 --from <tar.gz 路径>" >&2
+        exit 2
+    fi
+    [ -f "$from" ] || { echo "config import: 文件不存在 $from" >&2; exit 1; }
+    if ! tar tzf "$from" 2>/dev/null | grep -q "etc/grayrouter-owrt/"; then
+        echo "config import: 不是有效的 GrayRouter 配置包（缺 etc/grayrouter-owrt/）" >&2
+        exit 1
+    fi
+    # 导入前先备份当前配置到 /tmp（重启即失效，仅作防呆）。
+    local backup="/tmp/gr-config-backup-$(date '+%Y%m%d%H%M%S').tar.gz"
+    tar czf "$backup" -C / etc/grayrouter-owrt 2>/dev/null
+    tar xzf "$from" -C / 2>/dev/null || { echo "config import: 解包失败（未改动，备份 $backup）" >&2; exit 1; }
+    local n
+    n=$(tar tzf "$from" 2>/dev/null | grep -c .)
+    # 恢复后重放服务状态：伪装开启（规则重建读取新配置），深澜守护按标记恢复。
+    local camo_restart=off watch_restart=off
+    if camo_installed; then
+        camo_on >/dev/null 2>&1 && camo_restart=on
+    fi
+    if srun_installed && [ -f "$GR_SRUN_MARK" ]; then
+        srun_ensure >/dev/null 2>&1 && watch_restart=on
+    fi
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"files":%d,"backup":"%s","camo":"%s","watch":"%s","message":"配置导入完成：恢复 %d 项，伪装 %s，守护 %s；导入前配置备份在 %s"}\n' \
+            "$n" "$(json_esc "$backup")" "$camo_restart" "$watch_restart" "$n" \
+            "$camo_restart" "$watch_restart" "$(json_esc "$backup")"
+    else
+        echo "配置导入完成：恢复 $n 项，伪装 $camo_restart，守护 $watch_restart。"
+        echo "导入前配置备份：$backup（/tmp，重启失效）"
+    fi
+}
+
 usage() {
     cat <<EOF
 用法: grayrouter-owrt <命令>
@@ -1879,6 +1938,11 @@ usage() {
                           安装、修复或更新组件（需本地已有安装包，如 /tmp/openwrt-lite）
   component remove camo|srun|base|all [--purge-config]
                           卸载组件（卸载深澜默认保留 srun.yaml 账号配置）
+  config export           导出配置（/etc/grayrouter-owrt + ua2f 配置）：tar.gz 直接输出到
+                          stdout（电脑侧 ssh > 本地文件；桌面端读原始字节保存）
+  config import --from /tmp/x.tar.gz [--json]
+                          导入配置包覆盖 /etc/grayrouter-owrt（导入前自动备份到 /tmp），
+                          并按当前安装状态重启伪装与深澜守护
   diag                    排障信息
 
 说明：改 root 密码、网络接口、Wi-Fi、重启、sysupgrade 固件升级等，请直接用 OpenWrt 原生方式
@@ -1945,6 +2009,13 @@ case "$cmd" in
             update) shift 2; component_update "$@" ;;
             install) shift 2; component_install "$@" ;;
             remove) shift 2; component_remove "$@" ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    config)
+        case "${2:-}" in
+            export) shift 2; config_export "$@" ;;
+            import) shift 2; config_import "$@" ;;
             *) usage; exit 2 ;;
         esac
         ;;

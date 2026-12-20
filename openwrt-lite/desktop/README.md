@@ -4,24 +4,24 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.7.1`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.7.1-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.1，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.7.2`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.7.2-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.2，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 页面：0.7.2 起为 **6 页**——仪表盘 / 组件（伪装+深澜并入，安装卸载开关修复与详细配置、导出导入配置）/ 体检 / 更新 / 日志 / 设置
+- 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。0.7.1 起仪表盘卡片右上角「>」详情面板的内存细分 / 进程占用 / 逐接口字节需路由器端 **0.7.1+**（旧版对应行显示「—」）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
 
-## 8 个页面
+## 6 个页面（0.7.2 起伪装/深澜并入组件）
 
 | 页面 | 做什么 |
 |---|---|
-| 概览 | 设备型号 / 系统 / 内核 / 架构、状态胶囊（模式 / 架构 / 程序校验 / 包管理）；6 张卡片：基础组件、伪装组件、深澜认证、存储与内存、配置体检、联网探测；常用操作入口 |
-| 组件 | `base` / `camo` / `srun` 支持矩阵（已安装 / 运行中 / 所需空间 / 是否支持本机架构及原因）；安装、修复（重装）、卸载（可选删除账号配置）、伪装开关、深澜配置入口 |
-| 伪装 | 伪装总开关（`camo on/off`）、AP 模式提示、`camo status` 实时输出（UA2F / TTL / IPID / NTP 劫持 / 生效范围）、四层原理说明 |
-| 深澜 | 门户域名、学号、运营商（移动 / 联通 / 电信 / 自定义）、密码（不回显，经 stdin 写入）；测试登录（`srun login --debug`，输出脱敏）；自动认证开关；深澜体检（`srun check`） |
+| 仪表盘 | FlClash 实机布局：Hero 玻璃卡（状态胶囊 + 大 IP + 大圆伪装开关）、上传/下载双卡（右上角「>」右侧滑出详情面板）、伪装/深澜快速开关卡、内网 IP（含 AP/Router 模式 SegmentedControl）、存储/内存进度卡、服务状态/运行状态/网络信息卡；卡片右上角「>」打开右侧详情面板 |
+| 组件 | `base` / `camo` / `srun` 三张分组卡：安装、修复（重装）、卸载（可选删除账号配置）、开关；伪装配置（总开关 + `camo status` 实时输出 + 四层原理）与深澜配置（门户域名、学号、运营商、密码经 stdin 写入、门户自动检测、测试登录、自动认证、深澜体检）**内嵌在对应卡里**；维护卡：重新校验 / **导出配置 / 导入配置**（含深澜账号，明文，提示妥善保管） |
 | 体检 | `check-config --json` 12 项逐项结果（通过 / 警告 / 不足 / 提示）、修复建议、版本对比（路由器端 vs 内置包） |
 | 更新 | 版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」 |
 | 日志 | 认证结果、认证输出（脱敏）、自动守护日志、诊断信息（`grayrouter-owrt diag`）、深澜体检；一键刷新 / 复制 |
-| 设置 | 连接（主机 / 端口 / 用户 / 私钥或密码）、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于 |
+| 设置 | 连接（主机 / 端口 / 用户 / 私钥或密码）、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md） |
 
 ## 界面：FlClash 同款 `prism_ui` 液态玻璃
 

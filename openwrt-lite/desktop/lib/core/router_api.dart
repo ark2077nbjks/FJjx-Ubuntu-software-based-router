@@ -167,6 +167,26 @@ class RouterApi {
     return r.text;
   }
 
+  /// 导出配置（0.7.2）：路由器端把 /etc/grayrouter-owrt + ua2f 配置打成 tar.gz
+  /// 直接输出到 stdout，桌面端经 execBytes 读原始字节（不按文本解码）。
+  Future<({String file, List<int> bytes})> configExport() async {
+    final r = await client.execBytes('grayrouter-owrt config export');
+    if (!r.ok || !r.gzip || r.out.isEmpty) {
+      throw RouterException('导出失败（rc=${r.code}）：${r.err}', code: r.code);
+    }
+    return (file: 'grayrouter-config.tar.gz', bytes: r.out);
+  }
+
+  /// 导入配置（0.7.2）：remotePath 为已上传到路由器 /tmp 的 tar.gz 路径。
+  Future<String> configImport(String remotePath) async {
+    final r = await client.exec('grayrouter-owrt config import --from ${shellQuote(remotePath)} --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (r.code != 0 || j == null || j['ok'] != true) {
+      throw RouterException('导入失败（rc=${r.code}）：${r.text}', code: r.code);
+    }
+    return _jsonStr(j['message']) ?? r.text;
+  }
+
   Future<String> _text(String cmd) async {
     final r = await client.exec(cmd);
     if (r.code != 0) {

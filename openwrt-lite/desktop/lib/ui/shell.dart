@@ -10,13 +10,11 @@ import 'package:window_manager/window_manager.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import 'glyphs.dart';
-import 'pages/camo_page.dart';
 import 'pages/check_page.dart';
 import 'pages/components_page.dart';
 import 'pages/logs_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/settings_page.dart';
-import 'pages/srun_page.dart';
 import 'pages/update_page.dart';
 import 'widgets.dart';
 
@@ -27,11 +25,10 @@ class NavItem {
   const NavItem(this.glyph, this.label, this.desc);
 }
 
+// 0.7.2：伪装页与深澜页并入组件页，导航 8 → 6。
 const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.dashboard, '仪表盘', '设备运行状态一屏总览'),
-  NavItem(AppGlyphs.puzzle, '组件', '安装、修复、卸载与开关组件'),
-  NavItem(AppGlyphs.vpn, '伪装', 'UA2F / TTL / IPID / NTP 劫持'),
-  NavItem(AppGlyphs.wifi, '深澜', '校园网账号、测试登录与自动认证'),
+  NavItem(AppGlyphs.puzzle, '组件', '安装卸载、开关修复与详细配置'),
   NavItem(AppGlyphs.verified, '体检', '配置是否够用（12 项逐项检查）'),
   NavItem(AppGlyphs.cloudDownload, '更新', '上传内置安装包并更新（保留配置）'),
   NavItem(AppGlyphs.logs, '日志', '认证日志、诊断信息与深澜体检'),
@@ -40,7 +37,9 @@ const List<NavItem> kNavItems = [
 
 class Shell extends StatefulWidget {
   final AppState state;
-  const Shell({super.key, required this.state});
+  final int initialIndex;
+
+  const Shell({super.key, required this.state, this.initialIndex = 0});
 
   @override
   State<Shell> createState() => _ShellState();
@@ -54,6 +53,7 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    _index = widget.initialIndex.clamp(0, kNavItems.length - 1);
     _sub = widget.state.toasts.listen((t) {
       if (!mounted) return;
       showGrBanner(context, t.text, error: t.error);
@@ -88,14 +88,10 @@ class _ShellState extends State<Shell> {
       case 1:
         page = ComponentsPage(state: s, onNavigate: _go);
       case 2:
-        page = CamoPage(state: s, onNavigate: _go);
-      case 3:
-        page = SrunPage(state: s, onNavigate: _go);
-      case 4:
         page = CheckPage(state: s, onNavigate: _go);
-      case 5:
+      case 3:
         page = UpdatePage(state: s, onNavigate: _go);
-      case 6:
+      case 4:
         page = LogsPage(state: s);
       default:
         page = SettingsPage(state: s);

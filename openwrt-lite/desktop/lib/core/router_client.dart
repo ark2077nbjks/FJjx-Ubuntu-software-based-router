@@ -57,8 +57,23 @@ class SshConnectOptions {
 
 abstract class RouterClient {
   Future<ExecResult> exec(String command, {String? stdinText});
+
+  /// 执行命令并返回 stdout 原始字节（0.7.2 配置导出用：tar.gz 二进制不能按文本解码）。
+  Future<ExecBytes> execBytes(String command, {String? stdinText});
+
   Future<void> uploadBytes(String remotePath, List<int> bytes, {void Function(int sent, int total)? onProgress});
   Future<void> close();
+}
+
+/// 原始字节命令结果：stdout 不做任何编码转换。
+class ExecBytes {
+  final int code;
+  final Uint8List out;
+  final String err;
+  const ExecBytes(this.code, this.out, this.err);
+
+  bool get ok => code == 0;
+  bool get gzip => out.length >= 2 && out[0] == 0x1f && out[1] == 0x8b;
 }
 
 class SshRouterClient implements RouterClient {
@@ -97,6 +112,14 @@ class SshRouterClient implements RouterClient {
     return _serial(() async {
       await _ensure();
       return _run(command, stdinText);
+    });
+  }
+
+  @override
+  Future<ExecBytes> execBytes(String command, {String? stdinText}) {
+    return _serial(() async {
+      await _ensure();
+      return _runBytes(command, stdinText);
     });
   }
 
@@ -257,6 +280,15 @@ class SshRouterClient implements RouterClient {
   }
 
   Future<ExecResult> _run(String command, String? stdinText) async {
+    final b = await _runBytes(command, stdinText);
+    return ExecResult(
+      b.code,
+      utf8.decode(b.out, allowMalformed: true),
+      b.err,
+    );
+  }
+
+  Future<ExecBytes> _runBytes(String command, String? stdinText) async {
     final client = _client;
     if (client == null) {
       throw const RouterException('尚未连接路由器', kind: 'connection');
@@ -283,11 +315,7 @@ class SshRouterClient implements RouterClient {
       throw RouterException('连接中断：${_short(e)}', kind: 'connection');
     }
     final code = session.exitCode ?? -1;
-    return ExecResult(
-      code,
-      utf8.decode(outBuf.takeBytes(), allowMalformed: true),
-      utf8.decode(errBuf.takeBytes(), allowMalformed: true),
-    );
+    return ExecBytes(code, outBuf.takeBytes(), utf8.decode(errBuf.takeBytes(), allowMalformed: true));
   }
 }
 

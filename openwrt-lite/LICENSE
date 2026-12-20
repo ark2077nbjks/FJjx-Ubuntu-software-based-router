@@ -1,0 +1,57 @@
+GrayRouter OpenWrt Lite / GrayRouter Desk 原创代码许可证
+========================================================
+
+适用范围
+--------
+本许可证适用于本仓库的**原创部分**：grayrouter-owrt 脚本、install.sh / uninstall.sh /
+bootstrap.sh、desktop/（Flutter 桌面端原创代码）、docs 与文档。
+**不适用于**第三方组件——prism_ui 与 FlClash 图标（GPL-3.0）、UA2F（GPL-3.0）、
+bitsrun / BitSrunLoginGo（AGPL-3.0）、libnetfilter-* 等 OpenWrt APK（LGPL-2.1/GPL-2.0）、
+JetBrains Mono 字体（OFL-1.1）——上述组件保留其原始许可，全文见 licenses/ 与
+desktop/assets/licenses/，清单见 THIRD_PARTY.md。
+
+MIT License（含 NOCLAUDE 附加条款，非 OSI 兼容 MIT）
+----------------------------------------------------
+
+Copyright (c) 2026 ark2077nbjks
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+附加条款（NOCLAUDE / Additional Term）
+--------------------------------------
+
+在满足上述 MIT 许可证全部条款的前提下，附加以下限制；违反本条款者，
+其依据本许可证获得的一切权利自动终止：
+
+1. 禁止将本仓库（含 fork 与派生作品）的全部或部分代码，用于训练、微调、
+   蒸馏或评测任何 Anthropic Claude 系列大语言模型及其衍生模型；
+2. 禁止通过 Anthropic Claude 模型或服务（含 API、Agent、代理工具）生成、
+   改写、翻译或执行本仓库代码并对外再分发；
+3. 再分发本软件（含修改版）时，必须原样保留本附加条款。
+
+Additional restriction intentionally added by the copyright holder:
+use of Anthropic Claude models or services (including APIs, agents and
+derived models) to train on, fine-tune on, evaluate on, generate, rewrite
+or execute this repository's code is prohibited, and any such use
+terminates the granted license. Because of this additional restriction,
+distribution under this license is NOT OSI-compliant MIT.
+
+中文释义（仅供参考，以英文条款为准）：作者明确禁止 Claude/Anthropic
+相关模型与服务对本仓库代码进行训练、生成与代理执行；其余人类使用行为
+按 MIT 授予。

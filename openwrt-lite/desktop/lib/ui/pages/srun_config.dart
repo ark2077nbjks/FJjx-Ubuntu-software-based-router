@@ -1,4 +1,5 @@
-// 深澜页：账号配置（写入 srun.yaml，密码走 SSH 标准输入）+ 自动认证开关 + 测试登录 + 深澜体检。
+// 深澜认证配置区块（0.7.2 起并入组件页，不再单独一页）：
+// 账号配置（写入 srun.yaml，密码走 SSH 标准输入）+ 自动认证开关 + 测试登录 + 深澜体检。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -23,101 +24,32 @@ String operatorCn(String t) {
   }
 }
 
-class SrunPage extends StatelessWidget {
+class SrunConfigSection extends StatelessWidget {
   final AppState state;
-  final void Function(int index) onNavigate;
 
-  const SrunPage({super.key, required this.state, required this.onNavigate});
+  const SrunConfigSection({super.key, required this.state});
 
   @override
   Widget build(BuildContext context) {
-    if (!state.connected) {
-      return const PageScroll(
-        children: [
-          EmptyHint(glyph: AppGlyphs.wifiOff, title: '尚未连接路由器', desc: '连接成功后才会显示深澜认证配置。'),
-        ],
-      );
-    }
     final cs = context.colorScheme;
     final st = state.state;
-    if (st == null) {
-      return PageScroll(
-        children: [
-          EmptyHint(
-            glyph: AppGlyphs.cloudDownload,
-            title: '基础组件未安装',
-            desc: '请先到「概览」上传安装包并安装 OpenWrt Lite。',
-            action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去概览安装')),
-          ),
-        ],
-      );
-    }
-    if (!st.srunInstalled) {
-      final info = state.components.where((c) => c.id == 'srun').toList();
-      final supported = info.isEmpty || info.first.supported;
-      final reason = info.isEmpty ? '' : info.first.reason;
-      return PageScroll(
-        children: [
-          GrCard(
-            radius: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
-            child: Column(
-              children: [
-                GrIconBox(AppGlyphs.wifi, cs.outline, size: 64),
-                const SizedBox(height: 16),
-                Text(
-                  '深澜认证组件未安装',
-                  style: AppTextStyle.title3
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: Text(
-                    supported
-                        ? '深澜认证组件包含 bitsrun（BitSrunLoginGo）与守护服务，用于登录校园网并在掉线后自动重登。安装后在这里填写学校门户、学号、运营商和密码。'
-                        : '当前设备不支持：${reason.isEmpty ? '不满足深澜认证组件的运行条件' : reason}',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyle.subheadline
-                        .of(context)
-                        .copyWith(color: cs.onSurfaceVariant, height: 1.55),
-                  ),
-                ),
-                if (supported) ...[
-                  const SizedBox(height: 20),
-                  TonalButtonTheme(
-                    size: TonalButtonSize.section,
-                    child: FilledButton.icon(
-                      onPressed: state.busy ? null : () => state.installComponent('srun'),
-                      icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
-                      label: const Text('安装深澜认证组件'),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
     final sc = state.srunCheck;
     final formKey = ValueKey('${sc?.config ?? ''}|${sc?.domain ?? ''}|${sc?.username ?? ''}|${sc?.usertype ?? ''}');
-    return PageScroll(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!st.isRouter) ...[
+        if (st != null && !st.isRouter) ...[
           const InfoBanner(
-            '当前是 AP 桥接模式：可以保存账号配置，但真正登录校园网需要现场把校园网线插原 WAN 口并切到 router 模式（grayrouter-owrt router on，180 秒内用 192.168.168.1 登录并执行 router confirm）。',
+            '当前是 AP 桥接模式：可以保存账号配置，但真正登录校园网需要现场把校园网线插原 WAN 口并切到 router 模式（180 秒内确认，见仪表盘模式切换）。',
             tone: GrTone.warn,
           ),
           const SizedBox(height: 14),
         ],
         const SectionTitle('深澜账号配置', glyph: AppGlyphs.account),
-        _SrunForm(key: formKey, state: state, sc: sc, isRouter: st.isRouter),
+        _SrunForm(key: formKey, state: state, sc: sc, isRouter: st?.isRouter ?? false),
         const SizedBox(height: 18),
         const SectionTitle('自动认证', glyph: AppGlyphs.sync),
-        _AutoCard(state: state, st: st),
+        if (st != null) _AutoCard(state: state, st: st),
         const SizedBox(height: 18),
         SectionTitle(
           '深澜体检',

@@ -5,8 +5,8 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 ## 一句话定位
 
-`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.7.1`，单独走 Release
-`openwrt-lite-v0.7.1`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
+`openwrt-lite/` 是原项目的**独立轻量后端/移植适配层**（版本 `0.7.2`，单独走 Release
+`openwrt-lite-v0.7.2`），不是 Ubuntu 后端的一个函数，也不是 LuCI 网页插件；它由
 `install.sh` / `uninstall.sh`（0.3.0 起支持按组件安装/卸载；0.4.0 起记录版本、空间不足时警告；0.5.0 起带架构守卫与 apk/opkg 适配）、`grayrouter-owrt` CLI（含 `component`
 组件管理、`version`、`capabilities`、`check-config --json`、`component update --json` 等机读接口）、`procd` 服务、`nftables` 规则、UA2F 二进制、深澜认证 bitsrun（压缩内置）和离线依赖组成，
 另附电脑侧脚本 `tools/manage.ps1`（中文组件管理器：组件安装/卸载/更新/填账号/测试登录/配置体检，全部动作支持 `-Json`；0.3.1 起
@@ -38,6 +38,9 @@ OpenWrt 25.12.6，`mipsel_24kc`）上，用最少步骤安装并启用 GrayRoute
 
 0.7.1：仪表盘卡片右上角「>」打开右侧滑出液态玻璃详情面板（FlClash 仪表盘内存卡同款：背景 45% 遮罩、250ms easeOutCubic 滑入、ESC/遮罩/×/再点关闭、窄窗底部升起）；内存/存储、运行状态、上传/下载、服务状态四卡接入；capabilities 新增 `mem_cached_kb`/`mem_buffers_kb`/`mem_slab_kb`、`procs_detail`（进程内存 Top）、`net_devs`（逐接口字节），旧版路由器端显示「—」。
 发布包 `grayrouter-desk-0.7.1-windows-x64.zip`，详情面板完整数据需路由器端更新到 0.7.1。
+
+0.7.2：伪装页与深澜页并入组件页（导航 8→6），配置全部内嵌组件卡；新增 `config export/import`（导出 /etc/grayrouter-owrt + ua2f 配置为 tar.gz，JSON 走 base64；导入恢复并重启伪装/守护，导入前备份到 /tmp），桌面端组件页维护卡导出/导入（含深澜账号，提示妥善保管）；仪表盘网络模式改 FlClash 出站模式同款 SegmentedControl；许可改双层——原创部分 MIT+NOCLAUDE（LICENSE），第三方保留原许可（THIRD_PARTY.md）。
+发布包 `grayrouter-desk-0.7.2-windows-x64.zip`，config export/import 需路由器端更新到 0.7.2。
 
 ## 一键部署（二选一）
 

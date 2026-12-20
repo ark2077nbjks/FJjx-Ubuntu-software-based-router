@@ -530,7 +530,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '桌面端 v$kAppVersion · 内置安装包 $pkg · 路由器端 grayrouter-owrt v0.5.0+ · Flutter + prism_ui（FlClash 同款设计系统）+ dartssh2 直连 SSH',
+                  '桌面端 v$kAppVersion · 内置安装包 $pkg · 路由器端 grayrouter-owrt v0.5.0+ · Flutter + prism_ui（FlClash 同款设计系统）+ dartssh2 直连 SSH · 原创部分以 MIT+NOCLAUDE 许可发布（第三方组件见 THIRD_PARTY.md）',
                   style: AppTextStyle.footnote
                       .of(context)
                       .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),

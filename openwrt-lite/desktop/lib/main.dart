@@ -30,7 +30,10 @@ Future<void> main() async {
 
 class GrayRouterApp extends StatelessWidget {
   final AppState state;
-  const GrayRouterApp({super.key, required this.state});
+
+  /// 预览/截图入口可覆盖首页（生产恒为 null → Shell）。
+  final Widget? child;
+  const GrayRouterApp({super.key, required this.state, this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +60,7 @@ class GrayRouterApp extends StatelessWidget {
           child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
       },
-      home: Shell(state: state),
+      home: child ?? Shell(state: state),
     );
   }
 }

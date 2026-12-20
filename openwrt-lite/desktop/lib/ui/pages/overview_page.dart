@@ -46,7 +46,7 @@ class OverviewPage extends StatelessWidget {
                     size: TonalButtonSize.section,
                     glyph: AppGlyphs.settings,
                     label: '连接设置',
-                    onPressed: () => onNavigate(7),
+                    onPressed: () => onNavigate(5),
                   ),
                 ],
               ),
@@ -958,34 +958,26 @@ class _IpCard extends StatelessWidget {
           const SizedBox(height: 14),
           _DashHeader(accent: cs.primary, title: '网络模式'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TonalButtonTheme(
-                size: TonalButtonSize.section,
-                child: TonalButton(
-                  size: TonalButtonSize.section,
-                  glyph: AppGlyphs.swap,
-                  label: isRouter ? 'Router ✓' : '切 Router',
-                  onPressed: state.busy ? null : () => _modeAction(context, isRouter ? 'confirm' : 'on'),
-                ),
-              ),
-              TonalButtonTheme(
-                size: TonalButtonSize.section,
-                child: TonalButton(
-                  size: TonalButtonSize.section,
-                  glyph: AppGlyphs.undo,
-                  label: '切回 AP',
-                  onPressed: !isRouter || state.busy ? null : () => _modeAction(context, 'off'),
-                ),
-              ),
-            ],
+          // FlClash 出站模式同款分段选择：AP 桥接 | Router 路由。
+          // 点击另一段切换（弹危险确认）；Router 模式下再点当前段 = 确认（不再 180 秒回滚）。
+          SegmentedControl<int>(
+            segments: const [(0, 'AP 桥接'), (1, 'Router 路由')],
+            value: isRouter ? 1 : 0,
+            onChanged: (int v) {
+                if (state.busy) return;
+                if (v == 1 && isRouter) {
+                  _modeAction(context, 'confirm');
+                } else if (v == 1) {
+                  _modeAction(context, 'on');
+                } else if (!isRouter) {
+                  _modeAction(context, 'off');
+                }
+              },
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             isRouter
-                ? 'Router 模式：若尚未点「Router ✓」确认，180 秒后会自动回滚 AP。'
+                ? 'Router 模式：再点一次「Router 路由」段即可确认，不确认 180 秒后自动回滚 AP。'
                 : 'AP 桥接模式：伪装仅对本机流量生效；接入校园网请切 Router。',
             style: AppTextStyle.caption1
                 .of(context)
@@ -1092,7 +1084,7 @@ class _ServiceCard extends StatelessWidget {
                 MinIconButtonTheme(
                   child: IconButton(
                     tooltip: '打开体检页',
-                    onPressed: () => state.onNavigateOf?.call(4),
+                    onPressed: () => state.onNavigateOf?.call(2),
                     icon: GlyphIcon(AppGlyphs.target, size: 16),
                   ),
                 ),

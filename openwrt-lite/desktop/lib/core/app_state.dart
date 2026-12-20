@@ -460,6 +460,25 @@ class AppState extends ChangeNotifier {
 
   // ---------------- 组件 ----------------
 
+  /// 导出路由器配置（0.7.2）：打包 /etc/grayrouter-owrt/（含深澜账号，明文，注意保管）保存到本机。
+  Future<void> exportConfig(String savePath) async {
+    await _run('正在导出路由器配置 …', () async {
+      final r = await api.configExport();
+      await File(savePath).writeAsBytes(r.bytes, flush: true);
+      return '配置已导出到 $savePath（含深澜账号，请妥善保管）';
+    });
+  }
+
+  /// 导入路由器配置（0.7.2）：上传本机导出的 tar.gz 到 /tmp，路由器端校验并恢复后重启相关服务。
+  Future<void> importConfig(String filePath) async {
+    await _run('正在上传并导入路由器配置 …', () async {
+      final bytes = await File(filePath).readAsBytes();
+      await client.uploadBytes('/tmp/gr-config-import.tar.gz', bytes, onProgress: _reportUploadProgress);
+      final msg = await api.configImport('/tmp/gr-config-import.tar.gz');
+      return msg;
+    });
+  }
+
   Future<void> installComponent(String id) async {
     final cn = componentName(id);
     await _run('正在上传安装包并安装 $cn …', () async {

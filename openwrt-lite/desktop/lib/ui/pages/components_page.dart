@@ -1,4 +1,6 @@
-// 组件页：基础 / 伪装 / 深澜 三个组件的安装、修复、卸载与开关。
+// 组件页 0.7.2：基础 / 伪装 / 深澜三个组件的统一管理中心 ——
+// 安装、修复、卸载、开关与详细配置（伪装/深澜不再单独一页）全部在这里，
+// 另有配置导出/导入（含深澜账号，明文，提示妥善保管）。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -6,7 +8,10 @@ import 'package:prism_ui/prism_ui.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../glyphs.dart';
+import '../native_dialog.dart';
 import '../widgets.dart';
+import 'camo_config.dart';
+import 'srun_config.dart';
 
 class ComponentsPage extends StatelessWidget {
   final AppState state;
@@ -33,10 +38,10 @@ class ComponentsPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '基础组件未安装',
-            desc: '路由器上还没有 OpenWrt Lite 基础组件，先到「概览」点「上传安装包并安装」。',
+            desc: '路由器上还没有 OpenWrt Lite 基础组件，先到「仪表盘」点「上传安装包并安装」。',
             action: FilledButton(
               onPressed: () => onNavigate(0),
-              child: const Text('去概览安装'),
+              child: const Text('去仪表盘安装'),
             ),
           ),
         ],
@@ -46,7 +51,8 @@ class ComponentsPage extends StatelessWidget {
     return PageScroll(
       children: [
         const InfoBanner(
-          '组件统一由路由器端管理：安装/修复时桌面端会把内置安装包上传到路由器 /tmp 临时目录，完成后自动清理；卸载某个组件不会影响其它组件与账号配置。',
+          '伪装与深澜已并入本页：安装 / 卸载 / 开关 / 修复 / 详细配置都在对应组件卡里完成。'
+          '安装、修复时会把内置安装包上传到路由器 /tmp 临时目录，完成后自动清理；卸载某个组件不会影响其它组件与账号配置。',
           tone: GrTone.info,
           glyph: AppGlyphs.info,
         ),
@@ -55,7 +61,7 @@ class ComponentsPage extends StatelessWidget {
           const EmptyHint(
             glyph: AppGlyphs.puzzle,
             title: '没有组件信息',
-            desc: '路由器端未返回组件表（可能是旧版后端），请先到「更新」页升级到 0.5.0。',
+            desc: '路由器端未返回组件表（可能是旧版后端），请先到「更新」页升级。',
           )
         else
           for (final c in list)
@@ -203,6 +209,12 @@ class _ComponentCard extends StatelessWidget {
               children: _actions(context, blocked),
             ),
           ),
+          // 0.7.2：伪装/深澜详细配置直接内嵌在组件卡里（不再单独一页）。
+          if (c.installed && c.supported && (c.id == 'camo' || c.id == 'srun')) ...[
+            const Divider(height: 28),
+            if (c.id == 'camo') CamoConfigSection(state: state),
+            if (c.id == 'srun') SrunConfigSection(state: state),
+          ],
         ],
       ),
     );
@@ -258,19 +270,6 @@ class _ComponentCard extends StatelessWidget {
           ];
         }
         return [
-          if (c.running)
-            TonalButton(
-              size: TonalButtonSize.section,
-              glyph: AppGlyphs.block,
-              label: '关闭伪装',
-              onPressed: busy ? null : state.camoOff,
-            )
-          else
-            FilledButton.icon(
-              onPressed: busy ? null : state.camoOn,
-              icon: GlyphIcon(AppGlyphs.bolt, size: 18),
-              label: const Text('开启伪装'),
-            ),
           TonalButton(
             size: TonalButtonSize.section,
             glyph: AppGlyphs.wrench,
@@ -290,11 +289,6 @@ class _ComponentCard extends StatelessWidget {
           ];
         }
         return [
-          FilledButton.icon(
-            onPressed: () => onNavigate(3),
-            icon: GlyphIcon(AppGlyphs.edit, size: 18),
-            label: const Text('配置账号'),
-          ),
           TonalButton(
             size: TonalButtonSize.section,
             glyph: AppGlyphs.wrench,
@@ -381,14 +375,75 @@ class _MaintenanceCard extends StatelessWidget {
                 .copyWith(color: cs.onSurfaceVariant, height: 1.55, fontSize: 13),
           ),
           const SizedBox(height: 12),
-          TonalButton(
+          TonalButtonTheme(
             size: TonalButtonSize.section,
-            glyph: AppGlyphs.refresh,
-            label: '重新校验状态',
-            onPressed: state.busy ? null : state.refresh,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.refresh,
+                  label: '重新校验状态',
+                  onPressed: state.busy ? null : state.refresh,
+                ),
+                TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.profiles,
+                  label: '导出配置',
+                  onPressed: state.busy ? null : () => _exportConfig(context),
+                ),
+                TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.cloudDownload,
+                  label: '导入配置',
+                  onPressed: state.busy ? null : () => _importConfig(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '导出内容为 /etc/grayrouter-owrt/ 整包（含伪装配置与深澜账号，明文保存），用于换路由器 / 重装后一键恢复；导入会用导出文件覆盖当前配置并重启相关服务。',
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
           ),
         ],
       ),
     );
+  }
+
+  static const String _tarFilter = '配置包 (tar.gz)\x00*.tar.gz;*.gz\x00所有文件\x00*.*\x00';
+
+  Future<void> _exportConfig(BuildContext context) async {
+    final now = DateTime.now();
+    final defaultName =
+        'grayrouter-config-${state.state?.ver ?? '0.7.2'}-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.tar.gz';
+    final path = NativeFilePicker.saveFile(
+      filter: _tarFilter,
+      defaultName: defaultName,
+      title: '导出路由器配置',
+    );
+    if (path == null) return;
+    await state.exportConfig(path);
+  }
+
+  Future<void> _importConfig(BuildContext context) async {
+    final path = NativeFilePicker.openFile(
+      filter: _tarFilter,
+      title: '导入路由器配置',
+    );
+    if (path == null) return;
+    if (!context.mounted) return;
+    final ok = await confirmDialog(
+      context,
+      title: '导入配置',
+      message: '将用所选配置包覆盖路由器当前 /etc/grayrouter-owrt/ 配置（含伪装配置与深澜账号），并重启相关服务。\n\n当前配置会先自动备份到路由器。确认导入？',
+      confirmLabel: '导入',
+      danger: true,
+    );
+    if (!ok) return;
+    await state.importConfig(path);
   }
 }
