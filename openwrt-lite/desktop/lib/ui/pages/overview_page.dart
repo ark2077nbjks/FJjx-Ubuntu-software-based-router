@@ -173,6 +173,8 @@ class OverviewPage extends StatelessWidget {
     return Column(
       spacing: 14,
       children: [
+        // 0.7.5 修复：Hero 状态卡在 flow 布局里也要置顶（FlClash flow 同款，任何宽度都不消失）。
+        _HeroCard(state: state, st: st, caps: state.caps),
         _row(context, [
           _SpeedCard(state: state, up: true),
           _SpeedCard(state: state, up: false),
@@ -202,6 +204,7 @@ class OverviewPage extends StatelessWidget {
     return Column(
       spacing: 14,
       children: [
+        _HeroCard(state: state, st: st, caps: state.caps),
         _SpeedCard(state: state, up: true),
         _SpeedCard(state: state, up: false),
         _ModeBarCard(state: state),
