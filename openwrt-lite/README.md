@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.6.2`，GitHub Release：`openwrt-lite-v0.6.2`（资产 `grayrouter-openwrt-lite-0.6.2.tar.gz` + 桌面端 `grayrouter-desk-0.6.2-windows-x64.zip`）。
+当前版本：`0.6.3`，GitHub Release：`openwrt-lite-v0.6.3`（资产 `grayrouter-openwrt-lite-0.6.3.tar.gz` + 桌面端 `grayrouter-desk-0.6.3-windows-x64.zip`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
@@ -31,6 +31,7 @@
 
 0.6.1 起桌面端的交互控件与 FlClash 对齐：次要操作统一用 `TonalButton`（raised surface 中性胶囊按钮，替代主色描边的 `OutlinedButton`），主操作仍用 `FilledButton`（主色胶囊），破坏性操作为 `AlertDialog(destructive: true)` 的最后一个红色文字按钮；顶栏/日志页操作按钮用 `TonalButtonTheme(glass: true)` + `TonalButtonGroup`（单块液态玻璃胶囊）；所有开关统一 `GrSwitch`（FlClash `DashboardSwitch` 同款尺寸包装）且整卡可点（伪装总开关、深澜自动认证），「记住密码」复选框改为 FlClash 表单行（标题在左、`Checkbox` 在右、整行可点）；三选一/二选一页签（日志三标签、登录方式）保持 `SegmentedControl`，深澜运营商四选一保持 `prism_ui Chip` 可选胶囊。
 0.6.2：桌面端页面切换加入 FlClash `FadePageRoute` 同款 200ms 淡入淡出（侧栏 250ms 展开/收起与各 prism 组件内建动画保持不变）；修复发布包未随附 GPL-3.0 / OFL-1.1 许可证文本的问题——`pubspec.yaml` 现把 `assets/licenses/` 与字体许可打包进 `flutter_assets`，并附 `assets/licenses/README.md` 说明源码获取地址。路由器端脚本无功能改动。
+0.6.3：桌面端上传安装包（更新 / 组件安装 / 首次安装）时，顶栏进度条改为确定性百分比（`uploadBytes` 增加 `onProgress` 回调 → `AppState.busyProgress` → `LinearProgressIndicator(value:)` + 顶栏百分比数字），其余短操作保持不定进度。
 
 ## 一键部署
 

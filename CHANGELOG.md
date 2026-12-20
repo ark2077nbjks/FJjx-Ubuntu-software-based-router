@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.3 · 2026-12-20
+
+### GrayRouter Desk：上传进度可视化（确定性百分比进度条）
+
+- `RouterClient.uploadBytes` 增加 `onProgress(sent, total)` 回调（32KB 分块发送时上报）；`PackageOps.uploadPackage / installComponent / installFromScratch / update` 透传到 `AppState.busyProgress`。
+- 顶栏忙碌区：上传安装包（更新、组件安装/修复、首次安装）时，3px 进度条变为 `LinearProgressIndicator(value:)` 确定性进度，并在标题栏右侧显示百分比；其余短操作仍为不定进度。
+- 版本统一 `0.6.3`（`VERSION` / 脚本头 / `pubspec 0.6.3+1` / `kAppVersion`），内置安装包重建；`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.3`：`grayrouter-openwrt-lite-0.6.3.tar.gz` + `grayrouter-desk-0.6.3-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.2 · 2026-12-20
 
 ### GrayRouter Desk：页面切换动画 + 发布包许可证合规

@@ -57,7 +57,7 @@ class SshConnectOptions {
 
 abstract class RouterClient {
   Future<ExecResult> exec(String command, {String? stdinText});
-  Future<void> uploadBytes(String remotePath, List<int> bytes);
+  Future<void> uploadBytes(String remotePath, List<int> bytes, {void Function(int sent, int total)? onProgress});
   Future<void> close();
 }
 
@@ -101,7 +101,7 @@ class SshRouterClient implements RouterClient {
   }
 
   @override
-  Future<void> uploadBytes(String remotePath, List<int> bytes) {
+  Future<void> uploadBytes(String remotePath, List<int> bytes, {void Function(int sent, int total)? onProgress}) {
     return _serial(() async {
       await _ensure();
       final client = _client!;
@@ -114,6 +114,7 @@ class SshRouterClient implements RouterClient {
       }
       final outBuf = BytesBuilder(copy: false);
       final errBuf = BytesBuilder(copy: false);
+      var sent = 0;
       final outDone = session.stdout.listen(outBuf.add).asFuture<void>();
       final errDone = session.stderr.listen(errBuf.add).asFuture<void>();
       try {
@@ -123,7 +124,13 @@ class SshRouterClient implements RouterClient {
           final end = i + chunk < bytes.length ? i + chunk : bytes.length;
           chunks.add(Uint8List.fromList(bytes.sublist(i, end)));
         }
-        await session.stdin.addStream(Stream<Uint8List>.fromIterable(chunks));
+        await session.stdin.addStream(
+          Stream<Uint8List>.fromIterable(chunks).map((c) {
+            sent += c.length;
+            onProgress?.call(sent, bytes.length);
+            return c;
+          }),
+        );
         await session.stdin.close();
         await Future.wait([outDone, errDone, session.done]);
       } catch (e) {

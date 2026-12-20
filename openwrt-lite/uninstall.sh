@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件卸载脚本（v0.6.2）
+#  GrayRouter OpenWrt Lite 组件卸载脚本（v0.6.3）
 #  用法（root）：
 #    sh uninstall.sh                               # 整体卸载（等同 --component all）
 #    sh uninstall.sh --component camo              # 只卸载伪装组件（UA2F/规则）

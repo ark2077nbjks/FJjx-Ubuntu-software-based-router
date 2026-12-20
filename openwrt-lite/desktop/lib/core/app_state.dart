@@ -35,6 +35,14 @@ class AppState extends ChangeNotifier {
   bool connecting = false;
   bool busy = false;
   String? busyLabel;
+
+  /// 当前操作的上传进度（0..1）；null = 无确定性进度（显示转圈/不定进度条）。
+  double? busyProgress;
+
+  void _reportUploadProgress(int sent, int total) {
+    busyProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : null;
+    notifyListeners();
+  }
   String? connError;
 
   Capabilities? caps;
@@ -275,6 +283,7 @@ class AppState extends ChangeNotifier {
     }
     busy = true;
     busyLabel = label;
+    busyProgress = null;
     notifyListeners();
     String? okMsg;
     try {
@@ -292,6 +301,7 @@ class AppState extends ChangeNotifier {
     } finally {
       busy = false;
       busyLabel = null;
+      busyProgress = null;
       notifyListeners();
       if (okMsg != null && okMsg.isNotEmpty) _toast(okMsg);
     }
@@ -302,14 +312,14 @@ class AppState extends ChangeNotifier {
   Future<void> installComponent(String id) async {
     final cn = componentName(id);
     await _run('正在上传安装包并安装 $cn …', () async {
-      await pkg.installComponent(id);
+      await pkg.installComponent(id, onProgress: _reportUploadProgress);
       return '$cn 安装完成';
     });
   }
 
   Future<void> installFromScratch() async {
     await _run('正在上传安装包并安装 OpenWrt Lite（约 1 分钟）…', () async {
-      await pkg.installFromScratch();
+      await pkg.installFromScratch(onProgress: _reportUploadProgress);
       return 'OpenWrt Lite 安装完成';
     });
   }
@@ -460,7 +470,7 @@ class AppState extends ChangeNotifier {
     lastUpdateError = null;
     await _run(force ? '正在强制重装/修复（保留配置）…' : '正在上传安装包并更新…', () async {
       try {
-        final outcome = await pkg.update(force: force);
+        final outcome = await pkg.update(force: force, onProgress: _reportUploadProgress);
         lastUpdate = outcome;
         if (!outcome.ok) {
           final msg = outcome.message.isNotEmpty ? outcome.message : _updateReasonText(outcome.reason);

@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.2`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.2-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
+- 版本：`0.6.3`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.3-windows-x64.zip`（解压后双击 `grayrouter_desk.exe`）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -48,6 +48,11 @@
 - **页面切换**：`shell.dart` 用 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate`、退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 的 FlClash 详情页切换同款。
 - **其余动画**：`PressSurface` 按压/悬停、`TonalButton` / `SegmentedControl`（250ms 滑块）、`Switch` / `Checkbox`、`AlertDialog`（404ms 弹簧缩放）、`BannerHost`（顶部横幅进出）、`LiquidGlass` 按下高光，全部沿用 prism_ui 内建实现。
 - **发布包合规**：`pubspec.yaml` 将 `assets/licenses/README.md`、两份 GPL-3.0 全文和 `assets/fonts/OFL.txt` 一并打进 `flutter_assets`，解压即可离线查阅。
+
+### 进度反馈（0.6.3）
+
+- **确定性上传进度**：`RouterClient.uploadBytes` 增加 `onProgress(sent, total)` 回调，按 32KB 分块发送时上报；`PackageOps.uploadPackage / installComponent / installFromScratch / update` 透传到 `AppState.busyProgress`（0..1）。
+- **顶栏显示**：忙碌时标题栏下 3px 进度条，上传类操作为 `LinearProgressIndicator(value: busyProgress)`（主色填充）+ 标题栏右侧百分比数字；其余短操作（刷新状态、开关伪装、保存账号等）保持不定进度动画。
 
 ## 安全模型
 

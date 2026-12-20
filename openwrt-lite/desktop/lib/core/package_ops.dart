@@ -61,10 +61,11 @@ class PackageOps {
   }
 
   /// 上传安装包到 /tmp/gr-pkg 并解包，返回远端包目录 /tmp/gr-pkg/openwrt-lite。
-  Future<String> uploadPackage() async {
+  /// [onProgress] 在上传期间回调（已发送字节 / 总字节），供界面显示进度条。
+  Future<String> uploadPackage({void Function(int sent, int total)? onProgress}) async {
     final bytes = await _tarBytes();
     await client.exec('rm -rf /tmp/gr-pkg /tmp/gr-pkg.tar.gz; mkdir -p /tmp/gr-pkg');
-    await client.uploadBytes('/tmp/gr-pkg.tar.gz', bytes);
+    await client.uploadBytes('/tmp/gr-pkg.tar.gz', bytes, onProgress: onProgress);
     final r = await client.exec(
       'tar -xzf /tmp/gr-pkg.tar.gz -C /tmp/gr-pkg && rm -f /tmp/gr-pkg.tar.gz '
       '&& test -f /tmp/gr-pkg/openwrt-lite/install.sh && echo GR_UNPACK_OK',
@@ -85,8 +86,8 @@ class PackageOps {
   }
 
   /// 安装/修复单个组件（camo/srun/base）：上传包 → 后端 component install → 清理。
-  Future<String> installComponent(String id) async {
-    final remote = await uploadPackage();
+  Future<String> installComponent(String id, {void Function(int sent, int total)? onProgress}) async {
+    final remote = await uploadPackage(onProgress: onProgress);
     try {
       return await api.componentInstall(id, remote);
     } finally {
@@ -95,8 +96,8 @@ class PackageOps {
   }
 
   /// 路由器上还没安装基础组件时：上传包后安装全部组件（与 PS 菜单 u 行为一致）。
-  Future<String> installFromScratch() async {
-    final remote = await uploadPackage();
+  Future<String> installFromScratch({void Function(int sent, int total)? onProgress}) async {
+    final remote = await uploadPackage(onProgress: onProgress);
     try {
       final r = await client.exec('sh $remote/install.sh --component all --install-deps');
       if (r.code != 0) {
@@ -109,7 +110,7 @@ class PackageOps {
   }
 
   /// 更新：上传包 → component update --from <包目录> --expect-version <包版本> [--force] --json。
-  Future<UpdateOutcome> update({bool force = false}) async {
+  Future<UpdateOutcome> update({bool force = false, void Function(int sent, int total)? onProgress}) async {
     final ver = await packageVersion();
     if (ver.isEmpty) {
       throw const RouterException(
@@ -117,7 +118,7 @@ class PackageOps {
         kind: 'package',
       );
     }
-    final remote = await uploadPackage();
+    final remote = await uploadPackage(onProgress: onProgress);
     try {
       final r = await client.exec(
         'grayrouter-owrt component update --from $remote --expect-version ${shellQuote(ver)}'

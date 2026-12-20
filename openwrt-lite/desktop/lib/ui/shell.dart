@@ -146,7 +146,9 @@ class _ShellState extends State<Shell> {
                             padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(999),
-                              child: const LinearProgressIndicator(
+                              child: LinearProgressIndicator(
+                                // 上传安装包时为确定性进度（0..1），其余操作为不定进度。
+                                value: s.busyProgress,
                                 minHeight: 3,
                                 backgroundColor: Color(0x00000000),
                               ),
@@ -407,6 +409,15 @@ class _TopBar extends StatelessWidget {
                 style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
               ),
             ),
+            if (state.busyProgress != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                '${(state.busyProgress!.clamp(0.0, 1.0) * 100).round()}%',
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: cs.onSurface),
+              ),
+            ],
             const SizedBox(width: 6),
           ],
           TonalButtonTheme(
