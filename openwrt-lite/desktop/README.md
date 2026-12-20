@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.6.7`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.6.7-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.6.8`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.6.8-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.6.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
@@ -58,6 +58,12 @@
 
 - **运营商「校园网」**：与原 Ubuntu 项目 `CampusLogin.cs` 约定一致（unicom / cmcc / telecom / **空 = 校园网**）；深澜页运营商胶囊首位为「校园网」（user_type 写空字符串），路由器端 `srun set` 已允许空值。
 - **门户自动检测**：路由器端新增 `srun detect [--json]`——在默认路由接口向 `connect.rom.miui.com/generate_204` 发 HTTP 请求（路由器无 curl/wget，用 nc 手写）：`204`=已直连、`3xx` 取 `Location` 提取门户地址（`portal_host`）、`200`=门户页；桌面端深澜页「自动检测门户」按钮调用 `RouterApi.srunDetect()`，重定向门户自动填入 domain 输入框，AP 模式提示结果仅作参考。
+
+### 仪表盘（0.6.8，FlClash 同款响应式网格）
+
+- **布局**：4 列（≥880px）/ 2 列（≥560）/ 1 列，导航第一项改名「仪表盘」。卡片：服务状态（绿，占 2 格：系统/SSH/校验/组件版本/运行时长）、伪装组件（玻璃卡占 2 格：`GrSwitch` 大开关 + UA2F/TTL/IPID/NTP 分项状态点，从 `camo status` 文本解析）、网络信息（模式/出口/LAN/网关/DNS/WAN）、运行内存（紫条）、存储 overlay（橙条）、运行状态（CPU 占用率、负载、连接数、在线设备、进程数、温度如实标注"设备无传感器"）、玻璃快捷操作条。
+- **数据**：capabilities 新增 `gateway/dns/load1/5/15/uptime_s/procs/conntrack/leases/stat_idle/stat_total`；CPU 占用率由桌面端对 `/proc/stat` jiffies 两次刷新做差分（`AppState.cpuPercent`，首刷为 `—`）。
+- **边界**：对 OpenWrt 原生功能只读不接管；伪装开关即 `camo on/off`。
 - **视觉**：`widgets.dart GrBar` 复刻 FlClash `_MemoryBar`——`ClipRRect(999)`、8 高、分段间 2px 间隔、`TweenAnimationBuilder` 按整百分比 `Expanded(flex:)` 变宽（250ms `Easing.standard`，两次轮询漂移不重放动画）；概览页 `_ResBarBlock` = 彩点 + 名称 + 百分比 / 进度条 / 明细行；胶囊显示「存储充足 · 内存充足」等阈值状态（≥90% 或余 <1MB 紧张，≥80% 或 <2MB 偏紧）。
 
 ### 无边框窗口（0.6.4，FlClash 同款）

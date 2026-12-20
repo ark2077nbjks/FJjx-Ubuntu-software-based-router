@@ -1,3 +1,11 @@
+## OpenWrt Lite v0.6.8 · 2026-12-20
+
+### 概览页 → FlClash 同款「仪表盘」
+
+- **布局重排**：概览页改名「仪表盘」，整页改为 FlClash 同款响应式网格（4 列 ≥880px / 2 列 ≥560 / 1 列）：服务状态（绿，占 2 格）、伪装组件（玻璃卡占 2 格 + 玻璃开关 + 四分项状态点）、网络信息、运行内存（紫）、存储 overlay（橙）、运行状态、玻璃快捷操作条。
+- **运行数据**：路由器端 capabilities 新增 `gateway/dns/load1/5/15/uptime_s/procs/conntrack/leases/stat_idle/stat_total`；CPU 占用率由桌面端两次刷新差分 `/proc/stat` 得出；温度因 R4AC（MT7628）无传感器，如实显示"设备无传感器"。
+- **真机**：路由器端已更新 0.6.7→0.6.8（伪装保持运行）；截图确认仪表盘网格、玻璃开关、四分项、网络信息、进度条、运行状态全部渲染正确。`flutter analyze` 0 issues、`flutter test` 22 项通过、`flutter build windows --release` 成功。Release `openwrt-lite-v0.6.8`：`grayrouter-openwrt-lite-0.6.8.tar.gz` + `grayrouter-desk-0.6.8-windows-x64.zip`（+ `.sha256`）。
+
 ## OpenWrt Lite v0.6.7 · 2026-12-20
 
 ### 深澜：校园网运营商 + 门户地址自动检测

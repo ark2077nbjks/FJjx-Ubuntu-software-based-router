@@ -39,6 +39,11 @@ class AppState extends ChangeNotifier {
   /// 当前操作的上传进度（0..1）；null = 无确定性进度（显示转圈/不定进度条）。
   double? busyProgress;
 
+  /// CPU 占用率（%）：两次刷新之间 /proc/stat 的非空闲差分比例；首次刷新为 null。
+  double? cpuPercent;
+  int? _lastStatIdle;
+  int? _lastStatTotal;
+
   void _reportUploadProgress(int sent, int total) {
     busyProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : null;
     notifyListeners();
@@ -321,6 +326,15 @@ class AppState extends ChangeNotifier {
     if (!connected) return;
     final cap = await api.capabilitiesOrNull();
     caps = cap;
+    final sIdle = cap?.statIdle;
+    final sTotal = cap?.statTotal;
+    if (sIdle != null && sTotal != null && _lastStatIdle != null && _lastStatTotal != null) {
+      final dt = sTotal - _lastStatTotal!;
+      final di = sIdle - _lastStatIdle!;
+      if (dt > 0) cpuPercent = ((1 - di / dt).clamp(0.0, 1.0) * 100);
+    }
+    _lastStatIdle = sIdle;
+    _lastStatTotal = sTotal;
     if (cap == null) {
       state = null;
       components = const <ComponentInfo>[];

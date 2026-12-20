@@ -1,4 +1,6 @@
-// 概览：FlClash 仪表盘风格 —— 顶部状态卡 + 6 张圆角状态卡 + 液态玻璃快捷操作条。
+// 仪表盘：FlClash 同款响应式网格（4/2/1 列）——服务状态、伪装玻璃开关、网络信息、
+// 内存/存储分段条、运行状态（CPU 占用率/负载/连接数/在线设备）与玻璃快捷操作条。
+// 对 OpenWrt 原生功能只读不接管；组件管理仍限于本工具的三层组件。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -23,7 +25,7 @@ class OverviewPage extends StatelessWidget {
             glyph: state.connecting ? AppGlyphs.sync : AppGlyphs.wifiOff,
             title: state.connecting ? '正在连接路由器…' : '尚未连接路由器',
             desc: state.connError ??
-                '请确认电脑已连接到路由器网络，并在「设置」里填写路由器地址、私钥或密码，然后点击连接。',
+                '请确认电脑已连接到路由器网络；也可以在「设置」里点「自动探测路由器」。',
             action: TonalButtonTheme(
               size: TonalButtonSize.section,
               child: Row(
@@ -52,425 +54,185 @@ class OverviewPage extends StatelessWidget {
     if (st == null) {
       return PageScroll(children: [_NotInstalled(state: state)]);
     }
-    final caps = state.caps;
-    final chk = state.check;
     return PageScroll(
       children: [
-        _HeroCard(state: state, st: st, caps: caps),
-        const SizedBox(height: 16),
         LayoutBuilder(
-          builder: (context, c) {
-            final cols = c.maxWidth >= 900 ? 3 : (c.maxWidth >= 560 ? 2 : 1);
-            const gap = 14.0;
-            final w = (c.maxWidth - gap * (cols - 1)) / cols;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                SizedBox(width: w, child: _baseCard(context, st)),
-                SizedBox(width: w, child: _camoCard(context, st, () => onNavigate(2))),
-                SizedBox(width: w, child: _srunCard(context, st, () => onNavigate(3))),
-                SizedBox(width: w, child: _resCard(context, caps)),
-                SizedBox(width: w, child: _checkCard(context, chk, () => onNavigate(4))),
-                SizedBox(width: w, child: _netCard(context, st, () => onNavigate(3))),
-              ],
-            );
-          },
+          builder: (context, c) => _grid(context, c.maxWidth),
         ),
         const SizedBox(height: 16),
-        _QuickActions(state: state, onNavigate: onNavigate),
+        _QuickBar(state: state, onNavigate: onNavigate),
       ],
     );
   }
 
-  Widget _baseCard(BuildContext context, RouterState st) => _StatCard(
-        glyph: AppGlyphs.memory,
-        tone: GrTone.info,
-        title: '基础组件',
-        value: 'v${st.ver}',
-        sub: st.verifyOk ? '程序文件完整（sha256 校验通过）' : '程序文件校验：${st.verify.isEmpty ? '未知' : st.verify}',
-        pill: StatusPill(st.verifyOk ? '校验 ok' : '校验异常', tone: st.verifyOk ? GrTone.ok : GrTone.warn),
-      );
+  // ---------------- 响应式网格（FlClash：4/2/1 列） ----------------
 
-  Widget _camoCard(BuildContext context, RouterState st, VoidCallback onTap) {
-    final tone = st.camoRunning ? GrTone.ok : (st.camoInstalled ? GrTone.warn : GrTone.neutral);
-    return _StatCard(
-      glyph: AppGlyphs.vpn,
-      tone: tone,
-      title: '伪装组件',
-      value: !st.camoInstalled ? '未安装' : (st.camoRunning ? '运行中' : '未开启'),
-      sub: 'UA2F · TTL · IPID · NTP 劫持',
-      pill: st.camoInstalled ? StatusPill(st.camoRunning ? '运行中' : '已关闭', tone: tone) : null,
-      onTap: onTap,
-    );
+  Widget _grid(BuildContext context, double w) {
+    if (w >= 880) return _grid4(context);
+    if (w >= 560) return _grid2(context);
+    return _grid1(context);
   }
 
-  Widget _srunCard(BuildContext context, RouterState st, VoidCallback onTap) {
-    String value;
-    GrTone tone;
-    if (!st.srunInstalled) {
-      value = '未安装';
-      tone = GrTone.neutral;
-    } else if (!st.srunCfgOk) {
-      value = '待填写账号';
-      tone = GrTone.warn;
-    } else if (st.onlineYes) {
-      value = '已在线';
-      tone = GrTone.ok;
-    } else if (st.srunAutoOn) {
-      value = st.watchRunning ? '自动认证中' : '自动认证（守护未运行）';
-      tone = st.watchRunning ? GrTone.ok : GrTone.warn;
-    } else {
-      value = '未开启自动认证';
-      tone = GrTone.info;
-    }
-    return _StatCard(
-      glyph: AppGlyphs.wifi,
-      tone: tone,
-      title: '深澜认证',
-      value: value,
-      sub: '接口 ${st.iface.isEmpty ? '-' : st.iface} · ${st.modeCn}',
-      pill: st.srunInstalled
-          ? StatusPill(st.srunAutoOn ? 'auto on' : 'auto off', tone: st.srunAutoOn ? GrTone.ok : GrTone.neutral)
-          : null,
-      onTap: onTap,
-    );
-  }
-
-  Widget _resCard(BuildContext context, Capabilities? caps) {
-    final cs = context.colorScheme;
-    final usedKb = caps?.overlayUsedKb;
-    final totalKb = caps?.overlayTotalKb;
-    final freeKb = caps?.overlayFreeKb;
-    final memAvail = caps?.memAvailKb;
-    final memTotal = caps?.memTotalKb;
-    final memUsed = (memTotal != null && memAvail != null && memTotal >= memAvail)
-        ? memTotal - memAvail
-        : null;
-
-    int? pct(int? part, int? total) =>
-        (part == null || total == null || total <= 0) ? null : (part * 100 / total).round();
-
-    GrTone storageTone;
-    String storageLabel;
-    if (usedKb == null || totalKb == null || freeKb == null) {
-      storageTone = GrTone.neutral;
-      storageLabel = '未知';
-    } else {
-      final usedPct = pct(usedKb, totalKb) ?? 0;
-      if (freeKb < 1024 || usedPct >= 90) {
-        storageTone = GrTone.fail;
-        storageLabel = '紧张';
-      } else if (freeKb < 2048 || usedPct >= 80) {
-        storageTone = GrTone.warn;
-        storageLabel = '偏紧';
-      } else {
-        storageTone = GrTone.ok;
-        storageLabel = '充足';
-      }
-    }
-
-    GrTone memTone;
-    String memLabel;
-    final memUsedPct = pct(memUsed, memTotal);
-    if (memUsed == null || memTotal == null) {
-      memTone = GrTone.neutral;
-      memLabel = '未知';
-    } else if (memUsedPct != null && memUsedPct >= 90) {
-      memTone = GrTone.fail;
-      memLabel = '紧张';
-    } else if (memUsedPct != null && memUsedPct >= 80) {
-      memTone = GrTone.warn;
-      memLabel = '偏紧';
-    } else {
-      memTone = GrTone.ok;
-      memLabel = '充足';
-    }
-
-    Color toneColor(GrTone t) => switch (t) {
-          GrTone.ok => cs.success,
-          GrTone.warn => cs.warning,
-          GrTone.fail => cs.destructive,
-          _ => cs.onSurfaceVariant,
-        };
-
-    GrTone worseTone(GrTone a, GrTone b) {
-      const rank = {GrTone.fail: 0, GrTone.warn: 1, GrTone.ok: 2, GrTone.neutral: 3, GrTone.info: 3, GrTone.primary: 3};
-      return (rank[a] ?? 3) <= (rank[b] ?? 3) ? a : b;
-    }
-
-    return GrCard(
-      radius: 28,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _row(BuildContext context, List<Widget> children, List<int> flex) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              GlyphIcon(AppGlyphs.dataUsage, size: 17, color: cs.onSurfaceVariant),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  '存储与内存',
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-              StatusPill('存储$storageLabel · 内存$memLabel', tone: worseTone(storageTone, memTone)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _ResBarBlock(
-            color: toneColor(storageTone),
-            label: '存储 overlay',
-            percentText: '${pct(usedKb, totalKb) ?? '-'}%',
-            detail:
-                '已用 ${formatKb(usedKb)} / 共 ${formatKb(totalKb)}（余 ${formatKb(freeKb)}）',
-            segments: [
-              (kb: usedKb ?? 0, color: toneColor(storageTone)),
-              (kb: freeKb ?? 0, color: cs.surfaceContainerHighest),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _ResBarBlock(
-            color: toneColor(memTone),
-            label: '运行内存',
-            percentText: '${memUsedPct ?? '-'}%',
-            detail: '已用 ${formatKb(memUsed)} / 共 ${formatKb(memTotal)}（余 ${formatKb(memAvail)}）',
-            segments: [
-              (kb: memUsed ?? 0, color: toneColor(memTone)),
-              (kb: memAvail ?? 0, color: cs.surfaceContainerHighest),
-            ],
-          ),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 14),
+            Expanded(flex: flex[i], child: children[i]),
+          ],
         ],
       ),
     );
   }
 
-  Widget _checkCard(BuildContext context, CheckResult? chk, VoidCallback onTap) {
-    final tone = chk == null
-        ? GrTone.neutral
-        : (chk.ok ? GrTone.ok : (chk.fail > 0 ? GrTone.fail : GrTone.warn));
-    return _StatCard(
-      glyph: AppGlyphs.verified,
-      tone: tone,
-      title: '配置体检',
-      value: chk == null ? '未检查' : (chk.ok ? '配置够用' : '${chk.fail} 项不足'),
-      sub: chk == null ? '点击进入体检页刷新' : '${chk.pass} 通过 · ${chk.warn} 警告 · ${chk.fail} 不足 · ${chk.info} 提示',
-      pill: chk == null ? null : StatusPill(chk.ok ? '通过' : '待处理', tone: tone),
-      onTap: onTap,
+  Widget _grid4(BuildContext context) {
+    final st = state.state!;
+    return Column(
+      spacing: 14,
+      children: [
+        _row(context, [
+          _ServiceCard(state: state, st: st, caps: state.caps),
+          _CamoCard(state: state, st: st, onNavigate: () => onNavigate(2)),
+        ], [1, 1]),
+        _row(context, [
+          _NetCard(st: st, caps: state.caps),
+          _MemCard(caps: state.caps),
+          _StoreCard(caps: state.caps),
+          _RunCard(state: state),
+        ], [1, 1, 1, 1]),
+      ],
     );
   }
 
-  Widget _netCard(BuildContext context, RouterState st, VoidCallback onTap) {
-    final tone = st.onlineYes ? GrTone.ok : GrTone.info;
-    return _StatCard(
-      glyph: AppGlyphs.target,
-      tone: tone,
-      title: '联网探测',
-      value: st.onlineYes ? '已在线（HTTP 204）' : (st.hasIpv4On ? '尚未认证' : '无 IPv4'),
-      sub: '出口 ${st.iface.isEmpty ? '-' : st.iface} ${st.hasIpv4On ? '已获取 IPv4' : '未获取 IPv4'}',
-      pill: StatusPill(st.onlineYes ? '在线' : '离线', tone: tone),
-      onTap: onTap,
+  Widget _grid2(BuildContext context) {
+    final st = state.state!;
+    return Column(
+      spacing: 14,
+      children: [
+        _row(context, [
+          _ServiceCard(state: state, st: st, caps: state.caps),
+          _CamoCard(state: state, st: st, onNavigate: () => onNavigate(2)),
+        ], [1, 1]),
+        _row(context, [_NetCard(st: st, caps: state.caps), _MemCard(caps: state.caps)], [1, 1]),
+        _row(context, [_StoreCard(caps: state.caps), _RunCard(state: state)], [1, 1]),
+      ],
+    );
+  }
+
+  Widget _grid1(BuildContext context) {
+    final st = state.state!;
+    return Column(
+      spacing: 14,
+      children: [
+        _ServiceCard(state: state, st: st, caps: state.caps),
+        _CamoCard(state: state, st: st, onNavigate: () => onNavigate(2)),
+        _NetCard(st: st, caps: state.caps),
+        _MemCard(caps: state.caps),
+        _StoreCard(caps: state.caps),
+        _RunCard(state: state),
+      ],
     );
   }
 }
 
-class _HeroCard extends StatelessWidget {
+// ---------------- 通用小件 ----------------
+
+String _fmtUptime(int? s) {
+  if (s == null || s < 0) return '未知';
+  if (s < 3600) return '${(s / 60).round()} 分钟';
+  if (s < 86400) return '${s ~/ 3600} 小时 ${(s % 3600) ~/ 60} 分';
+  return '${s ~/ 86400} 天 ${(s % 86400) ~/ 3600} 小时';
+}
+
+class _DashHeader extends StatelessWidget {
+  final Color accent;
+  final String title;
+  final Widget? trailing;
+
+  const _DashHeader({required this.accent, required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: AppTextStyle.footnote
+                .of(context, emphasized: true)
+                .copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+// ---------------- 服务状态（绿） ----------------
+
+class _ServiceCard extends StatelessWidget {
   final AppState state;
   final RouterState st;
   final Capabilities? caps;
 
-  const _HeroCard({required this.state, required this.st, required this.caps});
+  const _ServiceCard({required this.state, required this.st, required this.caps});
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final os = (caps != null && caps!.osId.isNotEmpty)
+        ? '${caps!.osId} ${caps!.osRelease}'
+        : 'OpenWrt';
     final model = (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器';
-    final osText = caps?.osText ?? 'OpenWrt（系统信息未知）';
-    final tinted = Color.alphaBlend(cs.primary.withValues(alpha: 0.16), SurfaceLevel.card.colorOf(cs));
-    return GrCard(
-      radius: 32,
-      padding: const EdgeInsets.all(22),
-      fill: tinted,
-      child: Row(
-        children: [
-          GrIconBox(AppGlyphs.dashboard, cs.primary, size: 58),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  model,
-                  style: AppTextStyle.title2
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$osText · ${state.config.host}',
-                  style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusPill(st.modeCn, tone: st.isRouter ? GrTone.ok : GrTone.warn, glyph: AppGlyphs.swap),
-                    StatusPill('架构 ${caps?.arch.isEmpty ?? true ? '-' : caps!.arch}', tone: GrTone.info, glyph: AppGlyphs.cpu),
-                    StatusPill(
-                      st.verifyOk ? '程序校验 ok' : '程序校验 ${st.verify.isEmpty ? '未知' : st.verify}',
-                      tone: st.verifyOk ? GrTone.ok : GrTone.warn,
-                      glyph: AppGlyphs.checkCircle,
-                    ),
-                    StatusPill('包管理 ${caps?.pkg.isEmpty ?? true ? '-' : caps!.pkg}', tone: GrTone.neutral, glyph: AppGlyphs.puzzle),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          TonalButtonTheme(
-            glass: true,
-            size: TonalButtonSize.bar,
-            child: FilledButton.icon(
-              onPressed: state.openWeb,
-              icon: GlyphIcon(AppGlyphs.openExternal, size: 18),
-              label: const Text('OpenWrt 网页'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// FlClash 内存卡同款资源行：彩点 + 名称 + 百分比在上，分段进度条居中，明细在下。
-class _ResBarBlock extends StatelessWidget {
-  final Color color;
-  final String label;
-  final String percentText;
-  final String detail;
-  final List<({int kb, Color color})> segments;
-
-  const _ResBarBlock({
-    required this.color,
-    required this.label,
-    required this.percentText,
-    required this.detail,
-    required this.segments,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: cs.onSurface),
-              ),
-            ),
-            Text(
-              percentText,
-              style: AppTextStyle.subheadline
-                  .of(context)
-                  .copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        GrBar(segments: segments),
-        const SizedBox(height: 5),
-        Text(
-          detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.caption1
-              .of(context)
-              .copyWith(color: cs.onSurfaceVariant, fontSize: 12),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final Glyph glyph;
-  final GrTone tone;
-  final String title;
-  final String value;
-  final String sub;
-  final StatusPill? pill;
-  final VoidCallback? onTap;
-
-  const _StatCard({
-    required this.glyph,
-    required this.tone,
-    required this.title,
-    required this.value,
-    required this.sub,
-    this.pill,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
     return GrCard(
       radius: 28,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      onTap: onTap,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              GlyphIcon(glyph, size: 17, color: cs.onSurfaceVariant),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-              ?pill,
-            ],
+          _DashHeader(
+            accent: cs.success,
+            title: '服务状态',
+            trailing: Text(
+              model,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
-            value,
+            os,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyle.title2
                 .of(context, emphasized: true)
                 .copyWith(color: cs.onSurface, letterSpacing: -0.3),
           ),
-          const SizedBox(height: 5),
-          Text(
-            sub,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: cs.onSurfaceVariant, height: 1.4, fontSize: 12),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              StatusPill('SSH 已连接', tone: GrTone.ok, glyph: AppGlyphs.checkCircle),
+              StatusPill(
+                st.verifyOk ? '校验 ok' : '校验 ${st.verify.isEmpty ? '未知' : st.verify}',
+                tone: st.verifyOk ? GrTone.ok : GrTone.warn,
+                glyph: AppGlyphs.verified,
+              ),
+              StatusPill('组件 v${st.ver}', tone: GrTone.info, glyph: AppGlyphs.layers),
+              StatusPill('运行 ${_fmtUptime(caps?.uptimeS)}', tone: GrTone.neutral, glyph: AppGlyphs.clock),
+            ],
           ),
         ],
       ),
@@ -478,57 +240,411 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _QuickActions extends StatelessWidget {
+// ---------------- 伪装组件（玻璃卡 + 玻璃开关） ----------------
+
+class _CamoCard extends StatelessWidget {
   final AppState state;
-  final void Function(int index) onNavigate;
-  const _QuickActions({required this.state, required this.onNavigate});
+  final RouterState st;
+  final VoidCallback onNavigate;
+
+  const _CamoCard({required this.state, required this.st, required this.onNavigate});
+
+  static (bool, bool, bool, bool) _parts(String? text) {
+    if (text == null || text.isEmpty) return (false, false, false, false);
+    bool lineOn(String key, {String ok = 'on'}) {
+      for (final l in text.split('\n')) {
+        final t = l.trim();
+        if (!t.contains(key)) continue;
+        final v = t.contains('：') ? t.split('：').last : t;
+        return v.contains('running') || v.contains(ok);
+      }
+      return false;
+    }
+
+    final ntp = text.split('\n').any((l) => l.contains('123劫持=on'));
+    return (
+      lineOn('UA2F', ok: 'running'),
+      lineOn('TTL 统一'),
+      lineOn('IPID 随机化'),
+      ntp,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final running = st.camoRunning;
+    final installed = st.camoInstalled;
+    final parts = _parts(state.camoText);
+    final value = !installed ? '未安装' : (running ? '运行中' : '已关闭');
+    final valueColor = !installed ? cs.onSurfaceVariant : (running ? cs.success : cs.warning);
+    final dots = {
+      'UA2F': parts.$1,
+      'TTL': parts.$2,
+      'IPID': parts.$3,
+      'NTP': parts.$4,
+    };
+    return GrCard(
+      glass: true,
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      onTap: installed && !state.busy ? onNavigate : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '伪装组件',
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+              Text(
+                '开关',
+                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(width: 8),
+              GrSwitch(
+                value: running,
+                onChanged: !installed || state.busy
+                    ? null
+                    : (v) {
+                        if (v) {
+                          state.camoOn();
+                        } else {
+                          state.camoOff();
+                        }
+                      },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.title2
+                      .of(context, emphasized: true)
+                      .copyWith(color: valueColor, letterSpacing: -0.3),
+                ),
+              ),
+              GlyphIcon(AppGlyphs.vpn, size: 26, color: running ? cs.primary : cs.outline),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final e in dots.entries)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      e.key,
+                      style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: e.value ? cs.success : cs.outline,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 网络信息 ----------------
+
+class _NetCard extends StatelessWidget {
+  final RouterState st;
+  final Capabilities? caps;
+
+  const _NetCard({required this.st, required this.caps});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final rows = <(String, String)>[
+      ('模式', st.modeCn),
+      ('出口接口', st.iface.isEmpty ? '-' : st.iface),
+      ('LAN', caps?.lanIp.isEmpty ?? true ? '-' : caps!.lanIp),
+      ('网关', caps?.gateway.isEmpty ?? true ? '-' : caps!.gateway),
+      ('DNS', (caps?.dns.isEmpty ?? true) ? '-' : caps!.dns.take(2).join(' / ')),
+      ('WAN IPv4', (caps?.wanIpv4.isEmpty ?? true) ? (st.isRouter ? '-' : '—（AP 无）') : caps!.wanIpv4),
+    ];
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(accent: cs.primary, title: '网络信息'),
+          const SizedBox(height: 10),
+          for (final (i, r) in rows.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text(
+                    r.$1,
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+                Expanded(
+                  child: SelectableText(
+                    r.$2,
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: cs.onSurface, fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 内存 / 存储（FlClash 分段条） ----------------
+
+class _MemCard extends StatelessWidget {
+  final Capabilities? caps;
+
+  const _MemCard({required this.caps});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    const accent = Color(0xFFBF5AF2);
+    final memTotal = caps?.memTotalKb;
+    final memAvail = caps?.memAvailKb;
+    final memUsed = (memTotal != null && memAvail != null && memTotal >= memAvail)
+        ? memTotal - memAvail
+        : null;
+    final usedPct = (memUsed == null || memTotal == null || memTotal <= 0)
+        ? null
+        : (memUsed * 100 / memTotal).round();
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(
+            accent: accent,
+            title: '运行内存',
+            trailing: Text(
+              '${usedPct ?? '-'}%',
+              style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(height: 12),
+          GrBar(segments: [
+            (kb: memUsed ?? 0, color: accent),
+            (kb: memAvail ?? 0, color: cs.surfaceContainerHighest),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            '已用 ${formatKb(memUsed)} / 共 ${formatKb(memTotal)}（余 ${formatKb(memAvail)}）',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoreCard extends StatelessWidget {
+  final Capabilities? caps;
+
+  const _StoreCard({required this.caps});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    const accent = Color(0xFFFF9F0A);
+    final used = caps?.overlayUsedKb;
+    final total = caps?.overlayTotalKb;
+    final free = caps?.overlayFreeKb;
+    final usedPct = (used == null || total == null || total <= 0)
+        ? null
+        : (used * 100 / total).round();
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(
+            accent: accent,
+            title: '存储 overlay',
+            trailing: Text(
+              '${usedPct ?? '-'}%',
+              style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(height: 12),
+          GrBar(segments: [
+            (kb: used ?? 0, color: accent),
+            (kb: free ?? 0, color: cs.surfaceContainerHighest),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            '已用 ${formatKb(used)} / 共 ${formatKb(total)}（余 ${formatKb(free)}）',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 运行状态（CPU 占用 / 负载 / 连接 / 设备；温度如实标注） ----------------
+
+class _RunCard extends StatelessWidget {
+  final AppState state;
+
+  const _RunCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final caps = state.caps;
+    final cpu = state.cpuPercent;
+    final cpuColor = cpu == null
+        ? cs.outline
+        : (cpu >= 90 ? cs.destructive : (cpu >= 70 ? cs.warning : cs.success));
+    final rows = <(String, String)>[
+      ('CPU 占用', cpu == null ? '—' : '${cpu.round()}%'),
+      ('负载 1/5/15', caps == null
+          ? '—'
+          : '${caps.load1?.toStringAsFixed(2) ?? '-'} / ${caps.load5?.toStringAsFixed(2) ?? '-'} / ${caps.load15?.toStringAsFixed(2) ?? '-'}'),
+      ('连接数', caps?.conntrack == null ? '—' : '${caps!.conntrack}'),
+      ('在线设备', caps?.leases == null ? '—' : '${caps!.leases}'),
+      ('进程数', caps?.procs == null ? '—' : '${caps!.procs}'),
+      ('温度', '设备无传感器'),
+    ];
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DashHeader(accent: cpuColor, title: '运行状态'),
+          const SizedBox(height: 10),
+          for (final (i, r) in rows.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: Text(
+                    r.$1,
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    r.$2,
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: cs.onSurface, fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 玻璃快捷操作条 ----------------
+
+class _QuickBar extends StatelessWidget {
+  final AppState state;
+  final void Function(int index) onNavigate;
+
+  const _QuickBar({required this.state, required this.onNavigate});
+
+  @override
+  Widget build(BuildContext context) {
     final st = state.state!;
     return GrCard(
       glass: true,
       radius: 26,
-      padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              '常用操作：装组件 → 填深澜账号 → 体检 → 测试登录 → 开启自动认证；伪装组件可随时开关。',
-              style: AppTextStyle.footnote
-                  .of(context)
-                  .copyWith(color: cs.onSurfaceVariant, fontSize: 13, height: 1.45),
+          if (!st.camoInstalled)
+            TonalButton(
+              size: TonalButtonSize.section,
+              glyph: AppGlyphs.vpn,
+              label: '安装伪装',
+              onPressed: state.busy ? null : () => onNavigate(1),
             ),
-          ),
-          const SizedBox(width: 12),
-          TonalButtonTheme(
+          if (!st.srunInstalled)
+            TonalButton(
+              size: TonalButtonSize.section,
+              glyph: AppGlyphs.wifi,
+              label: '安装深澜',
+              onPressed: state.busy ? null : () => onNavigate(1),
+            ),
+          TonalButton(
             size: TonalButtonSize.section,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                if (!st.camoInstalled)
-                  TonalButton(
-                    size: TonalButtonSize.section,
-                    glyph: AppGlyphs.vpn,
-                    label: '安装伪装',
-                    onPressed: state.busy ? null : () => onNavigate(1),
-                  ),
-                if (!st.srunInstalled)
-                  TonalButton(
-                    size: TonalButtonSize.section,
-                    glyph: AppGlyphs.wifi,
-                    label: '安装深澜',
-                    onPressed: state.busy ? null : () => onNavigate(1),
-                  ),
-                FilledButton.icon(
-                  onPressed: () => onNavigate(4),
-                  icon: GlyphIcon(AppGlyphs.verified, size: 18),
-                  label: const Text('查看体检'),
-                ),
-              ],
-            ),
+            glyph: AppGlyphs.wrench,
+            label: '组件',
+            onPressed: () => onNavigate(1),
+          ),
+          FilledButton.icon(
+            onPressed: () => onNavigate(4),
+            icon: GlyphIcon(AppGlyphs.verified, size: 17),
+            label: const Text('体检'),
+          ),
+          TonalButton(
+            size: TonalButtonSize.section,
+            glyph: AppGlyphs.logs,
+            label: '日志',
+            onPressed: () => onNavigate(6),
+          ),
+          TonalButton(
+            size: TonalButtonSize.section,
+            glyph: AppGlyphs.sync,
+            label: '更新',
+            onPressed: () => onNavigate(5),
           ),
         ],
       ),

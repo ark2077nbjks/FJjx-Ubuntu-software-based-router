@@ -28,7 +28,7 @@ class NavItem {
 }
 
 const List<NavItem> kNavItems = [
-  NavItem(AppGlyphs.dashboard, '概览', '设备、组件与资源状态总览'),
+  NavItem(AppGlyphs.dashboard, '仪表盘', '设备运行状态一屏总览'),
   NavItem(AppGlyphs.puzzle, '组件', '安装、修复、卸载与开关组件'),
   NavItem(AppGlyphs.vpn, '伪装', 'UA2F / TTL / IPID / NTP 劫持'),
   NavItem(AppGlyphs.wifi, '深澜', '校园网账号、测试登录与自动认证'),

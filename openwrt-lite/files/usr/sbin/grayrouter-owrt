@@ -1084,6 +1084,10 @@ capabilities() {
     local id=OpenWrt rel=unknown arch kernel model pkg iface ip lan sw ov_free="" mem="" c
     local b_nft=false b_sha=false b_nc=false b_sw=false
     local ov_json=null mem_json=null ov_used_json=null ov_total_json=null mem_total_json=null
+    local gw="" gw_json=null dns_json=null dn="" dns_str="" dn_n=0
+    local load1="" load5="" load15="" l1=null l5=null l15=null
+    local uptime_s="" ut=null procs="" pj=null conntrack="" cj=null leases="" lj=null
+    local stat_idle="" stat_total="" sij=null stj=null
     if [ -f /etc/openwrt_release ]; then
         id=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_ID:-OpenWrt}")
         rel=$(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_RELEASE:-unknown}")
@@ -1115,14 +1119,53 @@ capabilities() {
     mem_total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null)
     case "$mem_total" in ''|*[!0-9]*) mem_total="" ;; esac
     [ -n "$mem_total" ] && mem_total_json=$mem_total
+    # 运行时数据：网关 / DNS / 负载 / 运行时长 / 连接数 / 在线设备 / 进程数 / CPU jiffies（电脑端做差分算占用率）
+    gw=$(ip route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')
+    [ -n "$gw" ] && gw_json=$(printf '"%s"' "$(json_esc "$gw")")
+    for d in $(awk '$1=="nameserver"{print $2}' /tmp/resolv.conf.d/resolv.conf.auto 2>/dev/null | head -4); do
+        case "$d" in ''|*[!0-9a-fA-F.:]*) continue ;; esac
+        sep=""; [ "$dn_n" -gt 0 ] && sep=","
+        dn="$dn$sep\"$(json_esc "$d")\""
+        dn_n=$((dn_n+1))
+    done
+    [ -n "$dn" ] && dns_json="[$dn]"
+    dns_str=$(printf '%s' "$dn" | tr -d '"' | tr ',' ' ')
+    load1=$(awk '{print $1}' /proc/loadavg 2>/dev/null)
+    load5=$(awk '{print $2}' /proc/loadavg 2>/dev/null)
+    load15=$(awk '{print $3}' /proc/loadavg 2>/dev/null)
+    procs=$(awk '{split($4,a,"/"); print a[2]}' /proc/loadavg 2>/dev/null)
+    uptime_s=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)
+    conntrack=$(wc -l < /proc/net/nf_conntrack 2>/dev/null || true)
+    case "$conntrack" in ''|*[!0-9]*) conntrack="" ;; esac
+    leases=$(wc -l < /tmp/dhcp.leases 2>/dev/null || true)
+    case "$leases" in ''|*[!0-9]*) leases="" ;; esac
+    case "$load1" in ''|*[!0-9.]*) load1="" ;; esac
+    case "$load5" in ''|*[!0-9.]*) load5="" ;; esac
+    case "$load15" in ''|*[!0-9.]*) load15="" ;; esac
+    case "$procs" in ''|*[!0-9]*) procs="" ;; esac
+    case "$uptime_s" in ''|*[!0-9]*) uptime_s="" ;; esac
+    [ -n "$load1" ] && l1=$load1
+    [ -n "$load5" ] && l5=$load5
+    [ -n "$load15" ] && l15=$load15
+    [ -n "$procs" ] && pj=$procs
+    [ -n "$uptime_s" ] && ut=$uptime_s
+    [ -n "$conntrack" ] && cj=$conntrack
+    [ -n "$leases" ] && lj=$leases
+    st2=$(awk '/^cpu /{idle=$5+$6; t=0; for(i=2;i<=NF;i++) t+=$i; print idle" "t}' /proc/stat 2>/dev/null)
+    stat_idle=${st2% *}; stat_total=${st2#* }
+    case "$stat_idle" in ''|*[!0-9]*) stat_idle="" ;; esac
+    case "$stat_total" in ''|*[!0-9]*) stat_total="" ;; esac
+    [ -n "$stat_idle" ] && sij=$stat_idle
+    [ -n "$stat_total" ] && stj=$stat_total
     command -v nft >/dev/null 2>&1 && b_nft=true
     command -v sha256sum >/dev/null 2>&1 && b_sha=true
     command -v nc >/dev/null 2>&1 && b_nc=true
     command -v swconfig >/dev/null 2>&1 && b_sw=true
     if [ "$json" = "1" ]; then
-        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
             "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
             "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
+            "$gw_json" "$dns_json" "$l1" "$l5" "$l15" "$ut" "$pj" "$cj" "$lj" "$sij" "$stj" \
             "$b_nft" "$b_sha" "$b_nc" "$b_sw"
     else
         echo "设备与能力探测（GrayRouter OpenWrt Lite $(gr_version)）:"
@@ -1133,6 +1176,8 @@ capabilities() {
         echo "  出口/WAN  : ${iface:-未发现}（IPv4 ${ip:-无}）"
         echo "  LAN 地址  : $lan"
         echo "  交换芯片  : $sw（router on/off 自动切换仅支持 swconfig）"
+        echo "  网关/DNS  : ${gw:-未知} / ${dns_str:-未知}"
+        echo "  负载/运行 : ${load1:-?} ${load5:-?} ${load15:-?}（运行 ${uptime_s:-?} 秒，连接 ${conntrack:-?}，在线设备 ${leases:-?}）"
         echo "  空间/内存  : overlay ${ov_used:-?}/${ov_total:-?} KB（余 ${ov_free:-未知} KB），内存 ${mem:-?}/${mem_total:-?} KB 可用"
         for c in base camo srun; do
             if component_supported "$c"; then

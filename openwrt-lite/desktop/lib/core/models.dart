@@ -2,6 +2,11 @@
 // 解析函数保持纯 Dart（不依赖 Flutter），可用 `dart test` 直接测。
 
 String _s(Object? v) => v == null ? '' : '$v';
+double? _d(Object? v) => v == null ? null : double.tryParse('$v');
+List<String> _dns(Object? v) {
+  if (v is! List) return const <String>[];
+  return [for (final e in v) if (e != null) '$e'];
+}
 
 int? _i(Object? v) {
   if (v is int) return v;
@@ -42,6 +47,17 @@ class Capabilities {
   final int? overlayUsedKb;
   final int? overlayTotalKb;
   final int? memTotalKb;
+  final String gateway;
+  final List<String> dns;
+  final double? load1;
+  final double? load5;
+  final double? load15;
+  final int? uptimeS;
+  final int? procs;
+  final int? conntrack;
+  final int? leases;
+  final int? statIdle;
+  final int? statTotal;
   final Map<String, bool> tools;
 
   const Capabilities({
@@ -62,6 +78,17 @@ class Capabilities {
     this.overlayUsedKb,
     this.overlayTotalKb,
     this.memTotalKb,
+    this.gateway = '',
+    this.dns = const <String>[],
+    this.load1,
+    this.load5,
+    this.load15,
+    this.uptimeS,
+    this.procs,
+    this.conntrack,
+    this.leases,
+    this.statIdle,
+    this.statTotal,
     required this.tools,
   });
 
@@ -88,6 +115,17 @@ class Capabilities {
       overlayUsedKb: _i(j['overlay_used_kb']),
       overlayTotalKb: _i(j['overlay_total_kb']),
       memTotalKb: _i(j['mem_total_kb']),
+      gateway: _s(j['gateway']),
+      dns: _dns(j['dns']),
+      load1: _d(j['load1']),
+      load5: _d(j['load5']),
+      load15: _d(j['load15']),
+      uptimeS: _i(j['uptime_s']),
+      procs: _i(j['procs']),
+      conntrack: _i(j['conntrack']),
+      leases: _i(j['leases']),
+      statIdle: _i(j['stat_idle']),
+      statTotal: _i(j['stat_total']),
       tools: tools,
     );
   }

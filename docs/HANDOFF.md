@@ -3,8 +3,9 @@
 更新：2026-12-07 18:30（第五次全线暂停；R2-1 网段探测与网卡类型已落盘并通过复核；今日各线暂停点见 `docs/RESUME-GUIDE.md` 顶部）。每个里程碑后由完成者更新对应行。**各线行的日期和内容新鲜度不一，读到「截至 12-0x」要先核对，以 `docs/RESUME-GUIDE.md` 顶部的 18:25 暂停点为准。**
 读法：先读 `AGENTS.md`、`docs/PLAN.md` 和 `docs/RESUME-GUIDE.md`，再读 `docs/ARCHITECTURE.md` 与本文件。标「自报」的是代理自己的说法，未经独立核实。
 
-## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.7`）
+## 0. OpenWrt Lite 适配（2026-12-20，最新 Release `openwrt-lite-v0.6.8`）
 
+- 仪表盘重排（0.6.8，2026-12-20）：概览改名「仪表盘」，overview_page 重写为 FlClash 响应式网格（4/2/1 列、7 卡：服务状态/伪装玻璃开关卡（camo status 分项解析）/网络信息/内存/存储/运行状态（CPU 差分+负载+连接数+在线设备+进程数+无温度标注）/玻璃快捷条）；capabilities 增加 gateway/dns/load/uptime/procs/conntrack/leases/stat jiffies。真机部署 0.6.8 并截图核对。发布 `openwrt-lite-v0.6.8`。
 - 深澜校园网与门户检测（0.6.7，2026-12-20）：依据原项目 `CampusLogin.cs`（unicom/cmcc/telecom/空=校园网）——`srun set` 允许空 user_type，深澜页运营商加「校园网」胶囊；新增 `srun detect [--json]`（nc 探测 generate_204，3xx Location → portal_host），深澜页「自动检测门户」按钮自动填 domain。发布 `openwrt-lite-v0.6.7`；路由器端需更新。
 - 桌面端自动探测路由器（0.6.6，2026-12-20）：设置页「自动探测路由器」按钮 + 显式连接失败自动探测一次；候选与 manage.ps1 一致（配置/AP/router/本机网段 .1/.2），SSH 8s 超时 + probeOs 验证，成功写回 config 并连接。analyze 0 issues、test 22 通过、release 构建成功。发布 `openwrt-lite-v0.6.6`；路由器端无改动。
 - 存储/内存进度条（0.6.5，2026-12-20）：后端 capabilities 增加 overlay_used/total、mem_total 字段；前端 `GrBar`（FlClash _MemoryBar 同款）+ `_ResBarBlock` 重做概览页「存储与内存」卡（两条分段条 + 图例百分比 + 明细 + 阈值胶囊）。发布 `openwrt-lite-v0.6.5`。路由器端需更新到 0.6.5 才显示已用/总量。

@@ -11,7 +11,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.6.7`，GitHub Release：`openwrt-lite-v0.6.7`（资产 `grayrouter-openwrt-lite-0.6.7.tar.gz` + 桌面端 `grayrouter-desk-0.6.7-windows-x64.zip`）。
+当前版本：`0.6.8`，GitHub Release：`openwrt-lite-v0.6.8`（资产 `grayrouter-openwrt-lite-0.6.8.tar.gz` + 桌面端 `grayrouter-desk-0.6.8-windows-x64.zip`）。
 定位：独立的 OpenWrt **轻量后端/移植适配层**（CLI + procd 服务 + nftables 规则 + UA2F + 深澜认证，附离线依赖），
 不是 LuCI 网页插件，也不是 Ubuntu 后端的子功能；原 `Ubuntuflie/` 与 Windows 面板未改动。
 0.3.0 起程序按**组件**管理：基础组件 / 伪装组件 / 深澜认证组件可单独安装、修复、卸载，
@@ -37,6 +37,7 @@
 0.6.5：概览页「存储与内存」改为 FlClash 内存卡同款分段进度条（`GrBar`：整圆角 8 高、分段 2px 间隔、250ms Easing.standard 动画）；为此路由器端 `capabilities --json` 新增 `overlay_used_kb` / `overlay_total_kb` / `mem_total_kb` 字段（旧版脚本仍兼容，显示 `-`）。阈值：已用 ≥90% 或剩余 <1MB 为紧张，≥80% 或 <2MB 为偏紧。
 0.6.6：桌面端补上与命令行一致的**自动探测路由器**——设置页新增「自动探测路由器」按钮（候选顺序：当前配置 → 192.168.60.2（AP）→ 192.168.168.1（router）→ 本机网段 .1/.2），逐个 SSH 连接并验证 OpenWrt；找到后写入配置并自动连接；显式连接失败时也会自动探测一次。路由器端无改动。
 0.6.7：深澜账号管理对齐原 Ubuntu 项目约定——运营商新增「校园网」（user_type 空，原项目 `CampusLogin.cs` 注释明确 unicom/cmcc/telecom/空=校园网），`srun set` 允许空 user_type；新增 `srun detect [--json]` 门户自动检测（在默认路由接口探测 generate_204：204=已直连、3xx 重定向给出 Location 门户地址、200=门户页），桌面端深澜页加「自动检测门户」按钮，重定向门户自动填入 domain。路由器无 curl/wget，用 nc 手写 HTTP 请求实现。
+0.6.8：概览页整页重排为 FlClash 仪表盘同款响应式网格（4/2/1 列）并改名「仪表盘」——服务状态（绿）、伪装组件（玻璃卡 + 玻璃开关 + UA2F/TTL/IPID/NTP 分项状态点）、网络信息（模式/出口/LAN/网关/DNS/WAN）、运行内存（紫）、存储 overlay（橙）、运行状态（CPU 占用率双采样差分、负载 1/5/15、连接数、在线设备、进程数；R4AC 无温度传感器，如实标注）、玻璃快捷操作条；对 OpenWrt 原生功能只读不接管。为此路由器端 capabilities 新增 gateway/dns/load1/5/15/uptime_s/procs/conntrack/leases/stat_idle/stat_total 字段（电脑端做 CPU 差分）。
 
 ## 一键部署
 
