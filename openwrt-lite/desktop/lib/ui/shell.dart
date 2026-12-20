@@ -12,7 +12,6 @@ import '../core/config.dart';
 import 'glyphs.dart';
 import 'pages/check_page.dart';
 import 'pages/components_page.dart';
-import 'pages/logs_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/settings_page.dart';
 import 'widgets.dart';
@@ -24,13 +23,12 @@ class NavItem {
   const NavItem(this.glyph, this.label, this.desc);
 }
 
-// 0.7.2：伪装页与深澜页并入组件页（8→6）；0.7.7：更新页并入日志页（6→5）。
+// 0.7.2：伪装页与深澜页并入组件页（8→6）；0.7.7：更新页并入日志页（6→5）；0.7.8：日志页并入设置页（5→4）。
 const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.dashboard, '仪表盘', '设备运行状态一屏总览'),
   NavItem(AppGlyphs.puzzle, '组件', '安装卸载、开关修复与详细配置'),
   NavItem(AppGlyphs.verified, '体检', '配置是否够用（12 项逐项检查）'),
-  NavItem(AppGlyphs.logs, '日志', '日志、诊断、深澜体检与软件更新'),
-  NavItem(AppGlyphs.settings, '设置', '连接、安全信任与 OpenWrt 原生功能'),
+  NavItem(AppGlyphs.settings, '设置', '连接、安全信任、日志与软件更新'),
 ];
 
 class Shell extends StatefulWidget {
@@ -87,10 +85,8 @@ class _ShellState extends State<Shell> {
         page = ComponentsPage(state: s, onNavigate: _go);
       case 2:
         page = CheckPage(state: s, onNavigate: _go);
-      case 3:
-        page = LogsPage(state: s, onNavigate: _go);
       default:
-        page = SettingsPage(state: s);
+        page = SettingsPage(state: s, onNavigate: _go);
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),

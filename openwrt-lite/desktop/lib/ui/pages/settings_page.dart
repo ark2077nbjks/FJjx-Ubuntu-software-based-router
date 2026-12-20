@@ -1,6 +1,9 @@
-// 设置页：连接（私钥/密码）、主机指纹信任（TOFU）、OpenWrt 原生功能指引、关于。
+// 设置页（0.7.8 起兼做诊断中心）：顶部 5 段切换——连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新。
+// 0.7.8：日志页并入设置页（导航 5→4），原「日志」页四页签原样迁入（单层，不再嵌套）。
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -9,10 +12,16 @@ import '../../core/app_state.dart';
 import '../../core/config.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
+import 'update_page.dart';
 
 class SettingsPage extends StatefulWidget {
   final AppState state;
-  const SettingsPage({super.key, required this.state});
+  final void Function(int index)? onNavigate;
+
+  /// 仅预览/截图用：直接落到某个页签（生产恒为 0 = 连接与信任）。
+  final int initialTab;
+
+  const SettingsPage({super.key, required this.state, this.onNavigate, this.initialTab = 0});
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -30,9 +39,13 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _obscure = true;
   String? _error;
 
+  // 顶部 5 段：0 连接与信任（本页原四张卡）、1 认证日志、2 诊断信息、3 深澜体检、4 软件更新。
+  late int _tab;
+
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab.clamp(0, 4);
     final c = widget.state.config;
     _host = TextEditingController(text: c.host);
     _port = TextEditingController(text: '${c.port}');
@@ -42,6 +55,9 @@ class _SettingsPageState extends State<SettingsPage> {
     _password = TextEditingController();
     _auth = c.authType == 'password' ? 'password' : 'key';
     _remember = c.rememberPassword;
+    if (_tab != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadLog());
+    }
   }
 
   @override
@@ -107,21 +123,168 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _loadLog() async {
+    final s = widget.state;
+    if (!s.connected || s.busy) return;
+    switch (_tab) {
+      case 1:
+        await s.loadLogs();
+      case 2:
+        await s.loadDiag();
+      case 3:
+        await s.loadSrunCheck();
+    }
+  }
+
+  String? get _logText {
+    final s = widget.state;
+    switch (_tab) {
+      case 1:
+        return s.logsText;
+      case 2:
+        return s.diagText;
+      default:
+        return s.srunCheck?.text;
+    }
+  }
+
+  /// 顶部 5 段导航：设置与日志同层平铺，一次点击直达（不嵌套第二层页签）。
+  Widget _hubHeader(BuildContext context, AppState s, {required bool hasText}) {
+    final logging = _tab >= 1 && _tab <= 3;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 5 段页签 660 封顶；右侧给刷新/复制按钮留位，窄窗自动收窄而不是溢出。
+        final reserve = logging ? 12.0 + 104.0 : 0.0;
+        final width = math.min(660.0, math.max(0.0, box.maxWidth - reserve));
+        return Row(
+          children: [
+            SizedBox(
+              width: width,
+              child: SegmentedControl<int>(
+                segments: const [
+                  (0, '连接与信任'),
+                  (1, '认证日志'),
+                  (2, '诊断信息'),
+                  (3, '深澜体检'),
+                  (4, '软件更新'),
+                ],
+                value: _tab,
+                onChanged: (i) {
+                  if (i == _tab) return;
+                  setState(() => _tab = i);
+                  _loadLog();
+                },
+              ),
+            ),
+            if (logging) ...[
+              const SizedBox(width: 12),
+              TonalButtonTheme(
+                glass: true,
+                size: TonalButtonSize.bar,
+                child: TonalButtonGroup(
+                  size: TonalButtonSize.bar,
+                  children: [
+                    IconButton(
+                      tooltip: '刷新',
+                      onPressed: s.busy ? null : _loadLog,
+                      icon: const GlyphIcon(AppGlyphs.refresh),
+                    ),
+                    IconButton(
+                      tooltip: '复制到剪贴板',
+                      onPressed: hasText
+                          ? () async {
+                              await Clipboard.setData(ClipboardData(text: _logText!));
+                              if (context.mounted) showGrBanner(context, '已复制到剪贴板');
+                            }
+                          : null,
+                      icon: const GlyphIcon(AppGlyphs.copy),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _logTab(BuildContext context, AppState s) {
+    if (!s.connected) {
+      return PageScroll(
+        children: [
+          _hubHeader(context, s, hasText: false),
+          const SizedBox(height: 14),
+          const EmptyHint(glyph: AppGlyphs.wifiOff, title: '尚未连接路由器', desc: '连接成功后才会显示认证日志与诊断信息。'),
+        ],
+      );
+    }
+    final cs = context.colorScheme;
+    final text = _logText;
+    final hasText = text != null && text.trim().isNotEmpty;
+    return PageScroll(
+      children: [
+        _hubHeader(context, s, hasText: hasText),
+        const SizedBox(height: 14),
+        GrCard(
+          radius: 28,
+          padding: const EdgeInsets.all(12),
+          child: hasText
+              ? MonoBox(text, maxHeight: 560)
+              : Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text(
+                    s.busy ? '正在读取…' : '暂无内容，点击「刷新」重新读取。',
+                    style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Text(
+            _tab == 1
+                ? '认证日志来自路由器运行时文件 /tmp/grayrouter-srun.log、/tmp/grayrouter-srun.last 与守护日志（已脱敏，重启后清空）。'
+                : (_tab == 2
+                    ? '诊断信息由路由器端 grayrouter-owrt diag 生成：系统、网络、组件、nft 表与最近日志。'
+                    : '深澜体检由路由器端 grayrouter-owrt srun check 生成：模式、接口、联网探测、配置、自动认证与建议。'),
+            style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline, height: 1.55),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    final c = s.config;
-    return PageScroll(
-      children: [
-        _connectionCard(s),
-        const SizedBox(height: 14),
-        _trustCard(context, s, c),
-        const SizedBox(height: 14),
-        _nativeCard(s),
-        const SizedBox(height: 14),
-        _aboutCard(),
-      ],
-    );
+    if (_tab == 0) {
+      final c = s.config;
+      return PageScroll(
+        children: [
+          _hubHeader(context, s, hasText: false),
+          const SizedBox(height: 14),
+          _connectionCard(s),
+          const SizedBox(height: 14),
+          _trustCard(context, s, c),
+          const SizedBox(height: 14),
+          _nativeCard(s),
+          const SizedBox(height: 14),
+          _aboutCard(),
+        ],
+      );
+    }
+    if (_tab == 4) {
+      // 0.7.7：软件更新并入日志；0.7.8 起为设置页第 5 段（更新面板自带连接检查与全部内容）。
+      return PageScroll(
+        children: [
+          _hubHeader(context, s, hasText: false),
+          const SizedBox(height: 14),
+          UpdatePanel(state: s, onNavigate: widget.onNavigate ?? (_) {}),
+        ],
+      );
+    }
+    return _logTab(context, s);
   }
 
   Widget _field(

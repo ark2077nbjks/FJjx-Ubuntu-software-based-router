@@ -43,7 +43,7 @@ class OverviewPage extends StatelessWidget {
                     size: TonalButtonSize.section,
                     glyph: AppGlyphs.settings,
                     label: '连接设置',
-                    onPressed: () => onNavigate(4),
+                    onPressed: () => onNavigate(3),
                   ),
                 ],
               ),

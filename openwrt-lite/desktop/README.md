@@ -1,27 +1,25 @@
 # GrayRouter Desk · OpenWrt Lite 桌面端
 
-**FlClash 同款液态玻璃界面**（Flutter + `prism_ui` 设计系统，深色 8 页）的 Windows 桌面客户端：用 Flutter + `dartssh2` **直连路由器 SSH**，
+**FlClash 同款液态玻璃界面**（Flutter + `prism_ui` 设计系统，深色 4 页）的 Windows 桌面客户端：用 Flutter + `dartssh2` **直连路由器 SSH**，
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.7.4`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.7.4-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.4，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
-- 页面：0.7.7 起为 **5 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 日志（含软件更新页签）/ 设置
+- 版本：`0.7.8`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.7.8-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.8，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。0.7.1 起仪表盘卡片右上角「>」详情面板的内存细分 / 进程占用 / 逐接口字节需路由器端 **0.7.1+**（旧版对应行显示「—」）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。
 
-## 6 个页面（0.7.2 起伪装/深澜并入组件）
+## 4 个页面（0.7.8 起：日志并入设置，顶部 5 段切换）
 
 | 页面 | 做什么 |
 |---|---|
 | 仪表盘 | FlClash 实机布局：Hero 玻璃卡（状态胶囊 + 大 IP + 大圆伪装开关）、上传/下载双卡（右上角「>」右侧滑出详情面板）、伪装/深澜快速开关卡、内网 IP（含 AP/Router 模式 SegmentedControl）、存储/内存进度卡、服务状态/运行状态/网络信息卡；卡片右上角「>」打开右侧详情面板 |
 | 组件 | `base` / `camo` / `srun` 三张分组卡：安装、修复（重装）、卸载（可选删除账号配置）、开关；伪装配置（总开关 + `camo status` 实时输出 + 四层原理）与深澜配置（门户域名、学号、运营商、密码经 stdin 写入、门户自动检测、测试登录、自动认证、深澜体检）**内嵌在对应卡里**；维护卡：重新校验 / **导出配置 / 导入配置**（含深澜账号，明文，提示妥善保管） |
 | 体检 | `check-config --json` 12 项逐项结果（通过 / 警告 / 不足 / 提示）、修复建议、版本对比（路由器端 vs 内置包） |
-| 更新 | 版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」 |
-| 日志 | 认证结果、认证输出（脱敏）、自动守护日志、诊断信息（`grayrouter-owrt diag`）、深澜体检；一键刷新 / 复制 |
-| 设置 | 连接（主机 / 端口 / 用户 / 私钥或密码）、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md） |
+| 设置 | 顶部 5 段平铺切换（单层不嵌套）：**连接与信任**（连接主机 / 端口 / 用户 / 私钥或密码、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md））· **认证日志**（认证结果、认证输出（脱敏）、自动守护日志；刷新 / 复制）· **诊断信息**（`grayrouter-owrt diag`）· **深澜体检**（`srun check`）· **软件更新**（版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」） |
 
 ## 界面：FlClash 同款 `prism_ui` 液态玻璃
 
@@ -38,8 +36,8 @@
 ### 按钮 / 选项 / 开关（与 FlClash 控件一一对应，0.6.1）
 
 - **按钮分级**：主操作（安装、保存并连接、保存账号、上传并更新、开启伪装、查看体检、重新体检等）用 `FilledButton.icon`（主色胶囊，操作行内包 `TonalButtonTheme(size: TonalButtonSize.section)` 统一 36 高）；次要操作（修复安装、关闭伪装、断开连接、测试登录、重置信任指纹、浏览、打开 OpenWrt 网页、强制重装 / 修复、重新校验状态等）用 FlClash 的 `TonalButton`（raised surface 中性胶囊 + 图标 + 文字，尺寸 `section`），不再使用主色描边的 `OutlinedButton`；破坏性操作（卸载）为红色 `TextButton.icon`（`colorScheme.destructive`），弹窗内为最后一个 `AlertDialog(destructive: true)` 红色文字按钮。
-- **顶栏与区块操作**：外壳顶栏「刷新 / 打开 OpenWrt 网页」是 `TonalButtonTheme(glass: true)` + `TonalButtonGroup(size: bar)` 的单块液态玻璃胶囊按钮组；日志页「刷新 / 复制」为同款 `bar` 玻璃图标按钮组（44 高，与 `SegmentedControl` 齐平）；伪装页 / 深澜页区块刷新为 `GrGlassIconButton`（`compact` 32 玻璃圆按钮）。
-- **多选一 / 三选一**：日志三标签（认证日志 / 诊断信息 / 深澜体检）与设置「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
+- **顶栏与区块操作**：外壳顶栏「刷新 / 打开 OpenWrt 网页」是 `TonalButtonTheme(glass: true)` + `TonalButtonGroup(size: bar)` 的单块液态玻璃胶囊按钮组；设置页-日志页签「刷新 / 复制」为同款 `bar` 玻璃图标按钮组（44 高，与 `SegmentedControl` 齐平）；伪装页 / 深澜页区块刷新为 `GrGlassIconButton`（`compact` 32 玻璃圆按钮）。
+- **多选一 / 三选一**：设置页顶部五段（连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）与「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
 - **开 / 关**：所有开关用 `GrSwitch`（与 FlClash `DashboardSwitch` 相同的 `SizedBox(52×32) + OverflowBox` 包装，避免按下伸缩撑高行）；伪装总开关、深澜自动认证均为「整张卡片可点 + 右侧 `Switch` + 图标盒在开启时变为主色」的 FlClash 仪表盘开关卡；「记住密码」为 FlClash 表单行样式（标题在左、`Checkbox` 在右、整行可点）；密码框显示/隐藏沿用 FlClash 的 `MinIconButtonTheme + IconButton(eye/eyeOff)`。
 
 ### 动画（0.6.2 补齐）
