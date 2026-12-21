@@ -223,6 +223,15 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.52.2 · 2026-12-21
+
+### 修复：静态租约备注非 ASCII 导致 dnsmasq 解析失败、shared 连接起不来
+
+- A3 真机实测 `lease-set … 192.168.60.230 验收测试` 后 `lease-apply`：dnsmasq 报 `bad DHCP host name` / `Configuration problem (1)` → `LAN-USB`（shared）从 activated → failed 循环 → 管理口断约 2 分钟；`lease-del` 后恢复。
+- `bin/grayrouter-lease.sh`：`do_set` 备注先按主机名字符清洗（`LC_ALL=C tr -c 'A-Za-z0-9._-' '-'`，去首尾，≤32）；清洗后为空就写 `dhcp-host=MAC,IP` 不带名字。`do_set` 写盘前、`do_apply` 重启前各跑 `dnsmasq --test -C <conf>`，不过就不动连接（三段式提示）。
+- `do_apply`：只重启租约 IP 所在网段对应的 shared 连接；`activating` 时不再叠加 `up`；等待 7s → 20s；失败三段式。
+- `Ubuntuflie/VERSION` 1.52.1 → 1.52.2；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `c011647bd6f88a5eab075c3b268068e0523b6e5fa9d9a2597a453b943045d05c`）；`tools/test_release_contract.py` 常量同步 1.52.2。
+
 ## 1.52.1 · 2026-12-21
 
 首个正式发布版 = 12-16 三批整合 + 12-17 测试修复 + 12-21 Item 47 发布契约（下面各节）。发布资产：`NetPanel-1.52.1.zip`、独立 `NetPanel.exe`、`SHA256SUMS`、`CHANGELOG.md`；嵌入脚本包 `GrayRouter-1.52.0`（sha256 `ca094740…`，kind `router-safety-candidate`）。
