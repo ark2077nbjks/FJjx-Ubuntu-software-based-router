@@ -17,6 +17,7 @@
 #   4. 每次运行写心跳文件；verify 检查心跳，能发现"timer 不跑"这件事
 # ============================================================
 set -uo pipefail
+[ -r /etc/grayrouter/config.env ] && . /etc/grayrouter/config.env
 
 GITDIR=/var/lib/grayrouter/etcsnap
 LOG=/var/log/grayrouter-audit.log
@@ -108,9 +109,9 @@ snapshot() {
   # 只记录 AP 的频段/信道（不含 PSK），用于追踪频段是否被改
   mkdir -p "$DST/etc/NetworkManager"
   {
-    printf 'SSID=%s\n' "$(nmcli -g 802-11-wireless.ssid con show Gray-Router 2>/dev/null)"
-    printf 'BAND=%s\n' "$(nmcli -g 802-11-wireless.band con show Gray-Router 2>/dev/null)"
-    printf 'CHANNEL=%s\n' "$(nmcli -g 802-11-wireless.channel con show Gray-Router 2>/dev/null)"
+    printf 'SSID=%s\n' "$(nmcli -g 802-11-wireless.ssid con show "${LAN_CON:-Gray-Router}" 2>/dev/null)"
+    printf 'BAND=%s\n' "$(nmcli -g 802-11-wireless.band con show "${LAN_CON:-Gray-Router}" 2>/dev/null)"
+    printf 'CHANNEL=%s\n' "$(nmcli -g 802-11-wireless.channel con show "${LAN_CON:-Gray-Router}" 2>/dev/null)"
     printf 'RUNTIME_CHANNEL=%s\n' "$(iw dev wlp2s0 info 2>/dev/null | sed -n 's/.*channel \([0-9]*\).*/\1/p' | head -1)"
   } > "$DST/etc/NetworkManager/ap-band.txt" 2>/dev/null || true
   # 不收录可能含明文密码的文件（必须在 add 之前完成）

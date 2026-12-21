@@ -262,6 +262,13 @@
 - 门禁（2026-12-21）：`dotnet build` Debug / Release 0 错误、各 24 警告；`dotnet test` 163/163；`bash tools/test-ctl-validate.sh` 97/97；`bash tools/precheck.sh` 通过；`python3 -B tools/test_release_contract.py -v` 7/7（修了测试自身 `stage_script_package` 二次调用未删旧 zip 的 bug）；`python3 -B tools/make_release.py --final` 产出 `release-test/NetPanel-1.52.0`（`versions.json`：panel 1.52.0 / embeddedScriptPack 1.52.0 / sha256 `ca094740…` / kind `router-safety-candidate`，`sha256sum -c` 8/8）。
 - 未做：未推送、未打 tag、未刷新 `Claudx net`；无 GUI 目视；无真机验证。
 
+### 脚本包 · GrayRouter 1.52.1 热修（2026-12-21）
+
+- 真机升级 1.52.0 后实测 `ctl wifi-5g 40` 失败：脚本把 NetworkManager 连接名写死成旧 `Gray-Router`（install.sh 建的新连接叫 `GrayRouter-LAN`），`nmcli` 报「未知的连接」→ panic 自动回滚。同类写死还在 band/opt/audit/beacon-watch；`ctl` 的 wifi-5g/2g 与 6 条 dev-* 仍指 `$HOMEDIR` 旧脚本（未用 `/opt/grayrouter/bin` 新脚本）。
+- 修：`bin/grayrouter-ctl.sh` 的 wifi-5g/2g → `/usr/local/bin/set-band.sh`、dev-* → `/usr/local/bin/grayrouter-devices.sh`；`grayrouter-band.sh`、`grayrouter-opt.sh`、`grayrouter-audit.sh`、`grayrouter-beacon-watch.sh` 改读 `/etc/grayrouter/config.env` 的 `LAN_CON` / `LAN_IF`（缺省仍回退 `Gray-Router` / `wlp2s0`）。
+- `Ubuntuflie/VERSION` 1.52.0 → 1.52.1；`python tools/prepare_router_candidate.py` 重生成 `Windowsfile/src/assets/GrayRouter.zip`（113 条目，sha256 `f21dce34…`）；`tools/test_release_contract.py` 期望值同步 1.52.1。
+- 真机验证（2026-12-21）：`script-update preview/apply` 安装 1.52.1（快照 `scripts-20261221_134227_pre-update-…`）；`wifi-2g 6` → `wifi-5g 40` → `wifi-2g 6` 均成功、`band.env`/nmcli/iw 一致；`dev-list`、`opt-status` 正常。
+
 ## 1.52.0 · 2026-12-08
 
 ### 后端 · AdapterKindRules 与扫描网段门禁（2026-12-07）

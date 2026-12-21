@@ -10,8 +10,9 @@
 # 双判据才动手，避免把正常的安静时段当成故障。1 小时最多自愈 1 次。
 set -u
 
-IFACE="${IFACE:-wlp2s0}"
-CON="${CON:-Gray-Router}"
+[ -r /etc/grayrouter/config.env ] && . /etc/grayrouter/config.env
+IFACE="${IFACE:-${LAN_IF:-wlp2s0}}"
+CON="${CON:-${LAN_CON:-Gray-Router}}"
 LOG="${LOG:-/var/log/grayrouter-beacon.log}"
 STATE="${STATE:-/run/grayrouter/beacon.state}"
 WINDOW="${WINDOW:-10 min}"

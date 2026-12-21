@@ -10,6 +10,7 @@
 #    - 与 systemd 单元 grayrouter-opt.service 配合，开机幂等
 # ============================================================
 set -uo pipefail
+[ -r /etc/grayrouter/config.env ] && . /etc/grayrouter/config.env
 
 SYSCTL_FILE=/etc/sysctl.d/99-grayrouter.conf
 JOURNALD_DIR=/etc/systemd/journald.conf.d
@@ -74,7 +75,7 @@ verify() {
   say "日志占用：$(journalctl --disk-usage | grep -oE '[0-9.]+[MG]' | head -1)"
   say "日志限额：$(grep -h SystemMaxUse /etc/systemd/journald.conf.d/*.conf 2>/dev/null | head -1 || echo 未设置)"
   say "DNS 缓存：$(grep -h cache-size /etc/NetworkManager/dnsmasq-shared.d/*.conf 2>/dev/null | head -1 || echo 未设置)"
-  say "AP 频段：$(nmcli -f 802-11-wireless.band,802-11-wireless.channel con show Gray-Router 2>/dev/null | tr '\n' ' ')"
+  say "AP 频段：$(nmcli -f 802-11-wireless.band,802-11-wireless.channel con show "${LAN_CON:-Gray-Router}" 2>/dev/null | tr '\n' ' ')"
   say "单元状态：$(systemctl is-enabled grayrouter-opt.service 2>/dev/null) / $(systemctl is-active grayrouter-opt.service 2>/dev/null)"
 }
 
@@ -87,8 +88,8 @@ status() {
   jl=$(grep -h '^SystemMaxUse=' "$JOURNALD_FILE" 2>/dev/null | head -1 | cut -d= -f2)
   ju=$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMG]' | head -1)
   dc=$(grep -h '^cache-size=' /etc/NetworkManager/dnsmasq-shared.d/*.conf 2>/dev/null | head -1 | cut -d= -f2)
-  band=$(nmcli -g 802-11-wireless.band con show Gray-Router 2>/dev/null)
-  ch=$(nmcli -g 802-11-wireless.channel con show Gray-Router 2>/dev/null)
+  band=$(nmcli -g 802-11-wireless.band con show "${LAN_CON:-Gray-Router}" 2>/dev/null)
+  ch=$(nmcli -g 802-11-wireless.channel con show "${LAN_CON:-Gray-Router}" 2>/dev/null)
   en=$(systemctl is-enabled grayrouter-opt.service 2>/dev/null)
   js=$( [ -f "$SYSCTL_FILE" ] && echo 1 || echo 0 )
   printf '{"congestion":"%s","qdisc":"%s","journal_limit":"%s","journal_used":"%s","dns_cache":"%s","band":"%s","channel":"%s","unit":"%s","applied":%s}\n' \

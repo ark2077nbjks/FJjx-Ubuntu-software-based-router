@@ -7,7 +7,8 @@
 #  重启后频段会回到默认 2.4G，故用 oneshot 单元在开机后补一次。
 # ============================================================
 set -uo pipefail
-CON="Gray-Router"; IF="wlp2s0"
+[ -r /etc/grayrouter/config.env ] && . /etc/grayrouter/config.env
+CON=${LAN_CON:-Gray-Router}; IF=${LAN_IF:-wlp2s0}
 ENVF="/etc/grayrouter/band.env"; LOG="/var/log/grayrouter-band.log"
 FB_BAND="bg"; FB_CH="6"
 
