@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_update.dart';
 import 'config.dart';
 import 'credential_store.dart';
 import 'models.dart';
@@ -85,6 +86,10 @@ class AppState extends ChangeNotifier {
   String? logsText;
   String? diagText;
 
+  /// 桌面端在线更新（0.8.0）：GitHub Releases 手动检查 + 安装版一键静默更新。
+  /// 不依赖路由器连接，设置页「软件更新」段始终可用。
+  final DeskUpdateController deskUpdate = DeskUpdateController();
+
   String? _password;
   String? _passphrase;
 
@@ -119,6 +124,7 @@ class AppState extends ChangeNotifier {
     unawaited(client.close());
     unawaited(_toasts.close());
     detail.dispose();
+    deskUpdate.dispose();
     super.dispose();
   }
 

@@ -1,7 +1,7 @@
 name: grayrouter_desk
 description: "GrayRouter Desk — OpenWrt Lite 桌面端（Flutter + prism_ui 液态玻璃界面 + dartssh2 直连 SSH）。"
 publish_to: 'none'
-version: 0.7.9+1
+version: 0.8.0+1
 
 environment:
   sdk: ^3.14.3
@@ -17,6 +17,8 @@ dependencies:
   # 无边框窗口（FlClash 同款）：隐藏原生标题栏 + 自绘最小化/最大化/关闭按钮。
   # 固定 0.4.x：0.5+ 改为依赖 nativeapi，本项目此前已移除该依赖，不回引。
   window_manager: 0.4.0
+  # 在线更新（0.8.0）：下载安装包后校验 sha256（发布资产 .sha256 文件）。
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:

@@ -35,7 +35,10 @@ class Shell extends StatefulWidget {
   final AppState state;
   final int initialIndex;
 
-  const Shell({super.key, required this.state, this.initialIndex = 0});
+  /// 仅预览/截图用：设置页直接落到某个页签（0=连接与信任 … 4=软件更新，生产恒为 0）。
+  final int initialSettingsTab;
+
+  const Shell({super.key, required this.state, this.initialIndex = 0, this.initialSettingsTab = 0});
 
   @override
   State<Shell> createState() => _ShellState();
@@ -86,7 +89,7 @@ class _ShellState extends State<Shell> {
       case 2:
         page = CheckPage(state: s, onNavigate: _go);
       default:
-        page = SettingsPage(state: s, onNavigate: _go);
+        page = SettingsPage(state: s, onNavigate: _go, initialTab: widget.initialSettingsTab);
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),

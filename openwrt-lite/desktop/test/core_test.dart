@@ -1,8 +1,10 @@
-// 核心层纯 Dart 单元测试：解析、版本比较、脱敏、配置往返。
+// 核心层纯 Dart 单元测试：解析、版本比较、脱敏、配置往返、在线更新（0.8.0）。
 // 运行：flutter test（或 flutter test test/core_test.dart）
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grayrouter_desk/core/app_update.dart';
 import 'package:grayrouter_desk/core/config.dart';
 import 'package:grayrouter_desk/core/models.dart';
 import 'package:grayrouter_desk/core/router_api.dart';
@@ -248,5 +250,103 @@ void main() {
 
   test('kAppVersion 语义化', () {
     expect(RegExp(r'^\d+\.\d+\.\d+$').hasMatch(kAppVersion), isTrue);
+  });
+
+  group('在线更新（0.8.0）', () {
+    Map<String, dynamic> asset(String name, {int size = 100}) => {
+          'name': name,
+          'browser_download_url': 'https://example.test/$name',
+          'size': size,
+        };
+
+    Map<String, dynamic> rel({
+      required String tag,
+      required List<String> assets,
+      bool draft = false,
+      bool prerelease = false,
+      String body = '',
+    }) =>
+        {
+          'tag_name': tag,
+          'draft': draft,
+          'prerelease': prerelease,
+          'body': body,
+          'html_url': 'https://example.test/releases/$tag',
+          'assets': [for (final a in assets) asset(a)],
+        };
+
+    test('从 release tag 提取桌面端正式版版本号', () {
+      expect(desktopVersionFromTag('openwrt-lite-v0.8.1'), '0.8.1');
+      expect(desktopVersionFromTag(' openwrt-lite-v1.2.3 '), '1.2.3');
+      expect(desktopVersionFromTag('openwrt-lite-v0.8.1-rc1'), isNull);
+      expect(desktopVersionFromTag('v0.8.1'), isNull);
+      expect(desktopVersionFromTag('openwrt-lite-v0.8'), isNull);
+      expect(desktopVersionFromTag(''), isNull);
+    });
+
+    test('挑选最高正式版：排除 draft/prerelease/无 setup/其它 tag', () {
+      final list = [
+        rel(tag: 'openwrt-lite-v0.9.0', assets: [setupAssetName('0.9.0'), setupShaAssetName('0.9.0')], draft: true),
+        rel(tag: 'openwrt-lite-v0.8.2', assets: [setupAssetName('0.8.2')], prerelease: true),
+        rel(tag: 'openwrt-lite-v1.0.0', assets: ['grayrouter-desk-1.0.0-windows-x64.zip']),
+        rel(tag: 'some-other-tag', assets: [setupAssetName('5.0.0')]),
+        rel(tag: 'openwrt-lite-v0.8.1', assets: [setupAssetName('0.8.1'), setupShaAssetName('0.8.1')]),
+        rel(tag: 'openwrt-lite-v0.7.9', assets: [setupAssetName('0.7.9')]),
+      ];
+      final pick = pickLatestDesktopRelease(list);
+      expect(pick, isNotNull);
+      expect(pick!.version, '0.8.1');
+      expect(pick.tag, 'openwrt-lite-v0.8.1');
+      expect(pick.setup.name, 'grayrouter-desk-0.8.1-windows-x64-setup.exe');
+      expect(pick.sha256?.name, 'grayrouter-desk-0.8.1-windows-x64-setup.exe.sha256');
+      expect(pick.setup.url, contains(setupAssetName('0.8.1')));
+    });
+
+    test('挑选逻辑：没有带 setup 的正式版返回 null', () {
+      expect(pickLatestDesktopRelease([]), isNull);
+      expect(pickLatestDesktopRelease([rel(tag: 'openwrt-lite-v0.8.0', assets: ['x.zip'])]), isNull);
+      expect(
+        pickLatestDesktopRelease([rel(tag: 'openwrt-lite-v0.8.0', assets: [setupAssetName('0.8.0')], prerelease: true)]),
+        isNull,
+      );
+    });
+
+    test('资产命名约定（与发版脚本一致）', () {
+      expect(setupAssetName('0.8.0'), 'grayrouter-desk-0.8.0-windows-x64-setup.exe');
+      expect(setupShaAssetName('0.8.0'), 'grayrouter-desk-0.8.0-windows-x64-setup.exe.sha256');
+    });
+
+    test('解析 .sha256 文件', () {
+      final h = 'ab' * 32; // 64 位 hex
+      const name = 'grayrouter-desk-0.8.0-windows-x64-setup.exe';
+      expect(parseSha256File('$h  $name\n', expectName: name), h);
+      expect(parseSha256File('${h.toUpperCase()}  $name'), h);
+      expect(parseSha256File(h), h); // 只有 hash 也接受
+      expect(parseSha256File('$h  other.exe', expectName: name), isNull); // 文件名不符
+      expect(parseSha256File('$h  $name', expectName: 'a.zip'), isNull);
+      expect(parseSha256File(''), isNull);
+      expect(parseSha256File('zzzz  $name'), isNull);
+      expect(parseSha256File('${h}0  $name'), isNull); // 65 位
+    });
+
+    test('更新参数（与 inno_setup.iss 约定）', () {
+      final args = windowsUpdateArguments(4321);
+      expect(args, contains('/SILENT'));
+      expect(args, contains('/SUPPRESSMSGBOXES'));
+      expect(args, contains('/NORESTART'));
+      expect(args, contains('/SP-'));
+      expect(args, contains('/updatefrom=4321'));
+    });
+
+    test('安装版判定看 unins000.exe', () {
+      final dir = Directory.systemTemp.createTempSync('gr_update_test_');
+      try {
+        expect(installedBuildAt(dir.path), isFalse);
+        File('${dir.path}${Platform.pathSeparator}unins000.exe').writeAsStringSync('x');
+        expect(installedBuildAt(dir.path), isTrue);
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    });
   });
 }

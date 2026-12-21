@@ -1,9 +1,12 @@
-// 软件更新面板（0.7.7 并入日志页）：显示路由器端版本 vs 内置安装包版本，上传内置包并调用后端 component update（保留配置）。
+// 软件更新面板（0.7.7 并入日志页；0.8.0 加桌面端在线更新）：
+//   1) 桌面端在线更新（GrayRouter Desk 自身，经 GitHub Releases，不依赖路由器连接）
+//   2) 路由器端更新（版本对比 → 上传内置包 → component update，保留配置）
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/app_update.dart';
 import '../../core/models.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
@@ -18,6 +21,19 @@ class UpdatePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 0.8.0：桌面端在线更新（本机）不依赖路由器连接，始终显示；路由器端更新排在它下面。
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeskUpdateCard(state: state),
+        const SizedBox(height: 24),
+        _routerSection(context),
+      ],
+    );
+  }
+
+  /// 路由器端更新（依赖连接状态与路由器端已安装组件）。
+  Widget _routerSection(BuildContext context) {
     if (!state.connected) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,6 +409,262 @@ class _FlowCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+// ---------------- 桌面端在线更新（0.8.0，FlClash 同款「安装版 + 静默接替」方案） ----------------
+
+String _fmtBytes(int b) {
+  if (b >= 1048576) return '${(b / 1048576).toStringAsFixed(1)} MB';
+  if (b >= 1024) return '${(b / 1024).toStringAsFixed(0)} KB';
+  return '$b B';
+}
+
+/// 桌面端在线更新卡：查 GitHub Releases → 下载 setup → sha256 校验 → 静默安装重启。
+/// 状态机在 DeskUpdateController（core/app_update.dart）；本组件只负责呈现与触发。
+class DeskUpdateCard extends StatelessWidget {
+  final AppState state;
+
+  const DeskUpdateCard({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = state.deskUpdate;
+    return AnimatedBuilder(
+      animation: d,
+      builder: (context, _) => _buildCard(context, d),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, DeskUpdateController d) {
+    final cs = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('桌面端在线更新（GrayRouter Desk 本机）', glyph: AppGlyphs.cloudDownload),
+        GrCard(
+          radius: 30,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  GrIconBox(AppGlyphs.cloudDownload, cs.primary, size: 50),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'GrayRouter Desk v${d.currentVersion}',
+                          style: AppTextStyle.title3
+                              .of(context, emphasized: true)
+                              .copyWith(color: cs.onSurface),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '从 GitHub Releases 检查最新正式版：安装版下载并校验 sha256 后一键静默更新、自动重启；便携版改为打开发布页。',
+                          style: AppTextStyle.footnote
+                              .of(context)
+                              .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  StatusPill(
+                    d.canSelfUpdate ? '安装版 · 可一键更新' : '便携版 · 打开发布页',
+                    tone: d.canSelfUpdate ? GrTone.ok : GrTone.info,
+                    glyph: d.canSelfUpdate ? AppGlyphs.checkCircle : AppGlyphs.info,
+                  ),
+                  const StatusPill('手动检查（启动不联网）', tone: GrTone.neutral, glyph: AppGlyphs.cloudDownload),
+                  const StatusPill('更新包 sha256 校验', tone: GrTone.ok, glyph: AppGlyphs.verified),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ..._statusArea(context, d),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _statusArea(BuildContext context, DeskUpdateController d) {
+    final cs = context.colorScheme;
+    final rel = d.release;
+    final bodyStyle = AppTextStyle.footnote
+        .of(context)
+        .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13);
+    switch (d.phase) {
+      case DeskUpdatePhase.idle:
+        return [
+          Text('点击「检查更新」查询 GitHub 上的最新正式版（需要能访问外网）。', style: bodyStyle),
+          const SizedBox(height: 12),
+          _actionRow([
+            FilledButton.icon(
+              onPressed: d.check,
+              icon: GlyphIcon(AppGlyphs.refresh, size: 18),
+              label: const Text('检查更新'),
+            ),
+          ]),
+        ];
+      case DeskUpdatePhase.checking:
+        return [
+          const LinearProgressIndicator(),
+          const SizedBox(height: 10),
+          Text('正在查询 GitHub 最新版本…', style: bodyStyle),
+        ];
+      case DeskUpdatePhase.upToDate:
+        return [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.checkCircle, size: 20, color: cs.success),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '已是最新版本 v${d.currentVersion}',
+                  style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: cs.success),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            rel == null
+                ? 'GitHub 上暂无可在线更新的正式版（需要带安装包资产的 openwrt-lite-v* 发布）。'
+                : 'GitHub 最新正式版为 v${rel.version}（${rel.tag}），没有比本机更新的版本。',
+            style: bodyStyle,
+          ),
+          const SizedBox(height: 12),
+          _actionRow([
+            TonalButton(size: TonalButtonSize.section, glyph: AppGlyphs.refresh, label: '重新检查', onPressed: d.check),
+            TonalButton(size: TonalButtonSize.section, glyph: AppGlyphs.openExternal, label: '打开发布页', onPressed: d.openReleasePage),
+          ]),
+        ];
+      case DeskUpdatePhase.available:
+        final notes = (rel?.notes ?? '').trim();
+        return [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.cloudDownload, size: 20, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '发现新版本：v${rel?.version ?? '?'}（当前 v${d.currentVersion}）',
+                  style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: cs.onSurface),
+                ),
+              ),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(notes, maxLines: 8, overflow: TextOverflow.ellipsis, style: bodyStyle),
+          ],
+          if (!d.canSelfUpdate) ...[
+            const SizedBox(height: 8),
+            Text(
+              '当前是便携版（exe 旁没有 unins000.exe，没经过安装器），不会自动替换文件：点「打开发布页下载」获取新版 zip。'
+              '用一次安装版（setup.exe）装好后，以后就能一键静默更新。',
+              style: bodyStyle,
+            ),
+          ],
+          const SizedBox(height: 12),
+          _actionRow([
+            if (d.canSelfUpdate)
+              FilledButton.icon(
+                onPressed: d.downloadAndInstall,
+                icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),
+                label: const Text('下载并更新'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: d.openReleasePage,
+                icon: GlyphIcon(AppGlyphs.openExternal, size: 18),
+                label: const Text('打开发布页下载'),
+              ),
+            if (d.canSelfUpdate)
+              TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.openExternal,
+                label: '打开发布页',
+                onPressed: d.openReleasePage,
+              ),
+            TonalButton(size: TonalButtonSize.section, glyph: AppGlyphs.refresh, label: '重新检查', onPressed: d.check),
+          ]),
+        ];
+      case DeskUpdatePhase.downloading:
+        final pct = d.progress == null ? null : (d.progress! * 100).toStringAsFixed(0);
+        return [
+          Text(
+            '正在下载 v${rel?.version ?? '?'} 安装包…${pct == null ? '' : ' $pct%'}',
+            style: bodyStyle.copyWith(color: cs.onSurface),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(minHeight: 8, value: d.progress),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${_fmtBytes(d.received)} / ${d.total > 0 ? _fmtBytes(d.total) : '大小未知'} · 下载完成后自动做 sha256 校验，再启动安装器',
+            style: bodyStyle.copyWith(fontSize: 12.5),
+          ),
+        ];
+      case DeskUpdatePhase.verifying:
+        return [
+          const LinearProgressIndicator(),
+          const SizedBox(height: 10),
+          Text('下载完成，正在校验 sha256…', style: bodyStyle),
+        ];
+      case DeskUpdatePhase.launching:
+        return [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.checkCircle, size: 20, color: cs.success),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '安装器已启动：应用即将退出，安装完成后会自动重启为新版本。',
+                  style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: cs.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ];
+      case DeskUpdatePhase.failed:
+        return [
+          InfoBanner(d.error ?? '检查更新失败', tone: GrTone.fail, glyph: AppGlyphs.error),
+          const SizedBox(height: 12),
+          _actionRow([
+            FilledButton.icon(
+              onPressed: d.retry,
+              icon: GlyphIcon(AppGlyphs.refresh, size: 18),
+              label: const Text('重试'),
+            ),
+            TonalButton(
+              size: TonalButtonSize.section,
+              glyph: AppGlyphs.openExternal,
+              label: '打开发布页',
+              onPressed: d.openReleasePage,
+            ),
+          ]),
+        ];
+    }
+  }
+
+  Widget _actionRow(List<Widget> children) {
+    return TonalButtonTheme(
+      size: TonalButtonSize.section,
+      child: Wrap(spacing: 8, runSpacing: 8, children: children),
     );
   }
 }

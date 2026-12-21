@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.7.9`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
-- 发布物：`grayrouter-desk-0.7.9-windows-x64.zip`（**前端 + 后端一体包**：内置路由器端安装包 v0.7.9，解压后双击 `grayrouter_desk.exe`；GUI 内安装/更新无需单独下载 tar.gz）
+- 版本：`0.8.0`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步）
+- 发布物：`grayrouter-desk-0.8.0-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.0-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.0，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）
 - 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
@@ -19,7 +19,7 @@
 | 仪表盘 | FlClash 实机布局：Hero 玻璃卡（状态胶囊 + 大 IP + 大圆伪装开关）、上传/下载双卡（右上角「>」右侧滑出详情面板）、伪装/深澜快速开关卡、内网 IP（含 AP/Router 模式 SegmentedControl）、存储/内存进度卡、服务状态/运行状态/网络信息卡；卡片右上角「>」打开右侧详情面板 |
 | 组件 | `base` / `camo` / `srun` 三张分组卡：安装、修复（重装）、卸载（可选删除账号配置）、开关；伪装配置（总开关 + `camo status` 实时输出 + 四层原理）与深澜配置（门户域名、学号、运营商、密码经 stdin 写入、门户自动检测、测试登录、自动认证、深澜体检）**内嵌在对应卡里**；维护卡：重新校验 / **导出配置 / 导入配置**（含深澜账号，明文，提示妥善保管） |
 | 体检 | `check-config --json` 12 项逐项结果（通过 / 警告 / 不足 / 提示）、修复建议、版本对比（路由器端 vs 内置包） |
-| 设置 | 顶部 5 段平铺切换（单层不嵌套）：**连接与信任**（连接主机 / 端口 / 用户 / 私钥或密码、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md））· **认证日志**（认证结果、认证输出（脱敏）、自动守护日志；刷新 / 复制）· **诊断信息**（`grayrouter-owrt diag`）· **深澜体检**（`srun check`）· **软件更新**（版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」） |
+| 设置 | 顶部 5 段平铺切换（单层不嵌套）：**连接与信任**（连接主机 / 端口 / 用户 / 私钥或密码、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md））· **认证日志**（认证结果、认证输出（脱敏）、自动守护日志；刷新 / 复制）· **诊断信息**（`grayrouter-owrt diag`）· **深澜体检**（`srun check`）· **软件更新**（0.8.0 起顶部为「桌面端在线更新」：检查更新 → 下载 setup → sha256 校验 → 静默安装并重启，仅安装版可一键更新、便携版打开发布页；其下为路由器端更新：版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」） |
 
 ## 界面：FlClash 同款 `prism_ui` 液态玻璃
 
@@ -84,6 +84,15 @@
 - **确定性上传进度**：`RouterClient.uploadBytes` 增加 `onProgress(sent, total)` 回调，按 32KB 分块发送时上报；`PackageOps.uploadPackage / installComponent / installFromScratch / update` 透传到 `AppState.busyProgress`（0..1）。
 - **顶栏显示**：忙碌时标题栏下 3px 进度条，上传类操作为 `LinearProgressIndicator(value: busyProgress)`（主色填充）+ 标题栏右侧百分比数字；其余短操作（刷新状态、开关伪装、保存账号等）保持不定进度动画。
 
+### 桌面端在线更新（0.8.0，FlClash 同款「安装版 + 静默接替」方案）
+
+- **入口**：设置 → 软件更新 顶部「桌面端在线更新（GrayRouter Desk 本机）」卡（`lib/ui/pages/update_page.dart` 的 `DeskUpdateCard`）。只做**手动检查**（点「检查更新」才联网，启动不检查、不弹窗）。
+- **检查**（`lib/core/app_update.dart`）：匿名 `GET https://api.github.com/repos/<repo>/releases`，在非 draft / 非 prerelease、tag 为 `openwrt-lite-v*` 且带 `grayrouter-desk-<ver>-windows-x64-setup.exe` 的发布里取版本最高者；与 `kAppVersion` 语义比较，只有更新才提示「发现新版本」（含更新说明与发布页入口）。
+- **安装版一键更新**：exe 目录存在 `unins000.exe` 即安装版——下载 setup 到 `%TEMP%\GrayRouterDeskUpdate\`（流式进度）→ 下载同发布 `.sha256` 并用 `crypto` 流式校验（不符即删文件报错，可重试）→ `Process.start(setup, ['/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/updatefrom=<pid>'])` → `windowManager.destroy()` 退出应用。安装器随后等旧进程退出、结束 `{app}` 目录内残留进程、覆盖安装并自动重启。
+- **便携版**：没有 `unins000.exe`（zip 解压）→ 不自动替换文件，主按钮为「打开发布页下载」；失败兜底同样可打开发布页。
+- **安装器**：`windows/packaging/exe/inno_setup.iss`（Inno Setup 6，参考 FlClash `inno_setup.iss`：`WaitForUpdatingApp` / `KillProcesses` / `PrepareToInstall` / `[Run] ... Check: IsAppUpdate`；`PrivilegesRequired=lowest` 装到 `{localappdata}\Programs\GrayRouterDesk`，免 UAC；界面用官方 `ChineseSimplified.isl`）。配置在 `%APPDATA%\GrayRouterDesk\config.json`，覆盖安装不丢。
+- **安全**：只信任 `github.com` / `api.github.com` 的 HTTPS 响应；安装包必须通过 sha256 才启动；不自动重启应用以外的任何东西。
+
 ## 安全模型
 
 - **密码不落明文**：勾选「记住密码」时写入 Windows 凭据管理器（`Credential Manager`，通用凭据
@@ -111,6 +120,8 @@ lib/
                                camo / srun / logs / diag / componentInstall / componentRemove + maskSecrets
     package_ops.dart           内置包定位、上传解包、component install / update
     app_state.dart             AppState（ChangeNotifier）：连接、刷新、所有操作的忙碌状态与提示
+    app_update.dart            桌面端在线更新（0.8.0）：GitHub Releases 查询 / setup 资产挑选 / 下载 /
+                               sha256 校验 / Inno 静默接替（/updatefrom=<pid>）
   ui/
     theme.dart                 buildGrTheme：ColorScheme.fromSeed(0xFF007AFF, vivid) + 字体回退
     l10n.dart                  GrUiLocalizations：prism_ui 所需的 20 个中英文字符串
@@ -124,9 +135,11 @@ assets/fonts/                  JetBrainsMono-Regular.ttf + OFL.txt
 assets/licenses/               prism_ui / FlClash 的 GPL-3.0 许可证全文
 tool/
   build_pkg_asset.py           把 openwrt-lite 打包进 assets/pkg/
+  pack_release.py              发版打包（0.8.0+）：zip + tar.gz + Inno setup.exe + .sha256 → _release/
   probe_router.dart            核心层真机联调脚本（不依赖 GUI）
-test/core_test.dart            核心层单元测试（22 项）
+test/core_test.dart            核心层单元测试（29 项，含在线更新 7 项）
 windows/                       Flutter Windows runner（窗口标题/尺寸/居中/最小尺寸由 Win32 设置）
+windows/packaging/exe/         Inno Setup 安装器脚本（inno_setup.iss + ChineseSimplified.isl，0.8.0）
 ```
 
 设计取舍：**业务规则只在路由器端一份**（`grayrouter-owrt`），桌面端只做类型化调用、解析、展示与确认；
@@ -145,13 +158,18 @@ python tool\build_pkg_asset.py
 # 2. 依赖、静态检查、单元测试
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 22 项通过
+flutter test             # 29 项通过
 
 # 3. 构建发布版
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\（grayrouter_desk.exe + flutter_windows.dll + data\，约 35 MB）
 # 内置包随 Flutter asset 打进 data\flutter_assets\assets\pkg\，运行时自动定位
+
+# 4. 打 Release 资产（0.8.0+）：zip 便携版 + tar.gz 路由器端包 + Inno Setup 安装版 + 三份 .sha256 → 仓库根 _release\
+python tool\pack_release.py
 ```
+
+- 安装版需要 Inno Setup 6（`ISCC.exe`）：`pack_release.py` 会依次找环境变量 `ISCC`、PATH、`%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`、`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`。也可单独编译：`cd windows\packaging\exe && ISCC.exe /DAppVersion=<ver> inno_setup.iss`（产物写到仓库根 `_release\`；iss 文件必须是 UTF-8 with BOM，否则中文会乱码）。
 
 注意：
 
@@ -172,6 +190,7 @@ flutter build windows --release
 - 桌面端因使用 GPL-3.0 的 `prism_ui` 与 FlClash 图标库（`AppGlyphs`），二进制发布物按 GPL-3.0 分发；源码即本仓库 `openwrt-lite/desktop/`。
 
 - 只提供 Windows 的构建脚本与发布包（凭据管理器也是 Windows 专用）；Flutter 代码本身不依赖 Windows API（除 `credential_store.dart`）。
+- **在线更新只覆盖安装版**：便携 zip 版（exe 旁没有 `unins000.exe`）不会自动替换文件，「检查更新」后主按钮是「打开发布页下载」；用一次 setup 安装版即可一键静默更新。
 - `camo` / `srun` 组件二进制目前只有 `mipsel_24kc`（R4AC / MT7628）版本；其它架构由路由器端 `component list --json` 给出 `supported=false` 与原因，桌面端据此禁用按钮并展示原因。
 - 真实学校深澜门户登录与 `router` 模式切换需要现场接校园网验证；桌面端在 AP 模式下会阻止「测试登录」并给出切换提示。
 - 更新页展示 `restored` 字段依赖路由器端返回该键；当前 0.5.0 省略空值时不显示（不影响结果判断，以 `verify=ok` 为准）。
