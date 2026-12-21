@@ -106,8 +106,16 @@ bool get isInstalledWindowsBuild {
 }
 
 /// 传给 setup.exe 的参数（与 inno_setup.iss 的 {param:updatefrom} 对应，FlClash 同款）。
-List<String> windowsUpdateArguments(int pid) {
-  return ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/updatefrom=$pid'];
+/// 0.8.2 起可选 `/LOG=<安装日志>`：排查自动更新失败时看安装器日志，不改变静默接替流程。
+List<String> windowsUpdateArguments(int pid, {String? logPath}) {
+  return [
+    '/SILENT',
+    '/SUPPRESSMSGBOXES',
+    '/NORESTART',
+    '/SP-',
+    '/updatefrom=$pid',
+    if (logPath != null && logPath.isNotEmpty) '/LOG=$logPath',
+  ];
 }
 
 /// 下载的安装包放这里：系统临时目录\GrayRouterDeskUpdate（安装器会自己读取并覆盖安装）。
@@ -393,7 +401,10 @@ class DeskUpdateController extends ChangeNotifier {
       notifyListeners();
       // inno_setup.iss 用 /updatefrom=<pid> 等本进程退出（WaitForUpdatingApp），随后静默覆盖安装，
       // 最后按 IsAppUpdate 自动重启应用。
-      final proc = await Process.start(exePath, windowsUpdateArguments(pid));
+      final proc = await Process.start(
+        exePath,
+        windowsUpdateArguments(pid, logPath: _join(updateDownloadDir, 'install.log')),
+      );
       unawaited(proc.exitCode.then((_) {}));
       try {
         await windowManager.destroy();

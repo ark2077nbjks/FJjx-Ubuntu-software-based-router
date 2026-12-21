@@ -331,11 +331,10 @@ void main() {
 
     test('更新参数（与 inno_setup.iss 约定）', () {
       final args = windowsUpdateArguments(4321);
-      expect(args, contains('/SILENT'));
-      expect(args, contains('/SUPPRESSMSGBOXES'));
-      expect(args, contains('/NORESTART'));
-      expect(args, contains('/SP-'));
-      expect(args, contains('/updatefrom=4321'));
+      expect(args, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/updatefrom=4321']);
+      final withLog = windowsUpdateArguments(4321, logPath: r'C:\Temp\gr\install.log');
+      expect(withLog.last, r'/LOG=C:\Temp\gr\install.log');
+      expect(withLog.length, 6);
     });
 
     test('安装版判定看 unins000.exe', () {
