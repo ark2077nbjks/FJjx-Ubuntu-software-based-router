@@ -222,7 +222,7 @@ if [ "$MODE" = act ]; then
   # 升级：连续 4 轮没修好 → 重启 NetworkManager
   if [ "$verdict" != ok ] && [ "$fails" -ge 4 ] && [ "$fails" -lt 6 ]; then
     log "[升级] 连续 $fails 轮异常，重启 NetworkManager"
-    systemctl restart NetworkManager >/dev/null 2>&1
+    /usr/local/bin/grayrouter-nm-restart.sh >/dev/null 2>&1
     acted="$acted,restart-nm"
   fi
   # 再升级：连续 6 轮 → 回滚上一份配置快照（每小时最多一次）

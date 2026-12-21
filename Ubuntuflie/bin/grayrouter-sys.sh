@@ -88,7 +88,7 @@ do_power() {
   case "$ARG" in
     net-restart)
       log "重启 NetworkManager"
-      systemd-run --on-active=2 --unit=grayrouter-net-restart --collect systemctl restart NetworkManager >/dev/null 2>&1 \
+      systemd-run --on-active=2 --unit=grayrouter-net-restart --collect /usr/local/bin/grayrouter-nm-restart.sh >/dev/null 2>&1 \
         && echo '{"ok":true,"msg":"2 秒后重启网络（断网 1-2 秒）"}' \
         || echo '{"ok":false,"msg":"排程失败"}'
       ;;

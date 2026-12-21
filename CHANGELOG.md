@@ -223,6 +223,15 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.52.3 · 2026-12-21
+
+### 修复：安全重启 NetworkManager（清孤儿 dnsmasq）+ 统一 4 处 NM 重启调用
+
+- A3 实测 `sys-power net-restart` 后发现：`systemctl restart NetworkManager` 停 NM 时偶尔不回收 shared 连接的 dnsmasq（systemd 报 remains running after unit stopped），残留占 192.168.60.1:53 → 新 NM 的 dnsmasq 绑定失败 → LAN-USB activating/failed 死循环（需重启清掉）。
+- 新增 `bin/grayrouter-nm-restart.sh`：stop NM → 清 `--conf-file=/dev/null` 的 dnsmasq 残留 → start NM。
+- 统一 4 处 `systemctl restart NetworkManager` 调用改调它：`grayrouter-sys.sh`(net-restart)、`grayrouter-snapshot.sh`(硬恢复)、`grayrouter-watch.sh`(自愈升级)、`grayrouter-panic.sh`(L3)。
+- `package-files.txt` 加新脚本；`VERSION` 1.52.2 → 1.52.3；重打 zip（sha256 `a3bdcae01b87d5956014b004a11cd038308f6832169726b8d6f9a09fe64f2a9c`）；`tools/test_release_contract.py` 常量同步。
+
 ## GrayRouter 脚本包 1.52.2 · 2026-12-21
 
 ### 修复：静态租约备注非 ASCII 导致 dnsmasq 解析失败、shared 连接起不来

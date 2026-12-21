@@ -119,7 +119,7 @@ do_restore() {
     echo "√ 已恢复（网络未中断）"
   else
     echo "已恢复。正在重启 NetworkManager…"
-    systemctl restart NetworkManager 2>/dev/null || true
+    /usr/local/bin/grayrouter-nm-restart.sh 2>/dev/null || true
     sleep 6
     systemctl is-active --quiet NetworkManager && echo "√ NetworkManager 已起来" || echo "× NetworkManager 没起来，请本地检查"
   fi

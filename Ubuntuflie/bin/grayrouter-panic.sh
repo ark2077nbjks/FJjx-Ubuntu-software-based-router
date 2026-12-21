@@ -65,7 +65,7 @@ fi
 
 # ---- L3：重启 NetworkManager ----
 echo "[L3] 重启 NetworkManager" | tee -a "$LOG"
-systemctl restart NetworkManager >>"$LOG" 2>&1
+/usr/local/bin/grayrouter-nm-restart.sh >>"$LOG" 2>&1
 sleep 15
 nmcli con up "$CON" >>"$LOG" 2>&1
 sleep 6

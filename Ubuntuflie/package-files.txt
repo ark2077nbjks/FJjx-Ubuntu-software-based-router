@@ -35,6 +35,7 @@ bin/grayrouter-lease.sh
 bin/grayrouter-limit.service
 bin/grayrouter-limit.sh
 bin/grayrouter-netdiag.sh
+bin/grayrouter-nm-restart.sh
 bin/grayrouter-opt.sh
 bin/grayrouter-panic.sh
 bin/grayrouter-rescue.sh
