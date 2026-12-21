@@ -179,3 +179,10 @@
 - 验证（2026-12-21，全过）：Debug / Release build 0 错误 24 警告；`dotnet test` 163/163；`test-ctl-validate.sh` 97/97；`precheck.sh` 通过；`test_release_contract.py` 7/7（先补 NuGet 10.0.12 缓存；修了测试自身 `stage_script_package` 二次调用未删旧 zip 的 bug）；`make_release.py --final` → `release-test/NetPanel-1.52.0`（versions.json：panel 1.52.0 / embeddedScriptPack 1.52.0 / sha ca094740… / kind router-safety-candidate，`sha256sum -c` 8/8）。
 - 未做：未推送、未打 tag、未刷新 `Claudx net`、未刷新 ai-profile 快照；无 GUI 目视；无真机验证（软路由未连接）。
 - 下一步：`export_layout.py` 刷新 `Claudx net` 三文件夹 → 所有者推送 + GitHub Release → 1.53.0 前端优化。
+
+## 12. 2026-12-21 1.52.1 正式发布
+
+- 版本号 1.52.0 → 1.52.1（`Windowsfile/src/NetPanel.csproj`）；CHANGELOG 的「未发布 · 2026-12-16」改为「1.52.1 · 2026-12-21」。
+- `python3 -B tools/make_release.py --final` → `release-test/NetPanel-1.52.1`；`export_layout.py --final --import-data` 刷新 `Claudx net`（旧 1.52.0 三文件夹移入 `旧版备份-20261221-1.52.0\`）。
+- `git tag v1.52.1` + push；GitHub Release `v1.52.1`（资产 NetPanel-1.52.1.zip / NetPanel.exe / SHA256SUMS / CHANGELOG.md）；30 个 openwrt-lite Release 标 pre-release，`/releases/latest` 回到面板线。
+- 1.52.0 的 Release（12-07，资产 rc.2）保持原样不动（已发布不改）。

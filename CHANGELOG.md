@@ -223,7 +223,9 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
-## 未发布 · 2026-12-16
+## 1.52.1 · 2026-12-21
+
+首个正式发布版 = 12-16 三批整合 + 12-17 测试修复 + 12-21 Item 47 发布契约（下面各节）。发布资产：`NetPanel-1.52.1.zip`、独立 `NetPanel.exe`、`SHA256SUMS`、`CHANGELOG.md`；嵌入脚本包 `GrayRouter-1.52.0`（sha256 `ca094740…`，kind `router-safety-candidate`）。
 
 ### 文档 · HANDOFF 历史归档（2026-12-08）
 

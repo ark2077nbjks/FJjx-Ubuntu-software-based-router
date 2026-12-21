@@ -19,21 +19,58 @@ public sealed class UpdaterContractTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             const string root = "https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/download/v1.52.0/";
-            var json = JsonSerializer.Serialize(new
+            var json = JsonSerializer.Serialize(new[]
             {
-                tag_name = "v1.52.0",
-                assets = names.Select(name => new { name, size = name == Exe ? bytes.Length : sums.Length,
-                                                    browser_download_url = root + name })
+                new
+                {
+                    tag_name = "v1.52.0", draft = false, prerelease = false,
+                    assets = names.Select(name => new { name, size = name == Exe ? bytes.Length : sums.Length,
+                                                        browser_download_url = root + name })
+                }
             });
             HttpContent content = request.RequestUri!.Segments.Last() switch
             {
-                "latest" => new StringContent(json),
+                "releases" => new StringContent(json),
                 Sums => new StringContent(sums),
                 Exe => new ByteArrayContent(bytes),
                 _ => throw new InvalidOperationException()
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         }
+    }
+
+    private sealed class MixedReleases(string sums, byte[] bytes) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            const string root = "https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/download/v1.52.0/";
+            var panel = new
+            {
+                tag_name = "v1.52.0", draft = false, prerelease = false,
+                assets = new[] { Exe, Sums }.Select(name => new { name, size = name == Exe ? bytes.Length : sums.Length,
+                                                                   browser_download_url = root + name }).ToArray()
+            };
+            var other = new { tag_name = "openwrt-lite-v0.7.9", draft = false, prerelease = false, assets = Array.Empty<object>() };
+            var json = JsonSerializer.Serialize(new object[] { other, panel });
+            HttpContent content = request.RequestUri!.Segments.Last() switch
+            {
+                "releases" => new StringContent(json),
+                Sums => new StringContent(sums),
+                Exe => new ByteArrayContent(bytes),
+                _ => throw new InvalidOperationException()
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    [Fact]
+    public async Task PicksPanelReleaseAmongOtherProductLineReleases()
+    {
+        var sums = $"{Digest(_bytes)}  {Exe}\n";
+        using var http = new HttpClient(new MixedReleases(sums, _bytes));
+        var (release, error) = await Updater.CheckAsync(http, default);
+        Assert.True(release != null, error);
+        Assert.Equal("v1.52.0", release!.Tag);
     }
 
     [Fact]

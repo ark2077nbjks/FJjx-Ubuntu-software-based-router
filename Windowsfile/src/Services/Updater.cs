@@ -34,12 +34,33 @@ public static class Updater
     {
         try
         {
-            var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases/latest";
-            using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken).ConfigureAwait(false));
-            var root = doc.RootElement;
+            // 与另一条产品线（openwrt-lite）共用仓库：/releases/latest 只有一个全局指针，
+            // 会被对方的 Release 占走。改为翻 Release 列表，按面板 tag 规则挑最新的那条。
+            JsonElement picked = default;
+            var found = false;
+            for (var page = 1; page <= 10 && !found; page++)
+            {
+                var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases?per_page=100&page={page}";
+                using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken).ConfigureAwait(false));
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                    return (null, "发布列表格式无效");
+                var count = 0;
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    count++;
+                    if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+                    if (item.TryGetProperty("prerelease", out var pre) && pre.GetBoolean()) continue;
+                    var itemTag = item.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "" : "";
+                    if (!Regex.IsMatch(itemTag, @"\A[vV]?[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?\z")) continue;
+                    picked = item.Clone();
+                    found = true;
+                    break;
+                }
+                if (count == 0) break;
+            }
+            if (!found) return (null, "未找到面板发布版本");
+            var root = picked;
             var tag = root.GetProperty("tag_name").GetString() ?? "";
-            if (!Regex.IsMatch(tag, @"\A[vV]?[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?\z"))
-                return (null, "发布版本标签无效");
 
             var assets = root.GetProperty("assets").EnumerateArray().ToArray();
             JsonElement RequireAsset(string name)
