@@ -92,8 +92,9 @@
 - **便携版**：没有 `unins000.exe`（zip 解压）→ 不自动替换文件，主按钮为「打开发布页下载」；失败兜底同样可打开发布页。
 - **安装器**：`windows/packaging/exe/inno_setup.iss`（Inno Setup 6，参考 FlClash `inno_setup.iss`：`WaitForUpdatingApp` / `KillProcesses` / `PrepareToInstall` / `[Run] ... Check: IsAppUpdate`；`PrivilegesRequired=lowest` 装到 `{localappdata}\Programs\GrayRouterDesk`，免 UAC；界面用官方 `ChineseSimplified.isl`）。配置在 `%APPDATA%\GrayRouterDesk\config.json`，覆盖安装不丢。
 - **安全**：只信任 `github.com` / `api.github.com` 的 HTTPS 响应；安装包必须通过 sha256 才启动；不自动重启应用以外的任何东西。
-- **诊断日志（0.8.2 / 0.8.3）**：启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（`windowsUpdateArguments(pid, logPath: ...)`）；应用侧用 `updateTrace()` 把「检查/下载完成/sha256 校验/启动安装器参数/退出」各步写入 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`，自动更新失败时看这两个日志定位。
-- **实测**：用 0.8.0 安装版走通整条链路——检查更新 → 发现新版 → 下载 setup → sha256 校验 → `/updatefrom=<pid>` 静默接替 → 自动重启为新版（配置与账号保留）。
+- **诊断日志（0.8.2 / 0.8.3）**：启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（`windowsUpdateArguments(pid, logPath: ...)`）；应用侧用 `updateTrace()` 把「检查/下载完成/sha256 校验/启动安装器参数/退出」各步写入 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`，自动更新失败时先看这两个日志。
+- **实测（2026-12-21）**：0.8.2 安装版 → 0.8.3 在线升级全链路走通——检查更新 → 发现 `openwrt-lite-v0.8.3` → 下载 setup → sha256 校验 → 启动安装器（`install.log` 记录命令行 `/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /updatefrom=31028 /LOG=...`）→ 等旧进程退出 → 21:19:56 开始覆盖安装、21:20:04 完成并 `Exec` 重启 → 新实例为 0.8.3（`VERSION`=0.8.3，路由器连接与配置保留）。
+- **测试注意（非产品缺陷）**：从带 kill-on-close 行为的 Job 对象进程树里启动应用（如自动化用的 WorkBuddy Bash 工具/ConPTY 会话）时，应用退出会**连带结束仍在同一 Job 里的 setup 子进程**——现象是「窗口消失但没装成、不生成 install.log（0.4 秒内 setup 进程消失）」；用开始菜单/资源管理器/WMI `Win32_Process.Create` 等独立方式启动的安装版不受影响。自动化验证更新时请用独立方式启动应用。
 
 ## 安全模型
 
