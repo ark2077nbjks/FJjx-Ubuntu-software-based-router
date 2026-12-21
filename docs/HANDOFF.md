@@ -170,3 +170,12 @@
 - 门禁复跑（`f282dec`）：Debug build 0 错误 / 24 警告；Release build 0 错误 / 24 警告；`dotnet test Windowsfile/tests/NetPanel.Tests` 150/150；`bash tools/test-ctl-validate.sh` 82/82；`bash tools/precheck.sh` 通过（「预检通过：可以交复核」）。日志 `tmp/gate-20261220_2315/`；改前备份 `tmp/backup-netpanel-commit-20261220_1220_2308/`、`tmp/backup-netpanel-gate-20261220_1220_2326/`。
 - 未做：未推送、未打 tag、未重打包（`Claudx net` 仍是 2026-12-06 的 1.52.0-rc.2，嵌入脚本包 1.51.4）；无 GUI 目视；无真机验证（软路由不在线）；`docs/RESUME-GUIDE.md` 仍停 12-07 18:25，12-16 以后以第 9、10 节为准。
 - 下一步：重建 1.52.0 最终包 → 刷新 `Claudx net` 三文件夹 → 所有者推送 + GitHub Release → 1.53.0 前端优化（FlClash 风格，只改前端）。
+
+## 11. 2026-12-21 Item 47 发布与面板自更新资产契约整合
+
+- 合入 `update-release-contract` 工作树（Item 47）22 个文件：4 三向合并 + 11 整份替换 + 6 新增 + 新候选 `Windowsfile/src/assets/GrayRouter.zip`。改前备份 `tmp/backup-item47-integration-20261221_1221_0000/`，门禁日志 `tmp/gate-item47-20261221_0002/`。
+- 关键变化：`tools/make_release.py` 校验受跟踪的 `Windowsfile/src/assets/GrayRouter.zip`（不再比对被 `.gitignore` 的 `Ubuntuflie/GrayRouter-1.51.4.zip`），`versions.json` 记 `embeddedScriptPackSha256`、`embeddedScriptPackKind`；`Ubuntuflie/SHA256SUMS` 原文保留（冻结 1.51.4 `B146…` 不变）；新增 `tools/prepare_router_candidate.py` + `Ubuntuflie/package-files.txt` + `Ubuntuflie/lib/scriptpack.py`（`grayrouter-update.sh`/`grayrouter-rollback.sh` 走 scriptpack）。
+- 重生成候选包：`GrayRouter-1.52.0/`（113 条目，sha256 `ca09474087d10b62dbc915bcb58c3fac27cd01a235b1c9cc0d42f9bf5f21b548`）→ `Windowsfile/src/assets/GrayRouter.zip`。
+- 验证（2026-12-21，全过）：Debug / Release build 0 错误 24 警告；`dotnet test` 163/163；`test-ctl-validate.sh` 97/97；`precheck.sh` 通过；`test_release_contract.py` 7/7（先补 NuGet 10.0.12 缓存；修了测试自身 `stage_script_package` 二次调用未删旧 zip 的 bug）；`make_release.py --final` → `release-test/NetPanel-1.52.0`（versions.json：panel 1.52.0 / embeddedScriptPack 1.52.0 / sha ca094740… / kind router-safety-candidate，`sha256sum -c` 8/8）。
+- 未做：未推送、未打 tag、未刷新 `Claudx net`、未刷新 ai-profile 快照；无 GUI 目视；无真机验证（软路由未连接）。
+- 下一步：`export_layout.py` 刷新 `Claudx net` 三文件夹 → 所有者推送 + GitHub Release → 1.53.0 前端优化。

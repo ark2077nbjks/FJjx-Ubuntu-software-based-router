@@ -200,12 +200,12 @@ public sealed class AboutViewModel : ViewModelBase
             }));
             if (!result.Ok)
             {
-                ShowError("更新下载失败", "下载文件未通过大小校验或网络连接中断", "检查网络连接后重新检查更新");
+                ShowError("更新下载失败", "下载文件未通过大小或 SHA256 校验，或网络连接中断", "检查网络连接后重新检查更新");
                 UpdateStatus = result.Msg;
                 return;
             }
 
-            if (!Updater.LaunchUpdater(result.Path, Updater.CurrentExePath(), out _))
+            if (!await Task.Run(() => Updater.LaunchUpdater(result.Path, Updater.CurrentExePath(), out _, release.Sha256)))
             {
                 ShowError("更新未启动", "替换程序的后台更新进程没有启动", "关闭其他 NetPanel 实例后重试");
                 UpdateStatus = "更新器没有启动";

@@ -327,6 +327,12 @@ PY
 fi
 echo "① 恢复前先备份当前配置…"
 BACKUP_BIN=${GR_BACKUP_BIN-$SCRIPT_DIR/grayrouter-backup.sh}
+if [ -z "$BACKUP_BIN" ] || [ "$BACKUP_BIN" = none ]; then
+  BACKUP_BIN="$SCRIPT_DIR/grayrouter-backup.sh"
+fi
+if [ ! -f "$BACKUP_BIN" ]; then
+  BACKUP_BIN="$(dirname -- "$SCRIPT_PATH")/grayrouter-backup.sh"
+fi
 [ -f "$BACKUP_BIN" ] || die "找不到备份脚本"
 BK="$ROOT/var/lib/grayrouter/backups"
 mkdir -p "$BK" || die "无法创建备份目录"

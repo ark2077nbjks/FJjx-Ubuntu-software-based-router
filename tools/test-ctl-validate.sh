@@ -61,6 +61,22 @@ expect_absent "R2 Watchdog does not widen request permissions" "$ROOT/Windowsfil
 
 # A2: request ids reject traversal and accept the documented character set.
 expect_reject "A2 traversal rid" "../../etc  snapshot-list"
+expect_accept "更新预演" "r script-update preview"
+expect_accept "更新确认" "r script-update apply --dry-run"
+expect_reject "更新缺确认" "r script-update apply"
+expect_reject "更新多参数" "r script-update preview extra"
+expect_accept "回退上一版" "r script-rollback previous"
+expect_accept "回退版本" "r script-rollback 1.51.4"
+expect_reject "回退多参数" "r script-rollback previous --yes"
+expect_reject "回退非法版本" "r script-rollback ../bad"
+expect_accept "保存配置" "r backup-save"
+expect_accept "列配置" "r backup-list"
+expect_reject "备份多参数" "r backup-save panel"
+expect_accept "导出备份" "r backup-export grayrouter-config-20261216-120000-01"
+expect_accept "恢复备份" "r backup-restore grayrouter-config-20261216-120000"
+expect_reject "导出不接受路径" "r backup-export ../bad"
+expect_reject "恢复多参数" "r backup-restore grayrouter-config-20261216-120000 --yes"
+
 expect_accept "A2 safe rid" "rid_01 snapshot-list"
 
 # A3: restore paths reject traversal and accept a normal home archive.

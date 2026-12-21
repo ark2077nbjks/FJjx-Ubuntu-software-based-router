@@ -87,7 +87,7 @@ public sealed class SystemUpdateService : ISystemUpdateService
             cancellationToken.ThrowIfCancellationRequested();
 
             var launch = await Task.Run(() =>
-                Updater.LaunchUpdater(download.Path, currentExe, out var launchError)
+                Updater.LaunchUpdater(download.Path, currentExe, out var launchError, release.Sha256)
                     ? (Ok: true, Error: string.Empty)
                     : (Ok: false, Error: launchError), cancellationToken).ConfigureAwait(false);
             if (!launch.Ok)

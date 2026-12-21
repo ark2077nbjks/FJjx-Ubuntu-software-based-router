@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -235,9 +236,28 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def assert_release_has_no_whitelist(release_source: Path) -> None:
-    if any(path.is_file() and path.name.lower() in DATA_FILES for path in release_source.rglob("*")):
-        raise SystemExit("发布构建中发现白名单配置文件，拒绝导出。")
+def verify_release(release_source: Path) -> None:
+    # 按打包时的完整清单复算，以免把改过的文件重新标为可信附件。
+    manifest = release_source / "SHA256SUMS"
+    if not manifest.is_file():
+        raise SystemExit("发布构建缺少 SHA256SUMS。")
+    checksums = []
+    for path in sorted(release_source.rglob("*"), key=lambda item: item.as_posix()):
+        if path.resolve() != path.absolute():
+            raise SystemExit("发布构建包含链接，拒绝导出。")
+        if not path.is_file() or path == manifest:
+            continue
+        relative = path.relative_to(release_source)
+        if path.name.lower() in DATA_FILES or (
+            "data" in (part.lower() for part in relative.parts) and relative.as_posix() != "data/README.md"
+        ):
+            raise SystemExit("发布构建中发现用户数据，拒绝导出。")
+        checksums.append(f"{sha256(path)}  {relative.as_posix()}\n")
+    if manifest.read_bytes() != "".join(checksums).encode("utf-8"):
+        raise SystemExit("发布构建与 SHA256SUMS 不一致，请重新打包。")
+    versions = json.loads((release_source / "versions.json").read_bytes())
+    if versions.get("panel") != release_source.name.removeprefix("NetPanel-"):
+        raise SystemExit("versions.json 中的面板版本与构建目录不一致。")
 
 
 def assert_release_zip(zip_path: Path) -> None:
@@ -249,7 +269,9 @@ def assert_release_zip(zip_path: Path) -> None:
 
 def write_release_zip(release_source: Path, release_destination: Path, changelog: Path) -> None:
     zip_path = release_destination / f"{release_source.name}.zip"
-    assert_release_has_no_whitelist(release_source)
+    verify_release(release_source)
+    executable = release_destination / "NetPanel.exe"
+    shutil.copy2(release_source / executable.name, executable)
     checksums = []
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(release_source.rglob("*")):
@@ -264,7 +286,7 @@ def write_release_zip(release_source: Path, release_destination: Path, changelog
         archive.writestr(f"{release_source.name}/SHA256SUMS", "".join(checksums).encode("utf-8"))
 
     (release_destination / "SHA256SUMS").write_bytes(
-        f"{sha256(zip_path)}  {zip_path.name}\n".encode("utf-8")
+        "".join(f"{sha256(asset)}  {asset.name}\n" for asset in (zip_path, executable)).encode("utf-8")
     )
     shutil.copy2(changelog, release_destination / "CHANGELOG.md")
     assert_release_zip(zip_path)

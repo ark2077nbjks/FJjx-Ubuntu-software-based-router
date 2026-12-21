@@ -61,6 +61,7 @@ public static class AppPaths
     public static string LastLog { get; private set; } = string.Empty;
     public static string BaseDir => AppContext.BaseDirectory;
     public static string DataDir => System.IO.Path.Combine(BaseDir, "data");
+    public static string LogDir => DataDir;
     public static string TmpDir => System.IO.Path.Combine(DataDir, "tmp");
     public static string RemoteFile => System.IO.Path.Combine(DataDir, "remote.json");
 

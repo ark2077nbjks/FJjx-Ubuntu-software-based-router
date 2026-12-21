@@ -252,6 +252,14 @@
 - 门禁复跑（`f282dec`）：`dotnet build` Debug / Release 均 0 错误、各 24 个警告；`dotnet test Windowsfile/tests/NetPanel.Tests` 150/150；`bash tools/test-ctl-validate.sh` 82/82；`bash tools/precheck.sh` 通过。日志 `tmp/gate-20261220_2315/`。
 - 未做：未推送、未打 tag、未重打包（`Claudx net` 仍是 12-06 的 1.52.0-rc.2）；无 GUI 目视；无真机验证（软路由不在线）。
 
+### 发布 · Item 47「发布与面板自更新资产契约」整合（2026-12-21）
+
+- 合入 `update-release-contract` 工作树（Item 47）：22 个文件 —— 4 个三向合并（`grayrouter-restore.sh` 补 `BACKUP_BIN` 兜底 6 行、`SystemUpdateService.cs` 的 `LaunchUpdater` 传 `release.Sha256`、`NetPanel.Tests.csproj` 加 `Updater.cs` 链接、`tools/test-ctl-validate.sh` 加 15 条用例）；11 个整份替换（`grayrouter-ctl.sh`、`grayrouter-rollback.sh`、`grayrouter-update.sh`、`Ubuntuflie/docs/说明.txt`、`install.sh`、`NetPanel.csproj`、`Updater.cs`、`AboutViewModel.cs`、`OverviewServiceTestStubs.cs`、`export_layout.py`、`make_release.py`）；6 个新增（`Ubuntuflie/lib/scriptpack.py`、`Ubuntuflie/package-files.txt`、`UpdaterContractTests.cs`、`plan/reviews/2026-12-16-发布更新资产契约.md`、`tools/prepare_router_candidate.py`、`tools/test_release_contract.py`）。
+- `make_release.py` 改为校验受跟踪的 `Windowsfile/src/assets/GrayRouter.zip`（不再比对 `.gitignore` 里的 `Ubuntuflie/GrayRouter-1.51.4.zip`）；`versions.json` 增加 `embeddedScriptPackSha256`、`embeddedScriptPackKind`；`Ubuntuflie/SHA256SUMS` 保留原文（冻结 1.51.4 的 `B146…` 行不变）。
+- `python3 tools/prepare_router_candidate.py --source-root . --output …` 重新生成候选包 `GrayRouter-1.52.0/`（113 条目，sha256 `ca09474087d10b62dbc915bcb58c3fac27cd01a235b1c9cc0d42f9bf5f21b548`），放入 `Windowsfile/src/assets/GrayRouter.zip`。
+- 门禁（2026-12-21）：`dotnet build` Debug / Release 0 错误、各 24 警告；`dotnet test` 163/163；`bash tools/test-ctl-validate.sh` 97/97；`bash tools/precheck.sh` 通过；`python3 -B tools/test_release_contract.py -v` 7/7（修了测试自身 `stage_script_package` 二次调用未删旧 zip 的 bug）；`python3 -B tools/make_release.py --final` 产出 `release-test/NetPanel-1.52.0`（`versions.json`：panel 1.52.0 / embeddedScriptPack 1.52.0 / sha256 `ca094740…` / kind `router-safety-candidate`，`sha256sum -c` 8/8）。
+- 未做：未推送、未打 tag、未刷新 `Claudx net`；无 GUI 目视；无真机验证。
+
 ## 1.52.0 · 2026-12-08
 
 ### 后端 · AdapterKindRules 与扫描网段门禁（2026-12-07）

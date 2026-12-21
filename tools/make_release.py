@@ -3,15 +3,21 @@
 import argparse
 import hashlib
 import json
+import mmap
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+import zipfile
+import prepare_router_candidate
 
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_VERSION = "1.51.4"  # 已批准的嵌入版本，不能按清单顺序取最新版。
+# 分别固定历史发布物与补齐后的安全候选。两者的包内 VERSION 都是 1.51.4。
+FROZEN_SHA256 = "b146d0d927d2bb1f32dda3debf4fb6a37e36db333b4ed7ff35a545c16e511327"
 TEST_PROJECT = ROOT / "Windowsfile" / "tests" / "NetPanel.Tests" / "NetPanel.Tests.csproj"
 
 
@@ -45,7 +51,7 @@ def main() -> None:
     project = source_root / "Windowsfile" / "src" / "NetPanel.csproj"
     rescue_source = source_root / "Windowsfile" / "rescue"
     embedded_asset = project.parent / "assets" / "GrayRouter.zip"
-    script_package = source_root / "Ubuntuflie" / "GrayRouter-1.51.4.zip"
+    manifest = source_root / "Ubuntuflie" / "SHA256SUMS"
     base_version = ET.parse(project).getroot().findtext(".//Version")
     if not base_version or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", base_version):
         raise SystemExit("Could not find a stable semantic version in NetPanel.csproj.")
@@ -72,15 +78,32 @@ def main() -> None:
     if output.exists() or output.is_symlink():
         raise SystemExit(f"Refusing to overwrite existing release output: {output}")
 
-    if not script_package.is_file():
-        raise SystemExit(f"Missing frozen embedded script package: {script_package}")
-    embedded_source = embedded_asset if embedded_asset.is_file() else script_package
-    if sha256(embedded_source) != sha256(script_package):
-        raise SystemExit("Embedded GrayRouter.zip does not match the frozen GrayRouter-1.51.4.zip package.")
+    # MSBuild 优先嵌入此受 Git 跟踪的资源，忽略目录里的历史包不参与发布。
+    package_name = f"GrayRouter-{SCRIPT_VERSION}.zip"
+    if not embedded_asset.is_file() or not manifest.is_file():
+        raise SystemExit("缺少受版本控制的 GrayRouter.zip 或 Ubuntuflie/SHA256SUMS。")
+    entries = [line.split() for line in manifest.read_text(encoding="utf-8-sig").splitlines()]
+    matches = [entry for entry in entries if entry and entry[-1] == package_name]
+    if (len(matches) != 1 or len(matches[0]) != 2
+            or matches[0][0].lower() != FROZEN_SHA256):
+        raise SystemExit(f"{package_name} 的历史 SHA256 记录缺失、重复或被改写。")
+
+    embedded_hash = sha256(embedded_asset)
+    if embedded_hash == FROZEN_SHA256:
+        embedded_version = SCRIPT_VERSION
+        embedded_kind = "frozen"
+    else:
+        # 新嵌入包必须由当前受控清单生成，并与源文件、包内清单和摘要逐项一致。
+        prepare_router_candidate.validate(embedded_asset, source_root)
+        with zipfile.ZipFile(embedded_asset) as archive:
+            roots = {name.split("/", 1)[0] for name in archive.namelist()}
+        embedded_version = next(iter(roots)).removeprefix("GrayRouter-")
+        embedded_kind = "router-safety-candidate"
 
     rescue_files = sorted(
         path for path in rescue_source.iterdir()
-        if path.is_file() and not any(part.lower().startswith(".bak") for part in path.suffixes)
+        if path.is_file() and not path.is_symlink() and path.suffix.lower() in {".bat", ".ps1"}
+        and not any(part.lower().startswith(".bak") for part in path.suffixes)
     )
     if not rescue_files:
         raise SystemExit(f"No rescue tools found in {rescue_source}.")
@@ -121,6 +144,11 @@ def main() -> None:
         if not executable.is_file():
             raise SystemExit(f"dotnet publish did not create {executable}.")
 
+        # 当前单文件发布不启用压缩，直接检查嵌入资源，避免旧 obj 或错误资源路径造成错包。
+        with executable.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
+            if sha256(embedded_asset) != embedded_hash or image.find(embedded_asset.read_bytes()) < 0:
+                raise SystemExit("面板程序未嵌入已校验的 GrayRouter.zip，拒绝生成发布目录。")
+
         rescue_directory = staging / "rescue"
         rescue_directory.mkdir()
         for rescue_file in rescue_files:
@@ -135,7 +163,9 @@ def main() -> None:
 
         versions = {
             "panel": panel_version,
-            "embeddedScriptPack": "1.51.4",
+            "embeddedScriptPack": embedded_version,
+            "embeddedScriptPackSha256": embedded_hash,
+            "embeddedScriptPackKind": embedded_kind,
         }
         (staging / "versions.json").write_text(
             json.dumps(versions, ensure_ascii=False, indent=2) + "\n",
@@ -158,7 +188,7 @@ def main() -> None:
 
     print(f"Package created at {output}")
     print(f"Panel version: {panel_version}")
-    print("Embedded script package version: 1.51.4")
+    print(f"Embedded script package version: {embedded_version}")
     print("Rescue tools are in rescue/; data contains only an empty-directory note.")
 
 

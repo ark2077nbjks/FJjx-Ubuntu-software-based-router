@@ -1,0 +1,444 @@
+#!/usr/bin/env python3
+"""GrayRouter 内嵌脚本包的预演、原子更新与版本回退实现。"""
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import sys
+import tarfile
+import time
+from typing import Iterable
+
+
+VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+HASH_ROW_RE = re.compile(r"^([0-9a-fA-F]{64})  ([^\r\n\t]+)$")
+SNAPSHOT_RE = re.compile(
+    r"^scripts-(?:[0-9]+\.[0-9]+\.[0-9]+|[0-9]{8}_[0-9]{6}_pre-(?:install|update-[0-9]+|rollback|restore))\.tar\.gz$"
+)
+REQUIRED_ROUTER_SCRIPTS = {
+    "bin/grayrouter-backup-paths.sh",
+    "bin/grayrouter-backup.sh",
+    "bin/grayrouter-configbackup.sh",
+    "bin/grayrouter-restore.sh",
+    "bin/grayrouter-restore-scripts.sh",
+}
+MANAGED_PREFIX = PurePosixPath("opt/grayrouter")
+
+
+class ScriptPackError(Exception):
+    def __init__(self, message: str, code: int = 1):
+        super().__init__(message)
+        self.code = code
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _safe_relative(value: str) -> str:
+    path = PurePosixPath(value)
+    if (not value or path.is_absolute() or ".." in path.parts or "." in path.parts
+            or "\\" in value or path.as_posix() != value):
+        raise ScriptPackError(f"unsafe package path: {value}", 11)
+    return value
+
+
+def package_directory(root: Path) -> Path:
+    stage = root / "tmp/grayrouter-m6"
+    candidates = sorted(path for path in stage.glob("GrayRouter-*") if path.is_dir() and not path.is_symlink())
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates and all((stage / name).is_file() for name in ("VERSION", "SHA256SUMS", "package-files.txt")):
+        return stage
+    raise ScriptPackError("staged script package is missing or ambiguous", 11)
+
+
+def validate_package(root: Path) -> tuple[Path, str, dict[str, Path]]:
+    source = package_directory(root)
+    version = (source / "VERSION").read_text(encoding="utf-8").strip()
+    flat_remote_stage = (
+        source == root / "tmp/grayrouter-m6"
+        and all((source / name).is_file() for name in ("SHA256SUMS", "package-files.txt"))
+    )
+    if not VERSION_RE.fullmatch(version) or (
+        source.name != f"GrayRouter-{version}" and not flat_remote_stage
+    ):
+        raise ScriptPackError("package version does not match its directory", 11)
+
+    rows: dict[str, str] = {}
+    for line in (source / "SHA256SUMS").read_text(encoding="utf-8-sig").splitlines():
+        match = HASH_ROW_RE.fullmatch(line)
+        if not match:
+            raise ScriptPackError("package SHA256SUMS has an invalid row", 11)
+        name = _safe_relative(match.group(2))
+        if name in rows:
+            raise ScriptPackError(f"duplicate package digest: {name}", 11)
+        rows[name] = match.group(1).lower()
+
+    listed: list[str] = []
+    for line in (source / "package-files.txt").read_text(encoding="utf-8-sig").splitlines():
+        value = line.strip()
+        if value and not value.startswith("#"):
+            listed.append(_safe_relative(value))
+    if len(listed) != len(set(listed)):
+        raise ScriptPackError("package-files.txt contains duplicate paths", 11)
+    if set(listed) != set(rows):
+        raise ScriptPackError("package-files.txt and SHA256SUMS disagree", 11)
+    if not REQUIRED_ROUTER_SCRIPTS.issubset(rows):
+        raise ScriptPackError("package lacks required backup/restore scripts", 11)
+
+    files: dict[str, Path] = {}
+    for name, expected in rows.items():
+        path = source.joinpath(*PurePosixPath(name).parts)
+        if path.is_symlink() or not path.is_file():
+            raise ScriptPackError(f"package file is missing or not regular: {name}", 11)
+        if not path.resolve().is_relative_to(source.resolve()):
+            raise ScriptPackError(f"package file escapes staging directory: {name}", 11)
+        if sha256(path.read_bytes()) != expected:
+            raise ScriptPackError(f"package digest mismatch: {name}", 11)
+        files[name] = path
+
+    actual: set[str] = set()
+    for path in source.rglob("*"):
+        if path.is_symlink():
+            raise ScriptPackError("staged package contains a symbolic link", 11)
+        if path.is_file() and path.name not in {"SHA256SUMS"}:
+            actual.add(path.relative_to(source).as_posix())
+    if actual != set(rows):
+        raise ScriptPackError("staged package contains unlisted or missing files", 11)
+    return source, version, files
+
+
+def _is_deployed_payload(name: str) -> bool:
+    path = PurePosixPath(name)
+    if path.parts[0] == "lib":
+        return path.suffix in {".py", ".sh"}
+    return (path.parts[0] == "bin" and
+            (path.suffix in {".py", ".sh"} or path.name == "ua3f"))
+
+
+def _managed_destinations(root: Path, files: dict[str, Path] | None = None) -> dict[str, Path]:
+    destinations: dict[str, Path] = {}
+    if files is not None:
+        for name, source in files.items():
+            if _is_deployed_payload(name):
+                destinations[(MANAGED_PREFIX / name).as_posix()] = source
+    return destinations
+
+
+def _version_path(root: Path) -> Path:
+    return root / "var/lib/grayrouter/VERSION"
+
+
+def _snapshot_dir(root: Path) -> Path:
+    return root / "var/lib/grayrouter/snapshots"
+
+
+def _installed_targets(root: Path) -> list[tuple[str, Path]]:
+    found: dict[str, Path] = {}
+    for directory in (root / "opt/grayrouter/bin", root / "opt/grayrouter/lib"):
+        if not directory.is_dir():
+            continue
+        for path in directory.iterdir():
+            if path.is_file() and not path.is_symlink() and (
+                    directory.name == "lib" and path.suffix in {".py", ".sh"}
+                    or directory.name == "bin" and (path.suffix in {".sh", ".py"} or path.name == "ua3f")):
+                found[path.relative_to(root).as_posix()] = path
+    local_bin = root / "usr/local/bin"
+    if local_bin.is_dir():
+        for path in local_bin.iterdir():
+            if not path.is_symlink() or path.suffix not in {".py", ".sh"}:
+                continue
+            expected = f"/opt/grayrouter/bin/{path.name}"
+            try:
+                if os.readlink(path) == expected:
+                    found[path.relative_to(root).as_posix()] = path
+            except OSError:
+                continue
+    marker = _version_path(root)
+    if marker.is_file() and not marker.is_symlink():
+        found[marker.relative_to(root).as_posix()] = marker
+    return sorted(found.items())
+
+
+def _snapshot_version(snapshot: Path) -> str:
+    marker = Path(str(snapshot) + ".version")
+    try:
+        version = marker.read_text(encoding="utf-8").strip()
+    except OSError:
+        return "unknown"
+    return version if version == "unknown" or VERSION_RE.fullmatch(version) else "unknown"
+
+
+def create_snapshot(root: Path, kind: str) -> Path:
+    if kind not in {"update", "rollback"}:
+        raise ScriptPackError("invalid snapshot kind", 12)
+    targets = _installed_targets(root)
+    if not targets:
+        raise ScriptPackError("no installed script files to preserve", 12)
+    directory = _snapshot_dir(root)
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
+    suffix = str(time.time_ns())
+    snapshot = directory / f"scripts-{stamp}_pre-{kind}-{suffix}.tar.gz"
+    current_version = "unknown"
+    try:
+        current_version = _version_path(root).read_text(encoding="utf-8").strip()
+        if not VERSION_RE.fullmatch(current_version):
+            current_version = "unknown"
+    except OSError:
+        pass
+
+    try:
+        with tarfile.open(snapshot, "x:gz") as archive:
+            for relative, path in targets:
+                archive.add(path, arcname=relative, recursive=False)
+        version_file = Path(str(snapshot) + ".version")
+        version_file.write_text(current_version + "\n", encoding="utf-8")
+        os.chmod(version_file, 0o600)
+    except Exception as exc:
+        for path in (snapshot, Path(str(snapshot) + ".version")):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise ScriptPackError(f"could not create a complete pre-change snapshot: {exc}", 12) from exc
+    return snapshot
+
+
+def _safe_snapshot_members(snapshot: Path) -> dict[str, tarfile.TarInfo]:
+    members: dict[str, tarfile.TarInfo] = {}
+    try:
+        with tarfile.open(snapshot, "r:gz") as archive:
+            for member in archive.getmembers():
+                name = _safe_relative(member.name)
+                path = PurePosixPath(name)
+                allowed = (
+                    path.parts[:3] == ("opt", "grayrouter", "bin")
+                    and (path.suffix in {".sh", ".py"} or path.name == "ua3f")
+                    or path.parts[:3] == ("opt", "grayrouter", "lib")
+                    and path.suffix in {".py", ".sh"}
+                    or path.parts[:3] == ("usr", "local", "bin")
+                    and path.suffix in {".py", ".sh"}
+                    or name == "var/lib/grayrouter/VERSION"
+                )
+                if not allowed or name in members or not (member.isfile() or member.issym()):
+                    raise ScriptPackError("snapshot contains an unsupported entry", 13)
+                if member.issym():
+                    link = member.linkname
+                    if path.parts[:3] != ("usr", "local", "bin") or link != f"/opt/grayrouter/bin/{path.name}":
+                        raise ScriptPackError("snapshot contains an unsafe symbolic link", 13)
+                members[name] = member
+    except (OSError, tarfile.TarError) as exc:
+        raise ScriptPackError(f"snapshot is unreadable: {exc}", 13) from exc
+    if not members:
+        raise ScriptPackError("snapshot is empty", 13)
+    return members
+
+
+def _atomic_write(path: Path, data: bytes, mode: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        with temporary.open("xb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+
+
+def _atomic_symlink(path: Path, target: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        os.symlink(target, temporary)
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+
+
+def restore_snapshot(root: Path, snapshot: Path) -> str:
+    members = _safe_snapshot_members(snapshot)
+    current = dict(_installed_targets(root))
+    wanted = set(members)
+    for relative, path in current.items():
+        if relative not in wanted:
+            if path.is_dir() and not path.is_symlink():
+                raise ScriptPackError("refusing to remove a directory while restoring", 13)
+            path.unlink(missing_ok=True)
+    with tarfile.open(snapshot, "r:gz") as archive:
+        for relative, member in members.items():
+            destination = root.joinpath(*PurePosixPath(relative).parts)
+            if member.issym():
+                if destination.is_symlink() or destination.exists():
+                    destination.unlink()
+                _atomic_symlink(destination, member.linkname)
+            else:
+                source = archive.extractfile(member)
+                if source is None:
+                    raise ScriptPackError("snapshot payload is incomplete", 13)
+                if destination.is_symlink():
+                    destination.unlink()
+                _atomic_write(destination, source.read(), member.mode & 0o777)
+    return _snapshot_version(snapshot)
+
+
+def _matching_snapshots(root: Path) -> list[Path]:
+    directory = _snapshot_dir(root)
+    if not directory.is_dir():
+        return []
+    return sorted(
+        (path for path in directory.iterdir() if path.is_file() and SNAPSHOT_RE.fullmatch(path.name)),
+        key=lambda path: (path.stat().st_mtime_ns, path.name),
+        reverse=True,
+    )
+
+
+def select_snapshot(root: Path, target: str) -> Path:
+    snapshots = _matching_snapshots(root)
+    if target == "previous":
+        try:
+            current = _version_path(root).read_text(encoding="utf-8").strip()
+        except OSError:
+            current = "unknown"
+        snapshots = [path for path in snapshots if _snapshot_version(path) != current]
+        if not snapshots:
+            raise ScriptPackError("no previous script snapshot found", 3)
+        selected = snapshots[0]
+    else:
+        if not VERSION_RE.fullmatch(target):
+            raise ScriptPackError("invalid script version", 2)
+        matches = [path for path in snapshots if _snapshot_version(path) == target]
+        if not matches:
+            raise ScriptPackError("script version snapshot not found", 3)
+        selected = matches[0]
+    _safe_snapshot_members(selected)
+    return selected
+
+
+def _write_update(root: Path, files: dict[str, Path], version: str) -> None:
+    destinations = _managed_destinations(root, files)
+    if not destinations:
+        raise ScriptPackError("package has no deployable script files", 11)
+    for relative, source in sorted(destinations.items()):
+        destination = root.joinpath(*PurePosixPath(relative).parts)
+        mode = 0o755 if source.name.endswith((".sh", ".py")) or source.name == "ua3f" else 0o644
+        _atomic_write(destination, source.read_bytes(), mode)
+    local_bin = root / "usr/local/bin"
+    for relative in sorted(destinations):
+        package_path = PurePosixPath(relative)
+        if package_path.parts[2] != "bin" or package_path.suffix not in {".sh", ".py"}:
+            continue
+        name = package_path.name
+        link = local_bin / name
+        expected = f"/opt/grayrouter/bin/{name}"
+        if link.is_symlink() and os.readlink(link) == expected:
+            continue
+        if link.exists() and not link.is_symlink():
+            raise ScriptPackError(f"refusing to replace a non-link compatibility command: {link}", 14)
+        if link.is_symlink():
+            link.unlink()
+        _atomic_symlink(link, expected)
+    _atomic_write(_version_path(root), (version + "\n").encode("utf-8"), 0o644)
+
+
+def update(root: Path, apply: bool = False) -> int:
+    try:
+        _, version, files = validate_package(root)
+        destinations = _managed_destinations(root, files)
+        if not destinations:
+            raise ScriptPackError("package has no deployable script files", 11)
+        changed: list[str] = []
+        for relative, source in sorted(destinations.items()):
+            target = root.joinpath(*PurePosixPath(relative).parts)
+            if not target.is_file() or target.is_symlink() or target.read_bytes() != source.read_bytes():
+                changed.append("/" + relative)
+        current_marker = _version_path(root)
+        try:
+            current_version = current_marker.read_text(encoding="utf-8").strip()
+        except OSError:
+            current_version = "unknown"
+        if current_version != version:
+            changed.append("/var/lib/grayrouter/VERSION")
+        if not apply:
+            print("UPDATE|PREVIEW|OK")
+            for path in changed:
+                print(f"UPDATE|FILE|{path}")
+            return 0
+
+        snapshot = create_snapshot(root, "update")
+        try:
+            _write_update(root, files, version)
+        except Exception as exc:
+            try:
+                restore_snapshot(root, snapshot)
+            except Exception as rollback_exc:
+                print(f"UPDATE|ERROR|{exc}; automatic restore failed: {rollback_exc}", file=sys.stderr)
+                return 15
+            print(f"UPDATE|ERROR|{exc}; previous files restored", file=sys.stderr)
+            return 13
+        print(f"UPDATE|SNAPSHOT|{snapshot.name}")
+        print("UPDATE|APPLY|OK")
+        return 0
+    except (OSError, UnicodeError, ScriptPackError) as exc:
+        code = exc.code if isinstance(exc, ScriptPackError) else 11
+        print(f"UPDATE|ERROR|{exc}", file=sys.stderr)
+        return code
+
+
+def rollback(root: Path, target: str) -> int:
+    try:
+        selected = select_snapshot(root, target)
+        before = create_snapshot(root, "rollback")
+        try:
+            version = restore_snapshot(root, selected)
+        except Exception as exc:
+            try:
+                restore_snapshot(root, before)
+            except Exception as rollback_exc:
+                raise ScriptPackError(
+                    f"restore failed ({exc}) and safety restore failed ({rollback_exc}); snapshot {before.name}", 5
+                ) from exc
+            raise ScriptPackError(f"restore failed; current scripts restored from {before.name}: {exc}", 5) from exc
+        print(f"ROLLBACK_OK|{version}|{before.name}")
+        return 0
+    except (OSError, UnicodeError, ScriptPackError) as exc:
+        code = exc.code if isinstance(exc, ScriptPackError) else 5
+        print(f"ROLLBACK_ERROR|{exc}", file=sys.stderr)
+        return code
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if os.name != "posix" or not hasattr(os, "geteuid") or os.geteuid() != 0:
+        print("scriptpack commands require the installed root-owned service", file=sys.stderr)
+        return 5
+    if len(args) == 2 and args[0] == "update" and args[1] == "preview":
+        return update(Path("/"), False)
+    if len(args) == 3 and args[0] == "update" and args[1:] == ["apply", "--dry-run"]:
+        return update(Path("/"), True)
+    if len(args) == 3 and args[0] == "rollback" and args[2] == "--yes":
+        target = args[1]
+        if target != "previous" and not VERSION_RE.fullmatch(target):
+            print("ROLLBACK_ERROR|invalid script version", file=sys.stderr)
+            return 2
+        return rollback(Path("/"), target)
+    print("usage: scriptpack.py update preview | update apply --dry-run | rollback <previous|X.Y.Z> --yes",
+          file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

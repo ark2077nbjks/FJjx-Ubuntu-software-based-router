@@ -88,6 +88,9 @@ validate_request() {
     dev-unblock-all|dev-list|lease-list|lease-apply|limit-list|limit-clear) [ -z "$rest" ] ;;
     rescue|panic|restore-scripts)
       [ -z "$rest" ] ;;
+    backup-save|backup-list) [ -z "$rest" ] ;;
+    backup-export|backup-restore)
+      [[ "$rest" =~ ^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$ ]] ;;
     script-update)
       [ "$rest" = preview ] || [ "$rest" = "apply --dry-run" ] ;;
     script-rollback)
@@ -279,7 +282,7 @@ case "$cmd" in
       preview) ARGS="preview" ;;
       "apply --dry-run") ARGS="apply --dry-run" ;;
     esac ;;
-  script-rollback) SCRIPT=/usr/local/bin/grayrouter-rollback.sh; ARGS="rollback $rest --yes"; DEVCAP=1 ;;
+  script-rollback) SCRIPT=/usr/local/bin/grayrouter-rollback.sh; ARGS="$rest --yes"; DEVCAP=1 ;;
   auth-now)      SCRIPT=/usr/local/bin/grayrouter-auth.sh; ARGS=""; DEVCAP=1 ;;
   acct-status)   SCRIPT=/usr/local/bin/grayrouter-acct.sh; ARGS="status"; DEVCAP=1 ;;
   acct-apply)    SCRIPT=/usr/local/bin/grayrouter-acct.sh; ARGS="apply"; DEVCAP=1 ;;
@@ -350,7 +353,7 @@ case "$cmd" in
   # ---- 配置备份 / 还原（grayrouter-backup.sh，与面板的备份按钮对接）----
   backup-save)   SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="save panel"; DEVCAP=1 ;;
   backup-list)   SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="list"; DEVCAP=1 ;;
-  backup-export) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="export $rest"; DEVCAP=1
+  backup-export) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="export $rest $GR_USER"; DEVCAP=1
                  printf '%s' "$rest" | grep -Eq '^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$' || {
                    write_res "error" 73 "备份 id 不合法：$rest"; log "拒绝 backup-export: $rest"; continue; } ;;
   backup-restore) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="restore $rest --yes"; DEVCAP=1

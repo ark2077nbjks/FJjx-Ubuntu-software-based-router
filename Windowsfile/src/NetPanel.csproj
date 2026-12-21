@@ -27,9 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="assets\GrayRouter.zip" LogicalName="deploy.zip" Condition="Exists('assets\GrayRouter.zip')" />
-    <!-- 仓库里没有 assets 时，用 Ubuntuflie 下的发布包 -->
-    <EmbeddedResource Include="..\..\Ubuntuflie\GrayRouter-1.51.4.zip" LogicalName="deploy.zip" Condition="!Exists('assets\GrayRouter.zip')" />
+    <EmbeddedResource Include="assets\GrayRouter.zip" LogicalName="deploy.zip" />
     <!-- ctl 只保留仓库脚本这一份来源，面板安装时从嵌入资源上传 -->
     <EmbeddedResource Include="..\..\Ubuntuflie\bin\grayrouter-ctl.sh" LogicalName="grayrouter-ctl.sh" />
     <EmbeddedResource Include="..\..\Ubuntuflie\bin\grayrouter-ctl.service" LogicalName="grayrouter-ctl.service" />

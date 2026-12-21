@@ -339,6 +339,11 @@ confirm "确认开始安装？" "y" || die "已取消"
 step "6/7 安装"
 
 # ---- 部署门禁：源脚本语法预检，不过不落盘 ----
+for _f in lib/scriptpack.py bin/grayrouter-{ctl,update,rollback,backup-paths,backup,configbackup,restore,restore-scripts}.sh; do
+  [ -f "$HERE/$_f" ] || die "缺少必要文件 $_f，已中止部署"
+done
+python3 -I -c 'import sys; assert sys.version_info >= (3, 9); compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$HERE/lib/scriptpack.py" \
+  || die "脚本包校验器需要 Python 3.9 或以上，且必须通过语法检查"
 GATE_BAD=0
 for _f in "$HERE"/bin/*.sh; do
   [ -e "$_f" ] || continue
@@ -375,6 +380,24 @@ mkdir -p "$GR_ETC" "$GR_OPT/bin" "$GR_VAR"
 jinit
 track_dir "$GR_ETC"; track_dir "$GR_OPT"; track_dir "$GR_VAR"
 
+# 更新/回退入口依赖固定随安装包部署的校验器；新安装立即具备一致能力。
+if [ ! -d "$GR_OPT/lib" ]; then
+  mkdir -p "$GR_OPT/lib"
+  track_dir "$GR_OPT/lib"
+fi
+SCRIPT_PACK="$GR_OPT/lib/scriptpack.py"
+if [ ! -e "$SCRIPT_PACK" ]; then track_created "$SCRIPT_PACK"; fi
+install -m 644 "$HERE/lib/scriptpack.py" "$SCRIPT_PACK" || die "部署脚本包校验器失败"
+if [ ! -f "$GR_VAR/VERSION" ]; then
+  SCRIPT_VERSION=$(cat "$HERE/VERSION")
+  [[ "$SCRIPT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "脚本包 VERSION 无效，拒绝初始化版本标记"
+  VERSION_TMP="$GR_VAR/.VERSION.$$.tmp"
+  printf '%s\n' "$SCRIPT_VERSION" > "$VERSION_TMP" && chmod 644 "$VERSION_TMP" && mv -f "$VERSION_TMP" "$GR_VAR/VERSION" \
+    || die "无法初始化脚本包版本标记"
+  track_created "$GR_VAR/VERSION"
+fi
+ok "脚本更新/回退校验器已部署，版本标记：$(cat "$GR_VAR/VERSION")"
+
 # 配置
 cat >"$GR_ETC/config.env" <<CFG
 # GrayRouter 配置（安装于 $(date '+%F %T')）
@@ -392,9 +415,9 @@ track_created "$GR_ETC/config.env"
 ok "配置写入 $GR_ETC/config.env"
 
 # 脚本
-for f in "$HERE"/bin/*.sh; do
+for f in "$HERE"/bin/*.sh "$HERE"/bin/*.py; do
   [ -e "$f" ] || continue
-  install -m 755 "$f" "$GR_OPT/bin/$(basename "$f")"
+  install -m 755 "$f" "$GR_OPT/bin/$(basename "$f")" || die "安装脚本失败：$(basename "$f")"
 done
 if [ ! -d "$GR_OPT/etc" ]; then
   mkdir -p "$GR_OPT/etc"
@@ -406,7 +429,7 @@ track_created "$GR_OPT/bin"
 # 兼容层：历史脚本/单元里硬编码了 /usr/local/bin，建符号链接让两种布局都可用
 for f in "$HERE"/bin/*.sh "$HERE"/bin/*.py; do
   [ -e "$f" ] || continue
-  ln -sf "$GR_OPT/bin/$(basename "$f")" "/usr/local/bin/$(basename "$f")"
+  ln -sf "$GR_OPT/bin/$(basename "$f")" "/usr/local/bin/$(basename "$f")" || die "建立兼容链接失败：$(basename "$f")"
 done
 ok "已建 /usr/local/bin 兼容链接（$(ls /usr/local/bin/grayrouter-*.sh 2>/dev/null | wc -l) 个）"
 ok "脚本安装到 $GR_OPT/bin（$(ls "$GR_OPT"/bin/*.sh 2>/dev/null | wc -l) 个）"

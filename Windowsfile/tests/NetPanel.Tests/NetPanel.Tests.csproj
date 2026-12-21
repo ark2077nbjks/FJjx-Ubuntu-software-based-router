@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\Services\Updater.cs" Link="Services\Updater.cs" />
     <Compile Include="..\..\src\Models\Result.cs" Link="Models\Result.cs" />
     <Compile Include="..\..\src\Models\RouteDivState.cs" Link="Models\RouteDivState.cs" />
     <Compile Include="..\..\src\Services\RouteTransaction.cs" Link="Services\RouteTransaction.cs" />

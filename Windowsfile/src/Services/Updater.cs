@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 
 namespace NetPanel.Services;
@@ -12,7 +14,7 @@ public static class Updater
     private const string Owner = "ark2077nbjks";
     private const string Repo = "FJjx-Ubuntu-software-based-router";
 
-    public sealed record ReleaseInfo(string Tag, string AssetUrl, long Size);
+    public sealed record ReleaseInfo(string Tag, string AssetUrl, long Size, string Sha256);
 
     public static string CurrentVersion()
     {
@@ -23,30 +25,50 @@ public static class Updater
     /// <summary>查最新 Release（超时 15 秒；不弹认证框）</summary>
     public static async Task<(ReleaseInfo? Info, string Error)> CheckAsync(CancellationToken cancellationToken = default)
     {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPanel-Updater");
+        return await CheckAsync(http, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<(ReleaseInfo? Info, string Error)> CheckAsync(HttpClient http, CancellationToken cancellationToken)
+    {
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPanel-Updater");
-            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-
             var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases/latest";
-            var json = await http.GetStringAsync(url, cancellationToken);
-            using var doc = JsonDocument.Parse(json);
+            using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken).ConfigureAwait(false));
             var root = doc.RootElement;
+            var tag = root.GetProperty("tag_name").GetString() ?? "";
+            if (!Regex.IsMatch(tag, @"\A[vV]?[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?\z"))
+                return (null, "发布版本标签无效");
 
-            var tag = root.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "") : "";
-            if (!root.TryGetProperty("assets", out var assets))
-                return (null, "Release 里没有附件");
-
-            foreach (var a in assets.EnumerateArray())
+            var assets = root.GetProperty("assets").EnumerateArray().ToArray();
+            JsonElement RequireAsset(string name)
             {
-                var name = a.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
-                if (!name.Equals("NetPanel.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                var size = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
-                var dl = a.TryGetProperty("browser_download_url", out var d) ? (d.GetString() ?? "") : "";
-                return (new ReleaseInfo(tag, dl, size), "");
+                var matches = assets.Where(a => string.Equals(a.GetProperty("name").GetString(), name,
+                    StringComparison.OrdinalIgnoreCase)).ToArray();
+                var expected = $"https://github.com/{Owner}/{Repo}/releases/download/{tag}/{name}";
+                if (matches.Length != 1 || matches[0].GetProperty("browser_download_url").GetString() != expected)
+                    throw new InvalidDataException($"发布附件 {name} 缺失、重复或地址不符");
+                return matches[0];
             }
-            return (null, "Release 里没找到 NetPanel.exe");
+
+            var exe = RequireAsset("NetPanel.exe");
+            var size = exe.GetProperty("size").GetInt64();
+            if (size < 200_000) return (null, "发布附件过小，不像面板程序"); // 沿用原下载大小下限。
+            var manifest = RequireAsset("SHA256SUMS");
+            var sums = await http.GetStringAsync(manifest.GetProperty("browser_download_url").GetString(),
+                cancellationToken).ConfigureAwait(false);
+            var lines = sums.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                .Where(parts => parts.Length > 0 && parts[^1].Equals("NetPanel.exe", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (lines.Length != 1 || lines[0].Length != 2 || !Regex.IsMatch(lines[0][0], "^[A-Fa-f0-9]{64}$"))
+                return (null, "SHA256SUMS 缺少唯一有效的 NetPanel.exe 摘要");
+            var hash = lines[0][0];
+            if (exe.TryGetProperty("digest", out var digest) && digest.GetString() is string apiDigest
+                && !apiDigest.Equals("sha256:" + hash, StringComparison.OrdinalIgnoreCase))
+                return (null, "GitHub 附件摘要与 SHA256SUMS 不符");
+            return (new ReleaseInfo(tag, exe.GetProperty("browser_download_url").GetString()!, size, hash), "");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -67,103 +89,140 @@ public static class Updater
         return remote > new Version(cur.Major, cur.Minor, Math.Max(cur.Build, 0));
     }
 
-    /// <summary>下载到 data\tmp\netpanel-new.exe，返回路径</summary>
+    /// <summary>只向调用方交付完整且校验通过的独立临时文件。</summary>
     public static async Task<(bool Ok, string Msg, string Path)> DownloadAsync(
         ReleaseInfo info,
         Action<long, long>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var path = System.IO.Path.Combine(AppPaths.TmpDir, "netpanel-new.exe");
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPanel-Updater");
+        return await DownloadAsync(http, info, AppPaths.TmpDir, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<(bool Ok, string Msg, string Path)> DownloadAsync(
+        HttpClient http, ReleaseInfo info, string directory, Action<long, long>? progress, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(directory, $"netpanel-{Guid.NewGuid():N}.exe");
+        var discard = false;
         try
         {
-            Directory.CreateDirectory(AppPaths.TmpDir);
-            if (File.Exists(path)) File.Delete(path);
-
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NetPanel-Updater");
-            using var resp = await http.GetAsync(info.AssetUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            Directory.CreateDirectory(directory);
+            using var resp = await http.GetAsync(info.AssetUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
-
-            var total = resp.Content.Headers.ContentLength ?? info.Size;
-            await using (var src = await resp.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var dst = File.Create(path))
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long got = 0;
+            await using (var src = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            await using (var dst = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                discard = true;
                 var buf = new byte[81920];
-                long got = 0;
                 int n;
-                while ((n = await src.ReadAsync(buf.AsMemory(), cancellationToken)) > 0)
+                while ((n = await src.ReadAsync(buf.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    await dst.WriteAsync(buf.AsMemory(0, n), cancellationToken);
                     got += n;
-                    progress?.Invoke(got, total);
+                    if (got > info.Size) throw new InvalidDataException("附件超过发布大小");
+                    hash.AppendData(buf, 0, n);
+                    await dst.WriteAsync(buf.AsMemory(0, n), cancellationToken).ConfigureAwait(false);
+                    progress?.Invoke(got, info.Size);
                 }
             }
-
-            var len = new FileInfo(path).Length;
-            if (info.Size > 0 && len != info.Size)
-                return (false, $"下载大小不对（{len} / {info.Size}）", path);
-            if (len < 200_000)
-                return (false, $"文件太小（{len} 字节），不像 exe", path);
-
-            return (true, $"下载完成 {len / 1024.0 / 1024.0:F1} MB", path);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (got != info.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
+                return (false, "下载的面板大小或 SHA256 不符，已取消更新", "");
+            discard = false;
+            return (true, $"下载完成 {got / 1024.0 / 1024.0:F1} MB", path);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            try { if (File.Exists(path)) File.Delete(path); } catch { }
             throw;
         }
         catch (Exception ex)
         {
-            return (false, "下载失败：" + ex.Message, path);
+            return (false, "下载失败：" + ex.Message, "");
+        }
+        finally
+        {
+            if (discard) try { File.Delete(path); } catch { }
         }
     }
 
-    /// <summary>起一个隐藏的 PowerShell：等本进程退出 → 复制 → 重启</summary>
-    public static bool LaunchUpdater(string newExe, string targetExe, out string error)
+    // 先复制到目标同目录再校验，避免下载后文件被改或复制中断时损坏现有程序。
+    internal const string ReplaceFileScript = """
+function Replace-Panel($src, $dst, $expected) {
+    $stage = $dst + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
+    [IO.File]::Copy($src, $stage, $false)
+    try {
+        $actual = (Get-FileHash -LiteralPath $stage -Algorithm SHA256 -ErrorAction Stop).Hash
+        if ($actual -ne $expected) { throw [IO.InvalidDataException]::new('SHA256 mismatch') }
+        [IO.File]::Replace($stage, $dst, [System.Management.Automation.Language.NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) }
+    }
+}
+""";
+
+    /// <summary>本地切换版本没有远端清单，使用已保留副本当前的摘要。</summary>
+    public static bool LaunchUpdater(string newExe, string targetExe, out string error, string? expectedHash = null)
     {
         error = "";
         try
         {
-            var ps1 = System.IO.Path.Combine(AppPaths.TmpDir, "netpanel-update.ps1");
-            var script = """
-param([string]$src,[string]$dst,[int]$procId,[string]$log)
-$ErrorActionPreference = 'SilentlyContinue'
-function Note($m) { Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) }
+            var downloaded = expectedHash != null;
+            if (!downloaded)
+            {
+                using var local = File.OpenRead(newExe);
+                expectedHash = Convert.ToHexString(SHA256.HashData(local));
+            }
+            if (!Regex.IsMatch(expectedHash!, @"\A[A-Fa-f0-9]{64}\z"))
+                throw new InvalidDataException("面板校验值无效");
+            Directory.CreateDirectory(AppPaths.TmpDir);
+            var ps1 = Path.Combine(AppPaths.TmpDir, $"netpanel-update-{Guid.NewGuid():N}.ps1");
+            var script = $$"""
+param([string]$src,[string]$dst,[int]$procId,[string]$log,[string]$expected,[switch]$downloaded)
+$ErrorActionPreference = 'Stop'
+{{ReplaceFileScript}}
+function Note($m) { Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) -ErrorAction SilentlyContinue }
 Note ("等待面板退出 pid=" + $procId)
 for ($i = 0; $i -lt 120; $i++) {
-    if (-not (Get-Process -Id $procId)) { break }
+    if (-not (Get-Process -Id $procId -ErrorAction SilentlyContinue)) { break }
     Start-Sleep -Milliseconds 500
 }
 Start-Sleep -Milliseconds 700
+$installed = $false
 for ($k = 1; $k -le 30; $k++) {
     try {
-        Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
-        Note ("第 " + $k + " 次替换成功，启动新版")
-        Start-Process -FilePath $dst
-        exit 0
+        Replace-Panel $src $dst $expected
+        $installed = $true
+        break
+    } catch [IO.InvalidDataException] {
+        Note '面板摘要不符，保留旧版'
+        break
     } catch {
         Note ("第 " + $k + " 次失败：" + $_.Exception.Message)
         Start-Sleep -Milliseconds 700
     }
 }
-Note '替换彻底失败，尝试拉起旧版'
+if ($downloaded) { Remove-Item -LiteralPath $src -ErrorAction SilentlyContinue }
+Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue
 Start-Process -FilePath $dst
-exit 1
+if (-not $installed) { exit 1 }
 """;
-
-            File.WriteAllText(ps1, script.Replace("\r\n", "\n"), new UTF8Encoding(false));
-
-            var psi = new ProcessStartInfo("powershell.exe",
-                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{ps1}\" " +
-                $"-src \"{newExe}\" -dst \"{targetExe}\" -procId {Environment.ProcessId} " +
-                $"-log \"{System.IO.Path.Combine(AppPaths.LogDir, "update.log")}\"")
+            File.WriteAllText(ps1, script, new UTF8Encoding(true)); // Windows PowerShell 5 依靠 BOM 识别中文。
+            var psi = new ProcessStartInfo("powershell.exe")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            Process.Start(psi);
-            return true;
+            foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy",
+                "Bypass", "-File", ps1, "-src", newExe, "-dst", targetExe, "-procId", Environment.ProcessId.ToString(),
+                "-log", Path.Combine(AppPaths.LogDir, "update.log"), "-expected", expectedHash! })
+                psi.ArgumentList.Add(arg);
+            if (downloaded) psi.ArgumentList.Add("-downloaded");
+            using var process = Process.Start(psi);
+            return process != null;
         }
         catch (Exception ex)
         {
