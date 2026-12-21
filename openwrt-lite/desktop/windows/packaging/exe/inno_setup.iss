@@ -10,13 +10,13 @@
 ;   · 只做手动检查（应用不启动静默检查）；便携 zip 版没有 unins000.exe，应用会改为打开发布页。
 ;
 ; 编译（打包脚本 tool/pack_release.py 会自动调用；手动编译同样可行）：
-;   "C:\Users\adminzyfy\AppData\Local\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=0.8.3 inno_setup.iss
+;   "C:\Users\adminzyfy\AppData\Local\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=0.8.3.1 inno_setup.iss
 ; 产物：..\..\..\..\..\_release\grayrouter-desk-<AppVersion>-windows-x64-setup.exe
 ;
 ; 注意：文件必须保持 UTF-8 with BOM 或纯 ASCII，否则 ISCC 会按系统 ANSI 码页误读中文。
 
 #ifndef AppVersion
-  #define AppVersion "0.8.3"
+  #define AppVersion "0.8.3.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\..\build\windows\x64\runner\Release"

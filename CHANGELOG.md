@@ -1,3 +1,12 @@
+## OpenWrt Lite v0.8.3.1（纯前端版本） · 2026-12-22
+
+### 仪表盘上传/下载实时流量曲线（FlClash 同款）+ 纯前端版本机制
+
+- **流量曲线**：仪表盘上传/下载卡复用 `prism_ui` 0.1.3 自带 `LineChart`（FlClash 同源：2px 描边 + 14% 填充 + 高斯平滑），参数对齐 FlClash `trafficSampleLength=30` / `_minSpeedScale=8 KiB/s`；独立 `TrafficMeter`（`lib/core/traffic_meter.dart`）经现有 SSH 执行 `cat /proc/net/dev` 做 1Hz 差分，只在仪表盘可见时采样，断开/忙碌清空，路由器端零改动。
+- **界面**：卡片标题行加「峰值 X/s」、大号实时速率、「累计 · 接口」，`GrCard(clip: true)` 圆角裁切；详情面板实时速率改走同一计量并加「窗口峰值」行；1Hz 只局部重建卡片/已展开面板，不整页刷新。
+- **纯前端版本**：`kAppVersion=0.8.3.1` 与 `openwrt-lite/VERSION=0.8.3` 解耦（pubspec `0.8.3+5`）；`pack_release.py --desktop-only` 只打桌面端 setup/zip + sha256、跳过 tar.gz；`desktopVersionFromTag` 放宽到 3~4 段（`openwrt-lite-v0.8.3.1`）。0.8.3 及更早客户端看不到四段 tag，需手动覆盖安装一次，0.8.3.1 起可在线升级。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 35 项通过、Release 构建真机连 R4AC 截图确认上传/下载曲线与峰值显示正常。
+
 ## OpenWrt Lite v0.7.0（体验版） · 2026-12-20
 
 ### 响应式导航 + 模式切换 + 卡片展开 + 伪装模块接口

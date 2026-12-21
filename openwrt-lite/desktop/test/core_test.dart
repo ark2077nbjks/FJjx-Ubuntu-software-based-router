@@ -9,6 +9,7 @@ import 'package:grayrouter_desk/core/config.dart';
 import 'package:grayrouter_desk/core/models.dart';
 import 'package:grayrouter_desk/core/router_api.dart';
 import 'package:grayrouter_desk/core/router_client.dart';
+import 'package:grayrouter_desk/core/traffic_meter.dart';
 
 void main() {
   group('compareVersion', () {
@@ -249,7 +250,8 @@ void main() {
   });
 
   test('kAppVersion 语义化', () {
-    expect(RegExp(r'^\d+\.\d+\.\d+$').hasMatch(kAppVersion), isTrue);
+    // 0.8.3.1 起桌面端允许四段纯前端版本（3~4 段数字）。
+    expect(RegExp(r'^\d+\.\d+\.\d+(\.\d+)?$').hasMatch(kAppVersion), isTrue);
   });
 
   group('在线更新（0.8.0）', () {
@@ -278,10 +280,28 @@ void main() {
     test('从 release tag 提取桌面端正式版版本号', () {
       expect(desktopVersionFromTag('openwrt-lite-v0.8.1'), '0.8.1');
       expect(desktopVersionFromTag(' openwrt-lite-v1.2.3 '), '1.2.3');
+      // 0.8.3.1 起：四段纯前端版本 tag 也认
+      expect(desktopVersionFromTag('openwrt-lite-v0.8.3.1'), '0.8.3.1');
+      expect(desktopVersionFromTag('openwrt-lite-v0.8.3.1.2'), isNull);
       expect(desktopVersionFromTag('openwrt-lite-v0.8.1-rc1'), isNull);
       expect(desktopVersionFromTag('v0.8.1'), isNull);
       expect(desktopVersionFromTag('openwrt-lite-v0.8'), isNull);
       expect(desktopVersionFromTag(''), isNull);
+    });
+
+    test('四段纯前端版本可被在线更新识别且高于对应三段版本', () {
+      final list = [
+        rel(tag: 'openwrt-lite-v0.8.3', assets: [setupAssetName('0.8.3'), setupShaAssetName('0.8.3')]),
+        rel(tag: 'openwrt-lite-v0.8.3.1', assets: [setupAssetName('0.8.3.1'), setupShaAssetName('0.8.3.1')]),
+      ];
+      final pick = pickLatestDesktopRelease(list)!;
+      expect(pick.version, '0.8.3.1');
+      expect(pick.tag, 'openwrt-lite-v0.8.3.1');
+      expect(pick.setup.name, 'grayrouter-desk-0.8.3.1-windows-x64-setup.exe');
+      expect(pick.sha256?.name, 'grayrouter-desk-0.8.3.1-windows-x64-setup.exe.sha256');
+      expect(compareVersion('0.8.3.1', '0.8.3'), 1);
+      expect(compareVersion('0.8.3.1', '0.8.3.1'), 0);
+      expect(compareVersion('0.8.3.2', '0.8.3.1'), 1);
     });
 
     test('挑选最高正式版：排除 draft/prerelease/无 setup/其它 tag', () {
@@ -346,6 +366,113 @@ void main() {
       } finally {
         dir.deleteSync(recursive: true);
       }
+    });
+  });
+
+  group('TrafficMeter 流量曲线计量（0.8.3.1）', () {
+    const sample = 'Inter-|   Receive                                                |  Transmit\n'
+        ' face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n'
+        '    lo: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\n'
+        ' br-lan: 123456 100 0 0 0 0 0 0 654321 200 0 0 0 0 0 0\n'
+        '  eth0: 7 1 0 0 0 0 0 0 9 1 0 0 0 0 0 0\n';
+
+    test('解析 /proc/net/dev：取 rx/tx 两列并忽略表头/坏行', () {
+      final m = parseProcNetDev(sample);
+      expect(m.keys, containsAll(<String>['lo', 'br-lan', 'eth0']));
+      expect(m['br-lan']!.rxBytes, 123456);
+      expect(m['br-lan']!.txBytes, 654321);
+      expect(m['eth0']!.rxBytes, 7);
+      expect(m['eth0']!.txBytes, 9);
+      expect(parseProcNetDev('').isEmpty, isTrue);
+      expect(parseProcNetDev('garbage line').isEmpty, isTrue);
+      expect(parseProcNetDev(' br0: 1 2 3').isEmpty, isTrue); // 字段不足
+    });
+
+    test('速率换算：负增量（计数器回绕）与零时长按 0', () {
+      expect(trafficRateBps(1000, 1000), 1000);
+      expect(trafficRateBps(2048, 500), 4096);
+      expect(trafficRateBps(-5, 1000), 0);
+      expect(trafficRateBps(100, 0), 0);
+    });
+
+    test('1Hz 采样：差分出速率、固定 30 点窗口、revision 递增，清空归零可重来', () async {
+      var rx = 1000;
+      var tx = 500;
+      final meter = TrafficMeter(
+        readNetDev: () async {
+          rx += 2048; // 每个样本 +2 KiB 接收
+          tx += 1024; // +1 KiB 发送
+          return 'h1\nh2\n br-lan: $rx 1 0 0 0 0 0 0 $tx 1 0 0 0 0 0 0\n';
+        },
+        ifaceOf: () => 'br-lan',
+        canSample: () => true,
+        interval: const Duration(milliseconds: 40),
+      );
+      meter.watch();
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        expect(meter.revision, greaterThanOrEqualTo(2));
+        expect(meter.latestUp, isNotNull);
+        expect(meter.latestUp!, greaterThan(0));
+        expect(meter.latestDown!, greaterThan(meter.latestUp!)); // 接收增量更大
+        expect(meter.upSamples.length, kTrafficWindow);
+        expect(meter.downSamples.length, kTrafficWindow);
+        expect(meter.peakDown, greaterThanOrEqualTo(meter.latestDown!));
+        expect(meter.peakUp, greaterThanOrEqualTo(meter.latestUp!));
+        meter.clear();
+        expect(meter.revision, 0);
+        expect(meter.latestUp, isNull);
+        expect(meter.latestDown, isNull);
+        expect(meter.peakUp, 0);
+        expect(meter.upSamples.every((v) => v == 0), isTrue);
+        expect(meter.downSamples.every((v) => v == 0), isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        expect(meter.revision, greaterThanOrEqualTo(1)); // 清空后从 1 重新累计
+      } finally {
+        meter.dispose();
+      }
+    });
+
+    test('不可采样（未连接/操作中）与未知接口：不产生样本', () async {
+      var allow = false;
+      var iface = 'br-lan';
+      final meter = TrafficMeter(
+        readNetDev: () async => ' br-lan: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n',
+        ifaceOf: () => iface,
+        canSample: () => allow,
+        interval: const Duration(milliseconds: 30),
+      );
+      meter.watch();
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(meter.revision, 0);
+        allow = true;
+        iface = 'wan'; // caps 里还没有该接口
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(meter.revision, 0);
+        iface = 'br-lan';
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(meter.revision, greaterThanOrEqualTo(1));
+      } finally {
+        meter.dispose();
+      }
+    });
+
+    test('watch/unwatch 配对：全部离开后停止采样定时器', () async {
+      final meter = TrafficMeter(
+        readNetDev: () async => ' br-lan: 10 1 0 0 0 0 0 0 20 1 0 0 0 0 0 0\n',
+        ifaceOf: () => 'br-lan',
+        canSample: () => true,
+        interval: const Duration(milliseconds: 30),
+      );
+      meter.watch();
+      meter.watch();
+      expect(meter.sampling, isTrue);
+      meter.unwatch();
+      expect(meter.sampling, isTrue); // 还有 1 个观察者
+      meter.unwatch();
+      expect(meter.sampling, isFalse);
+      meter.dispose();
     });
   });
 }

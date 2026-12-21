@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""发版打包（0.8.0+）：把当前构建打成 GitHub Release 资产 + sha256（不负责上传）。
+"""发版打包（0.8.0+；0.8.3.1 起支持纯前端版本）：把当前构建打成 GitHub Release 资产 + sha256（不负责上传）。
+
+两种模式：
+  · 全量版本（桌面端 kAppVersion == openwrt-lite/VERSION，如 0.9.0）：
+      桌面端资产 + 路由器端组件包 tar.gz 一起打包。
+  · 纯前端版本（桌面端 kAppVersion 与组件包版本不同，如 0.8.3.1 对 0.8.3；或加 --desktop-only）：
+      只打桌面端资产（setup / zip / sha256），不重打、不动路由器端组件包；
+      pubspec.yaml 的 version 按 pub 规范写前三段+构建号（0.8.3.1 → 0.8.3+N）。
+      版本真源：桌面端 = lib/core/config.dart 的 kAppVersion；路由器组件包 = openwrt-lite/VERSION。
 
 前置步骤（人工执行）：
-  1) 版本号三处一致：openwrt-lite/VERSION、desktop/pubspec.yaml（version: <ver>+N）、
-     lib/core/config.dart（kAppVersion）
-  2) python openwrt-lite/desktop/tool/build_pkg_asset.py      # 刷新内置包 assets/pkg/
-  3) 在 openwrt-lite/desktop 下执行：flutter build windows --release
-  4) 本脚本：python openwrt-lite/desktop/tool/pack_release.py
+  1) 在 openwrt-lite/desktop 下执行：flutter build windows --release
+     （全量版本先跑 python openwrt-lite/desktop/tool/build_pkg_asset.py 刷新内置包 assets/pkg/）
+  2) 本脚本：python openwrt-lite/desktop/tool/pack_release.py [--desktop-only]
 
-产物（仓库根 _release/，已 .gitignore；旧版本 grayrouter-* 文件会被清理）：
-  grayrouter-desk-<ver>-windows-x64-setup.exe         安装版（Inno Setup，可在线更新）
-  grayrouter-desk-<ver>-windows-x64-setup.exe.sha256
-  grayrouter-desk-<ver>-windows-x64.zip               便携版
-  grayrouter-desk-<ver>-windows-x64.zip.sha256
-  grayrouter-openwrt-lite-<ver>.tar.gz                路由器端组件包（独立发布）
-  grayrouter-openwrt-lite-<ver>.tar.gz.sha256
+产物（仓库根 _release/，已 .gitignore；旧版本桌面端资产会被清理）：
+  grayrouter-desk-<kAppVersion>-windows-x64-setup.exe         安装版（Inno Setup，可在线更新）
+  grayrouter-desk-<kAppVersion>-windows-x64-setup.exe.sha256
+  grayrouter-desk-<kAppVersion>-windows-x64.zip               便携版
+  grayrouter-desk-<kAppVersion>-windows-x64.zip.sha256
+  grayrouter-openwrt-lite-<VERSION>.tar.gz                    路由器端组件包（仅全量版本）
 
 资产命名是桌面端在线更新的约定（lib/core/app_update.dart 的 setupAssetName / setupShaAssetName），
 不要改名。
@@ -38,7 +43,9 @@ REPO = os.path.abspath(os.path.join(OL, '..'))
 REL = os.path.join(REPO, '_release')
 BUILD = os.path.join(DESKTOP, 'build', 'windows', 'x64', 'runner', 'Release')
 ISS_DIR = os.path.join(DESKTOP, 'windows', 'packaging', 'exe')
-VER = open(os.path.join(OL, 'VERSION'), encoding='utf-8').read().strip()
+# 路由器端组件包版本（openwrt-lite/VERSION，三段）；纯前端版本时保持不变。
+PKG_VER = open(os.path.join(OL, 'VERSION'), encoding='utf-8').read().strip()
+DESKTOP_ONLY_FLAG = '--desktop-only' in sys.argv[1:]
 
 
 def die(msg):
@@ -47,27 +54,40 @@ def die(msg):
 
 
 # ---------------- 版本一致性预检 ----------------
-if not re.fullmatch(r'\d+\.\d+\.\d+', VER):
-    die(f'openwrt-lite/VERSION 不是三段数字版本：{VER!r}')
-pub = open(os.path.join(DESKTOP, 'pubspec.yaml'), encoding='utf-8').read()
-if not re.search(rf'^version: {re.escape(VER)}\+\d+$', pub, re.M):
-    die(f'pubspec.yaml 的 version 不是 {VER}+N（先升版本）')
+if not re.fullmatch(r'\d+\.\d+\.\d+', PKG_VER):
+    die(f'openwrt-lite/VERSION 不是三段数字版本：{PKG_VER!r}')
 cfg = open(os.path.join(DESKTOP, 'lib', 'core', 'config.dart'), encoding='utf-8').read()
-if f"kAppVersion = '{VER}'" not in cfg:
-    die(f'lib/core/config.dart 的 kAppVersion 不是 {VER}')
+_m = re.search(r"kAppVersion = '([^']+)'", cfg)
+DESK_VER = _m.group(1) if _m else ''
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', DESK_VER):
+    die(f'lib/core/config.dart 的 kAppVersion 不是 3~4 段数字版本：{DESK_VER!r}')
+# 桌面端版本与组件包版本不同 → 纯前端版本（只打桌面资产，不重打路由器组件包）。
+desktop_only = DESKTOP_ONLY_FLAG or DESK_VER != PKG_VER
+if DESKTOP_ONLY_FLAG and DESK_VER == PKG_VER:
+    die('--desktop-only 需要桌面端版本与路由器组件包版本不同（当前 kAppVersion == openwrt-lite/VERSION）')
+pub = open(os.path.join(DESKTOP, 'pubspec.yaml'), encoding='utf-8').read()
+# pub 规范 version 只能是三段+构建号：0.8.3.1 的 pubspec 写 0.8.3+N。
+pub_base = '.'.join(DESK_VER.split('.')[:3])
+if not re.search(rf'^version: {re.escape(pub_base)}\+\d+$', pub, re.M):
+    die(f'pubspec.yaml 的 version 不是 {pub_base}+N（先升版本）')
 pkg_ver_path = os.path.join(DESKTOP, 'assets', 'pkg', 'VERSION')
 pkg_ver = open(pkg_ver_path, encoding='utf-8').read().strip() if os.path.isfile(pkg_ver_path) else ''
-if pkg_ver != VER:
-    die(f'assets/pkg/VERSION 还是 {pkg_ver!r}，先运行 python tool/build_pkg_asset.py')
+if pkg_ver != PKG_VER:
+    die(f'assets/pkg/VERSION 是 {pkg_ver!r}，应为路由器端组件包版本 {PKG_VER}（全量版本先运行 python tool/build_pkg_asset.py）')
 if not os.path.isfile(os.path.join(BUILD, 'grayrouter_desk.exe')):
     die('缺 Release 构建，先 flutter build windows --release')
 built_ver = open(os.path.join(BUILD, 'data', 'flutter_assets', 'assets', 'pkg', 'VERSION'), encoding='utf-8').read().strip()
-if built_ver != VER:
-    die(f'Release 构建里内嵌的安装包是 {built_ver!r}，先重新 flutter build windows --release')
+if built_ver != PKG_VER:
+    die(f'Release 构建里内嵌的组件包是 {built_ver!r}，应为 {PKG_VER}，先重新 flutter build windows --release')
+print(f'mode: {"desktop-only（纯前端 " + DESK_VER + "，组件包保持 " + PKG_VER + "）" if desktop_only else "full（桌面端 " + DESK_VER + " + 组件包 " + PKG_VER + "）"}')
 
 os.makedirs(REL, exist_ok=True)
 for f in sorted(os.listdir(REL)):
-    if f.startswith('grayrouter-') and VER not in f:
+    if f.startswith('grayrouter-desk-') and DESK_VER not in f:
+        os.remove(os.path.join(REL, f))
+        print('removed old', f)
+    elif not desktop_only and f.startswith('grayrouter-openwrt-lite-') and PKG_VER not in f:
+        # 纯前端版本时保留上一版路由器端组件包（它是独立发布的，不随前端版本重建）。
         os.remove(os.path.join(REL, f))
         print('removed old', f)
 
@@ -89,7 +109,7 @@ def write_sha(p):
 
 
 # ---------------- 1. 便携版 zip ----------------
-zip_path = os.path.join(REL, f'grayrouter-desk-{VER}-windows-x64.zip')
+zip_path = os.path.join(REL, f'grayrouter-desk-{DESK_VER}-windows-x64.zip')
 with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as z:
     for root, dirs, files in os.walk(BUILD):
         dirs.sort()
@@ -104,41 +124,44 @@ with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(zip_path) as z:
     zv = z.read('data/flutter_assets/assets/pkg/VERSION').decode().strip()
     names = z.namelist()
-if zv != VER:
-    die(f'zip 内嵌 pkg VERSION={zv} != {VER}')
+if zv != PKG_VER:
+    die(f'zip 内嵌组件包 VERSION={zv} != {PKG_VER}')
 if 'file_selector_windows_plugin.dll' not in names:
     die('zip 缺少 file_selector_windows_plugin.dll')
 print('zip', os.path.getsize(zip_path), 'bytes,', len(names), 'entries')
 write_sha(zip_path)
 
-# ---------------- 2. 路由器端组件包 tar.gz（独立发布） ----------------
-tar_path = os.path.join(REL, f'grayrouter-openwrt-lite-{VER}.tar.gz')
-with tarfile.open(tar_path, 'w:gz', compresslevel=9) as t:
-    ti = tarfile.TarInfo('.')
-    ti.type = tarfile.DIRTYPE
-    ti.mode = 0o755
-    t.addfile(ti)
-    for root, dirs, files in os.walk(OL):
-        dirs[:] = sorted(d for d in dirs if not (os.path.abspath(root) == os.path.abspath(OL) and d == 'desktop'))
-        for d in dirs:
-            full = os.path.join(root, d)
-            arc = './' + os.path.relpath(full, OL).replace('\\', '/')
-            ti = tarfile.TarInfo(arc)
-            ti.type = tarfile.DIRTYPE
-            ti.mode = 0o755
-            t.addfile(ti)
-        for f in sorted(files):
-            if f.endswith(('.tmp', '.bak', '.orig', '.log')):
-                continue
-            full = os.path.join(root, f)
-            arc = './' + os.path.relpath(full, OL).replace('\\', '/')
-            t.add(full, arcname=arc, recursive=False)
-with tarfile.open(tar_path) as t:
-    tv = t.extractfile('./VERSION').read().decode().strip()
-if tv != VER:
-    die(f'tar VERSION={tv} != {VER}')
-print('tar', os.path.getsize(tar_path), 'bytes')
-write_sha(tar_path)
+# ---------------- 2. 路由器端组件包 tar.gz（独立发布；纯前端版本跳过） ----------------
+if not desktop_only:
+    tar_path = os.path.join(REL, f'grayrouter-openwrt-lite-{PKG_VER}.tar.gz')
+    with tarfile.open(tar_path, 'w:gz', compresslevel=9) as t:
+        ti = tarfile.TarInfo('.')
+        ti.type = tarfile.DIRTYPE
+        ti.mode = 0o755
+        t.addfile(ti)
+        for root, dirs, files in os.walk(OL):
+            dirs[:] = sorted(d for d in dirs if not (os.path.abspath(root) == os.path.abspath(OL) and d == 'desktop'))
+            for d in dirs:
+                full = os.path.join(root, d)
+                arc = './' + os.path.relpath(full, OL).replace('\\', '/')
+                ti = tarfile.TarInfo(arc)
+                ti.type = tarfile.DIRTYPE
+                ti.mode = 0o755
+                t.addfile(ti)
+            for f in sorted(files):
+                if f.endswith(('.tmp', '.bak', '.orig', '.log')):
+                    continue
+                full = os.path.join(root, f)
+                arc = './' + os.path.relpath(full, OL).replace('\\', '/')
+                t.add(full, arcname=arc, recursive=False)
+    with tarfile.open(tar_path) as t:
+        tv = t.extractfile('./VERSION').read().decode().strip()
+    if tv != PKG_VER:
+        die(f'tar VERSION={tv} != {PKG_VER}')
+    print('tar', os.path.getsize(tar_path), 'bytes')
+    write_sha(tar_path)
+else:
+    print(f'tar skipped（纯前端版本，路由器端组件包保持 {PKG_VER}）')
 
 # ---------------- 3. 安装版 setup.exe（Inno Setup） ----------------
 def find_iscc():
@@ -162,12 +185,12 @@ def find_iscc():
 iscc = find_iscc()
 if not iscc:
     die('找不到 ISCC.exe：安装 Inno Setup 6 或设置环境变量 ISCC')
-setup_name = f'grayrouter-desk-{VER}-windows-x64-setup.exe'
+setup_name = f'grayrouter-desk-{DESK_VER}-windows-x64-setup.exe'
 setup_path = os.path.join(REL, setup_name)
 if os.path.isfile(setup_path):
     os.remove(setup_path)
 r = subprocess.run(
-    [iscc, f'/DAppVersion={VER}', 'inno_setup.iss'],
+    [iscc, f'/DAppVersion={DESK_VER}', 'inno_setup.iss'],
     cwd=ISS_DIR,
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
@@ -187,6 +210,9 @@ write_sha(setup_path)
 # ---------------- 汇总 ----------------
 print('\n=== release assets ===')
 for f in sorted(os.listdir(REL)):
-    if VER in f:
+    hit = f.startswith(f'grayrouter-desk-{DESK_VER}-') or (
+        not desktop_only and f.startswith(f'grayrouter-openwrt-lite-{PKG_VER}')
+    )
+    if hit:
         p = os.path.join(REL, f)
         print(f'{os.path.getsize(p):>12,}  {f}')

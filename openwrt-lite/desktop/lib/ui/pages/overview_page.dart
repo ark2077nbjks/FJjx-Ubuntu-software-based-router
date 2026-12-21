@@ -6,15 +6,46 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import '../../core/traffic_meter.dart';
 import '../detail_panel.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
 
-class OverviewPage extends StatelessWidget {
+class OverviewPage extends StatefulWidget {
   final AppState state;
   final void Function(int index) onNavigate;
 
   const OverviewPage({super.key, required this.state, required this.onNavigate});
+
+  @override
+  State<OverviewPage> createState() => _OverviewPageState();
+}
+
+class _OverviewPageState extends State<OverviewPage> {
+  AppState get state => widget.state;
+  void Function(int index) get onNavigate => widget.onNavigate;
+
+  @override
+  void initState() {
+    super.initState();
+    // 0.8.3.1：仪表盘可见期间才开 1Hz 流量采样；离开页面（dispose）即停，不空转 SSH。
+    widget.state.traffic.watch();
+  }
+
+  @override
+  void didUpdateWidget(covariant OverviewPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state, widget.state)) {
+      oldWidget.state.traffic.unwatch();
+      widget.state.traffic.watch();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.state.traffic.unwatch();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +447,10 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
       title: up ? '上传 · 详情' : '下载 · 详情',
       build: () {
         final caps = state.caps;
-        final speed = up ? state.netUpBps : state.netDownBps;
+        final meter = state.traffic;
+        final speed = (up ? meter.latestUp : meter.latestDown) ??
+            (up ? state.netUpBps : state.netDownBps);
+        final peak = up ? meter.peakUp : meter.peakDown;
         final total = up ? caps?.netTxBytes : caps?.netRxBytes;
         final devs = caps?.netDevs ?? const <NetDevBytes>[];
         final shareTotal = devs.fold<int>(
@@ -426,6 +460,12 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
             GrDetailRow(
               label: '实时速率',
               value: _fmtSpeed(speed),
+              note: meter.revision > 0 ? '仪表盘可见时 1Hz 采样（最近 30 秒窗口）' : null,
+            ),
+            GrDetailRow(
+              label: '窗口峰值',
+              value: _fmtSpeed(peak),
+              note: '最近 30 秒滑动窗口内最高速率（FlClash 同款 30 点）',
             ),
             GrDetailRow(
               label: up ? '累计发送' : '累计接收',
@@ -678,9 +718,34 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-// ---------------- 上传 / 下载（FlClash 双卡同构） ----------------
+// ---------------- 上传 / 下载（FlClash 双卡同构 + 0.8.3.1 实时曲线） ----------------
 
-/// 上传/下载内容内芯（0.7.5）：桌面 top 行的 pair 卡与独立卡共用。
+/// 实时流量曲线：FlClash SpeedCard 同源组件（prism_ui LineChart）。
+/// 30 点滚动窗口 / 最小满量程 8 KiB/s / 基线贴底；数据来自 TrafficMeter 独立通知，
+/// 仅本磁贴局部重建（1Hz），不带动 Shell 整页刷新。
+class _SpeedChart extends StatelessWidget {
+  final TrafficMeter meter;
+  final bool up;
+  final Color color;
+
+  const _SpeedChart({required this.meter, required this.up, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return LineChart(
+      values: up ? meter.upSamples : meter.downSamples,
+      revision: meter.revision,
+      capacity: kTrafficWindow,
+      minScale: kTrafficMinScale,
+      color: color,
+      baselineRatio: 1,
+    );
+  }
+}
+
+/// 上传/下载磁贴（0.8.3.1）：FlClash SpeedCard 同构——底层 88 高实时曲线，
+/// 上层标题（含 30 秒窗口峰值）、大号速率、累计与接口；桌面 top 行的 pair 卡、
+/// flow/窄屏单卡共用（统一 208 高，与 FlClash 桌面卡同尺寸）。
 class _SpeedInner extends StatelessWidget {
   final AppState state;
   final bool up;
@@ -690,46 +755,74 @@ class _SpeedInner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final caps = state.caps;
-    final speed = up ? state.netUpBps : state.netDownBps;
-    final total = up ? caps?.netTxBytes : caps?.netRxBytes;
     final accent = up ? cs.primary : cs.success;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    final meter = state.traffic;
+    return AnimatedBuilder(
+      animation: meter,
+      builder: (context, _) {
+        final caps = state.caps;
+        final speed = (up ? meter.latestUp : meter.latestDown) ??
+            (up ? state.netUpBps : state.netDownBps);
+        final total = up ? caps?.netTxBytes : caps?.netRxBytes;
+        final peak = up ? meter.peakUp : meter.peakDown;
+        final iface = caps?.netIface ?? '';
+        return Stack(
           children: [
-            GlyphIcon(up ? AppGlyphs.upload : AppGlyphs.arrowDown, size: 18, color: accent),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                up ? '上传' : '下载',
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: cs.onSurfaceVariant),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 88,
+              child: _SpeedChart(meter: meter, up: up, color: accent),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      GlyphIcon(up ? AppGlyphs.upload : AppGlyphs.arrowDown, size: 18, color: accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          up ? '上传' : '下载',
+                          style: AppTextStyle.footnote
+                              .of(context, emphasized: true)
+                              .copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                      Text(
+                        '峰值 ${_fmtSpeed(peak)}',
+                        maxLines: 1,
+                        style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _fmtSpeed(speed),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.largeTitle
+                        .of(context, emphasized: true)
+                        .copyWith(color: cs.onSurface, letterSpacing: -0.5),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '累计 ${_fmtBytes(total)} · 接口 ${iface.isEmpty ? '-' : iface}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
+                  ),
+                  // 给底层 88 高曲线留出呼吸空间（208 固定高的网格卡里为空白；flow 单卡撑起同等高度）。
+                  const SizedBox(height: 58),
+                ],
               ),
             ),
-            Text(
-              '累计 ${_fmtBytes(total)}',
-              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-            ),
           ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          _fmtSpeed(speed),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.largeTitle
-              .of(context, emphasized: true)
-              .copyWith(color: cs.onSurface, letterSpacing: -0.5),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '接口 ${caps?.netIface.isEmpty ?? true ? '-' : caps!.netIface}',
-          style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -744,9 +837,13 @@ class _SpeedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GrCard(
       radius: 28,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.zero,
+      clip: true,
       onDetail: () => state.showDetail(_speedDetailSpec(state, up: up)),
-      child: _SpeedInner(state: state, up: up),
+      child: SizedBox(
+        height: 208,
+        child: _SpeedInner(state: state, up: up),
+      ),
     );
   }
 }
@@ -761,10 +858,10 @@ class _SpeedPairCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GrCard(
       radius: 28,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      padding: EdgeInsets.zero,
+      clip: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
         children: [
           Expanded(
             child: _SpeedInner(state: state, up: true),

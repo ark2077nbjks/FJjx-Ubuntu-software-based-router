@@ -58,6 +58,10 @@ class GrCard extends StatelessWidget {
   final Color? border;
   final bool glass;
 
+  /// 是否按圆角裁剪内容（0.8.3.1：速度卡底层实时曲线要贴圆角边，FlClash 卡片 clipBehavior 同款）。
+  /// 默认不裁剪，保持既有卡片观感；阴影画在裁剪层之外，不受影响。
+  final bool clip;
+
   const GrCard({
     super.key,
     required this.child,
@@ -68,6 +72,7 @@ class GrCard extends StatelessWidget {
     this.radius = 28,
     this.border,
     this.glass = false,
+    this.clip = false,
   });
 
   @override
@@ -105,21 +110,25 @@ class GrCard extends StatelessWidget {
     final side = border == null
         ? BorderSide.none
         : BorderSide(color: border!, width: 1);
+    Widget inner = onTap == null
+        ? wrapped
+        : PressSurface(
+            fill: const Color(0x00000000),
+            shape: shape,
+            onPressed: onTap,
+            childFills: true,
+            child: wrapped,
+          );
+    if (clip) {
+      inner = ClipRRect(borderRadius: BorderRadius.circular(radius), child: inner);
+    }
     final box = Container(
       decoration: ShapeDecoration(
         color: fill ?? SurfaceLevel.card.colorOf(cs),
         shape: shape.copyWith(side: side),
         shadows: grShadow(context),
       ),
-      child: onTap == null
-          ? wrapped
-          : PressSurface(
-              fill: const Color(0x00000000),
-              shape: shape,
-              onPressed: onTap,
-              childFills: true,
-              child: wrapped,
-            ),
+      child: inner,
     );
     return box;
   }

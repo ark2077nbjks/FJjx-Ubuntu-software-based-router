@@ -12,6 +12,7 @@ import 'models.dart';
 import 'package_ops.dart';
 import 'router_api.dart';
 import 'router_client.dart';
+import 'traffic_meter.dart';
 
 class Toast {
   final String text;
@@ -60,6 +61,20 @@ class AppState extends ChangeNotifier {
   int? _lastRx;
   int? _lastTx;
   DateTime? _lastNetAt;
+
+  /// 流量曲线计量（0.8.3.1）：仪表盘可见时 1Hz 采样 /proc/net/dev（出口接口差分），
+  /// 30 点滚动窗口；独立 ChangeNotifier 通知，只有仪表盘速度磁贴/详情面板局部重建。
+  late final TrafficMeter traffic = TrafficMeter(
+    readNetDev: _readNetDev,
+    ifaceOf: () => caps?.netIface ?? '',
+    canSample: () => connected && !busy && !connecting,
+  );
+
+  /// 轻量流量采样：只读 /proc/net/dev（路由器上约 0.01s），不调用 capabilities。
+  Future<String?> _readNetDev() async {
+    final r = await client.exec('cat /proc/net/dev');
+    return r.code == 0 ? r.out : null;
+  }
 
   void _reportUploadProgress(int sent, int total) {
     busyProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : null;
@@ -123,6 +138,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     unawaited(client.close());
     unawaited(_toasts.close());
+    traffic.dispose();
     detail.dispose();
     deskUpdate.dispose();
     super.dispose();
@@ -338,6 +354,7 @@ class AppState extends ChangeNotifier {
     logsText = null;
     diagText = null;
     lastSync = null;
+    traffic.clear();
   }
 
   void _onError(RouterException e) {

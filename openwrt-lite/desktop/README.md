@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.8.3`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步；0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志）
-- 发布物：`grayrouter-desk-0.8.3-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.3-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）
+- 版本：`0.8.3.1`（**纯前端版本**，版本真源是 `lib/core/config.dart` 的 `kAppVersion`；0.8.3.1 起与路由器端组件包版本 `openwrt-lite/VERSION`（0.8.3）解耦——只更新桌面端，路由器端不改不推；`pubspec.yaml` 按 pub 规范只能写三段+构建号 `0.8.3+5`。0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志。**注意**：0.8.3 及更早的客户端只认三段 tag，看不到 `openwrt-lite-v0.8.3.1`，需手动装一次本版；0.8.3.1 起在线更新同时识别三/四段 tag）
+- 发布物：`grayrouter-desk-0.8.3.1-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.3.1-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）。纯前端版本不重发路由器端 `grayrouter-openwrt-lite-0.8.3.tar.gz`（0.8.3 的仍有效）
 - 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
@@ -74,6 +74,14 @@
 - **内网 IP 卡**：大字 IP + 玻璃复制按钮 + 出口/网关/DNS/WAN 明细行；**存储/内存**为进度卡；服务状态与运行状态（CPU/负载/连接/设备/温度如实标注）保留。
 - **视觉**：`widgets.dart GrBar` 复刻 FlClash `_MemoryBar`——`ClipRRect(999)`、8 高、分段间 2px 间隔、`TweenAnimationBuilder` 按整百分比 `Expanded(flex:)` 变宽（250ms `Easing.standard`，两次轮询漂移不重放动画）；概览页 `_ResBarBlock` = 彩点 + 名称 + 百分比 / 进度条 / 明细行；胶囊显示「存储充足 · 内存充足」等阈值状态（≥90% 或余 <1MB 紧张，≥80% 或 <2MB 偏紧）。
 
+### 仪表盘上传/下载实时流量曲线（0.8.3.1，FlClash 同款）
+
+- **曲线组件**：直接复用已集成的 `prism_ui` 0.1.3 自带 `LineChart`（与 FlClash 仪表盘曲线同源：2px 描边 + 约 14% 面积填充 + 高斯平滑、滑动窗口贴底基线）；参数对齐 FlClash `trafficSampleLength = 30` / `_minSpeedScale = 8 KiB/s`（`lib/core/traffic_meter.dart` 的 `kTrafficWindow` / `kTrafficMinScale`）。上传卡主色、下载卡成功色。
+- **数据来源**：`TrafficMeter` 走现有 `dartssh2` 通道执行 `cat /proc/net/dev`（路由器上约 0.01s），解析 `capabilities.net_iface` 指向接口的 rx/tx 累计字节，相邻 1Hz 样本差分得 B/s；不调 `capabilities --json`（单次 1.4s+），**路由器端零改动**（组件包 0.8.3 即可用）。超过 2.5s 的采样间隔（忙碌/暂停后恢复）只重取基线不补点，避免尖刺；断开/出错清空窗口。
+- **采样生命周期**：仅仪表盘挂载时（`OverviewPage` initState → `traffic.watch()`）启动 1Hz 定时器，离开仪表盘 / 应用退出自动 `unwatch()`；断开、连接中、忙碌时不采样。
+- **界面**：上传/下载卡（`_SpeedInner`）标题行加「峰值 X/s」（窗口内最高值）、大号实时速率、小字「累计 X · 接口 Y」；`GrCard(clip: true)` 让曲线按圆角裁切；通知走独立 `TrafficMeter`（`AnimatedBuilder` 局部重建），不触发 Shell 根部的整页重建。详情面板（`_speedDetailSpec`）同步显示实时速率（1Hz）与新增「窗口峰值」行。
+- **实测（2026-12-22）**：Release 构建连 R4AC（192.168.60.2，AP 模式）后，仪表盘上传/下载卡分别出现蓝色/绿色曲线并随流量抬升（制造下载流量后：上传峰值 1.7 KB/s、下载峰值 529 B/s，累计 4.2 MB / 77.2 MB · 接口 br-lan），侧栏底部 `v0.8.3.1 · 包 v0.8.3`，窄/宽布局无溢出。
+
 ### 无边框窗口（0.6.4，FlClash 同款）
 
 - **隐藏原生标题栏**：`window_manager 0.4.0`（刻意固定该版本：0.5+ 依赖本项目已移除的 `nativeapi`，不回引），`main.dart` 里 `WindowOptions(titleBarStyle: TitleBarStyle.hidden, minimumSize: Size(1020, 680))` + `waitUntilReadyToShow`；窗口可拖拽边缘缩放由插件保留的 WS_THICKFRAME 提供。
@@ -124,7 +132,9 @@ lib/
     package_ops.dart           内置包定位、上传解包、component install / update
     app_state.dart             AppState（ChangeNotifier）：连接、刷新、所有操作的忙碌状态与提示
     app_update.dart            桌面端在线更新（0.8.0）：GitHub Releases 查询 / setup 资产挑选 / 下载 /
-                               sha256 校验 / Inno 静默接替（/updatefrom=<pid>）
+                               sha256 校验 / Inno 静默接替（/updatefrom=<pid>）；0.8.3.1 起 tag 识别 3~4 段版本
+    traffic_meter.dart         仪表盘流量曲线计量（0.8.3.1）：/proc/net/dev 解析 + 1Hz 采样 + 30 点滑窗（FlClash 同参数），
+                               独立 ChangeNotifier，不触发 AppState 整页通知
   ui/
     theme.dart                 buildGrTheme：ColorScheme.fromSeed(0xFF007AFF, vivid) + 字体回退
     l10n.dart                  GrUiLocalizations：prism_ui 所需的 20 个中英文字符串
@@ -138,9 +148,10 @@ assets/fonts/                  JetBrainsMono-Regular.ttf + OFL.txt
 assets/licenses/               prism_ui / FlClash 的 GPL-3.0 许可证全文
 tool/
   build_pkg_asset.py           把 openwrt-lite 打包进 assets/pkg/
-  pack_release.py              发版打包（0.8.0+）：zip + tar.gz + Inno setup.exe + .sha256 → _release/
+  pack_release.py              发版打包（0.8.0+）：zip + tar.gz + Inno setup.exe + .sha256 → _release/；
+                               0.8.3.1 起 --desktop-only（或 kAppVersion≠VERSION）为纯前端模式，只打桌面端资产、跳过 tar.gz
   probe_router.dart            核心层真机联调脚本（不依赖 GUI）
-test/core_test.dart            核心层单元测试（29 项，含在线更新 7 项）
+test/core_test.dart            核心层单元测试（35 项，含在线更新 / 四段版本识别 / TrafficMeter 流量计量 5 项）
 windows/                       Flutter Windows runner（窗口标题/尺寸/居中/最小尺寸由 Win32 设置）
 windows/packaging/exe/         Inno Setup 安装器脚本（inno_setup.iss + ChineseSimplified.isl，0.8.0）
 ```
@@ -161,7 +172,7 @@ python tool\build_pkg_asset.py
 # 2. 依赖、静态检查、单元测试
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 29 项通过
+flutter test             # 35 项通过
 
 # 3. 构建发布版
 flutter build windows --release
@@ -170,6 +181,10 @@ flutter build windows --release
 
 # 4. 打 Release 资产（0.8.0+）：zip 便携版 + tar.gz 路由器端包 + Inno Setup 安装版 + 三份 .sha256 → 仓库根 _release\
 python tool\pack_release.py
+
+# 4'. 纯前端版本（0.8.3.1+，只更新桌面端、路由器端组件包保持 openwrt-lite\VERSION 不动）：
+#     kAppVersion 写四段（如 0.8.3.1）、pubspec 写前三段+构建号（0.8.3+5），然后
+python tool\pack_release.py --desktop-only   # 只出桌面端 setup/zip + 两份 .sha256，跳过 tar.gz
 ```
 
 - 安装版需要 Inno Setup 6（`ISCC.exe`）：`pack_release.py` 会依次找环境变量 `ISCC`、PATH、`%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`、`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`。也可单独编译：`cd windows\packaging\exe && ISCC.exe /DAppVersion=<ver> inno_setup.iss`（产物写到仓库根 `_release\`；iss 文件必须是 UTF-8 with BOM，否则中文会乱码）。

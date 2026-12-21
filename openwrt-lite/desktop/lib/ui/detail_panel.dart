@@ -43,6 +43,7 @@ class _DetailLayerState extends State<DetailLayer>
   void initState() {
     super.initState();
     widget.state.detail.addListener(_onDetailChanged);
+    widget.state.traffic.addListener(_onTraffic);
     _spec = widget.state.detail.value;
   }
 
@@ -51,7 +52,9 @@ class _DetailLayerState extends State<DetailLayer>
     super.didUpdateWidget(old);
     if (!identical(widget.state, old.state)) {
       old.state.detail.removeListener(_onDetailChanged);
+      old.state.traffic.removeListener(_onTraffic);
       widget.state.detail.addListener(_onDetailChanged);
+      widget.state.traffic.addListener(_onTraffic);
       _spec = widget.state.detail.value;
     }
   }
@@ -69,11 +72,17 @@ class _DetailLayerState extends State<DetailLayer>
     }
   }
 
+  /// 0.8.3.1：流量采样（1Hz）只刷新已展开的详情面板（速度详情的「实时速率」随曲线走）。
+  void _onTraffic() {
+    if (mounted && _spec != null) setState(() {});
+  }
+
   void _close() => widget.state.closeDetail();
 
   @override
   void dispose() {
     widget.state.detail.removeListener(_onDetailChanged);
+    widget.state.traffic.removeListener(_onTraffic);
     _c.dispose();
     super.dispose();
   }

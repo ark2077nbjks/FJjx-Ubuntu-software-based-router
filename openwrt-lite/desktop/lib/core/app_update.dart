@@ -35,9 +35,11 @@ String _join(String dir, String name) {
 
 // ---------------- 纯函数（单测覆盖） ----------------
 
-/// `openwrt-lite-v0.8.1` → `0.8.1`；只认正式版三段数字版本，其它 tag 返回 null。
+/// `openwrt-lite-v0.8.3` → `0.8.3`；`openwrt-lite-v0.8.3.1` → `0.8.3.1`。
+/// 0.8.3.1 起支持四段（纯前端版本，如 0.8.3.1）；只认正式版 3~4 段数字版本，其它 tag 返回 null。
+/// 注意：0.8.3 及更早的客户端只认三段，看不到四段 tag 的新版（那一次需手动安装）。
 String? desktopVersionFromTag(String tag) {
-  final m = RegExp(r'^openwrt-lite-v(\d+\.\d+\.\d+)$').firstMatch(tag.trim());
+  final m = RegExp(r'^openwrt-lite-v(\d+(?:\.\d+){2,3})$').firstMatch(tag.trim());
   return m?.group(1);
 }
 

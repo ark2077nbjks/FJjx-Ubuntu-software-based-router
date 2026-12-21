@@ -497,4 +497,6 @@ sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置�
 
 0.8.2：维护版本——桌面端在线更新启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（安装器日志，仅用于排查自动更新失败，静默接替流程不变）；路由器端无功能改动，版本号同步 0.8.2。**实测（2026-12-21）**：0.8.2 安装版在线升级到 0.8.3 成功——检查更新 → 下载 setup → sha256 校验 → `/updatefrom=<pid>` 静默接替 → 21:20:04 自动重启为 0.8.3，`install.log` 全程记录，路由器连接与配置保留。注：从带 kill-on-close Job 的终端/工具链启动应用时，应用退出会连带杀掉同 Job 里的 setup（无 install.log、未安装）；从开始菜单/资源管理器等独立启动不受影响。
 
-0.8.3：维护版本——桌面端在线更新新增排查日志 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`（`updateTrace` 记录检查/下载完成/sha256 校验/启动安装器参数/退出各步骤）；路由器端无功能改动，版本号同步 0.8.3。本版为 0.8.x 的最终版（后续不再发维护版本号）。
+0.8.3：维护版本——桌面端在线更新新增排查日志 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`（`updateTrace` 记录检查/下载完成/sha256 校验/启动安装器参数/退出各步骤）；路由器端无功能改动，版本号同步 0.8.3。
+
+0.8.3.1：**纯前端版本（只更新桌面端，路由器端组件包保持 0.8.3，不重发 tar.gz）**——仪表盘上传/下载卡新增 FlClash 同款实时流量曲线：复用已集成的 `prism_ui` 0.1.3 `LineChart`（30 点滑窗、8 KiB/s 最小满量程、2px 描边 + 14% 填充），数据由独立 `TrafficMeter` 走现有 SSH 执行 `cat /proc/net/dev` 1Hz 差分（只用仪表盘可见时采样，路由器端零改动）；卡片显示「峰值 X/s」、大号实时速率、「累计 · 接口」，详情面板加「窗口峰值」；`kAppVersion` 0.8.3.1 与 `openwrt-lite/VERSION`（0.8.3）解耦，`pack_release.py --desktop-only` 只打桌面端资产，在线更新 tag 解析放宽到 3~4 段（`openwrt-lite-v0.8.3.1`）。注意：已装 0.8.3 及更早的客户端只认三段 tag、看不到本版，需手动覆盖安装一次；从本版起可在线升级。发布物 `grayrouter-desk-0.8.3.1-windows-x64-setup.exe` / `.zip`。

@@ -214,3 +214,5 @@ grayrouter-owrt diag
 0.8.2：维护版本——在线更新启动安装器时追加 /LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>（安装器日志，便于排查自动更新失败；静默接替流程不变）；路由器端无功能改动，版本号同步 0.8.2。实测（2026-12-21）：0.8.2 安装版在线升级到 0.8.3 成功（install.log 记录 /updatefrom=<pid> → 覆盖 → Exec 重启，VERSION=0.8.3，配置保留）；注意从带 kill-on-close Job 的终端启动应用时 setup 会被连带结束，需从开始菜单/资源管理器等独立方式启动。发布包 grayrouter-desk-0.8.2-windows-x64-setup.exe / .zip。
 
 0.8.3：维护版本——在线更新新增排查日志 %TEMP%\GrayRouterDeskUpdate\update-trace.log（检查/下载完成/sha256 校验/启动安装器/退出各步骤）；路由器端无功能改动，版本号同步 0.8.3；0.8.x 最终版。发布包 grayrouter-desk-0.8.3-windows-x64-setup.exe / .zip。
+
+0.8.3.1：纯前端版本——只更新桌面端（kAppVersion 0.8.3.1 / pubspec 0.8.3+5），路由器端组件包保持 0.8.3、不重发 tar.gz（pack_release.py --desktop-only）。仪表盘上传/下载卡新增 FlClash 同款实时流量曲线（prism_ui 0.1.3 LineChart，30 点 1Hz 滑窗、8 KiB/s 最小满量程、峰值/累计/接口；TrafficMeter 经 SSH cat /proc/net/dev 差分，仅仪表盘可见时采样，路由器端零改动）；在线更新 tag 解析支持 3~4 段。注意：已装 0.8.3 及更早客户端看不到四段 tag（openwrt-lite-v0.8.3.1），需手动装一次；之后可在线升级。发布包 grayrouter-desk-0.8.3.1-windows-x64-setup.exe / .zip。

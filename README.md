@@ -58,7 +58,7 @@
 
 ## OpenWrt 轻量后端（可选，2026-12-19 新增）
 
-在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本 `0.7.0`，发布在 [Release `openwrt-lite-v0.7.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.7.0)：路由器安装包 `grayrouter-openwrt-lite-0.7.0.tar.gz` + Windows 桌面端 `grayrouter-desk-0.7.0-windows-x64.zip`。
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本：Windows 桌面端 `0.8.3.1`（纯前端版本，仅桌面端）+ 路由器端组件包 `0.8.3`；最新发布在 [Release `openwrt-lite-v0.8.3.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3.1)（`grayrouter-desk-0.8.3.1-windows-x64-setup.exe` / `.zip`），路由器安装包 `grayrouter-openwrt-lite-0.8.3.tar.gz` 见 [Release `openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
 
 0.3.0 起程序按**组件**管理（基础组件 / 伪装组件 / 深澜认证组件，可随时单独安装、修复、卸载），并附带电脑端全中文**组件管理器**（`openwrt-lite/tools/manage.ps1`，桌面启动器 `组件管理器.cmd`）。0.3.1 起组件管理器会精确检测目标系统是否为 OpenWrt（要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，不是 OpenWrt 则拒绝操作）。0.4.0 起组件管理器会在每个操作前**预检组件是否存在、overlay 空间是否够**（缺组件直接中文提示），并新增**更新 OpenWrt Lite**（菜单 `u`，保留账号与配置）和**配置体检**（菜单 `c`，检测配置够不够并给出结论）。0.5.0 起路由器端提供一整套**机读接口**（`capabilities`、`component status/list/verify`、`check-config`、`component update` 的 `--json`），`install.sh` 带架构守卫并同时适配 `apk`/`opkg`（面向任意 OpenWrt 设备软硬件）；电脑端新增 **GrayRouter Desk 桌面端**（[`openwrt-lite/desktop/`](openwrt-lite/desktop/README.md)，Flutter + dartssh2 直连 SSH，小白双击即用，8 页：概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），`manage.ps1` 全部动作支持 `-Json` 并保留为命令行/兜底入口。
 0.6.0 起桌面端前端改用 FlClash 同款 **prism_ui** 设计系统（液态玻璃面板/按钮、`NavigationSidebar` 侧栏、自绘 `GlyphIcon` 图标、顶部通知横幅），8 页全部重写为 FlClash 仪表盘风格；路由器端脚本无功能变化，内置安装包同步到 0.6.0。
@@ -75,6 +75,7 @@
 
 0.6.11 移除仪表盘快捷按钮栏；0.6.12 修复窗口边缘拖拽缩放。
 0.7.0 体验版：窄窗口导航自动移到底部（FlClash 手机版同款）、仪表盘接入 AP/Router 模式切换与卡片展开详情（基础组件 4 项逐条说明）、CPU/负载进度条化、伪装模块注册表接口 `camo modules --json`（为多种伪装拓展打基础）。
+0.8.x 起桌面端支持安装版（Inno Setup）与「设置 → 软件更新 → 桌面端在线更新」（手动检查 GitHub 正式版 → 下载 setup + sha256 校验 → 静默接替安装并自动重启）。**0.8.3.1（纯前端版本）**：仪表盘上传/下载卡新增 FlClash 同款实时流量曲线（prism_ui `LineChart`、30 点 1Hz 滑窗、峰值/累计/接口），只更新桌面端、路由器端组件包保持 0.8.3 不动。
 桌面包（`grayrouter-desk-*-windows-x64.zip`）是**前端 + 后端一体包**：已内置路由器端安装包，GUI 内的安装/更新全程离线可用；单独的 `grayrouter-openwrt-lite-*.tar.gz` 仅供命令行（`组件管理器.cmd` / `manage.ps1`）用户使用。
 
 ```sh
