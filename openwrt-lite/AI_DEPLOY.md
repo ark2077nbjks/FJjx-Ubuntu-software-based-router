@@ -212,3 +212,5 @@ grayrouter-owrt diag
 0.8.1：维护版本（无功能改动），用 0.8.0 安装版实测在线更新链路：检查更新 → 发现 v0.8.1 → 下载 setup → sha256 校验 → /updatefrom=<pid> 静默接替安装 → 自动重启为 0.8.1；路由器端无功能改动，版本号同步 0.8.1。发布包 grayrouter-desk-0.8.1-windows-x64-setup.exe / .zip。
 
 0.8.2：维护版本——在线更新启动安装器时追加 /LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>（安装器日志，便于排查自动更新失败；静默接替流程不变）；路由器端无功能改动，版本号同步 0.8.2。发布包 grayrouter-desk-0.8.2-windows-x64-setup.exe / .zip。
+
+0.8.3：维护版本——在线更新新增排查日志 %TEMP%\GrayRouterDeskUpdate\update-trace.log（检查/下载完成/sha256 校验/启动安装器/退出各步骤），用于定位自动更新未安装的问题；路由器端无功能改动，版本号同步 0.8.3。发布包 grayrouter-desk-0.8.3-windows-x64-setup.exe / .zip。

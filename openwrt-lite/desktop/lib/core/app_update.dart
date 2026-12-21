@@ -121,6 +121,18 @@ List<String> windowsUpdateArguments(int pid, {String? logPath}) {
 /// 下载的安装包放这里：系统临时目录\GrayRouterDeskUpdate（安装器会自己读取并覆盖安装）。
 String get updateDownloadDir => _join(Directory.systemTemp.path, 'GrayRouterDeskUpdate');
 
+/// 在线更新排查日志（0.8.3 起）：%TEMP%\GrayRouterDeskUpdate\update-trace.log，逐行追加。
+/// 只用于排查「检查/下载/校验/启动安装器」哪一步出了问题；写失败一律忽略，不影响更新流程。
+void updateTrace(String msg) {
+  try {
+    final dir = Directory(updateDownloadDir);
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final f = File(_join(dir.path, 'update-trace.log'));
+    final ts = DateTime.now().toIso8601String();
+    f.writeAsStringSync('$ts  $msg\n', mode: FileMode.append, flush: true);
+  } catch (_) {}
+}
+
 /// 用系统默认方式打开外链（Windows: cmd start；与 AppState.openWeb 同法）。
 Future<void> openExternalUrl(String url) async {
   try {
@@ -333,6 +345,7 @@ class DeskUpdateController extends ChangeNotifier {
   /// 手动检查 GitHub 最新正式版（不改动安装，仅查询）。
   Future<void> check() async {
     if (busy) return;
+    updateTrace('check: begin (current=$currentVersion)');
     phase = DeskUpdatePhase.checking;
     error = null;
     _lastWasDownload = false;
@@ -344,10 +357,13 @@ class DeskUpdateController extends ChangeNotifier {
       release = pickLatestDesktopRelease(decoded);
       checkedAt = DateTime.now();
       phase = hasUpdate ? DeskUpdatePhase.available : DeskUpdatePhase.upToDate;
+      updateTrace('check: done phase=$phase release=${release?.version} setup=${release?.setup.name}');
     } on DeskUpdateException catch (e) {
+      updateTrace('check: failed $e');
       error = e.message;
       phase = DeskUpdatePhase.failed;
     } catch (e) {
+      updateTrace('check: error $e');
       error = '检查更新失败：${_friendlyError(e)}';
       phase = DeskUpdatePhase.failed;
     }
@@ -368,6 +384,9 @@ class DeskUpdateController extends ChangeNotifier {
       final dir = Directory(updateDownloadDir);
       await dir.create(recursive: true);
       final exePath = _join(dir.path, rel.setup.name);
+      updateTrace(
+        'update: begin ver=${rel.version} asset=${rel.setup.name} size=${rel.setup.size} url=${rel.setup.url}',
+      );
       await _downloadTo(rel.setup.url, exePath, onProgress: (r, t) {
         received = r;
         if (t > 0) total = t;
@@ -377,18 +396,21 @@ class DeskUpdateController extends ChangeNotifier {
           notifyListeners();
         }
       });
+      updateTrace('update: download finished received=$received total=$total');
 
       // 发布同时带 .sha256 资产；有就强制校验，没有则跳过（记录在下载结果里由 UI 说明）。
       final shaAsset = rel.sha256;
       if (shaAsset != null) {
         phase = DeskUpdatePhase.verifying;
         notifyListeners();
+        updateTrace('update: verifying sha asset=${shaAsset.name} url=${shaAsset.url}');
         final shaText = await _getText(shaAsset.url);
         final expect = parseSha256File(shaText, expectName: rel.setup.name);
         if (expect == null) {
           throw DeskUpdateException('sha256 校验文件内容不正确（${shaAsset.name}），已中止更新');
         }
         final actual = await sha256OfFile(exePath);
+        updateTrace('update: sha expect=${expect.substring(0, 12)} actual=${actual.substring(0, 12)} match=${actual == expect}');
         if (actual != expect) {
           try {
             await File(exePath).delete();
@@ -401,21 +423,25 @@ class DeskUpdateController extends ChangeNotifier {
       notifyListeners();
       // inno_setup.iss 用 /updatefrom=<pid> 等本进程退出（WaitForUpdatingApp），随后静默覆盖安装，
       // 最后按 IsAppUpdate 自动重启应用。
-      final proc = await Process.start(
-        exePath,
-        windowsUpdateArguments(pid, logPath: _join(updateDownloadDir, 'install.log')),
-      );
-      unawaited(proc.exitCode.then((_) {}));
+      final args = windowsUpdateArguments(pid, logPath: _join(updateDownloadDir, 'install.log'));
+      updateTrace('update: launching exe=$exePath args=$args');
+      final proc = await Process.start(exePath, args);
+      updateTrace('update: Process.start returned pid=${proc.pid}');
+      unawaited(proc.exitCode.then((c) => updateTrace('update: installer exited code=$c')));
       try {
         await windowManager.destroy();
-      } catch (_) {
+        updateTrace('update: windowManager.destroy returned');
+      } catch (e) {
+        updateTrace('update: destroy threw $e -> exit(0)');
         exit(0);
       }
     } on DeskUpdateException catch (e) {
+      updateTrace('update: failed $e');
       error = e.message;
       phase = DeskUpdatePhase.failed;
       notifyListeners();
     } catch (e) {
+      updateTrace('update: error $e');
       error = '下载更新失败：${_friendlyError(e)}';
       phase = DeskUpdatePhase.failed;
       notifyListeners();

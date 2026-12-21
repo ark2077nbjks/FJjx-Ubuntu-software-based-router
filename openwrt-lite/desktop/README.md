@@ -4,8 +4,8 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.8.2`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步；0.8.1 / 0.8.2 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>` 便于排查）
-- 发布物：`grayrouter-desk-0.8.2-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.2-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.2，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）
+- 版本：`0.8.3`（与 `openwrt-lite/VERSION`、`lib/core/config.dart` 的 `kAppVersion` 同步；0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志）
+- 发布物：`grayrouter-desk-0.8.3-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.3-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）
 - 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
 - 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
@@ -92,7 +92,7 @@
 - **便携版**：没有 `unins000.exe`（zip 解压）→ 不自动替换文件，主按钮为「打开发布页下载」；失败兜底同样可打开发布页。
 - **安装器**：`windows/packaging/exe/inno_setup.iss`（Inno Setup 6，参考 FlClash `inno_setup.iss`：`WaitForUpdatingApp` / `KillProcesses` / `PrepareToInstall` / `[Run] ... Check: IsAppUpdate`；`PrivilegesRequired=lowest` 装到 `{localappdata}\Programs\GrayRouterDesk`，免 UAC；界面用官方 `ChineseSimplified.isl`）。配置在 `%APPDATA%\GrayRouterDesk\config.json`，覆盖安装不丢。
 - **安全**：只信任 `github.com` / `api.github.com` 的 HTTPS 响应；安装包必须通过 sha256 才启动；不自动重启应用以外的任何东西。
-- **诊断日志（0.8.2）**：启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（`windowsUpdateArguments(pid, logPath: ...)`），自动更新失败时直接看安装器日志定位。
+- **诊断日志（0.8.2 / 0.8.3）**：启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（`windowsUpdateArguments(pid, logPath: ...)`）；应用侧用 `updateTrace()` 把「检查/下载完成/sha256 校验/启动安装器参数/退出」各步写入 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`，自动更新失败时看这两个日志定位。
 - **实测**：用 0.8.0 安装版走通整条链路——检查更新 → 发现新版 → 下载 setup → sha256 校验 → `/updatefrom=<pid>` 静默接替 → 自动重启为新版（配置与账号保留）。
 
 ## 安全模型

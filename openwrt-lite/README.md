@@ -496,3 +496,5 @@ sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置�
 0.8.1：**维护版本**——用 0.8.0 安装版实测在线更新整条链路（检查更新 → 发现 `openwrt-lite-v0.8.1` → 下载 `grayrouter-desk-0.8.1-windows-x64-setup.exe` → sha256 校验 → `/updatefrom=<pid>` 静默接替安装 → 自动重启为 0.8.1）；桌面端与路由器端无功能改动，版本号同步 0.8.1。
 
 0.8.2：维护版本——桌面端在线更新启动安装器时追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`（安装器日志，仅用于排查自动更新失败，静默接替流程不变）；路由器端无功能改动，版本号同步 0.8.2。
+
+0.8.3：维护版本——桌面端在线更新新增排查日志 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`（`updateTrace` 记录检查/下载完成/sha256 校验/启动安装器参数/退出各步骤，用于定位「点下载并更新后安装器未真正安装」的问题）；路由器端无功能改动，版本号同步 0.8.3。
