@@ -208,3 +208,5 @@ grayrouter-owrt diag
 0.7.9：窄窗（<600px）底部导航由 NavigationBar 换成 FlClash 同款液态玻璃悬浮 dock（prism_ui NavigationDock，内容从玻璃下方滚过，窄窗滚动底部留白 grPageBottomInset = NavigationDock.insetOf + 8）；路由器端无功能改动，版本号同步 0.7.9。
 
 0.8.0：桌面端在线更新（设置→软件更新→「桌面端在线更新」卡）：手动检查 GitHub 最新正式版（openwrt-lite-v*，带 setup 的正式版）→ 下载 grayrouter-desk-<ver>-windows-x64-setup.exe + sha256 校验 → /updatefrom=<pid> 静默接替安装并自动重启（仅安装版；便携 zip 版打开发布页）；新增 Inno Setup 安装器（windows/packaging/exe/inno_setup.iss，装到 %LOCALAPPDATA%\Programs\GrayRouterDesk）与发布资产 grayrouter-desk-0.8.0-windows-x64-setup.exe；路由器端无功能改动，版本号同步 0.8.0。发布包 grayrouter-desk-0.7.9-windows-x64.zip。
+
+0.8.1：维护版本（无功能改动），用 0.8.0 安装版实测在线更新链路：检查更新 → 发现 v0.8.1 → 下载 setup → sha256 校验 → /updatefrom=<pid> 静默接替安装 → 自动重启为 0.8.1；路由器端无功能改动，版本号同步 0.8.1。发布包 grayrouter-desk-0.8.1-windows-x64-setup.exe / .zip。

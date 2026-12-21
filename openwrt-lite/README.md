@@ -492,3 +492,5 @@ sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置�
 0.7.9：**窄窗底部导航改为 FlClash 同款液态玻璃悬浮 dock**——窗口 <600px 时隐藏侧栏，底部由普通 `NavigationBar` 换成 prism_ui 原生 `NavigationDock`（悬浮胶囊：选中透镜放大 / 拖拽果冻 / 悬停磁吸 / 按压弹性；玻璃由 `PrismApp(liquidGlass: ultra)` 的 `LiquidGlassScope` 开启），内容从玻璃下方滚过被折射；`PageScroll` 与仪表盘网格滚动新增 `grPageBottomInset`（窄窗 = `NavigationDock.insetOf + 8`，宽窗不变 34）。路由器端无功能改动，版本号同步 0.7.9。
 
 0.8.0：**设置 → 软件更新新增「桌面端在线更新」**（FlClash 同款安装版方案，参考其 app_update.dart / inno_setup.iss）：手动点「检查更新」查询 GitHub 最新正式版（`openwrt-lite-v*`、非 draft/prerelease、带 `grayrouter-desk-<ver>-windows-x64-setup.exe` 资产；启动不联网）；安装版（exe 旁有 `unins000.exe`）下载 setup + `.sha256` 校验后以 `/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /updatefrom=<pid>` 启动 Inno 安装器、应用退出、安装器等旧进程退出后静默覆盖安装并自动重启；便携 zip 版改为打开发布页。新增发布物 `grayrouter-desk-0.8.0-windows-x64-setup.exe`、`lib/core/app_update.dart`、`windows/packaging/exe/inno_setup.iss` 与 `tool/pack_release.py`；桌面端新增依赖 `crypto`（sha256 校验）；路由器端无功能改动，版本号同步 0.8.0。
+
+0.8.1：**维护版本**——用 0.8.0 安装版实测在线更新整条链路（检查更新 → 发现 `openwrt-lite-v0.8.1` → 下载 `grayrouter-desk-0.8.1-windows-x64-setup.exe` → sha256 校验 → `/updatefrom=<pid>` 静默接替安装 → 自动重启为 0.8.1）；桌面端与路由器端无功能改动，版本号同步 0.8.1。
