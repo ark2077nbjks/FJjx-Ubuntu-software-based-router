@@ -754,7 +754,10 @@ class AppState extends ChangeNotifier {
   /// 服务端自带兜底（快照 → 备份 → 校验 → 失败回滚），耗时可能 >30s，这里给 150s。
   Future<CtlResult?> componentAction(String id, String op) async {
     final r = await invoke('comp-$op $id', timeout: const Duration(seconds: 150));
-    await refreshComponents(quiet: true);
+    // core 被关闭/卸载后 ctl 通道就没了：别再去刷新（会白等 30~60 秒超时）
+    if (!(id == 'core' && (op == 'disable' || op == 'remove'))) {
+      await refreshComponents(quiet: true);
+    }
     return r;
   }
 

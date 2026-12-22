@@ -85,7 +85,11 @@ String _impactOf(ComponentInfo c) {
     case 'lan2':
       return '影响：LAN-USB 网口规则不再开机恢复。';
     case 'usbnet':
-      return '影响：USB 共享网络模板单元（按需触发）。';
+      return '影响：关闭后 udev 不再把 USB 共享网络自动上线（插手机 / USB 网卡无反应，可再开启恢复）。';
+    case 'selftest':
+      return '影响：自检组件没有任何实际功能（不联网），专门用来验证 开 / 关 / 重装 / 卸载 是否正常。';
+    case 'core':
+      return '影响：core 是面板的 ctl 遥控通道本身。关闭 / 卸载后本客户端所有操作都会超时，也没法再从面板重新开启它——只能在设备 SSH 上恢复：sudo bash /opt/grayrouter/bin/grayrouter-components.sh enable core（卸载后把 enable 换成 reinstall）。';
     default:
       return '影响：该组件将停止运行（联网一般不受影响）。';
   }
@@ -145,6 +149,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
 
   Future<void> _run(ComponentInfo c, String op) async {
     final s = widget.state;
+    final coreCut = c.id == 'core' && (op == 'disable' || op == 'remove');
     if (op != 'enable') {
       final ok = await confirmDialog(
         context,
@@ -154,15 +159,49 @@ class _ComponentsPageState extends State<ComponentsPage> {
         danger: op == 'remove',
       );
       if (!ok || !mounted) return;
+      if (coreCut) {
+        // core = ctl 通道本体：关闭/卸载后面板就操作不了了 → 再确认一次 + 给 SSH 恢复命令
+        final again = await confirmDialog(
+          context,
+          title: '再确认：${_opText(op)} core？',
+          message: 'core 是面板的 ctl 遥控通道本身。\n${_opText(op)} 之后本客户端所有操作都会超时，只能到设备 SSH 上恢复：\n\n'
+              'sudo bash /opt/grayrouter/bin/grayrouter-components.sh ${op == 'disable' ? 'enable' : 'reinstall'} core',
+          confirmLabel: '我知道，继续',
+          danger: true,
+        );
+        if (!again || !mounted) return;
+      }
     }
     final r = await s.componentAction(c.id, op);
     if (!mounted) return;
     if (r != null && r.ok) {
-      showGrBanner(context, '${_opText(op)} ${c.name} 成功');
+      if (coreCut) {
+        final cmd = 'sudo bash /opt/grayrouter/bin/grayrouter-components.sh ${op == 'disable' ? 'enable' : 'reinstall'} core';
+        await showFloatingDialog<void>(
+          context: context,
+          child: Builder(
+            builder: (ctx) => AlertDialog(
+              title: 'core 已${_opText(op)}，面板遥控已断开',
+              actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('好'))],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('本客户端后续操作会超时。请在设备 SSH 上执行下面的命令恢复：', style: TextStyle(fontSize: 14)),
+                  const SizedBox(height: 10),
+                  SelectableText(cmd, style: const TextStyle(fontSize: 13, fontFamily: 'JetBrainsMono')),
+                ],
+              ),
+            ),
+          ),
+        );
+      } else {
+        showGrBanner(context, '${_opText(op)} ${c.name} 成功');
+      }
     } else {
       showGrBanner(context, '${_opText(op)} ${c.name} 失败：${_resultMsg(r)}', error: true);
     }
-    if (_expanded.contains(c.id)) await _loadDetail(c.id);
+    if (!coreCut && _expanded.contains(c.id)) await _loadDetail(c.id);
   }
 
   @override
