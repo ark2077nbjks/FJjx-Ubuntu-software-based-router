@@ -15,6 +15,14 @@ import os
 import sys
 import tarfile
 
+# Windows 控制台/CI 的默认代码页可能不是 UTF-8（如 cp1252），中文输出前统一切到 UTF-8，避免 UnicodeEncodeError。
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, 'reconfigure'):
+        try:
+            _s.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))        # openwrt-lite/
 OUT_DIR = os.path.join(PKG_ROOT, 'desktop', 'assets', 'pkg')

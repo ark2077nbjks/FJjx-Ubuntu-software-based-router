@@ -26,6 +26,11 @@ concurrency:
 permissions:
   contents: read
 
+# Windows runner 上 Python 默认 stdout 代码页是 cp1252，脚本里的中文 print 会抛 UnicodeEncodeError；强制 UTF-8。
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: 'utf-8'
+
 jobs:
   desktop:
     name: 桌面端 analyze / test / build / package
