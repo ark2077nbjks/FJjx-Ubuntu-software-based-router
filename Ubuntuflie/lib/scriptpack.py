@@ -2,6 +2,7 @@
 """GrayRouter 内嵌脚本包的预演、原子更新与版本回退实现。"""
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
@@ -18,6 +19,14 @@ HASH_ROW_RE = re.compile(r"^([0-9a-fA-F]{64})  ([^\r\n\t]+)$")
 SNAPSHOT_RE = re.compile(
     r"^scripts-(?:[0-9]+\.[0-9]+\.[0-9]+|[0-9]{8}_[0-9]{6}_pre-(?:install|update-[0-9]+|rollback|restore))\.tar\.gz$"
 )
+SIGNATURE_NAME = "SHA256SUMS.sig"
+SIGNATURE_PREFIX = "GRSIG1"
+
+# 发布签名公钥（Ed25519 原始 32 字节 hex）。私钥不入库（见 Ubuntuflie/docs/发布签名.md）。
+# 轮换：新增 key-id 并保留旧 key 一段时间，老包仍可验签。
+TRUSTED_RELEASE_KEYS: dict[str, str] = {
+    "k1": "0137a194546f2034ee134dcc55249bf4c121de7bfabc40a2486bcfe24324eb11",
+}
 REQUIRED_ROUTER_SCRIPTS = {
     "bin/grayrouter-backup-paths.sh",
     "bin/grayrouter-backup.sh",
@@ -36,6 +45,118 @@ class ScriptPackError(Exception):
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Ed25519 验签（RFC 8032，纯标准库；不假设设备装了 cryptography / openssl）
+# ---------------------------------------------------------------------------
+_ED_P = 2**255 - 19
+_ED_L = 2**252 + 27742317777372353535851937790883648493
+_ED_D = -121665 * pow(121666, _ED_P - 2, _ED_P) % _ED_P
+_ED_I = pow(2, (_ED_P - 1) // 4, _ED_P)
+
+
+def _ed_recover_x(y: int) -> int:
+    xx = (y * y - 1) * pow(_ED_D * y * y + 1, _ED_P - 2, _ED_P) % _ED_P
+    x = pow(xx, (_ED_P + 3) // 8, _ED_P)
+    if (x * x - xx) % _ED_P != 0:
+        x = x * _ED_I % _ED_P
+    return x if x % 2 == 0 else _ED_P - x
+
+
+def _ed_decode_point(data: bytes) -> tuple[int, int]:
+    if len(data) != 32:
+        raise ValueError("point must be 32 bytes")
+    y = int.from_bytes(data, "little") & ((1 << 255) - 1)
+    if y >= _ED_P:
+        raise ValueError("point y is out of range")
+    x = _ed_recover_x(y)
+    if (x & 1) != (data[31] >> 7):
+        x = _ED_P - x
+    if (-x * x + y * y - 1 - _ED_D * x * x * y * y) % _ED_P != 0:
+        raise ValueError("point is not on the curve")
+    return x, y
+
+
+def _ed_add(p: tuple[int, int], q: tuple[int, int]) -> tuple[int, int]:
+    x1, y1 = p
+    x2, y2 = q
+    dxy = _ED_D * x1 * x2 * y1 * y2
+    x3 = (x1 * y2 + x2 * y1) * pow(1 + dxy, _ED_P - 2, _ED_P) % _ED_P
+    y3 = (y1 * y2 + x1 * x2) * pow(1 - dxy, _ED_P - 2, _ED_P) % _ED_P
+    return x3, y3
+
+
+def _ed_mul(p: tuple[int, int], e: int) -> tuple[int, int]:
+    q = (0, 1)
+    while e > 0:
+        if e & 1:
+            q = _ed_add(q, p)
+        p = _ed_add(p, p)
+        e >>= 1
+    return q
+
+
+_ED_BY = 4 * pow(5, _ED_P - 2, _ED_P) % _ED_P
+_ED_B = (_ed_recover_x(_ED_BY), _ED_BY)
+
+
+def ed25519_verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
+    """RFC 8032 Ed25519 验签；任何非法输入都返回 False，不抛异常。"""
+    if len(public_key) != 32 or len(signature) != 64:
+        return False
+    try:
+        a = _ed_decode_point(public_key)
+        r = _ed_decode_point(signature[:32])
+    except ValueError:
+        return False
+    s = int.from_bytes(signature[32:], "little")
+    if s >= _ED_L:
+        return False
+    k = int.from_bytes(hashlib.sha512(signature[:32] + public_key + message).digest(), "little")
+    return _ed_mul(_ED_B, s) == _ed_add(r, _ed_mul(a, k))
+
+
+def verify_manifest_signature(sums: bytes, signature_text: str) -> str:
+    """验证 SHA256SUMS.sig（`GRSIG1 <key-id> <base64>`），返回 key-id；失败抛 ScriptPackError(16)。"""
+    parts = signature_text.strip().split()
+    if len(parts) != 3 or parts[0] != SIGNATURE_PREFIX:
+        raise ScriptPackError("package signature has an unsupported format", 16)
+    key_id, blob = parts[1], parts[2]
+    public_hex = TRUSTED_RELEASE_KEYS.get(key_id)
+    if public_hex is None:
+        raise ScriptPackError(f"package is signed with an unknown key: {key_id[:16]}", 16)
+    try:
+        signature = base64.b64decode(blob, validate=True)
+    except Exception as exc:
+        raise ScriptPackError("package signature is not valid base64", 16) from exc
+    try:
+        public_key = bytes.fromhex(public_hex)
+    except ValueError as exc:
+        raise ScriptPackError("trusted release key is malformed", 16) from exc
+    if not ed25519_verify(public_key, sums, signature):
+        raise ScriptPackError("package signature verification failed", 16)
+    return key_id
+
+
+def _signature_file(root: Path, source: Path) -> Path | None:
+    """签名文件在 zip 根（/tmp/grayrouter-m6/SHA256SUMS.sig）；也容忍放在版本目录里。"""
+    stage = root / "tmp/grayrouter-m6"
+    for candidate in (stage / SIGNATURE_NAME, source / SIGNATURE_NAME):
+        if candidate.is_file() and not candidate.is_symlink():
+            return candidate
+    return None
+
+
+def verify_package_signature(root: Path, source: Path, sums: bytes) -> str:
+    signature_file = _signature_file(root, source)
+    if signature_file is None:
+        raise ScriptPackError("package signature is missing (SHA256SUMS.sig)", 16)
+    try:
+        text = signature_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise ScriptPackError("package signature is unreadable", 16) from exc
+    return verify_manifest_signature(sums, text)
 
 
 def _safe_relative(value: str) -> str:
@@ -69,7 +190,8 @@ def validate_package(root: Path) -> tuple[Path, str, dict[str, Path]]:
         raise ScriptPackError("package version does not match its directory", 11)
 
     rows: dict[str, str] = {}
-    for line in (source / "SHA256SUMS").read_text(encoding="utf-8-sig").splitlines():
+    sums_raw = (source / "SHA256SUMS").read_bytes()
+    for line in sums_raw.decode("utf-8-sig").splitlines():
         match = HASH_ROW_RE.fullmatch(line)
         if not match:
             raise ScriptPackError("package SHA256SUMS has an invalid row", 11)
@@ -105,10 +227,12 @@ def validate_package(root: Path) -> tuple[Path, str, dict[str, Path]]:
     for path in source.rglob("*"):
         if path.is_symlink():
             raise ScriptPackError("staged package contains a symbolic link", 11)
-        if path.is_file() and path.name not in {"SHA256SUMS"}:
+        if path.is_file() and path.name not in {"SHA256SUMS", SIGNATURE_NAME}:
             actual.add(path.relative_to(source).as_posix())
     if actual != set(rows):
         raise ScriptPackError("staged package contains unlisted or missing files", 11)
+    # 发布签名：签的是 SHA256SUMS 的原样字节；preview 与 apply 都先过这一关。
+    verify_package_signature(root, source, sums_raw)
     return source, version, files
 
 
@@ -395,6 +519,13 @@ def update(root: Path, apply: bool = False) -> int:
             current_version = current_marker.read_text(encoding="utf-8").strip()
         except OSError:
             current_version = "unknown"
+        # 防降级：旧签名包可被重放来装回有漏洞的版本（TUF anti-rollback 思路）；回退请走 script-rollback 快照。
+        if VERSION_RE.fullmatch(current_version):
+            new_key = tuple(int(part) for part in version.split("."))
+            cur_key = tuple(int(part) for part in current_version.split("."))
+            if new_key < cur_key:
+                raise ScriptPackError(
+                    f"refusing to downgrade scripts from {current_version} to {version}; use script-rollback", 17)
         if current_version != version:
             changed.append("/var/lib/grayrouter/VERSION")
         if not apply:

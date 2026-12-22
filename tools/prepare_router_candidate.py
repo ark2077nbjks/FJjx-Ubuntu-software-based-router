@@ -3,6 +3,7 @@ import argparse
 import hashlib
 from pathlib import Path, PurePosixPath
 import re
+import sys
 import zipfile
 
 
@@ -23,6 +24,7 @@ REQUIRED = (
     "package-files.txt",
 )
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+SIGNATURE_NAME = "SHA256SUMS.sig"
 
 
 def digest(data: bytes) -> str:
@@ -114,8 +116,12 @@ def validate(package: Path, source_root: Path | None = None) -> None:
         if not VERSION_RE.fullmatch(version):
             raise SystemExit("候选包目录版本号无效。")
         prefix = version_root + "/"
+        outside = {name for name in names if not name.startswith(prefix)}
+        # 发布签名 SHA256SUMS.sig 放在 zip 根（与 GrayRouter-<ver>/ 同级），其余根外文件一律拒绝。
+        if not outside.issubset({SIGNATURE_NAME}):
+            raise SystemExit("候选包含根目录外文件或缺少 SHA256SUMS。")
         relative_files = {name[len(prefix):] for name in names if name.startswith(prefix)}
-        if len(relative_files) != len(names) or "SHA256SUMS" not in relative_files:
+        if "SHA256SUMS" not in relative_files:
             raise SystemExit("候选包含根目录外文件或缺少 SHA256SUMS。")
         sums_bytes = archive.read(prefix + "SHA256SUMS")
         sums: dict[str, str] = {}
@@ -145,6 +151,16 @@ def validate(package: Path, source_root: Path | None = None) -> None:
                 source = source_root.joinpath(*PurePosixPath(relative).parts)
                 if not source.is_file() or archive.read(prefix + relative) != source.read_bytes():
                     raise SystemExit(f"候选包与受控源码不一致：{relative}")
+        if SIGNATURE_NAME in names:
+            try:
+                import scriptpack as _scriptpack
+            except ImportError:
+                sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Ubuntuflie" / "lib"))
+                import scriptpack as _scriptpack
+            try:
+                _scriptpack.verify_manifest_signature(sums_bytes, archive.read(SIGNATURE_NAME).decode("utf-8"))
+            except (_scriptpack.ScriptPackError, UnicodeError) as exc:
+                raise SystemExit(f"候选包签名校验失败：{exc}")
 
 
 if __name__ == "__main__":

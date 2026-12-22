@@ -232,6 +232,17 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.54.0 · 2026-12-22
+
+### 更新包签名（Ed25519 分离签名）+ 防降级
+
+- `lib/scriptpack.py`：新增纯标准库 Ed25519 验签（RFC 8032，不依赖 cryptography）；`validate_package()` 里 **preview 与 apply 都验签**：zip 根 `SHA256SUMS.sig`（`GRSIG1 <key-id> <base64>`）签的是 `SHA256SUMS` 原样字节；缺签名 / 未知 key / 验签失败 → 退出码 16，不改文件、不建快照。内置 `TRUSTED_RELEASE_KEYS`（k1）。
+- 防降级：`update()` 拒绝比当前 `VERSION` 低的包（退出码 17），回退走 `script-rollback` 快照。
+- 签名文件放 **zip 根**（与 `GrayRouter-<ver>/` 同级）→ 旧 scriptpack（≤1.53.3）只扫版本目录，升级不会被「多出来的文件」卡住（bootstrap 兼容）。
+- 新工具 `tools/sign_release.py`：`keygen` / `sign`（就地重写 zip，重复签名替换旧 sig 不重复条目）/ `verify` / `show-keys`；`tools/prepare_router_candidate.py --validate` 允许并校验根级 sig。
+- 新文档 `Ubuntuflie/docs/发布签名.md`：格式、验证点、密钥保管与轮换。
+- 版本：`VERSION` 1.53.3 → 1.54.0；签名后 zip sha256 `ff3b7fc39913a977830e7114797ada82d01d6b61b48d37bbbb6906e1cd5d69bb`；`Windowsfile/src/assets/GrayRouter.zip` 同步；`test_release_contract.py` 升 1.54.0 + 新增 4 项（RFC 8032 向量 / 签名候选包与篡改 / scriptpack 拒未签名 / 拒降级）→ 11 项全过。
+
 ## GrayRouter 脚本包 1.53.3 · 2026-12-22
 
 ### 能力发现 caps + 时间源可配置
