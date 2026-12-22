@@ -5,6 +5,8 @@ name: CI（旧 NetPanel · .NET）
 # Ubuntu Soft Router 客户端（Flutter）→ ubuntu-client.yml；OpenWrt Lite → openwrt-lite.yml。
 on:
   push:
+    # 只认分支推送（tag 推送不跑旧 CI；tag 发布走 Release，不跑 .NET 测试）。
+    branches: [main]
     paths:
       - 'Windowsfile/**'
   pull_request:
