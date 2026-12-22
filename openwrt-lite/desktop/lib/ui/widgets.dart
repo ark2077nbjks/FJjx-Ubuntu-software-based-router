@@ -99,7 +99,9 @@ class GrCard extends StatelessWidget {
         ],
       );
     }
-    if (glass) {
+    // 0.8.4：设置 → 外观 关闭液态玻璃时（LiquidGlassScope.enabled=false），
+    // 玻璃卡退回普通实色卡，观感与普通 GrCard 一致。
+    if (glass && LiquidGlassScope.of(context)) {
       return LiquidGlass(
         style: LiquidGlassStyle.regular(cs),
         borderRadius: BorderRadius.circular(radius),
@@ -147,6 +149,8 @@ class GrBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    // 动画关闭（设置 → 外观「关闭」/ 系统减少动态效果）时进度条直接跳到新值。
+    final dur = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250);
     final total = segments.fold<int>(0, (sum, s) => sum + (s.kb > 0 ? s.kb : 0));
     Widget bar;
     if (total <= 0) {
@@ -158,14 +162,14 @@ class GrBar extends StatelessWidget {
           for (final (i, s) in segments.indexed) ...[
             if (i > 0)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
+                duration: dur,
                 curve: Easing.standard,
                 width: s.kb > 0 && segments.take(i).any((p) => p.kb > 0) ? _gap : 0,
               ),
             TweenAnimationBuilder<double>(
               // 整百分比：两次轮询之间的微小漂移不会反复重放动画。
               tween: Tween(end: ((s.kb > 0 ? s.kb : 0) * 100 / total).roundToDouble()),
-              duration: const Duration(milliseconds: 250),
+              duration: dur,
               curve: Easing.standard,
               builder: (_, percent, child) => Expanded(
                 flex: (percent * 100).round(),

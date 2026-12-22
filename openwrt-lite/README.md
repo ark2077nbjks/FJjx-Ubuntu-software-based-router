@@ -17,7 +17,7 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本（2026-12-22）：路由器端组件包 `0.8.3` · Windows 桌面端 `0.8.3.1`（纯前端版本）。最新 Release：[`openwrt-lite-v0.8.3.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3.1)（桌面端 setup / zip + sha256）；路由器端安装包见 [`openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
+当前版本（2026-12-23）：路由器端组件包 `0.8.3` · Windows 桌面端 `0.8.4`（纯前端版本，新增 设置 → 外观：液态玻璃与页面切换动画可选档位）。最新 Release：[`openwrt-lite-v0.8.4`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.4)（桌面端 setup / zip + sha256）；路由器端安装包见 [`openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
 
 ## 界面预览
 
@@ -512,3 +512,5 @@ sh uninstall.sh --component all --purge-config    # 整体卸载并删除配置�
 0.8.3：维护版本——桌面端在线更新新增排查日志 `%TEMP%\GrayRouterDeskUpdate\update-trace.log`（`updateTrace` 记录检查/下载完成/sha256 校验/启动安装器参数/退出各步骤）；路由器端无功能改动，版本号同步 0.8.3。
 
 0.8.3.1：**纯前端版本（只更新桌面端，路由器端组件包保持 0.8.3，不重发 tar.gz）**——仪表盘上传/下载卡新增 FlClash 同款实时流量曲线：复用已集成的 `prism_ui` 0.1.3 `LineChart`（30 点滑窗、8 KiB/s 最小满量程、2px 描边 + 14% 填充），数据由独立 `TrafficMeter` 走现有 SSH 执行 `cat /proc/net/dev` 1Hz 差分（只用仪表盘可见时采样，路由器端零改动）；卡片显示「峰值 X/s」、大号实时速率、「累计 · 接口」，详情面板加「窗口峰值」；`kAppVersion` 0.8.3.1 与 `openwrt-lite/VERSION`（0.8.3）解耦，`pack_release.py --desktop-only` 只打桌面端资产，在线更新 tag 解析放宽到 3~4 段（`openwrt-lite-v0.8.3.1`）。注意：已装 0.8.3 及更早的客户端只认三段 tag、看不到本版，需手动覆盖安装一次；从本版起可在线升级。发布物 `grayrouter-desk-0.8.3.1-windows-x64-setup.exe` / `.zip`。
+
+0.8.4：**纯前端版本（只更新桌面端，路由器端组件包保持 0.8.3，不重发 tar.gz）**——设置页顶部 6 段新增「外观」：液态玻璃档位（关闭 / 标准 / 极致，映射 `PrismApp(liquidGlass:)` 的 `null` / `standard` / `ultra`，关闭时玻璃卡退回实色且不跑着色器）与页面切换动画档位（关闭 / 精简 100ms / 标准 200ms / 柔和 320ms 淡入+轻微上移；关闭时注入 `MediaQuery(disableAnimations: true)`，外壳、详情面板、侧栏、进度条动效时长归零）；偏好存 `%APPDATA%\GrayRouterDesk\ui_prefs.json`（设备本地，不随 `config.json` 导出，默认=0.8.3.1 观感）。`kAppVersion=0.8.4`（pubspec `0.8.4+6`）。发布物 `grayrouter-desk-0.8.4-windows-x64-setup.exe` / `.zip`。

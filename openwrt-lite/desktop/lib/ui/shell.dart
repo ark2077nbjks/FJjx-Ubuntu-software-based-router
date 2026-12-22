@@ -35,7 +35,7 @@ class Shell extends StatefulWidget {
   final AppState state;
   final int initialIndex;
 
-  /// 仅预览/截图用：设置页直接落到某个页签（0=连接与信任 … 4=软件更新，生产恒为 0）。
+  /// 仅预览/截图用：设置页直接落到某个页签（0=连接与信任 … 4=软件更新，5=外观；生产恒为 0）。
   final int initialSettingsTab;
 
   const Shell({super.key, required this.state, this.initialIndex = 0, this.initialSettingsTab = 0});
@@ -53,6 +53,8 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, kNavItems.length - 1);
+    // 外观档位变化时外壳立即按新时长重建（页面切换 / 侧栏展开）。
+    widget.state.uiPrefs.addListener(_onPrefs);
     _sub = widget.state.toasts.listen((t) {
       if (!mounted) return;
       showGrBanner(context, t.text, error: t.error);
@@ -69,7 +71,12 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _sub?.cancel();
+    widget.state.uiPrefs.removeListener(_onPrefs);
     super.dispose();
+  }
+
+  void _onPrefs() {
+    if (mounted) setState(() {});
   }
 
   void _go(int i) {
@@ -78,7 +85,11 @@ class _ShellState extends State<Shell> {
   }
 
   Widget _page(AppState s) {
-    // 与 prism_ui FadePageRoute 一致：200ms 淡入淡出（FlClash 详情页切换同款）。
+    // 页面切换动效跟随 设置 → 外观 的档位（0.8.4）：
+    //   off      时长为 0，瞬间换页；
+    //   subtle   100ms 淡入；
+    //   standard 200ms 淡入淡出（默认，与 prism_ui FadePageRoute 一致，FlClash 详情页切换同款）；
+    //   soft     320ms 淡入 + 轻微上移（约 16px，FlClash 手机端页面进入观感）。
     // 侧栏自身的 48/220 展开动画由 NavigationSidebar 在内部以 250ms Easing.standard 完成。
     late final Widget page;
     switch (_index) {
@@ -91,11 +102,18 @@ class _ShellState extends State<Shell> {
       default:
         page = SettingsPage(state: s, onNavigate: _go, initialTab: widget.initialSettingsTab);
     }
+    final prefs = s.uiPrefs;
+    // 「柔和」档的轻微上移比例（相对页面高度）；其它档为 0。
+    // 始终保留 SlideTransition > FadeTransition 的同一结构，切换档位时不重建页面子树（设置页当前页签不丢）。
+    final slide = prefs.pageSlide ? 0.02 : 0.0;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: prefs.pageDuration,
       switchInCurve: Easing.standardDecelerate,
       switchOutCurve: Easing.standardAccelerate,
-      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+      transitionBuilder: (child, animation) => SlideTransition(
+        position: Tween<Offset>(begin: Offset(0, slide), end: Offset.zero).animate(animation),
+        child: FadeTransition(opacity: animation, child: child),
+      ),
       layoutBuilder: (currentChild, previousChildren) => Stack(
         children: [
           for (final child in previousChildren) Positioned.fill(child: child),
@@ -137,7 +155,7 @@ class _ShellState extends State<Shell> {
               mobile
                   // 0.7.9：FlClash 同款窄窗底部液态玻璃浮动 dock（prism_ui NavigationDock）——
                   // 悬浮在内容之上，内容从玻璃下方滚过被折射（页面底部留白见 grPageBottomInset）。
-                  // 玻璃开关由 main.dart 的 PrismApp(liquidGlass: LiquidGlassQuality.ultra) 提供。
+                  // 玻璃档位由 main.dart 的 PrismApp(liquidGlass: …) 按 设置 → 外观 提供（0.8.4）。
                   ? Stack(
                       children: [
                         Positioned.fill(
@@ -253,7 +271,8 @@ class _Sidebar extends StatelessWidget {
       shape: BorderDirectional(end: Divider.createBorderSide(context)),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: expanded ? 1.0 : 0.0),
-        duration: const Duration(milliseconds: 250),
+        // 0.8.4：跟随 设置 → 外观 的动画档位（off → 0ms；subtle ×0.5；soft ×1.3）。
+        duration: state.uiPrefs.scale(const Duration(milliseconds: 250)),
         curve: Easing.standard,
         builder: (context, p, _) => SizedBox(
           width: lerpDouble(48, 220, p),

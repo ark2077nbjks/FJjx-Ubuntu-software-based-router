@@ -4,6 +4,16 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.8.4（纯前端版本）· 2026-12-23
+
+### 设置 → 外观：液态玻璃与页面切换动画可选档位（FlClash 同款自定义强度）
+
+- **液态玻璃档位**（`desktop/lib/core/ui_prefs.dart` `GlassMode`）：关闭 / 标准 / 极致（默认）。映射 `PrismApp(liquidGlass:)` → `null` / `LiquidGlassQuality.standard` / `LiquidGlassQuality.ultra`；关闭时 `GrCard(glass: true)` 退回实色卡片，`LiquidGlassHost` 停用，不运行 `liquid_glass.frag` 着色器。
+- **页面切换动画档位**（`MotionMode`）：关闭 / 精简 100ms / 标准 200ms（默认）/ 柔和 320ms 淡入 + 轻微上移。关闭时向 prism_ui 注入 `MediaQuery(disableAnimations: true)`，外壳页签切换、详情面板（基准 250ms 按档位缩放）、侧栏展开与进度条动画时长归零。
+- **持久化**：`%APPDATA%\GrayRouterDesk\ui_prefs.json`（设备本地偏好，不随 `config.json` 导出/导入，不含连接信息；文件损坏或未知值回落默认）。默认值 = 0.8.3.1 观感，老用户升级后观感不变。
+- **界面**：设置页顶部由 5 段扩为 6 段（新增「外观」），含两个档位 `SegmentedControl`、当前档位说明、「默认 / 已自定义」状态胶囊与「恢复默认外观」按钮；`kAppVersion=0.8.4`（pubspec `0.8.4+6`），纯前端版本，路由器端组件包保持 0.8.3。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 39 项通过（新增 UiPrefs 4 项：默认值 / JSON 往返与非法值回落 / 档位映射 / 写盘与恢复默认）。
+
 ## 0.8.3.1（纯前端版本）· 2026-12-22
 
 ### 仪表盘上传/下载实时流量曲线（FlClash 同款）+ 纯前端版本机制

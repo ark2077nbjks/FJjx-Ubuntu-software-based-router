@@ -4,9 +4,9 @@
 只调用路由器端的 `grayrouter-owrt`（`--json` / 固定文本接口），不依赖 PowerShell、`ssh.exe`、`tar.exe`，
 也不需要安装任何客户端。电脑侧 `tools/manage.ps1` 保留为 CLI / 兜底入口。
 
-- 版本：`0.8.3.1`（**纯前端版本**，版本真源是 `lib/core/config.dart` 的 `kAppVersion`；0.8.3.1 起与路由器端组件包版本 `openwrt-lite/VERSION`（0.8.3）解耦——只更新桌面端，路由器端不改不推；`pubspec.yaml` 按 pub 规范只能写三段+构建号 `0.8.3+5`。0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志。**注意**：0.8.3 及更早的客户端只认三段 tag，看不到 `openwrt-lite-v0.8.3.1`，需手动装一次本版；0.8.3.1 起在线更新同时识别三/四段 tag）
-- 发布物：`grayrouter-desk-0.8.3.1-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.3.1-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）。纯前端版本不重发路由器端 `grayrouter-openwrt-lite-0.8.3.tar.gz`（0.8.3 的仍有效）
-- 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
+- 版本：`0.8.4`（**纯前端版本**，版本真源是 `lib/core/config.dart` 的 `kAppVersion`；0.8.3.1 起与路由器端组件包版本 `openwrt-lite/VERSION`（0.8.3）解耦——只更新桌面端，路由器端不改不推；`pubspec.yaml` 按 pub 规范只能写三段+构建号 `0.8.4+6`。0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志。**注意**：0.8.3 及更早的客户端只认三段 tag，看不到 `openwrt-lite-v0.8.3.1`，需手动装一次 0.8.3.1 或本版；0.8.3.1 起在线更新同时识别三/四段 tag。0.8.4 新增 设置 → 外观：液态玻璃档位（关闭/标准/极致）与页面切换动画档位（关闭/精简 100ms/标准 200ms/柔和 320ms））
+- 发布物：`grayrouter-desk-0.8.4-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.4-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）。纯前端版本不重发路由器端 `grayrouter-openwrt-lite-0.8.3.tar.gz`（0.8.3 的仍有效）
+- 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 6 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新 / 外观）
 - 许可：**GNU GPL-3.0**（见仓库根 `LICENSE` / `openwrt-lite/LICENSE`；0.7.2–0.8.3 曾为 MIT+NOCLAUDE，2026-12-22 起统一为 GPL-3.0）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。0.7.1 起仪表盘卡片右上角「>」详情面板的内存细分 / 进程占用 / 逐接口字节需路由器端 **0.7.1+**（旧版对应行显示「—」）。
@@ -19,13 +19,13 @@
 | 仪表盘 | FlClash 实机布局：Hero 玻璃卡（状态胶囊 + 大 IP + 大圆伪装开关）、上传/下载双卡（右上角「>」右侧滑出详情面板）、伪装/深澜快速开关卡、内网 IP（含 AP/Router 模式 SegmentedControl）、存储/内存进度卡、服务状态/运行状态/网络信息卡；卡片右上角「>」打开右侧详情面板 |
 | 组件 | `base` / `camo` / `srun` 三张分组卡：安装、修复（重装）、卸载（可选删除账号配置）、开关；伪装配置（总开关 + `camo status` 实时输出 + 四层原理）与深澜配置（门户域名、学号、运营商、密码经 stdin 写入、门户自动检测、测试登录、自动认证、深澜体检）**内嵌在对应卡里**；维护卡：重新校验 / **导出配置 / 导入配置**（含深澜账号，明文，提示妥善保管） |
 | 体检 | `check-config --json` 12 项逐项结果（通过 / 警告 / 不足 / 提示）、修复建议、版本对比（路由器端 vs 内置包） |
-| 设置 | 顶部 5 段平铺切换（单层不嵌套）：**连接与信任**（连接主机 / 端口 / 用户 / 私钥或密码、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md））· **认证日志**（认证结果、认证输出（脱敏）、自动守护日志；刷新 / 复制）· **诊断信息**（`grayrouter-owrt diag`）· **深澜体检**（`srun check`）· **软件更新**（0.8.0 起顶部为「桌面端在线更新」：检查更新 → 下载 setup → sha256 校验 → 静默安装并重启，仅安装版可一键更新、便携版打开发布页；其下为路由器端更新：版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」） |
+| 设置 | 顶部 6 段平铺切换（单层不嵌套）：**连接与信任**（连接主机 / 端口 / 用户 / 私钥或密码、自动探测路由器、TOFU 指纹与重置、打开 OpenWrt 原生网页（LuCI）、本工具不管的原生功能提示、关于（许可 MIT+NOCLAUDE / 第三方见 THIRD_PARTY.md））· **认证日志**（认证结果、认证输出（脱敏）、自动守护日志；刷新 / 复制）· **诊断信息**（`grayrouter-owrt diag`）· **深澜体检**（`srun check`）· **软件更新**（0.8.0 起顶部为「桌面端在线更新」：检查更新 → 下载 setup → sha256 校验 → 静默安装并重启，仅安装版可一键更新、便携版打开发布页；其下为路由器端更新：版本对比 → 上传内置 `openwrt-lite.tar.gz` 到 `/tmp/gr-pkg` → `component update --expect-version ... [--force] --json` → 展示 `verify` / `components` / `restored`；同版本可「强制重装 / 修复」）· **外观**（0.8.4：液态玻璃 关闭/标准/极致 与页面切换动画 关闭/精简/标准/柔和 的档位选择，实时生效，存 `ui_prefs.json`） |
 
 ## 界面：FlClash 同款 `prism_ui` 液态玻璃
 
 0.6.0 起全部界面（`lib/main.dart`、`lib/ui/*`、8 个页面）改用 FlClash 及其子模块 **prism_ui**（`chen08209/prism_ui` 0.1.3，GPL-3.0）的设计系统与组件，不再依赖 `material_ui` / `cupertino_icons`：
 
-- **外壳**：`PrismApp(liquidGlass: LiquidGlassQuality.ultra)`（种子色 `0xFF007AFF` + `ColorStyle.vivid`，中文本地化由 `lib/ui/l10n.dart` 的 `GrUiLocalizations` 提供），`builder` 里注入 `ViewScope(size, isMobile: <600)`；深色页面底色 `SurfaceLevel.page` + 环境光层（左上/右上/右下三团低透明蓝紫径向光晕，为玻璃面板提供折射/高光素材）。
+- **外壳**：`PrismApp(liquidGlass: …)`（默认 `LiquidGlassQuality.ultra`，0.8.4 起由 设置 → 外观 动态提供；种子色 `0xFF007AFF` + `ColorStyle.vivid`，中文本地化由 `lib/ui/l10n.dart` 的 `GrUiLocalizations` 提供），`builder` 里注入 `ViewScope(size, isMobile: <600)`；深色页面底色 `SurfaceLevel.page` + 环境光层（左上/右上/右下三团低透明蓝紫径向光晕，为玻璃面板提供折射/高光素材）。
 - **侧栏**：`NavigationSidebar`（紧凑 48 / 展开 220，250ms 动画；`SidebarDestination` 使用 FlClash 自绘 `AppGlyphs` 图标，复制自 `lib/ui/glyphs.dart`）；底部浮一块 `LiquidGlass(style: LiquidGlassStyle.regular)` 状态卡（连接状态点、主机、OpenWrt 版本、刷新/打开网页）。
 - **窄窗底部导航（0.7.9）**：窗口 <600px 隐藏侧栏，底部悬浮 FlClash 同款液态玻璃 `NavigationDock`（prism_ui 原生悬浮胶囊 dock：选中透镜放大 / 拖拽果冻 / 悬停磁吸 / 按压弹性；玻璃由 `PrismApp(liquidGlass: ultra)` 提供的 `LiquidGlassScope` 开启），内容从玻璃下方滚过被折射；滚动底部留白 `grPageBottomInset`（窄窗 = `NavigationDock.insetOf + 8`，宽窗仍 34）。
 - **顶栏**：`AppTextStyle.pageTitle` 标题 + `footnote` 副标题 + 忙碌 `ActivityIndicator`；右侧按钮包在 `TonalButtonTheme(glass: true, size: bar)` 里成为玻璃按钮；忙碌时标题栏下显示 3px 进度条。
@@ -38,15 +38,23 @@
 
 - **按钮分级**：主操作（安装、保存并连接、保存账号、上传并更新、开启伪装、查看体检、重新体检等）用 `FilledButton.icon`（主色胶囊，操作行内包 `TonalButtonTheme(size: TonalButtonSize.section)` 统一 36 高）；次要操作（修复安装、关闭伪装、断开连接、测试登录、重置信任指纹、浏览、打开 OpenWrt 网页、强制重装 / 修复、重新校验状态等）用 FlClash 的 `TonalButton`（raised surface 中性胶囊 + 图标 + 文字，尺寸 `section`），不再使用主色描边的 `OutlinedButton`；破坏性操作（卸载）为红色 `TextButton.icon`（`colorScheme.destructive`），弹窗内为最后一个 `AlertDialog(destructive: true)` 红色文字按钮。
 - **顶栏与区块操作**：外壳顶栏「刷新 / 打开 OpenWrt 网页」是 `TonalButtonTheme(glass: true)` + `TonalButtonGroup(size: bar)` 的单块液态玻璃胶囊按钮组；设置页-日志页签「刷新 / 复制」为同款 `bar` 玻璃图标按钮组（44 高，与 `SegmentedControl` 齐平）；伪装页 / 深澜页区块刷新为 `GrGlassIconButton`（`compact` 32 玻璃圆按钮）。
-- **多选一 / 三选一**：设置页顶部五段（连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）与「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
+- **多选一 / 三选一**：设置页顶部六段（连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新 / 外观）与「登录方式」二选一用 FlClash 同款 `SegmentedControl<T>`（44 高、选中主色胶囊、250ms 滑动）；深澜运营商四选一（移动 / 联通 / 电信 / 其他）用 `prism_ui` 的 `Chip` 可选胶囊（选中主色实心）；卸载深澜的三选一弹窗为 `AlertDialog` + 三个 `TextButton`（取消 / 仅卸载保留账号 / 卸载并删除账号，最后一个红色）。
 - **开 / 关**：所有开关用 `GrSwitch`（与 FlClash `DashboardSwitch` 相同的 `SizedBox(52×32) + OverflowBox` 包装，避免按下伸缩撑高行）；伪装总开关、深澜自动认证均为「整张卡片可点 + 右侧 `Switch` + 图标盒在开启时变为主色」的 FlClash 仪表盘开关卡；「记住密码」为 FlClash 表单行样式（标题在左、`Checkbox` 在右、整行可点）；密码框显示/隐藏沿用 FlClash 的 `MinIconButtonTheme + IconButton(eye/eyeOff)`。
 
 ### 动画（0.6.2 补齐）
 
 - **侧栏展开/收起**：`NavigationSidebar` 内建 250ms `Easing.standard` 宽度动画（48 ↔ 220），外壳再用同参数 `TweenAnimationBuilder` 驱动布局宽度。
-- **页面切换**：`shell.dart` 用 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate`、退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 的 FlClash 详情页切换同款。
+- **页面切换**：`shell.dart` 用 `AnimatedSwitcher` + `FadeTransition`（200ms，进入 `Easing.standardDecelerate`、退出 `Easing.standardAccelerate`），与 prism_ui `FadePageRoute` 的 FlClash 详情页切换同款；0.8.4 起时长/位移由 设置 → 外观 的动画档位决定（默认仍为 200ms 标准档）。
 - **其余动画**：`PressSurface` 按压/悬停、`TonalButton` / `SegmentedControl`（250ms 滑块）、`Switch` / `Checkbox`、`AlertDialog`（404ms 弹簧缩放）、`BannerHost`（顶部横幅进出）、`LiquidGlass` 按下高光，全部沿用 prism_ui 内建实现。
 - **发布包合规**：`pubspec.yaml` 将 `assets/licenses/README.md`、两份 GPL-3.0 全文和 `assets/fonts/OFL.txt` 一并打进 `flutter_assets`，解压即可离线查阅。
+
+### 外观设置：液态玻璃与页面切换动画档位（0.8.4，FlClash 同款）
+
+- **数据层**：`lib/core/ui_prefs.dart` 的 `UiPrefs`（ChangeNotifier）存 `%APPDATA%\GrayRouterDesk\ui_prefs.json`（`version/glass/motion`；不随 `config.json` 导出导入、不含连接信息，损坏或未知值回落默认）。默认 `GlassMode.ultra` + `MotionMode.standard` = 0.8.3.1 观感。`AppState.uiPrefs` 启动时加载（`AppState._init`），供 `main.dart` / `shell.dart` / `detail_panel.dart` / `settings_page.dart` 读取并监听。
+- **液态玻璃档位**：`GlassMode.off/standard/ultra` → `UiPrefs.prismLiquidGlass` 返回 `null` / `LiquidGlassQuality.standard` / `LiquidGlassQuality.ultra`，`main.dart` 的 `GrayRouterApp`（0.8.4 起 StatefulWidget，监听偏好）把它传给 `PrismApp(liquidGlass:)`；`off` 时 `LiquidGlassScope.enabled=false`，`GrCard(glass: true)` 检测到后走普通实色卡分支，`LiquidGlassHost` 停用（不跑 `liquid_glass.frag`）。
+- **页面切换动画档位**：`MotionMode.off/subtle/standard/soft` → `pageDuration` 0/100/200/320ms、`pageSlide` 仅 soft 为真（`shell.dart` 页签切换 `AnimatedSwitcher` 保持统一的 `SlideTransition(0.02→0) > FadeTransition` 结构，切档不重建页面子树）；`scale()` 把详情面板 250ms 等界面动效按时长缩放；`off` 时 `main.dart` 在 `PrismApp.builder` 注入 `MediaQuery(disableAnimations: true)`（prism_ui 内部动效归零），`GrBar` 也按 `MediaQuery.disableAnimationsOf` 归零。
+- **界面**：`settings_page.dart` 顶部 6 段新增「外观」（`_appearanceCard`）：两个 `SegmentedControl`（`GlassMode` / `MotionMode`）、当前档位说明、默认/已自定义 `StatusPill`、「恢复默认外观」按钮（`UiPrefs.resetDefaults`）；`main_preview.dart` 的 `GR_PREVIEW_TAB` 可取 0..5。
+- **测试**：`test/core_test.dart` 新增 `UiPrefs 外观偏好（0.8.4）` 4 项（默认值、JSON 往返与非法值回落、档位映射、写盘与恢复默认并还原原文件），共 39 项通过。
 
 ### 存储与内存进度条（0.6.5，FlClash 同款）
 
@@ -122,7 +130,7 @@
 ```
 lib/
   main.dart                    入口（PrismApp + 主题 + 本地化 + 外壳）
-  core/                        纯 Dart 核心层（不依赖 Flutter，可单测）
+  core/                        核心层（可单测；ui_prefs.dart 依赖 flutter/foundation 与 prism_ui 的 LiquidGlassQuality 枚举）
     models.dart                与 grayrouter-owrt --json / KV 输出一一对应的模型与解析
     config.dart                AppConfig（%APPDATA%\GrayRouterDesk\config.json）+ kAppVersion
     credential_store.dart      Windows 凭据管理器 FFI 封装（其它平台返回 false/null）
@@ -135,6 +143,8 @@ lib/
                                sha256 校验 / Inno 静默接替（/updatefrom=<pid>）；0.8.3.1 起 tag 识别 3~4 段版本
     traffic_meter.dart         仪表盘流量曲线计量（0.8.3.1）：/proc/net/dev 解析 + 1Hz 采样 + 30 点滑窗（FlClash 同参数），
                                独立 ChangeNotifier，不触发 AppState 整页通知
+    ui_prefs.dart              外观偏好（0.8.4）：GlassMode（液态玻璃 关闭/标准/极致）与 MotionMode（页面切换动画
+                               关闭/精简/标准/柔和），ui_prefs.json 读写 + PrismApp 档位/时长映射
   ui/
     theme.dart                 buildGrTheme：ColorScheme.fromSeed(0xFF007AFF, vivid) + 字体回退
     l10n.dart                  GrUiLocalizations：prism_ui 所需的 20 个中英文字符串
@@ -151,7 +161,7 @@ tool/
   pack_release.py              发版打包（0.8.0+）：zip + tar.gz + Inno setup.exe + .sha256 → _release/；
                                0.8.3.1 起 --desktop-only（或 kAppVersion≠VERSION）为纯前端模式，只打桌面端资产、跳过 tar.gz
   probe_router.dart            核心层真机联调脚本（不依赖 GUI）
-test/core_test.dart            核心层单元测试（35 项，含在线更新 / 四段版本识别 / TrafficMeter 流量计量 5 项）
+test/core_test.dart            核心层单元测试（39 项，含在线更新 / 四段版本识别 / TrafficMeter 流量计量 5 项 / UiPrefs 外观偏好 4 项）
 windows/                       Flutter Windows runner（窗口标题/尺寸/居中/最小尺寸由 Win32 设置）
 windows/packaging/exe/         Inno Setup 安装器脚本（inno_setup.iss + ChineseSimplified.isl，0.8.0）
 ```
@@ -172,7 +182,7 @@ python tool\build_pkg_asset.py
 # 2. 依赖、静态检查、单元测试
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 35 项通过
+flutter test             # 39 项通过
 
 # 3. 构建发布版
 flutter build windows --release
@@ -183,7 +193,7 @@ flutter build windows --release
 python tool\pack_release.py
 
 # 4'. 纯前端版本（0.8.3.1+，只更新桌面端、路由器端组件包保持 openwrt-lite\VERSION 不动）：
-#     kAppVersion 写四段（如 0.8.3.1）、pubspec 写前三段+构建号（0.8.3+5），然后
+#     kAppVersion 写桌面端版本（如 0.8.4 或四段 0.8.3.1）、pubspec 写前三段+构建号（0.8.4+6），然后
 python tool\pack_release.py --desktop-only   # 只出桌面端 setup/zip + 两份 .sha256，跳过 tar.gz
 ```
 

@@ -10,6 +10,8 @@ import 'package:grayrouter_desk/core/models.dart';
 import 'package:grayrouter_desk/core/router_api.dart';
 import 'package:grayrouter_desk/core/router_client.dart';
 import 'package:grayrouter_desk/core/traffic_meter.dart';
+import 'package:grayrouter_desk/core/ui_prefs.dart';
+import 'package:prism_ui/prism_ui.dart' show LiquidGlassQuality;
 
 void main() {
   group('compareVersion', () {
@@ -473,6 +475,88 @@ void main() {
       meter.unwatch();
       expect(meter.sampling, isFalse);
       meter.dispose();
+    });
+  });
+
+  group('UiPrefs 外观偏好（0.8.4）', () {
+    test('默认 = 0.8.3.1 现状：极致玻璃 + 标准 200ms 动画', () {
+      final p = UiPrefs();
+      expect(p.glass, GlassMode.ultra);
+      expect(p.motion, MotionMode.standard);
+      expect(p.prismLiquidGlass, LiquidGlassQuality.ultra);
+      expect(p.pageDuration, const Duration(milliseconds: 200));
+      expect(p.pageSlide, isFalse);
+      expect(p.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 250));
+      p.dispose();
+    });
+
+    test('JSON 往返；未知/缺省值回落默认', () {
+      final j = UiPrefs(glass: GlassMode.off, motion: MotionMode.soft).toJson();
+      final back = UiPrefs.fromJson(jsonDecode(jsonEncode(j)) as Map<String, dynamic>);
+      expect(back.glass, GlassMode.off);
+      expect(back.motion, MotionMode.soft);
+      final bad = UiPrefs.fromJson(<String, dynamic>{'glass': 'neon', 'motion': 3});
+      expect(bad.glass, GlassMode.ultra);
+      expect(bad.motion, MotionMode.standard);
+      final empty = UiPrefs.fromJson(<String, dynamic>{});
+      expect(empty.glass, GlassMode.ultra);
+      expect(empty.motion, MotionMode.standard);
+    });
+
+    test('档位映射：玻璃 → PrismApp，动画 → 时长/位移/缩放', () {
+      expect(UiPrefs(glass: GlassMode.off).prismLiquidGlass, isNull);
+      expect(UiPrefs(glass: GlassMode.standard).prismLiquidGlass, LiquidGlassQuality.standard);
+      expect(UiPrefs(glass: GlassMode.ultra).prismLiquidGlass, LiquidGlassQuality.ultra);
+
+      final off = UiPrefs(motion: MotionMode.off);
+      expect(off.pageDuration, Duration.zero);
+      expect(off.pageSlide, isFalse);
+      expect(off.scale(const Duration(milliseconds: 250)), Duration.zero);
+
+      final subtle = UiPrefs(motion: MotionMode.subtle);
+      expect(subtle.pageDuration, const Duration(milliseconds: 100));
+      expect(subtle.pageSlide, isFalse);
+      expect(subtle.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 125));
+
+      final soft = UiPrefs(motion: MotionMode.soft);
+      expect(soft.pageDuration, const Duration(milliseconds: 320));
+      expect(soft.pageSlide, isTrue);
+      expect(soft.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 325));
+    });
+
+    test('setGlass/setMotion 通知并写盘，同值不通知，resetDefaults 回默认', () async {
+      final f = File(UiPrefs.filePath);
+      final had = f.existsSync();
+      final backup = had ? f.readAsStringSync() : null;
+      final p = UiPrefs();
+      var n = 0;
+      p.addListener(() => n++);
+      try {
+        await p.setGlass(GlassMode.standard);
+        await p.setMotion(MotionMode.soft);
+        expect(n, 2);
+        final loaded = await UiPrefs.load();
+        expect(loaded.glass, GlassMode.standard);
+        expect(loaded.motion, MotionMode.soft);
+        await p.setMotion(MotionMode.soft); // 同值：不通知
+        expect(n, 2);
+        await p.resetDefaults();
+        expect(n, 3);
+        expect(p.glass, GlassMode.ultra);
+        expect(p.motion, MotionMode.standard);
+        final l2 = await UiPrefs.load();
+        expect(l2.glass, GlassMode.ultra);
+        expect(l2.motion, MotionMode.standard);
+        loaded.dispose();
+        l2.dispose();
+      } finally {
+        p.dispose();
+        if (had) {
+          f.writeAsStringSync(backup!);
+        } else if (f.existsSync()) {
+          f.deleteSync();
+        }
+      }
     });
   });
 }

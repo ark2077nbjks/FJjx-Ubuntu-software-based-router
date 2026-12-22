@@ -1,5 +1,6 @@
-// 设置页（0.7.8 起兼做诊断中心）：顶部 5 段切换——连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新。
+// 设置页（0.7.8 起兼做诊断中心）：顶部 6 段切换——连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新 / 外观。
 // 0.7.8：日志页并入设置页（导航 5→4），原「日志」页四页签原样迁入（单层，不再嵌套）。
+// 0.8.4：新增「外观」段（液态玻璃档位 + 页面切换动画档位，FlClash 同款可选程度）。
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -10,6 +11,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/config.dart';
+import '../../core/ui_prefs.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
 import 'update_page.dart';
@@ -39,13 +41,14 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _obscure = true;
   String? _error;
 
-  // 顶部 5 段：0 连接与信任（本页原四张卡）、1 认证日志、2 诊断信息、3 深澜体检、4 软件更新。
+  // 顶部 6 段：0 连接与信任（本页原四张卡）、1 认证日志、2 诊断信息、3 深澜体检、4 软件更新、5 外观（0.8.4）。
   late int _tab;
 
   @override
   void initState() {
     super.initState();
-    _tab = widget.initialTab.clamp(0, 4);
+    _tab = widget.initialTab.clamp(0, 5);
+    widget.state.uiPrefs.addListener(_onPrefs);
     final c = widget.state.config;
     _host = TextEditingController(text: c.host);
     _port = TextEditingController(text: '${c.port}');
@@ -60,8 +63,14 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// 外观偏好变化（Settings → 外观 的档位切换）后刷新本页选中态。
+  void _onPrefs() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.state.uiPrefs.removeListener(_onPrefs);
     _host.dispose();
     _port.dispose();
     _user.dispose();
@@ -148,12 +157,12 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  /// 顶部 5 段导航：设置与日志同层平铺，一次点击直达（不嵌套第二层页签）。
+  /// 顶部 6 段导航：设置与日志同层平铺，一次点击直达（不嵌套第二层页签）。
   Widget _hubHeader(BuildContext context, AppState s, {required bool hasText}) {
     final logging = _tab >= 1 && _tab <= 3;
     return LayoutBuilder(
       builder: (context, box) {
-        // 5 段页签 660 封顶；右侧给刷新/复制按钮留位，窄窗自动收窄而不是溢出。
+        // 6 段页签 660 封顶；右侧给刷新/复制按钮留位，窄窗自动收窄（分段文字省略）而不是溢出。
         final reserve = logging ? 12.0 + 104.0 : 0.0;
         final width = math.min(660.0, math.max(0.0, box.maxWidth - reserve));
         return Row(
@@ -167,6 +176,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   (2, '诊断信息'),
                   (3, '深澜体检'),
                   (4, '软件更新'),
+                  (5, '外观'),
                 ],
                 value: _tab,
                 onChanged: (i) {
@@ -284,7 +294,152 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       );
     }
+    if (_tab == 5) {
+      // 0.8.4：外观——液态玻璃档位 + 页面切换动画档位（不依赖路由器连接）。
+      return PageScroll(
+        children: [
+          _hubHeader(context, s, hasText: false),
+          const SizedBox(height: 14),
+          _appearanceCard(context, s),
+        ],
+      );
+    }
     return _logTab(context, s);
+  }
+
+  /// 设置 → 外观（0.8.4）：像 FlClash 一样把液态玻璃与切换动画做成可选档位。
+  /// 只改本机界面观感（ui_prefs.json），不改路由器任何配置。
+  Widget _appearanceCard(BuildContext context, AppState s) {
+    final cs = context.colorScheme;
+    final prefs = s.uiPrefs;
+    final labelStyle = AppTextStyle.footnote
+        .of(context, emphasized: true)
+        .copyWith(color: cs.onSurfaceVariant);
+    final hintStyle = AppTextStyle.caption1
+        .of(context)
+        .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 12);
+    final glassHint = switch (prefs.glass) {
+      GlassMode.off =>
+        '已关闭：面板、按钮与导航改用实色填充，不再运行液态玻璃着色器——性能最省，适合低配显卡、远程桌面或流畅度优先。',
+      GlassMode.standard =>
+        '标准：轻量玻璃档（保留高光与描边，降低折射计算）——接近 FlClash 默认观感，性能开销较低。',
+      GlassMode.ultra =>
+        '极致（默认）：完整 iOS 27 液态玻璃着色器（折射、色散与高光），与 0.8.3.1 及 FlClash 同款观感一致，GPU 占用相对更高。',
+    };
+    final motionHint = switch (prefs.motion) {
+      MotionMode.off => '已关闭：页签瞬间切换，界面动效时长全部归零（等同系统「减少动态效果」）。',
+      MotionMode.subtle => '精简：100ms 淡入，节奏更快。',
+      MotionMode.standard => '标准（默认）：200ms 淡入淡出，与 FlClash 页面切换一致。',
+      MotionMode.soft => '柔和：320ms 淡入并带轻微上移（约 16px），过渡更舒缓。',
+    };
+    final isDefault = prefs.glass == GlassMode.ultra && prefs.motion == MotionMode.standard;
+    return GrCard(
+      radius: 28,
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GrIconBox(AppGlyphs.liquidGlass, cs.primary, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '外观',
+                      style: AppTextStyle.title3
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '液态玻璃与页面切换动效的强度，可按设备性能与个人喜好自选；改动立即生效，只保存在本机。',
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (isDefault)
+                const StatusPill('默认', tone: GrTone.info)
+              else
+                const StatusPill('已自定义', tone: GrTone.warn),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text('液态玻璃', style: labelStyle),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 440,
+            child: SegmentedControl<GlassMode>(
+              segments: const [
+                (GlassMode.off, '关闭'),
+                (GlassMode.standard, '标准'),
+                (GlassMode.ultra, '极致（默认）'),
+              ],
+              value: prefs.glass,
+              onChanged: (v) {
+                prefs.setGlass(v);
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(glassHint, style: hintStyle),
+          const SizedBox(height: 20),
+          Text('页面切换动画', style: labelStyle),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 440,
+            child: SegmentedControl<MotionMode>(
+              segments: const [
+                (MotionMode.off, '关闭'),
+                (MotionMode.subtle, '精简 100ms'),
+                (MotionMode.standard, '标准 200ms'),
+                (MotionMode.soft, '柔和 320ms'),
+              ],
+              value: prefs.motion,
+              onChanged: (v) {
+                prefs.setMotion(v);
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(motionHint, style: hintStyle),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.refresh,
+                  label: '恢复默认外观',
+                  onPressed: isDefault
+                      ? null
+                      : () async {
+                          await prefs.resetDefaults();
+                          if (context.mounted) {
+                            showGrBanner(context, '已恢复默认外观：极致液态玻璃 · 标准 200ms 动画');
+                          }
+                        },
+                ),
+              ),
+              Text(
+                '偏好文件：%APPDATA%\\GrayRouterDesk\\ui_prefs.json（不含连接信息，不随配置导出）',
+                style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _field(

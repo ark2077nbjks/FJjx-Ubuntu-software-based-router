@@ -1,7 +1,7 @@
 // 预览/截图专用入口（不参与正式发布）：
 //   D:\flutter_sdk\bin\flutter.bat build windows --release -t lib/main_preview.dart
 // 窗口标题固定为 "GrayRouter Desk Preview"（截图脚本按标题找窗口），
-// 环境变量 GR_PREVIEW_TAB 指定设置页页签（0..4，默认 4=软件更新）。
+// 环境变量 GR_PREVIEW_TAB 指定设置页页签（0..5，默认 4=软件更新；5=外观）。
 // 截完图后记得重新用默认入口 build 正式版（会覆盖同一个 Release 目录）。
 import 'dart:io';
 

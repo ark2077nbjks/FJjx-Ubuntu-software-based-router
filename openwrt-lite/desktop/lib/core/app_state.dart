@@ -13,6 +13,7 @@ import 'package_ops.dart';
 import 'router_api.dart';
 import 'router_client.dart';
 import 'traffic_meter.dart';
+import 'ui_prefs.dart';
 
 class Toast {
   final String text;
@@ -105,6 +106,10 @@ class AppState extends ChangeNotifier {
   /// 不依赖路由器连接，设置页「软件更新」段始终可用。
   final DeskUpdateController deskUpdate = DeskUpdateController();
 
+  /// 界面偏好（0.8.4）：设置 → 外观（液态玻璃档位 / 页面切换动画档位）。
+  /// 设备本地 ui_prefs.json，不随 config.json 导出导入，不含连接信息。
+  UiPrefs uiPrefs = UiPrefs();
+
   String? _password;
   String? _passphrase;
 
@@ -131,6 +136,7 @@ class AppState extends ChangeNotifier {
     if (config.authType == 'password' && config.rememberPassword) {
       _password = CredStore.read(CredStore.keyFor(config.user, config.host));
     }
+    uiPrefs = await UiPrefs.load();
     packageVersion = await PackageOps.packageVersion();
   }
 
@@ -141,6 +147,7 @@ class AppState extends ChangeNotifier {
     traffic.dispose();
     detail.dispose();
     deskUpdate.dispose();
+    uiPrefs.dispose();
     super.dispose();
   }
 

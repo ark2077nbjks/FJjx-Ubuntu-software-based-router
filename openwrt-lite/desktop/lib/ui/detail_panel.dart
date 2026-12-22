@@ -59,12 +59,28 @@ class _DetailLayerState extends State<DetailLayer>
     }
   }
 
+  /// 0.8.4：滑入/收回时长跟随 设置 → 外观 的动画档位（基准 250ms；off → 0ms）。
+  Duration get _motion => widget.state.uiPrefs.scale(const Duration(milliseconds: 250));
+
   void _onDetailChanged() {
     final s = widget.state.detail.value;
+    final d = _motion;
     if (s != null) {
       setState(() => _spec = s);
-      _c.forward();
+      _c.duration = d;
+      if (d == Duration.zero) {
+        _c.value = 1;
+      } else {
+        _c.forward();
+      }
     } else if (_spec != null) {
+      _c.duration = d;
+      if (d == Duration.zero) {
+        // 关闭动画：直接收回并卸载内容。
+        _c.value = 0;
+        setState(() => _spec = null);
+        return;
+      }
       // 先播放收回动画，结束后再卸载内容（内容在动画期间保持可见）。
       _c.reverse().whenComplete(() {
         if (mounted) setState(() => _spec = null);

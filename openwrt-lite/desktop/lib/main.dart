@@ -6,6 +6,7 @@ import 'package:prism_ui/prism_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/app_state.dart';
+import 'core/ui_prefs.dart';
 import 'ui/l10n.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
@@ -28,7 +29,7 @@ Future<void> main() async {
   runApp(GrayRouterApp(state: state));
 }
 
-class GrayRouterApp extends StatelessWidget {
+class GrayRouterApp extends StatefulWidget {
   final AppState state;
 
   /// 预览/截图入口可覆盖首页（生产恒为 null → Shell）。
@@ -36,7 +37,42 @@ class GrayRouterApp extends StatelessWidget {
   const GrayRouterApp({super.key, required this.state, this.child});
 
   @override
+  State<GrayRouterApp> createState() => _GrayRouterAppState();
+}
+
+class _GrayRouterAppState extends State<GrayRouterApp> {
+  /// 0.8.4：设置 → 外观的偏好（液态玻璃档位 / 页面切换动画档位）。
+  /// 默认 极致 + 标准 200ms = 0.8.3.1 观感；改动即时生效并写 ui_prefs.json。
+  UiPrefs get _prefs => widget.state.uiPrefs;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefs.addListener(_onPrefsChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant GrayRouterApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state, widget.state)) {
+      oldWidget.state.uiPrefs.removeListener(_onPrefsChanged);
+      _prefs.addListener(_onPrefsChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _prefs.removeListener(_onPrefsChanged);
+    super.dispose();
+  }
+
+  void _onPrefsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final prefs = _prefs;
     return PrismApp(
       title: 'GrayRouter Desk',
       debugShowCheckedModeBanner: false,
@@ -50,17 +86,27 @@ class GrayRouterApp extends StatelessWidget {
         DefaultWidgetsLocalizations.delegate,
       ],
       // FlClash 同款 iOS 27 液态玻璃：标题栏按钮、侧栏状态卡、确认框与通知横幅均走 liquid_glass.frag 着色器。
-      liquidGlass: LiquidGlassQuality.ultra,
+      // 0.8.4：档位来自 设置 → 外观（off → null 关闭玻璃；standard → 标准；ultra → 极致，默认）。
+      liquidGlass: prefs.prismLiquidGlass,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
-        return ViewScope(
+        Widget out = ViewScope(
           size: size,
           isMobile: size.width < 600,
           // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件）。
           child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
+        if (prefs.motion == MotionMode.off) {
+          // 「关闭动画」：向 prism_ui 注入 disableAnimations（其内部动效走零时长），
+          // 外壳/详情面板等自有动效同时按 UiPrefs.pageDuration / scale 归零。
+          out = MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: out,
+          );
+        }
+        return out;
       },
-      home: child ?? Shell(state: state),
+      home: widget.child ?? Shell(state: widget.state),
     );
   }
 }
