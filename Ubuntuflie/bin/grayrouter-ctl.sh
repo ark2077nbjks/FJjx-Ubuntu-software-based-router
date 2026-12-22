@@ -89,7 +89,8 @@ validate_request() {
     rescue|panic|restore-scripts)
       [ -z "$rest" ] ;;
     backup-save|backup-list) [ -z "$rest" ] ;;
-    time-status|time-sync|time-setup) [ -z "$rest" ] ;;
+    time-status|time-sync|time-setup|diag|log-sources) [ -z "$rest" ] ;;
+    log-tail) [[ "$rest" =~ ^(file|unit):[A-Za-z0-9@._-]{1,64}$ ]] ;;
     comp-list) [ -z "$rest" ] ;;
     comp-detail|comp-enable|comp-disable|comp-reinstall|comp-remove)
       [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}$ ]] ;;
@@ -367,6 +368,10 @@ case "$cmd" in
   time-status)     SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="status"; DEVCAP=1 ;;
   time-sync)       SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="sync"; DEVCAP=1 ;;
   time-setup)      SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="setup"; DEVCAP=1 ;;
+  # ---- 只读体检 / 日志（grayrouter-diagnose.sh）----
+  diag)            SCRIPT=/usr/local/bin/grayrouter-diagnose.sh; ARGS="report"; DEVCAP=1 ;;
+  log-sources)     SCRIPT=/usr/local/bin/grayrouter-diagnose.sh; ARGS="sources"; DEVCAP=1 ;;
+  log-tail)        SCRIPT=/usr/local/bin/grayrouter-diagnose.sh; ARGS="tail $rest"; DEVCAP=1 ;;
   # ---- 组件分区（grayrouter-components.sh）----
   comp-list)       SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="list"; DEVCAP=1 ;;
   comp-detail)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="detail $rest"; DEVCAP=1 ;;

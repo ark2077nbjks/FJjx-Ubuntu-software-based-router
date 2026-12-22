@@ -843,6 +843,19 @@ expect_reject "time-sync 多参数" "r time-sync now"
 expect_accept "time-setup" "r time-setup"
 expect_contains "ctl 分派 time-sync" "$CTL" 'time-sync\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-time.sh'
 
+# ---- 只读体检 / 日志（diag, log-*）----
+expect_accept "diag" "r diag"
+expect_reject "diag 多参数" "r diag x"
+expect_accept "log-sources" "r log-sources"
+expect_reject "log-sources 多参数" "r log-sources x"
+expect_accept "log-tail file" "r log-tail file:grayrouter-watch.log"
+expect_accept "log-tail unit" "r log-tail unit:grayrouter-watch.service"
+expect_reject "log-tail 无前缀" "r log-tail grayrouter-watch.log"
+expect_reject "log-tail 路径穿越" "r log-tail file:../../etc/passwd"
+expect_reject "log-tail 空" "r log-tail"
+expect_contains "ctl 分派 diag" "$CTL" 'diag\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
+expect_contains "ctl 分派 log-tail" "$CTL" 'log-tail\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1

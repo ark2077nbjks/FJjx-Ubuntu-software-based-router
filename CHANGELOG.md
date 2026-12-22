@@ -232,6 +232,16 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.53.2 · 2026-12-22
+
+### 新增：只读体检 / 日志查看（grayrouter-diagnose.sh + ctl diag / log-sources / log-tail）
+
+- 新增 `bin/grayrouter-diagnose.sh`（**只读、不做网络请求**）：`report`（一键体检：版本/主机/内核/负载、连接与默认路由/DNS、grayrouter·ua3f 单元 is-active/is-enabled 与 failed 数、监听端口、nft 表与 UA3F tproxy 规则数、comp-list、时间同步、watch/ctl/audit 日志摘要）、`sources`（`file:<grayrouter-*.log>` 与 `unit:<单元>` 列表，`id|title|size|mtime`）、`tail <id>`（最后 200 行；file 用 tail，unit 用 journalctl，id 白名单 `^(file|unit):[A-Za-z0-9@._-]{1,64}$`）。
+- `grayrouter-ctl.sh`：新增只读 `diag` / `log-sources` / `log-tail <id>` 白名单校验与分发（DEVCAP=1）。
+- 客户端（1.53.2）：系统页底部新增「日志与诊断」卡——「一键体检」弹报告、「查看日志」右侧 SideSheet 选源看 tail；`readOnlyCommands` 加 `diag`/`log-sources`/`log-tail`；旧脚本包显示「需升级脚本包」。
+- `package-files.txt` 加 `bin/grayrouter-diagnose.sh`；`VERSION` 1.53.1 → 1.53.2；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `5f7553a58014f66ce7cb5b752f9e1e8353f593939e4be91d0e766d171d6d4fe3`）；`tools/test_release_contract.py` 常量同步 1.53.2；`tools/test-ctl-validate.sh` 加 diag/log-* 11 条 → 130/130。
+- 真机（2026-12-22）：`script-update` 1.53.2；`diag` / `log-sources` / `log-tail file:grayrouter-watch.log` / `log-tail unit:grayrouter-watch.service` 正常；只读体检不影响上网。
+
 ## GrayRouter 脚本包 1.53.1 · 2026-12-22
 
 ### 对时（HTTPS Date，UDP 123 被封）+ 快照保留分目录

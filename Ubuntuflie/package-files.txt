@@ -26,6 +26,7 @@ bin/grayrouter-ctl.sh
 bin/grayrouter-devices.service
 bin/grayrouter-devices.sh
 bin/grayrouter-dhcpleases.sh
+bin/grayrouter-diagnose.sh
 bin/grayrouter-drift.sh
 bin/grayrouter-guard.sh
 bin/grayrouter-harden.sh
