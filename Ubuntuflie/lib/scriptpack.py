@@ -206,7 +206,32 @@ def create_snapshot(root: Path, kind: str) -> Path:
             except OSError:
                 pass
         raise ScriptPackError(f"could not create a complete pre-change snapshot: {exc}", 12) from exc
+    _prune_script_snapshots(directory)
     return snapshot
+
+
+SCRIPT_SNAPSHOT_KEEP = 4
+
+
+def _prune_script_snapshots(directory: Path, keep: int = SCRIPT_SNAPSHOT_KEEP) -> None:
+    """脚本快照只留最近 keep 份（.version 一起删）；顺手清孤儿 .version。"""
+    try:
+        snaps = sorted(directory.glob("scripts-*.tar.gz"),
+                       key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+    except OSError:
+        return
+    for old in snaps[keep:]:
+        for path in (old, Path(str(old) + ".version")):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+    for ver in directory.glob("scripts-*.tar.gz.version"):
+        if not Path(str(ver)[:-len(".version")]).exists():
+            try:
+                ver.unlink()
+            except OSError:
+                pass
 
 
 def _safe_snapshot_members(snapshot: Path) -> dict[str, tarfile.TarInfo]:

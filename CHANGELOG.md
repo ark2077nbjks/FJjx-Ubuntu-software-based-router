@@ -232,6 +232,17 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.53.1 · 2026-12-22
+
+### 对时（HTTPS Date，UDP 123 被封）+ 快照保留分目录
+
+- 校园网实测 UDP 123 全超时（chrony 8 个源 reach=0）→ 新增 `bin/grayrouter-time.sh`：`status`（只读：SYNC/OFFSET/SOURCE/NOW/LAST）、`sync`（取 `https://www.baidu.com` / `www.qq.com` / `www.aliyun.com` 的 HTTPS `Date:` 头 → 偏差 ≥1s 才 `date -s` → `hwclock -w`）、`setup`（写 `grayrouter-time.service` + `.timer`：OnBootSec=2min、OnUnitActiveSec=1h，enable --now）。只发 HTTPS GET，**不碰 netplan / NetworkManager / nft / 路由 / DNS**。
+- `grayrouter-ctl.sh`：新增 `time-status`（只读）/ `time-sync` / `time-setup`（写）白名单 + 分发（DEVCAP=1）。
+- `grayrouter-snapshot.sh`：`do_save` 的 KEEP=10 轮转**排除 `scripts-*`**（脚本快照归 scriptpack 管），并清掉对应 tar 已不在的孤儿 `scripts-*.tar.gz.version`。
+- `lib/scriptpack.py`：`create_snapshot` 成功后 `_prune_script_snapshots(keep=4)`（脚本快照留最近 4 份 + 清孤儿 .version）。
+- `package-files.txt` 加 `bin/grayrouter-time.sh`；`VERSION` 1.53.0 → 1.53.1；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `b1426895139aea88649463c259309028d43d2076f31e02e0323c049a8bf57219`）；`tools/test_release_contract.py` 常量同步 1.53.1；`tools/test-ctl-validate.sh` 加 time-* 6 条 → 119/119。
+- 真机（2026-12-22）：`script-update` 1.53.1；`time-status` OFFSET=162 → `time-sync` 调整 162s → OFFSET=-1（与 PC 一致）；`time-setup` → timer active；`snapshot-save` 后孤儿 .version 清掉、`scripts-*` 仍保留；上网体检全过（三连接 activated、默认路由 eno1、ping 47ms、DNS、curl 200、failed 0）。
+
 ## GrayRouter 脚本包 1.53.0 · 2026-12-22
 
 ### 新增：组件分区后端 —— 组件列表 / 开启 / 关闭 / 重装 / 卸载 + 自定义组件清单

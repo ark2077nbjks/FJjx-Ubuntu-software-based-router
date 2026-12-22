@@ -48,6 +48,7 @@ bin/grayrouter-snapshot.sh
 bin/grayrouter-sqm.service
 bin/grayrouter-sqm.sh
 bin/grayrouter-sys.sh
+bin/grayrouter-time.sh
 bin/grayrouter-traffic.py
 bin/grayrouter-traffic.service
 bin/grayrouter-traffic.sh

@@ -89,6 +89,7 @@ validate_request() {
     rescue|panic|restore-scripts)
       [ -z "$rest" ] ;;
     backup-save|backup-list) [ -z "$rest" ] ;;
+    time-status|time-sync|time-setup) [ -z "$rest" ] ;;
     comp-list) [ -z "$rest" ] ;;
     comp-detail|comp-enable|comp-disable|comp-reinstall|comp-remove)
       [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}$ ]] ;;
@@ -362,6 +363,10 @@ case "$cmd" in
   backup-restore) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="restore $rest --yes"; DEVCAP=1
                  printf '%s' "$rest" | grep -Eq '^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$' || {
                    write_res "error" 74 "备份 id 不合法：$rest"; log "拒绝 backup-restore: $rest"; continue; } ;;
+  # ---- 时间校准（grayrouter-time.sh，HTTP Date）----
+  time-status)     SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="status"; DEVCAP=1 ;;
+  time-sync)       SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="sync"; DEVCAP=1 ;;
+  time-setup)      SCRIPT=/usr/local/bin/grayrouter-time.sh; ARGS="setup"; DEVCAP=1 ;;
   # ---- 组件分区（grayrouter-components.sh）----
   comp-list)       SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="list"; DEVCAP=1 ;;
   comp-detail)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="detail $rest"; DEVCAP=1 ;;

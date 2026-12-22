@@ -835,6 +835,14 @@ expect_contains "ctl 分派 comp-list" "$CTL" 'comp-list\)[[:space:]]+SCRIPT=/us
 expect_contains "ctl 分派 comp-remove" "$CTL" 'comp-remove\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-components.sh'
 expect_contains "ctl 高危不回放含 comp-remove" "$CTL" 'wanfail-switch\|comp-remove\|comp-reinstall'
 
+# ---- 时间校准（time-*）----
+expect_accept "time-status" "r time-status"
+expect_reject "time-status 多参数" "r time-status x"
+expect_accept "time-sync" "r time-sync"
+expect_reject "time-sync 多参数" "r time-sync now"
+expect_accept "time-setup" "r time-setup"
+expect_contains "ctl 分派 time-sync" "$CTL" 'time-sync\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-time.sh'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1

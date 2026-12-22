@@ -39,7 +39,13 @@ do_save() {
   [ -z "${list// /}" ] && { echo "没有可备份的配置"; exit 2; }
   ( cd / && tar czf "$DIR/$ts.tar.gz" $list ) 2>/dev/null || { echo "打包失败"; exit 3; }
   echo "已保存：$DIR/$ts.tar.gz（$(stat -c %s "$DIR/$ts.tar.gz") 字节）"
-  ls -1t "$DIR"/*.tar.gz 2>/dev/null | tail -n +$((KEEP+1)) | xargs -r rm -f
+  # 只对「配置快照」做保留：scripts-* 是脚本包 pre-update 快照，由 scriptpack.py 自己管，不能一起轮转
+  ls -1t "$DIR"/*.tar.gz 2>/dev/null | grep -v '/scripts-' | tail -n +$((KEEP+1)) | xargs -r rm -f
+  # 清孤儿：脚本快照被删后留下的 .version
+  for v in "$DIR"/scripts-*.tar.gz.version; do
+    [ -e "$v" ] || continue
+    [ -f "${v%.version}" ] || rm -f "$v"
+  done
 }
 
 do_list() {
