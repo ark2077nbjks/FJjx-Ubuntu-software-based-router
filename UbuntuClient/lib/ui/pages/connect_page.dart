@@ -219,7 +219,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   const SizedBox(height: 14),
                   InfoBanner(
                     '只发只读命令：连接后先跑 hostname / os-release 自检，再拉 roles-get 与 wanfail-get。'
-                    ' 不走密码登录时用本机 SSH 密钥（与 ssh 命令同一套）。· 客户端 v$kAppVersion',
+                    ' 不走密码登录时用本机 SSH 密钥（与 ssh 命令同一套）。客户端 v$kAppVersion',
                     tone: GrTone.info,
                     glyph: AppGlyphs.info,
                   ),

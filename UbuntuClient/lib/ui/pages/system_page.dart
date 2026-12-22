@@ -309,7 +309,7 @@ class _ActionsCard extends StatelessWidget {
       (
         AppGlyphs.wifi,
         '重启网络',
-        '重启 NetworkManager，断网约 1–2 秒',
+        '重启 NetworkManager\n（断网 1–2 秒）',
         busy
             ? null
             : () => _act(
@@ -325,7 +325,7 @@ class _ActionsCard extends StatelessWidget {
       (
         AppGlyphs.refresh,
         '重启设备',
-        '3 秒后重启软路由（SSH 会断开）',
+        '3 秒后重启（SSH 会断开）',
         busy
             ? null
             : () => _act(
@@ -359,7 +359,7 @@ class _ActionsCard extends StatelessWidget {
       (
         AppGlyphs.bolt,
         '一键救援',
-        '关自动切换、清自加路由、重连主 WAN、重新认证并自检',
+        '关闭自动切换、清路由、\n重连 WAN、重新认证',
         busy
             ? null
             : () => _act(
@@ -1014,7 +1014,7 @@ class _LogsCard extends StatelessWidget {
                 Text(
                   off
                       ? '当前脚本包还没有 diag / log-sources（需 1.53.2+）；到「脚本更新」升级后再用。'
-                      : '只读：一键体检（版本/连接/单元/端口/规则/组件/时间/日志摘要）+ 查看 grayrouter 日志 / systemd journal（最后 200 行）。',
+                      : '只读：一键体检报告 + 查看 grayrouter 日志 / systemd journal（每个源最后 200 行）。',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: _capStyle(context),
