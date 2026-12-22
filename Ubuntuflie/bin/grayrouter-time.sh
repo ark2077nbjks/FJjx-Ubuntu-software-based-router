@@ -12,6 +12,8 @@ LOG=${GR_TIME_LOG:-/var/log/grayrouter-time.log}
 LAST=${GR_TIME_LAST:-/var/lib/grayrouter/time.last}
 UNIT_DIR=${GR_UNIT_DIR:-/etc/systemd/system}
 BIN=${GR_TIME_BIN:-/usr/local/bin/grayrouter-time.sh}
+# 可选配置：/etc/grayrouter/time.conf 里写 GR_TIME_SOURCES="https://... https://..."
+[ -r /etc/grayrouter/time.conf ] && . /etc/grayrouter/time.conf 2>/dev/null
 SOURCES=${GR_TIME_SOURCES:-"https://www.baidu.com https://www.qq.com https://www.aliyun.com"}
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG" 2>/dev/null || true; }

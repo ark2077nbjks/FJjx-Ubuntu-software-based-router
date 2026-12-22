@@ -232,6 +232,16 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.53.3 · 2026-12-22
+
+### 能力发现 caps + 时间源可配置
+
+- 新增 `bin/grayrouter-caps.sh`：输出 `CAPS_VERSION=1` / `VERSION=<脚本包>` / `CAP=<ctl 命令名>`（从 grayrouter-ctl.sh 的 case 分支自动抓，新增命令不必再改客户端探针）。
+- `grayrouter-ctl.sh`：新增只读 `caps`。
+- `grayrouter-time.sh`：支持 `/etc/grayrouter/time.conf`（`GR_TIME_SOURCES="https://... https://..."` 覆盖默认 baidu/qq/aliyun 三源）。
+- 客户端 1.53.3：能力探测改走 `ctl caps`（旧包回退 SSH grep 探针）；`AppConfig.autoConnect`（config.json 的 `autoConnect` + 连接页「启动时自动连接」开关）。
+- `package-files.txt` 加 `bin/grayrouter-caps.sh`；`VERSION` 1.53.2 → 1.53.3；重打 zip（sha256 `cb00905d97ab4e10101c406eb19d2bbc5db2a4287c6236932e120200bca4acb5`）；`test_release_contract.py` 1.53.3；`test-ctl-validate.sh` 加 caps 3 条 → 133/133。
+
 ## GrayRouter 脚本包 1.53.2 · 2026-12-22
 
 ### 新增：只读体检 / 日志查看（grayrouter-diagnose.sh + ctl diag / log-sources / log-tail）

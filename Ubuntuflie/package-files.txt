@@ -20,6 +20,7 @@ bin/grayrouter-boot.service
 bin/grayrouter-components.sh
 bin/grayrouter-configbackup.sh
 bin/grayrouter-cron.sh
+bin/grayrouter-caps.sh
 bin/grayrouter-ctl.path
 bin/grayrouter-ctl.service
 bin/grayrouter-ctl.sh

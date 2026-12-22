@@ -856,6 +856,11 @@ expect_reject "log-tail 空" "r log-tail"
 expect_contains "ctl 分派 diag" "$CTL" 'diag\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
 expect_contains "ctl 分派 log-tail" "$CTL" 'log-tail\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
 
+# ---- 能力发现 caps ----
+expect_accept "caps" "r caps"
+expect_reject "caps 多参数" "r caps x"
+expect_contains "ctl 分派 caps" "$CTL" 'caps\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-caps.sh'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1
