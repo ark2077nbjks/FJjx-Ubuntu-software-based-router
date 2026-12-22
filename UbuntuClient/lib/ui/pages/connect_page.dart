@@ -167,6 +167,25 @@ class _ConnectPageState extends State<ConnectPage> {
                           obscure: true,
                           helper: '有可用的密钥时不用填；密码只在本次运行内存里',
                         ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '启动时自动连接',
+                                style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ),
+                            GrSwitch(
+                              value: s.config.autoConnect,
+                              semanticLabel: '启动时自动连接',
+                              onChanged: (v) {
+                                setState(() => s.config.autoConnect = v);
+                                s.config.save();
+                              },
+                            ),
+                          ],
+                        ),
                         if (s.lastError.isNotEmpty && s.hostKeyPrompt == null) ...[
                           const SizedBox(height: 14),
                           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),

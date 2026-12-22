@@ -7,6 +7,7 @@ class AppConfig {
   int port;
   String user;
   String keyPath;
+  bool autoConnect; // 启动时自动连接（config.json 的 autoConnect）
 
   /// 仅内存，不写进 config.json。
   String password;
@@ -16,6 +17,7 @@ class AppConfig {
     this.port = 22,
     this.user = '',
     this.keyPath = '',
+    this.autoConnect = false,
     this.password = '',
   });
 
@@ -24,6 +26,7 @@ class AppConfig {
         'port': port,
         'user': user,
         'keyPath': keyPath,
+        'autoConnect': autoConnect,
       };
 
   factory AppConfig.fromJson(Map<String, dynamic> m) => AppConfig(
@@ -31,6 +34,7 @@ class AppConfig {
         port: (m['port'] is num) ? (m['port'] as num).toInt() : 22,
         user: (m['user'] ?? '').toString(),
         keyPath: (m['keyPath'] ?? '').toString(),
+        autoConnect: m['autoConnect'] == true,
       );
 
   static File get _file =>

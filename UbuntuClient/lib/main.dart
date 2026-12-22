@@ -17,8 +17,9 @@ Future<void> main() async {
   // F4（B6）：无边框窗口 + 恢复上次窗口几何（失败自退系统标题栏）。
   await initGrWindow();
   final state = await AppState.create();
-  // 开发/联调：USR_AUTOCONNECT=1 且已存用户名时，启动即静默连接（默认不启用）。
-  if (Platform.environment['USR_AUTOCONNECT'] == '1' && state.config.user.trim().isNotEmpty) {
+  // 启动自动连接：config.json 的 autoConnect=true，或联调 USR_AUTOCONNECT=1（且已存用户名）。
+  final auto = state.config.autoConnect || Platform.environment['USR_AUTOCONNECT'] == '1';
+  if (auto && state.config.user.trim().isNotEmpty) {
     unawaited(state.connect(silent: true));
   }
   final startPage = int.tryParse(Platform.environment['USR_START_PAGE'] ?? '') ?? 0;

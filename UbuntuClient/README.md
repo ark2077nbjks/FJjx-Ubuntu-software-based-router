@@ -9,12 +9,12 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 
 | 页 | 内容 |
 |---|---|
-| **连接** | 主机地址 / 端口 / 用户名 / 私钥路径（可选）/ 密码（可选，仅内存不落盘）；「连接并测试」；**SSH 主机指纹 TOFU**：首次连接显示 `SHA256:…` 指纹要求「信任并继续」（存 exe 同目录 `known_hosts.json`），之后自动比对；指纹变了报警并拒绝（防中间人） |
+| **连接** | 主机地址 / 端口 / 用户名 / 私钥路径（可选）/ 密码（可选，仅内存不落盘）；「连接并测试」；「启动时自动连接」开关（config.json `autoConnect`）；**SSH 主机指纹 TOFU**：首次连接显示 `SHA256:…` 指纹要求「信任并继续」（存 exe 同目录 `known_hosts.json`），之后自动比对；指纹变了报警并拒绝（防中间人） |
 | **总览** | FlClash 仪表盘同款布局（4 / 2 / 1 列 + standard / compact 密度）：运行状态玻璃卡（主机名、在线、外网 ping、WAN、运行时长、负载·温度）、上传/下载速率（每 2 秒采样 `/proc/net/dev` + LineChart 曲线）、无线频段条（5 GHz / 2.4 GHz，`›` 进无线页）、自动刷新/实时速率开关、内网地址（可复制）、存储与内存进度条（同 FlClash MemoryInfo 样式，点详情从**右侧滑出面板**）、服务状态 7/7、物理网卡表 + 系统信息（窗口够高时）、在线设备/网卡/服务摘要（矮窗口）。**网卡只显示物理网卡**；「在线设备」可点跳设备页，「服务状态」「物理网卡」（摘要卡与表格）可点开右侧详情面板 |
 | **设备** | 设备表（`dev-list`：名称/MAC/IP/接入/流量/在线/拉黑）、DHCP 租约、静态租约；拉黑 / 解黑 / 解黑全部、静态租约添加/删除、立即生效（全部先确认，危险动作红色在右） |
 | **无线** | 热点概况（SSID、频段、信道、带宽、功率、国家码、客户端数）、频段+信道切换（5G：36/40/44/48/149/153/157/161/165；2.4G：1–13）、Wi-Fi 客户端（`iw station dump`）、切换说明与变更守卫状态 |
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
-| **系统** | 系统信息（含「客户端 v1.53.2」）、系统操作（重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）、配置快照（保存 / 软恢复 / 恢复）、配置备份（查看 / 保存）、脚本更新回滚、**时间校准**（HTTP Date 对时：显示偏差/来源 + 「校准时间」「启用每小时对时」）、**日志与诊断**（只读：一键体检报告弹窗 + 查看日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
+| **系统** | 系统信息（含「客户端 v1.53.3」）、系统操作（重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）、配置快照（保存 / 软恢复 / 恢复）、配置备份（查看 / 保存）、脚本更新回滚、**时间校准**（HTTP Date 对时：显示偏差/来源 + 「校准时间」「启用每小时对时」）、**日志与诊断**（只读：一键体检报告弹窗 + 查看日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 
 ## 构建（Windows）
 
@@ -70,6 +70,8 @@ exe 同目录的 `config.json`（不含密码）：
 - **ctl 文件通道**：写 `/run/grayrouter/request`（`<rid> <cmd> [arg]`）→ 轮询 `/run/grayrouter/res/<rid>.json`（`state=running` 继续等，直到 `done` / `error`）。客户端侧 `invoke` 互斥串行、默认 30s 超时。
 - **只读 ctl**（`CtlClient.readOnlyCommands`，超时自动重试 1 次）：`roles-get`、`wanfail-get`、`dev-list`、`dhcp-leases`、`lease-list`、`dev-names`、`snapshot-list`、`backup-list`、`opt-status`、`sqm-get`、`sqm-stats`、`limit-list`、`traffic-now`、`traffic-summary`、`traffic-report`、`cron-get`、`comp-list`、`comp-detail`、`time-status`、`diag`、`log-sources`、`log-tail`。
 - **日志/诊断 ctl（1.53.2+）**：只读 `diag`（一键体检报告）、`log-sources`、`log-tail <id>`（`file:<grayrouter-*.log>` / `unit:<unit>`，最后 200 行）。
+- **时间源可配置（1.53.3+）**：`/etc/grayrouter/time.conf` 里 `GR_TIME_SOURCES="https://... https://..."`（默认 baidu/qq/aliyun）。
+- **能力发现 ctl（1.53.3+）**：只读 `caps`（CAPS_VERSION / VERSION / `CAP=<命令名>` × N；客户端系统页能力探测首选它，旧包回退 SSH 探针）。
 - **时间 ctl（1.53.1+）**：只读 `time-status`；写 `time-sync`（HTTPS Date 对时，UDP 123 被封时用）、`time-setup`（装并启用 `grayrouter-time.timer`）。
 - **组件 ctl（1.53.0+）**：只读 `comp-list`、`comp-detail <id>`；写 `comp-enable` / `comp-disable` / `comp-reinstall` / `comp-remove` `<id>`（id 白名单 `^[a-z][a-z0-9-]{1,31}$`；base 不可卸载、core 不可关闭、usbnet 只可重装）。
 - **写 ctl（全部先弹确认框）**：`dev-block` / `dev-unblock` / `dev-unblock-all`、`lease-set` / `lease-del` / `lease-apply`、`wifi-5g` / `wifi-2g`（120 秒变更守卫：成功自动 `guard-ok`，否则回滚）、`sys-restart` / `sys-power`（`net-restart` / `reboot` / `shutdown`）、`rescue`、`snapshot-save` / `snapshot-restore` / `snapshot-restore-soft`、`backup-save`。

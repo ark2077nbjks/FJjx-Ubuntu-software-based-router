@@ -571,11 +571,30 @@ class AppState extends ChangeNotifier {
       } else if (lgs.state == 'unknown') {
         logsUnsupported = true;
       }
-      final pr = await ssh.run(systemProbeCommand, timeout: const Duration(seconds: 15));
-      if (pr.ok && pr.out.contains('##CAPS')) {
-        final probe = SystemProbe.parse(pr.out);
-        scriptVersion = probe.version;
-        ctlCaps = probe.caps;
+      // 首选 ctl caps（1.53.3+ 统一能力发现）；旧脚本包（unknown）回退 SSH grep 探针。
+      var gotCaps = false;
+      final cp = await ctl.invoke('caps');
+      if (cp.ok) {
+        final caps = <String, bool>{};
+        var ver = '';
+        for (final line in cp.msg.split('\n')) {
+          final t = line.trim();
+          if (t.startsWith('CAP=')) caps[t.substring(4).trim()] = true;
+          if (t.startsWith('VERSION=')) ver = t.substring(8).trim();
+        }
+        if (caps.isNotEmpty) {
+          ctlCaps = caps;
+          gotCaps = true;
+        }
+        if (ver.isNotEmpty) scriptVersion = ver;
+      }
+      if (!gotCaps) {
+        final pr = await ssh.run(systemProbeCommand, timeout: const Duration(seconds: 15));
+        if (pr.ok && pr.out.contains('##CAPS')) {
+          final probe = SystemProbe.parse(pr.out);
+          scriptVersion = probe.version;
+          ctlCaps = probe.caps;
+        }
       }
       systemSync = DateTime.now();
       lastError = '';
