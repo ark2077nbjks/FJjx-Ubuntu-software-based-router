@@ -18,7 +18,8 @@ Future<void> main() async {
   await initGrWindow();
   final state = await AppState.create();
   // 启动自动连接：config.json 的 autoConnect=true，或联调 USR_AUTOCONNECT=1（且已存用户名）。
-  final auto = state.config.autoConnect || Platform.environment['USR_AUTOCONNECT'] == '1';
+  final auto = (state.config.autoConnect && Platform.environment['USR_NO_AUTOCONNECT'] != '1') ||
+      Platform.environment['USR_AUTOCONNECT'] == '1';
   if (auto && state.config.user.trim().isNotEmpty) {
     unawaited(state.connect(silent: true));
   }

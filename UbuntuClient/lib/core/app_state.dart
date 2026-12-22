@@ -6,6 +6,7 @@ import 'config.dart';
 import 'ctl_client.dart';
 import 'host_stats.dart';
 import 'known_hosts.dart';
+import 'net_probe.dart';
 import 'models.dart';
 import 'ssh_client.dart';
 
@@ -189,6 +190,12 @@ class AppState extends ChangeNotifier {
   /// SSH 主机指纹待确认（首次连接 / 与记录不一致）——连接页显示提示条。
   SshHostKeyIssue? hostKeyPrompt;
 
+  // 连接探测（自动发现·轻量）：本机网络 + 候选（上次地址 / 已信任主机 / 默认网关 / ARP 邻居）。
+  LocalNet? localNet;
+  List<NetCandidate> candidates = const [];
+  bool discoveryBusy = false;
+  String discoveryNote = '';
+
   // F1（B10）：静默刷新撞上 busy 时记下页面 key，busy 收口后自动重放一次。
   final Set<String> _deferredRefresh = {};
 
@@ -324,6 +331,7 @@ class AppState extends ChangeNotifier {
       connecting = false;
       _notify();
       await refreshOverview(quiet: true);
+      if (connected) unawaited(refreshSystem(quiet: true)); // 连上后顺手拉一次 caps（脚本版本/能力）
       if (connected) startSampling();
       return connected;
     } on SshException catch (e) {
@@ -421,6 +429,56 @@ class AppState extends ChangeNotifier {
         case 'components':
           await refreshComponents(quiet: true);
       }
+    }
+  }
+
+  // ---------- 连接探测（自动发现·轻量） ----------
+
+  /// 轻量发现：读本机网络 → 候选（上次地址 / known_hosts / 默认网关 / ARP 邻居）→ 逐个 TCP 22 + banner。
+  /// 只读：不扫网段、不登录、不试密码。
+  Future<void> runLightDiscovery() async {
+    if (discoveryBusy || connected) return;
+    discoveryBusy = true;
+    discoveryNote = '';
+    _notify();
+    try {
+      final net = await readLocalNetwork();
+      localNet = net;
+      final seeds = <CandidateSeed>[];
+      final defaultPort = config.port;
+      final h = config.host.trim();
+      if (h.isNotEmpty) seeds.add(CandidateSeed(host: h, port: defaultPort, source: CandidateSource.history));
+      for (final k in KnownHosts.keys()) {
+        final i = k.lastIndexOf(':');
+        if (i <= 0) continue;
+        final hh = k.substring(0, i).trim();
+        final pp = int.tryParse(k.substring(i + 1)) ?? defaultPort;
+        if (hh.isNotEmpty && pp > 0) seeds.add(CandidateSeed(host: hh, port: pp, source: CandidateSource.known));
+      }
+      if (net.gateway != null && net.gateway!.isNotEmpty) {
+        seeds.add(CandidateSeed(host: net.gateway!, port: defaultPort, source: CandidateSource.gateway));
+      }
+      for (final a in await readArpHosts()) {
+        seeds.add(CandidateSeed(host: a, port: defaultPort, source: CandidateSource.arp));
+      }
+      final merged = mergeCandidateSeeds(seeds);
+      final out = <NetCandidate>[];
+      const batch = 8;
+      for (var i = 0; i < merged.length; i += batch) {
+        final chunk = merged.sublist(i, i + batch > merged.length ? merged.length : i + batch);
+        final probes = await Future.wait(chunk.map((c) => probeHost(c.host, c.port)));
+        for (var j = 0; j < chunk.length; j++) {
+          final c = chunk[j];
+          out.add(NetCandidate(seed: c, probe: probes[j], known: KnownHosts.lookup(c.host, c.port) != null));
+        }
+      }
+      candidates = out;
+      if (!net.hasLan) discoveryNote = '未发现局域网连接（检查网线 / Wi-Fi 是否连上软路由）';
+    } catch (e) {
+      discoveryNote = '探测失败：$e';
+    } finally {
+      discoveryBusy = false;
+      _notify();
     }
   }
 

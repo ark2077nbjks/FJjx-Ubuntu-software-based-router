@@ -36,6 +36,9 @@ class KnownHosts {
     }
   }
 
+  /// 已记录指纹的键（`host:port`）——连接页「自动查找」的候选来源之一。
+  static List<String> keys() => _load().keys.toList(growable: false);
+
   /// 记录的主机指纹（`SHA256:...`）；没有 → null。
   static String? lookup(String host, int port) {
     final e = _load()[_key(host, port)];

@@ -5,6 +5,7 @@ import 'package:prism_ui/prism_ui.dart';
 import '../../core/app_state.dart';
 import '../../core/app_version.dart';
 import '../../core/known_hosts.dart';
+import '../../core/net_probe.dart';
 import '../../core/ssh_client.dart';
 import '../glyphs.dart';
 import '../widgets.dart';
@@ -26,6 +27,7 @@ class _ConnectPageState extends State<ConnectPage> {
   late final TextEditingController _user;
   late final TextEditingController _key;
   late final TextEditingController _pwd;
+  String _diag = ''; // 连接失败后的 TCP22 诊断一句话
 
   @override
   void initState() {
@@ -36,6 +38,12 @@ class _ConnectPageState extends State<ConnectPage> {
     _user = TextEditingController(text: c.user);
     _key = TextEditingController(text: c.keyPath);
     _pwd = TextEditingController();
+    if (!widget.embedded) {
+      // 打开连接页（未连接）→ 自动跑一次轻量发现（本机网络 + 候选；只读）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.state.runLightDiscovery();
+      });
+    }
   }
 
   @override
@@ -56,7 +64,15 @@ class _ConnectPageState extends State<ConnectPage> {
       ..user = _user.text.trim()
       ..keyPath = _key.text.trim()
       ..password = _pwd.text;
+    setState(() => _diag = '');
     await s.connect();
+    if (!mounted || s.connected || s.hostKeyPrompt != null) return;
+    // 失败后再测一次 TCP 22 + banner：告诉用户卡在哪一层（只读）。
+    final pr = await probeHost(s.config.host, s.config.port);
+    if (!mounted || s.connected) return;
+    setState(() => _diag = pr.ok
+        ? '端口 22 可达（${pr.banner.isEmpty ? 'SSH 有响应' : pr.banner}）→ 失败在 SSH 握手/认证阶段，看上面的报错。'
+        : '端口 22 探测：${pr.statusText} → 确认地址对不对、是否同一网段、软路由的 SSH 是否在跑。');
   }
 
   Widget _field(
@@ -133,7 +149,22 @@ class _ConnectPageState extends State<ConnectPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
+                  ],
+                  if (!widget.embedded) ...[
+                    _LocalNetBar(state: s),
+                    const SizedBox(height: 8),
+                    _CandidatesPanel(state: s, onPick: (c) {
+                      setState(() {
+                        _host.text = c.host;
+                        _port.text = '${c.port}';
+                      });
+                    }),
+                    const SizedBox(height: 12),
+                  ],
+                  if (widget.embedded && s.connected) ...[
+                    _IdentityBar(state: s),
+                    const SizedBox(height: 12),
                   ],
                   GrCard(
                     radius: 28,
@@ -189,6 +220,10 @@ class _ConnectPageState extends State<ConnectPage> {
                         if (s.lastError.isNotEmpty && s.hostKeyPrompt == null) ...[
                           const SizedBox(height: 14),
                           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
+                        ],
+                        if (_diag.isNotEmpty && s.hostKeyPrompt == null) ...[
+                          const SizedBox(height: 6),
+                          Text(_diag, style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant)),
                         ],
                         if (s.hostKeyPrompt != null) ...[
                           const SizedBox(height: 14),
@@ -295,6 +330,172 @@ class _HostKeyCard extends StatelessWidget {
                 onPressed: state.connecting ? null : state.dismissHostKeyPrompt,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 连接探测（自动发现·轻量）用的小组件
+// ---------------------------------------------------------------------------
+
+/// 本机网络一条：`本机 192.168.50.23 · 网关 192.168.50.1` 或「未发现局域网连接」。
+class _LocalNetBar extends StatelessWidget {
+  final AppState state;
+  const _LocalNetBar({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final s = state;
+    final net = s.localNet;
+    final String text;
+    if (net == null) {
+      text = '正在读取本机网络…';
+    } else if (!net.hasLan) {
+      text = s.discoveryNote.isNotEmpty ? s.discoveryNote : '未发现局域网连接（检查网线 / Wi-Fi）';
+    } else {
+      text = '本机 ${net.addresses.join(' / ')}${net.gateway == null ? '' : ' · 网关 ${net.gateway}'}';
+    }
+    return Row(
+      children: [
+        GlyphIcon(AppGlyphs.wifi, size: 16, color: cs.onSurfaceVariant),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        if (s.discoveryBusy) ActivityIndicator(size: 14, color: cs.primary),
+      ],
+    );
+  }
+}
+
+/// 候选列表：IP:端口 · 来源 · 状态（延迟 / banner / 已信任）；点一行 → 填入主机地址。
+class _CandidatesPanel extends StatelessWidget {
+  final AppState state;
+  final ValueChanged<NetCandidate> onPick;
+  const _CandidatesPanel({required this.state, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final s = state;
+    final list = s.candidates;
+    return GrCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.search, size: 16, color: cs.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.discoveryBusy ? '正在查找候选…' : '发现候选（${list.length}）',
+                  style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSurface),
+                ),
+              ),
+              TonalButton(
+                size: TonalButtonSize.compact,
+                glyph: AppGlyphs.refresh,
+                label: '重新查找',
+                onPressed: s.discoveryBusy ? null : () => s.runLightDiscovery(),
+              ),
+            ],
+          ),
+          if (!s.discoveryBusy && list.isEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              '没有找到候选。可以直接手填地址，或确认电脑和软路由在同一个局域网后点「重新查找」。',
+              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
+          for (final c in list) ...[
+            const SizedBox(height: 6),
+            PressSurface(
+              fill: SurfaceLevel.block.colorOf(cs),
+              shape: AppShape.all(14),
+              onPressed: () => onPick(c),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: c.probe.ok ? cs.success : cs.outline,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${c.host}:${c.port}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                          ),
+                          Text(
+                            '${candidateSourceLabel(c.source)} · ${c.probe.statusText}'
+                            '${c.probe.ok && c.probe.banner.isNotEmpty ? ' · ${c.probe.isUbuntu ? 'Ubuntu OpenSSH' : c.probe.banner}' : ''}'
+                            '${c.known ? ' · 指纹已信任' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GlyphIcon(AppGlyphs.chevronForward, size: 16, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 已连接时的身份条：`已连接 · Ubuntu 软路由 · GrayRouter 1.55.0 · <hostname>`。
+class _IdentityBar extends StatelessWidget {
+  final AppState state;
+  const _IdentityBar({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final s = state;
+    final ver = s.scriptVersion.isEmpty ? '' : ' · GrayRouter ${s.scriptVersion}';
+    final host = s.hostname.isNotEmpty ? ' · ${s.hostname}' : '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: ShapeDecoration(color: cs.successContainer, shape: AppShape.all(16)),
+      child: Row(
+        children: [
+          GlyphIcon(AppGlyphs.checkCircle, size: 16, color: cs.onSuccessContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '已连接 · Ubuntu 软路由$ver$host',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSuccessContainer),
+            ),
           ),
         ],
       ),
