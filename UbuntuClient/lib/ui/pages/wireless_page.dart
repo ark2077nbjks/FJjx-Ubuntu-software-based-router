@@ -68,36 +68,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _MiniIconButton extends StatelessWidget {
-  final Glyph glyph;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  const _MiniIconButton({required this.glyph, required this.tooltip, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return SizedBox(
-      width: 30,
-      height: 30,
-      child: IconButton(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        iconSize: 17,
-        style: ButtonStyle.from(
-          minimumSize: const Size.square(30),
-          fixedSize: const Size.square(30),
-          tapTargetSize: TapTargetSize.shrinkWrap,
-          foregroundColor: cs.onSurfaceVariant,
-        ),
-        onPressed: onPressed,
-        icon: GlyphIcon(glyph, size: 17),
-      ),
-    );
-  }
-}
-
 String _normBand(String b) {
   if (b == 'a') return 'a';
   if (b == 'bg' || b == 'g') return 'bg';
@@ -197,9 +167,10 @@ class _WirelessPageState extends State<WirelessPage> {
     final hero = _heroCard(context, s, w);
     final bandCard = _bandCard(context, s, w, curBand, curCh, band, channel);
     final stations = _stationsCard(context, s, w);
-    final notes = _notesCard(context, s, w);
+    final notes = _NotesCard(state: s, info: w);
 
     return PageScroll(
+      storageKey: 'scroll-wireless',
       children: [
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
@@ -309,7 +280,7 @@ class _WirelessPageState extends State<WirelessPage> {
               ],
             ),
           ),
-          _MiniIconButton(
+          GrMiniIconButton(
             glyph: AppGlyphs.refresh,
             tooltip: '刷新无线状态',
             onPressed: busy ? null : () => s.refreshWireless(),
@@ -486,8 +457,25 @@ class _WirelessPageState extends State<WirelessPage> {
 
   // ---- 说明 / 守卫状态 ----
 
-  Widget _notesCard(BuildContext context, AppState s, WirelessInfo? w) {
+}
+
+/// 切换说明与守卫：默认折叠（点标题行右侧箭头展开）；守卫待确认时那条提示强制显示。
+class _NotesCard extends StatefulWidget {
+  final AppState state;
+  final WirelessInfo? info;
+  const _NotesCard({required this.state, required this.info});
+
+  @override
+  State<_NotesCard> createState() => _NotesCardState();
+}
+
+class _NotesCardState extends State<_NotesCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final w = widget.info;
     final body = AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12.8, height: 1.55);
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final armed = w?.guardArmed ?? false;
@@ -511,17 +499,24 @@ class _WirelessPageState extends State<WirelessPage> {
                     tone: _PillTone.warn,
                     dot: true,
                   ),
+                GrMiniIconButton(
+                  glyph: _open ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
+                  tooltip: _open ? '收起说明' : '展开说明',
+                  onPressed: () => setState(() => _open = !_open),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text('• 切换会重启无线热点：Wi-Fi 客户端断开约 15–25 秒后自动重连；有线 LAN（192.168.60.x）不受影响。', style: body),
-          const SizedBox(height: 4),
-          Text('• 变更守卫：切换成功后客户端会自动确认保留（guard-ok）；120 秒内没确认会自动回滚到原频段。', style: body),
-          const SizedBox(height: 4),
-          Text('• 信道范围：5 GHz 为 36/40/44/48/149/153/157/161/165；2.4 GHz 为 1–13（脚本会再校验一次）。', style: body),
+          if (_open) ...[
+            const SizedBox(height: 8),
+            Text('• 切换会重启无线热点：Wi-Fi 客户端断开约 15–25 秒后自动重连；有线 LAN（192.168.60.x）不受影响。', style: body),
+            const SizedBox(height: 4),
+            Text('• 变更守卫：切换成功后客户端会自动确认保留（guard-ok）；120 秒内没确认会自动回滚到原频段。', style: body),
+            const SizedBox(height: 4),
+            Text('• 信道范围：5 GHz 为 36/40/44/48/149/153/157/161/165；2.4 GHz 为 1–13（脚本会再校验一次）。', style: body),
+          ],
           if (armed) ...[
-            const SizedBox(height: 6),
+            if (!_open) const SizedBox(height: 6),
             Text('• 当前有未确认的变更守卫（kind=${w!.guardKind.isEmpty ? '—' : w.guardKind}）；若刚切换成功，请稍候刷新确认状态。', style: body),
           ],
         ],

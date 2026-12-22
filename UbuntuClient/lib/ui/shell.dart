@@ -30,7 +30,7 @@ const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.devices, '设备', '在线设备、黑名单与静态租约'),
   NavItem(AppGlyphs.wifi, '无线', '当前频段与 2.4G / 5G 切换'),
   NavItem(AppGlyphs.puzzle, '组件', '基础 / 认证 / 伪装 / 自定义组件的开关与卸载重装'),
-  NavItem(AppGlyphs.settings, '系统', '重启、快照与备份'),
+  NavItem(AppGlyphs.settings, '系统', '系统操作、配置存档、脚本与诊断'),
   NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
 ];
 
@@ -191,7 +191,6 @@ class _ShellState extends State<Shell> {
                         expanded: _sidebarExpanded,
                         onToggle: () => setState(() => _sidebarExpanded = !_sidebarExpanded),
                         onSelect: _go,
-                        onRefresh: _refresh,
                       ),
                       Expanded(
                         child: Column(
@@ -276,7 +275,6 @@ class _Sidebar extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final void Function(int) onSelect;
-  final VoidCallback onRefresh;
 
   const _Sidebar({
     required this.state,
@@ -284,7 +282,6 @@ class _Sidebar extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.onSelect,
-    required this.onRefresh,
   });
 
   @override
@@ -312,7 +309,7 @@ class _Sidebar extends StatelessWidget {
                   onToggle: onToggle,
                 ),
               ),
-              _SidebarStatus(state: state, expanded: expanded, onRefresh: onRefresh),
+              _SidebarStatus(state: state, expanded: expanded),
             ],
           ),
         ),
@@ -324,9 +321,8 @@ class _Sidebar extends StatelessWidget {
 class _SidebarStatus extends StatelessWidget {
   final AppState state;
   final bool expanded;
-  final VoidCallback onRefresh;
 
-  const _SidebarStatus({required this.state, required this.expanded, required this.onRefresh});
+  const _SidebarStatus({required this.state, required this.expanded});
 
   String get _title => state.hostname.isNotEmpty ? state.hostname : state.config.host;
 
@@ -350,7 +346,7 @@ class _SidebarStatus extends StatelessWidget {
       child: GrCard(
         glass: true,
         radius: 22,
-        padding: const EdgeInsets.fromLTRB(12, 9, 6, 8),
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -363,21 +359,16 @@ class _SidebarStatus extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    _title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(color: cs.onSurface),
-                  ),
-                ),
-                MinIconButtonTheme(
-                  child: IconButton(
-                    tooltip: '刷新本页数据',
-                    onPressed: (state.busy || state.connecting) ? null : onRefresh,
-                    padding: EdgeInsets.zero,
-                    icon: const GlyphIcon(AppGlyphs.refresh, size: 16),
+                  child: Tooltip(
+                    message: _title,
+                    child: Text(
+                      _title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurface),
+                    ),
                   ),
                 ),
               ],

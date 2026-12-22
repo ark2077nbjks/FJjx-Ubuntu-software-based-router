@@ -95,36 +95,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _MiniIconButton extends StatelessWidget {
-  final Glyph glyph;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  const _MiniIconButton({required this.glyph, required this.tooltip, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return SizedBox(
-      width: 30,
-      height: 30,
-      child: IconButton(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        iconSize: 17,
-        style: ButtonStyle.from(
-          minimumSize: const Size.square(30),
-          fixedSize: const Size.square(30),
-          tapTargetSize: TapTargetSize.shrinkWrap,
-          foregroundColor: cs.onSurfaceVariant,
-        ),
-        onPressed: onPressed,
-        icon: GlyphIcon(glyph, size: 17),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 页面
 // ---------------------------------------------------------------------------
@@ -150,15 +120,18 @@ class _SystemPageState extends State<SystemPage> {
   Widget build(BuildContext context) {
     final s = widget.state;
     return PageScroll(
+      storageKey: 'scroll-system',
       children: [
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
           const SizedBox(height: 12),
         ],
+        const SectionTitle('系统', glyph: AppGlyphs.settings),
         _SystemInfoCard(state: s),
         const SizedBox(height: 14),
         _ActionsCard(state: s),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
+        const SectionTitle('配置与恢复', glyph: AppGlyphs.layers),
         LayoutBuilder(
           builder: (context, c) {
             final snaps = _SnapshotsCard(state: s);
@@ -180,11 +153,13 @@ class _SystemPageState extends State<SystemPage> {
             );
           },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
+        const SectionTitle('软件与时间', glyph: AppGlyphs.sync),
         _ScriptsCard(state: s),
         const SizedBox(height: 14),
         _TimeCard(state: s),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
+        const SectionTitle('诊断', glyph: AppGlyphs.logs),
         _LogsCard(state: s),
       ],
     );
@@ -254,7 +229,7 @@ class _SystemInfoCard extends StatelessWidget {
               ],
             ),
           ),
-          _MiniIconButton(
+          GrMiniIconButton(
             glyph: AppGlyphs.refresh,
             tooltip: '刷新系统页',
             onPressed: busy ? null : () => state.refreshSystem(),
@@ -565,7 +540,9 @@ class _SnapshotsCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          Text('回滚点：出问题时可回到保存时的配置状态（软恢复 / 恢复）。', style: _capStyle(context)),
+          const SizedBox(height: 6),
           if (snaps.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -583,11 +560,14 @@ class _SnapshotsCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            snaps[i].name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                          Tooltip(
+                            message: snaps[i].name,
+                            child: Text(
+                              snaps[i].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text('${snaps[i].date} · ${_sizeText(snaps[i].size)}', maxLines: 1, style: _capStyle(context)),
@@ -679,7 +659,9 @@ class _BackupsCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          Text('配置包：可导出 / 恢复整份配置。', style: _capStyle(context)),
+          const SizedBox(height: 6),
           if (backups.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -693,11 +675,14 @@ class _BackupsCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      backups[i].id,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                    Tooltip(
+                      message: backups[i].id,
+                      child: Text(
+                        backups[i].id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(

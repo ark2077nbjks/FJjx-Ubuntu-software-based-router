@@ -210,13 +210,48 @@ class SectionTitle extends StatelessWidget {
 
 class PageScroll extends StatelessWidget {
   final List<Widget> children;
-  const PageScroll({super.key, required this.children});
+
+  /// 传了就加 `PageStorageKey(storageKey)`：切页回来滚动位置还在（路由自带 PageStorage）。
+  final String? storageKey;
+  const PageScroll({super.key, required this.children, this.storageKey});
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      key: storageKey == null ? null : PageStorageKey<String>(storageKey!),
       padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
+/// 32×32 的小图标按钮（卡片标题行用）：devices / system / wireless 三页共用（原三份重复的 _MiniIconButton）。
+class GrMiniIconButton extends StatelessWidget {
+  final Glyph glyph;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  const GrMiniIconButton({super.key, required this.glyph, required this.tooltip, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        style: ButtonStyle.from(
+          minimumSize: const Size.square(32),
+          fixedSize: const Size.square(32),
+          tapTargetSize: TapTargetSize.shrinkWrap,
+          foregroundColor: cs.onSurfaceVariant,
+        ),
+        onPressed: onPressed,
+        icon: GlyphIcon(glyph, size: 18),
+      ),
     );
   }
 }

@@ -176,7 +176,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
       children.add(const SizedBox(height: 12));
     }
     if (s.componentsUnsupported) {
-      return PageScroll(children: [
+      return PageScroll(storageKey: 'scroll-components', children: [
         ...children,
         const InfoBanner(
           '当前软路由脚本包还没有组件管理（comp-list）。请先到「系统」页做「脚本更新」升级脚本包（1.53.0+），再回来。',
@@ -202,7 +202,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
         title: s.componentsLoaded ? '没有组件' : '正在读取组件…',
         desc: s.componentsLoaded ? '后端没有返回组件列表。' : '从软路由读取组件列表（comp-list）。',
       ));
-      return PageScroll(children: children);
+      return PageScroll(storageKey: 'scroll-components', children: children);
     }
 
     final groups = <String, List<ComponentInfo>>{'base': [], 'auth': [], 'camo': [], 'custom': []};
@@ -226,7 +226,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
       groups['custom']!,
       '自定义组件：把 <id>.json 清单放到 /etc/grayrouter/components.d/、脚本放 /opt/grayrouter/components/<id>/（root 所有）。规范见 docs/组件清单规范.md',
     ));
-    return PageScroll(children: children);
+    return PageScroll(storageKey: 'scroll-components', children: children);
   }
 
   Widget _groupSection(BuildContext context, String title, Glyph glyph, List<ComponentInfo> items, String hint) {
@@ -346,7 +346,7 @@ class _CompCard extends StatelessWidget {
                 decoration: ShapeDecoration(color: grToneFg(context, _stateTone(c.state)), shape: AppShape.circle),
               ),
               Expanded(
-                child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cardTitle(context)),
+                child: Tooltip(message: c.name, child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cardTitle(context))),
               ),
               if (c.ver.isNotEmpty && c.ver != '-') Text('v${c.ver}', style: _cap(context)),
               StatusPill(_stateText(c.state), tone: _stateTone(c.state)),
@@ -408,7 +408,7 @@ class _CompCard extends StatelessWidget {
             color: u.isActive ? cs.success : cs.outline,
           ),
           Expanded(
-            child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context).copyWith(color: cs.onSurface)),
+            child: Tooltip(message: u.name, child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context).copyWith(color: cs.onSurface))),
           ),
           Text('${u.active} · ${u.enabled}', style: _cap(context)),
         ],
@@ -419,7 +419,7 @@ class _CompCard extends StatelessWidget {
         spacing: 6,
         children: [
           GlyphIcon(f.ok ? AppGlyphs.check : AppGlyphs.close, size: 13, color: f.ok ? cs.success : cs.error),
-          Expanded(child: Text(f.path, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context))),
+          Expanded(child: Tooltip(message: f.path, child: Text(f.path, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context)))),
           if (!f.ok) Text('缺失', style: _cap(context).copyWith(color: cs.error)),
         ],
       ));

@@ -22,6 +22,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/app_version.dart';
 import '../../core/host_stats.dart';
 import '../../core/models.dart';
 import '../glyphs.dart';
@@ -260,12 +261,13 @@ class _OverviewPageState extends State<OverviewPage> {
     );
     final lan = _LanIpCard(state: s);
     final storage = _MeterCard.storage(s);
-    final services = _ServiceStatusCard(state: s);
+    final services = _ServiceStatusCard(state: s, onOpen: widget.onNavigate == null ? null : () => widget.onNavigate!(3));
     final memory = _MeterCard.memory(s);
 
     if (columns == 2) {
       // FlClash 两列布局：hero 整行 → 速率一对 → 模式条 → 开关一对 → 中间两行 → 摘要整行
       return SingleChildScrollView(
+        key: const PageStorageKey<String>('scroll-overview'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
         child: Column(
@@ -321,6 +323,7 @@ class _OverviewPageState extends State<OverviewPage> {
     }
 
     return SingleChildScrollView(
+      key: const PageStorageKey<String>('scroll-overview'),
       physics: const AlwaysScrollableScrollPhysics(),
       child: SizedBox(
         height: fills ? constraints.maxHeight : null,
@@ -347,6 +350,7 @@ class _OverviewPageState extends State<OverviewPage> {
     Widget sized(double h, Widget child) => SizedBox(height: h, child: child);
 
     return SingleChildScrollView(
+      key: const PageStorageKey<String>('scroll-overview'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
       child: Column(
@@ -379,7 +383,7 @@ class _OverviewPageState extends State<OverviewPage> {
           ),
           sized(middleH, _LanIpCard(state: s)),
           sized(middleH, _MeterCard.storage(s)),
-          sized(middleH, _ServiceStatusCard(state: s)),
+          sized(middleH, _ServiceStatusCard(state: s, onOpen: widget.onNavigate == null ? null : () => widget.onNavigate!(3))),
           sized(middleH, _MeterCard.memory(s)),
           sized(summaryH, _QuickStatsCard(state: s, onNavigate: widget.onNavigate)),
           sized(summaryH, _NicSummaryCard(state: s)),
@@ -526,8 +530,6 @@ class _StatusHeroCard extends StatelessWidget {
 
     final badge = compact ? 40.0 : 48.0;
     final figStyle = compact ? AppTextStyle.title2 : AppTextStyle.title1;
-    final btnSize = compact ? 84.0 : 104.0;
-    final btnSlot = compact ? 100.0 : 120.0;
     final cellGap = compact ? 22.0 : 28.0;
 
     final chips = <Widget>[
@@ -623,7 +625,6 @@ class _StatusHeroCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(width: btnSlot, child: Center(child: _RoundRefreshButton(state: state, size: btnSize))),
         ],
       ),
     );
@@ -650,43 +651,6 @@ class _Cell extends StatelessWidget {
           style: AppTextStyle.subheadline.of(context, emphasized: true).toTabular,
         ),
       ],
-    );
-  }
-}
-
-/// 大号玻璃圆按钮：刷新总览（忙碌时转圈）。
-class _RoundRefreshButton extends StatelessWidget {
-  final AppState state;
-  final double size;
-
-  const _RoundRefreshButton({required this.state, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    final busy = state.busy || state.connecting;
-    return Tooltip(
-      message: busy ? '正在刷新…' : '刷新总览',
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: LiquidGlass(
-          style: LiquidGlassStyle.regular(cs),
-          borderRadius: BorderRadius.circular(size / 2),
-          shadows: grShadow(context),
-          child: PressSurface(
-            fill: const Color(0x00000000),
-            shape: AppShape.circle,
-            onPressed: busy ? null : () => state.refreshOverview(),
-            childFills: true,
-            child: Center(
-              child: busy
-                  ? ActivityIndicator(size: size * 0.30, color: cs.primary)
-                  : GlyphIcon(AppGlyphs.refresh, size: size * 0.34, color: cs.onSurface),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1291,7 +1255,8 @@ class _MeterBar extends StatelessWidget {
 
 class _ServiceStatusCard extends StatelessWidget {
   final AppState state;
-  const _ServiceStatusCard({required this.state});
+  final VoidCallback? onOpen;
+  const _ServiceStatusCard({required this.state, this.onOpen});
 
   static const _shown = [
     ('ua3f', AppGlyphs.vpn),
@@ -1317,10 +1282,8 @@ class _ServiceStatusCard extends StatelessWidget {
     final tone = !known ? GrTone.neutral : (ok ? GrTone.ok : GrTone.fail);
     final t = grToneColors(context, tone);
     final scale = _DashScope.of(context).scale;
-    return Container(
-      height: (compact ? 40.0 : 46.0) * scale,
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: ShapeDecoration(color: _blockColor(context), shape: AppShape.all(14)),
       child: Row(
         spacing: 6,
         children: [
@@ -1342,6 +1305,22 @@ class _ServiceStatusCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    final height = (compact ? 40.0 : 46.0) * scale;
+    final open = onOpen;
+    if (open == null) {
+      return Container(
+        height: height,
+        decoration: ShapeDecoration(color: _blockColor(context), shape: AppShape.all(14)),
+        child: content,
+      );
+    }
+    // 点格子 → 组件页（同一批 systemd 单元，组件页能开关/重装）。
+    return PressSurface(
+      fill: _blockColor(context),
+      shape: AppShape.all(14),
+      onPressed: open,
+      child: SizedBox(height: height, width: double.infinity, child: content),
     );
   }
 
@@ -1622,16 +1601,11 @@ class _SystemInfoCard extends StatelessWidget {
     final st = state.stats;
     final r = state.roles;
     final w = state.wanfail;
+    // 主机名 / OS / 运行时长 / 负载 / 温度 在 hero 卡已有 → 这里只放 hero 没有的（去重）。
     final rows = <(String, String)>[
-      ('主机名', st == null || st.hostname.isEmpty ? '—' : st.hostname),
-      ('系统', st == null || st.osName.isEmpty ? '—' : st.osName),
+      ('脚本版本', state.scriptVersion.isEmpty ? '未知' : state.scriptVersion),
+      ('客户端版本', 'v$kAppVersion'),
       ('内核', st == null || st.kernel.isEmpty ? '—' : st.kernel),
-      ('运行时长', _fmtUptime(st?.uptimeSec ?? 0)),
-      (
-        '负载',
-        st == null ? '—' : '${st.load1.toStringAsFixed(2)} · ${st.load5.toStringAsFixed(2)} · ${st.load15.toStringAsFixed(2)}（${st.cores} 核）',
-      ),
-      ('温度', st?.tempC == null ? '—' : '${st!.tempC!.toStringAsFixed(0)} °C'),
       ('网卡角色', r == null ? '—' : (r.mode == 'manual' ? '手动指定' : '自动识别（${r.mode}）')),
       ('WAN 故障切换', w == null ? '—' : (w.enabled ? '已开启 · 当前 ${w.active}' : '已关闭（${w.active.isEmpty ? '—' : w.active}）')),
     ];
@@ -1647,8 +1621,8 @@ class _SystemInfoCard extends StatelessWidget {
             child: Row(
               spacing: 8,
               children: [
-                GlyphIcon(AppGlyphs.settings, size: 18, color: cs.onSurfaceVariant),
-                Expanded(child: Text('系统信息', maxLines: 1, style: _Dt.cardTitle(context))),
+                GlyphIcon(AppGlyphs.info, size: 18, color: cs.onSurfaceVariant),
+                Expanded(child: Text('版本与环境', maxLines: 1, style: _Dt.cardTitle(context))),
               ],
             ),
           ),

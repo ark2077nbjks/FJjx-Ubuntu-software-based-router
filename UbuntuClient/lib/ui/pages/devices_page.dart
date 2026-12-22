@@ -109,36 +109,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _MiniIconButton extends StatelessWidget {
-  final Glyph glyph;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  const _MiniIconButton({required this.glyph, required this.tooltip, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return SizedBox(
-      width: 30,
-      height: 30,
-      child: IconButton(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        iconSize: 17,
-        style: ButtonStyle.from(
-          minimumSize: const Size.square(30),
-          fixedSize: const Size.square(30),
-          tapTargetSize: TapTargetSize.shrinkWrap,
-          foregroundColor: cs.onSurfaceVariant,
-        ),
-        onPressed: onPressed,
-        icon: GlyphIcon(glyph, size: 17),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 页面
 // ---------------------------------------------------------------------------
@@ -152,6 +122,10 @@ class DevicesPage extends StatefulWidget {
 }
 
 class _DevicesPageState extends State<DevicesPage> {
+  // 三张表归并成一个区：设备 / DHCP 租约 / 静态租约（段控切换）+ 搜索框（名称 / MAC / IP）。
+  String _tab = 'dev';
+  final TextEditingController _q = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -161,36 +135,57 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 
   @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = widget.state;
+    final query = _q.text;
     return PageScroll(
+      storageKey: 'scroll-devices',
       children: [
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
           const SizedBox(height: 12),
         ],
         _DeviceSummary(state: s),
-        const SizedBox(height: 14),
-        _DeviceListCard(state: s),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, c) {
-            final dhcp = _DhcpLeaseCard(state: s);
-            final stat = _StaticLeaseCard(state: s);
-            if (c.maxWidth >= GrBreakpoints.deviceLeaseTwoColumn) {
+            final seg = SegmentedControl<String>(
+              segments: const [('dev', '设备'), ('dhcp', 'DHCP 租约'), ('static', '静态租约')],
+              value: _tab,
+              onChanged: (v) => setState(() => _tab = v),
+            );
+            final search = TextField(
+              controller: _q,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(hintText: '搜索 名称 / MAC / IP'),
+            );
+            if (c.maxWidth >= 760) {
               return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 14,
-                children: [Expanded(child: dhcp), Expanded(child: stat)],
+                children: [
+                  SizedBox(width: 380, child: seg),
+                  const SizedBox(width: 12),
+                  Expanded(child: search),
+                ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: [dhcp, stat],
+              children: [seg, const SizedBox(height: 10), search],
             );
           },
         ),
+        const SizedBox(height: 14),
+        switch (_tab) {
+          'dhcp' => _DhcpLeaseCard(state: s, query: query),
+          'static' => _StaticLeaseCard(state: s, query: query),
+          _ => _DeviceListCard(state: s, query: query),
+        },
       ],
     );
   }
@@ -256,15 +251,20 @@ class _DeviceSummary extends StatelessWidget {
 
 class _DeviceListCard extends StatelessWidget {
   final AppState state;
-  const _DeviceListCard({required this.state});
+  final String query;
+  const _DeviceListCard({required this.state, this.query = ''});
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final s = state;
-    final devices = s.devices;
-    final online = devices.where((d) => d.online).length;
-    final blocked = devices.where((d) => d.blocked).length;
+    final all = s.devices;
+    final needle = query.trim().toLowerCase();
+    final devices = needle.isEmpty
+        ? all
+        : all.where((d) => '${d.displayName} ${d.mac} ${d.ip}'.toLowerCase().contains(needle)).toList();
+    final online = all.where((d) => d.online).length;
+    final blocked = all.where((d) => d.blocked).length;
     final busy = s.busy || s.connecting;
 
     return GrCard(
@@ -280,7 +280,7 @@ class _DeviceListCard extends StatelessWidget {
               children: [
                 GlyphIcon(AppGlyphs.devices, size: 18, color: cs.onSurfaceVariant),
                 Text('设备', maxLines: 1, style: _titleStyle(context)),
-                _Pill('在线 $online / ${devices.length}', tone: online > 0 ? _PillTone.ok : _PillTone.idle, dot: online > 0),
+                _Pill('在线 $online / ${all.length}', tone: online > 0 ? _PillTone.ok : _PillTone.idle, dot: online > 0),
                 const Spacer(),
                 if (blocked > 0)
                   TonalButtonTheme(
@@ -292,7 +292,7 @@ class _DeviceListCard extends StatelessWidget {
                       onPressed: busy ? null : () => _unblockAll(context, s),
                     ),
                   ),
-                _MiniIconButton(
+                GrMiniIconButton(
                   glyph: AppGlyphs.refresh,
                   tooltip: '刷新设备',
                   onPressed: busy ? null : () => s.refreshDevices(),
@@ -307,7 +307,7 @@ class _DeviceListCard extends StatelessWidget {
               child: Center(
                 child: busy
                     ? const ActivityIndicator(size: 18)
-                    : Text('还没有设备数据，点右上角刷新', style: _capStyle(context)),
+                    : Text(all.isEmpty ? '还没有设备数据，点右上角刷新' : '没有匹配「${query.trim()}」的设备', style: _capStyle(context)),
               ),
             )
           else
@@ -358,7 +358,7 @@ class _DeviceListCard extends StatelessWidget {
       spacing: 2,
       children: [
         if (isV4 && !hasLease)
-          _MiniIconButton(
+          GrMiniIconButton(
             glyph: AppGlyphs.pin,
             tooltip: '固定 IP（静态租约）',
             onPressed: busy ? null : () => _showLeaseDialog(context, s, mac: d.mac, ip: d.ip, name: d.name),
@@ -395,7 +395,7 @@ class _DeviceListCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(d.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context)),
+                Tooltip(message: d.displayName, child: Text(d.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context))),
                 const SizedBox(height: 2),
                 Text(d.mac, maxLines: 1, style: _capStyle(context)),
               ],
@@ -475,7 +475,7 @@ class _DeviceListCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context)),
+                    Tooltip(message: d.displayName, child: Text(d.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context))),
                     const SizedBox(height: 2),
                     Text(d.mac, maxLines: 1, style: _capStyle(context)),
                   ],
@@ -508,12 +508,17 @@ class _DeviceListCard extends StatelessWidget {
 
 class _DhcpLeaseCard extends StatelessWidget {
   final AppState state;
-  const _DhcpLeaseCard({required this.state});
+  final String query;
+  const _DhcpLeaseCard({required this.state, this.query = ''});
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final leases = state.dhcpLeases;
+    final all = state.dhcpLeases;
+    final needle = query.trim().toLowerCase();
+    final leases = needle.isEmpty
+        ? all
+        : all.where((l) => '${l.name} ${l.mac} ${l.ip}'.toLowerCase().contains(needle)).toList();
     return GrCard(
       radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
@@ -525,14 +530,14 @@ class _DhcpLeaseCard extends StatelessWidget {
             children: [
               GlyphIcon(AppGlyphs.clock, size: 18, color: cs.onSurfaceVariant),
               Expanded(child: Text('DHCP 租约', maxLines: 1, style: _titleStyle(context))),
-              _Pill('${leases.length} 条'),
+              _Pill('${all.length} 条'),
             ],
           ),
           const SizedBox(height: 8),
           if (leases.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Center(child: Text('暂无有效租约', style: _capStyle(context))),
+              child: Center(child: Text(all.isEmpty ? '暂无有效租约' : '没有匹配的租约', style: _capStyle(context))),
             )
           else
             for (var i = 0; i < leases.length; i++) ...[
@@ -546,7 +551,7 @@ class _DhcpLeaseCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(leases[i].name.isEmpty ? '未知主机' : leases[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context)),
+                          Tooltip(message: leases[i].name.isEmpty ? '未知主机' : leases[i].name, child: Text(leases[i].name.isEmpty ? '未知主机' : leases[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context))),
                           const SizedBox(height: 2),
                           Text('${leases[i].mac} · 到期 ${leases[i].expire}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _capStyle(context)),
                         ],
@@ -573,12 +578,17 @@ class _DhcpLeaseCard extends StatelessWidget {
 
 class _StaticLeaseCard extends StatelessWidget {
   final AppState state;
-  const _StaticLeaseCard({required this.state});
+  final String query;
+  const _StaticLeaseCard({required this.state, this.query = ''});
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final leases = state.staticLeases;
+    final all = state.staticLeases;
+    final needle = query.trim().toLowerCase();
+    final leases = needle.isEmpty
+        ? all
+        : all.where((l) => '${l.name} ${l.mac} ${l.ip}'.toLowerCase().contains(needle)).toList();
     final busy = state.busy || state.connecting;
     return GrCard(
       radius: 32,
@@ -593,7 +603,7 @@ class _StaticLeaseCard extends StatelessWidget {
               children: [
                 GlyphIcon(AppGlyphs.pin, size: 18, color: cs.onSurfaceVariant),
                 Expanded(child: Text('静态租约', maxLines: 1, style: _titleStyle(context))),
-                _Pill('${leases.length} 条'),
+                _Pill('${all.length} 条'),
                 TonalButtonTheme(
                   size: TonalButtonSize.compact,
                   child: TonalButton(
@@ -610,7 +620,7 @@ class _StaticLeaseCard extends StatelessWidget {
           if (leases.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Center(child: Text('暂无静态租约；点「添加」或设备行的图钉固定 IP', style: _capStyle(context))),
+              child: Center(child: Text(all.isEmpty ? '暂无静态租约；点「添加」或设备行的图钉固定 IP' : '没有匹配的租约', style: _capStyle(context))),
             )
           else
             for (var i = 0; i < leases.length; i++) ...[
@@ -624,7 +634,7 @@ class _StaticLeaseCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(leases[i].name.isEmpty ? '未备注' : leases[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context)),
+                          Tooltip(message: leases[i].name.isEmpty ? '未备注' : leases[i].name, child: Text(leases[i].name.isEmpty ? '未备注' : leases[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subStyle(context))),
                           const SizedBox(height: 2),
                           Text('${leases[i].mac} → ${leases[i].ip}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _capStyle(context)),
                         ],
