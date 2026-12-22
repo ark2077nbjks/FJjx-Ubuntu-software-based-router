@@ -232,6 +232,25 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.53.0 · 2026-12-22
+
+### 新增：组件分区后端 —— 组件列表 / 开启 / 关闭 / 重装 / 卸载 + 自定义组件清单
+
+- 新增 `bin/grayrouter-components.sh`：
+  - 只读：`list`（每组件一行 `GROUP=..|ID=..|NAME=..|STATE=..|INSTALLED=..|ENABLED=..|VER=..|CAN=..|CUSTOM=..|DESC=..`；有未完成事务时首行 `TXN=<id>|<op>|<phase>|<ts>|<backup>`）、`detail <id>`（UNIT / FILE / LAST）。
+  - 写（root）：`enable|disable|reinstall|remove <id>`；固定兜底流程 `flock(comp.lock)` → `comp.txn` → `grayrouter-snapshot.sh save comp-<id>-<op>` → 组件备份（unit+文件 → `/var/lib/grayrouter/comp-backup/<id>-<ts>.tar.gz(.meta)`，每组件留 6 份）→ 执行 → 校验 → 失败自动回滚 → 清 txn；日志 `/var/log/grayrouter-components.log`。
+  - 4 组 16 项：`base`（core、watch、wanfail、beacon、audit、traffic、sqm、opt、band、boot、limit、devices、lan2、usbnet）/ `auth`（深澜认证）/ `camo`（ua3f）/ `custom`（`/etc/grayrouter/components.d/<id>.json` + `/opt/grayrouter/components/<id>/`）。
+  - CAN 策略：base 不可卸载、core 不可关闭（CAN 空）、usbnet 模板单元只可重装；auth / camo 可开关卸重装。
+  - camo 关闭：`systemctl disable --now ua3f.service` + `ua3f-rules.sh clear`；开启：`enable --now` + `ua3f-rules.sh apply`。auth 关闭：写 `/etc/grayrouter/auth.off`（`grayrouter-auth.sh` 见到就拒绝：`认证组件已关闭`）。auth 卸载/重装按备份恢复 `~/bitsrun`、`~/Config.yaml`、`grayrouter-auth.sh` 与 `/usr/local/bin` 软链（原属主）。
+  - 自定义清单校验：id `^[a-z][a-z0-9-]{1,31}$`；`*_cmd` 必须在 `/opt/grayrouter/components/<id>/` 下、普通文件、root 所有、非软链；`status_cmd` 输出 K=V（INSTALLED/ENABLED/RUNNING）；坏 JSON 显示 broken 不可操作。
+- `grayrouter-ctl.sh`：新增 `comp-list` / `comp-detail <id>`（只读）与 `comp-enable|comp-disable|comp-reinstall|comp-remove <id>`（`validate_request` 白名单 `^[a-z][a-z0-9-]{1,31}$`）；`comp-remove|comp-reinstall` 入「残留高危不自动重放」。
+- `grayrouter-auth.sh`：开头检查 `/etc/grayrouter/auth.off`，存在则拒绝认证。
+- `Ubuntuflie/docs/组件清单规范.md`：自定义组件清单字段 + status_cmd 约定 + 模板脚本。
+- `package-files.txt` 加 `bin/grayrouter-components.sh`；`VERSION` 1.52.3 → 1.53.0；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `3cbb9acc7f66601202ea4a3315d3e1c8f8a50006f6c315481f5d25395e4b1038`）；`tools/test_release_contract.py` 常量同步 1.53.0。
+- `tools/test-ctl-validate.sh` 加 comp-* 白名单 14 条 → 113/113 通过；`test_release_contract.py` 7/7 通过。
+- 真机验证（2026-12-22）：`script-update` 1.52.3 → 1.53.0；`comp-list`（14 base + auth + camo 状态与 systemctl 一致）/ `comp-detail`；watch 关→stopped→开→running；camo 关（ua3f 停、ip rule 0x1c9 与 1080 监听消失）→开恢复；auth 关→auth.sh 拒绝→开；camo 卸载→文件/unit 消失→重装恢复（16.5MB 二进制、active、规则回来）；auth 卸载→重装（bitsrun 8.4MB、Config.yaml 600、auth.sh、软链按原属主恢复）。
+- 客户端（Flutter）：导航新增「组件」页（总览/设备/无线/**组件**/系统/连接）——4 组卡片、状态点、细项展开（unit/文件/最近操作）、开启/关闭/重装/卸载（确认框带影响说明）；新一轮截图 `screenshots/08–15`。
+
 ## GrayRouter 脚本包 1.52.3 · 2026-12-21
 
 ### 修复：安全重启 NetworkManager（清孤儿 dnsmasq）+ 统一 4 处 NM 重启调用

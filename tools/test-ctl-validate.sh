@@ -817,6 +817,24 @@ else
 fi
 rm -rf "$n1_root"
 
+# ---- 组件分区（comp-*）白名单校验 ----
+expect_accept "comp-list" "r comp-list"
+expect_reject "comp-list 多参数" "r comp-list extra"
+expect_accept "comp-detail watch" "r comp-detail watch"
+expect_accept "comp-enable 合法 id" "r comp-enable watch"
+expect_accept "comp-disable camo" "r comp-disable camo"
+expect_accept "comp-reinstall auth" "r comp-reinstall auth"
+expect_accept "comp-remove camo" "r comp-remove camo"
+expect_reject "comp-enable 大写" "r comp-enable Watch"
+expect_reject "comp-enable 太短" "r comp-enable a"
+expect_reject "comp-enable 路径穿越" "r comp-enable ../etc"
+expect_reject "comp-remove 多参数" "r comp-remove camo --force"
+expect_reject "comp-enable 缺 id" "r comp-enable"
+expect_reject "comp-disable 未白名单字符" "r comp-disable wa_tch"
+expect_contains "ctl 分派 comp-list" "$CTL" 'comp-list\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-components.sh'
+expect_contains "ctl 分派 comp-remove" "$CTL" 'comp-remove\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-components.sh'
+expect_contains "ctl 高危不回放含 comp-remove" "$CTL" 'wanfail-switch\|comp-remove\|comp-reinstall'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1

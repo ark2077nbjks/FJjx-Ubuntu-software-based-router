@@ -8,6 +8,8 @@
 # ============================================================
 # 校园网重新认证（面板按钮用）：以面板配置的那个用户的身份跑 bitsrun
 set -uo pipefail
+# 组件页「关闭认证」写 /etc/grayrouter/auth.off；存在时拒绝认证（组件已关闭）
+if [ -f /etc/grayrouter/auth.off ]; then echo "认证组件已关闭（面板 → 组件页可开启）"; exit 1; fi
 U=""
 [ -f /etc/grayrouter/ctl.conf ] && U=$(sed -n 's/^GR_USER="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/grayrouter/ctl.conf | head -1)
 [ -z "$U" ] && U=root

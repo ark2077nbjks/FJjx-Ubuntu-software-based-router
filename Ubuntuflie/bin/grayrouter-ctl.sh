@@ -89,6 +89,9 @@ validate_request() {
     rescue|panic|restore-scripts)
       [ -z "$rest" ] ;;
     backup-save|backup-list) [ -z "$rest" ] ;;
+    comp-list) [ -z "$rest" ] ;;
+    comp-detail|comp-enable|comp-disable|comp-reinstall|comp-remove)
+      [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}$ ]] ;;
     backup-export|backup-restore)
       [[ "$rest" =~ ^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$ ]] ;;
     script-update)
@@ -157,7 +160,7 @@ fi
 if [ -s "$REQ.proc" ]; then
   precmd=$(tr -d "\r\n" < "$REQ.proc" 2>/dev/null | awk '{print $2}')
   case "${precmd:-}" in
-    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|restore-scripts|panic|script-update|script-rollback|sys-restart|sys-power|mode-router|mode-hotspot|roles-set|wifi-5g|wifi-2g|wanfail-set|wanfail-switch)
+    backup-restore|restore-file|snapshot-restore|snapshot-restore-soft|restore-scripts|panic|script-update|script-rollback|sys-restart|sys-power|mode-router|mode-hotspot|roles-set|wifi-5g|wifi-2g|wanfail-set|wanfail-switch|comp-remove|comp-reinstall)
       echo "$(date '+%F %T') WARN: 残留高危命令 $precmd，不自动重放" >> "$LOG"
       rm -f "$REQ.proc" ;;
     *)
@@ -359,6 +362,13 @@ case "$cmd" in
   backup-restore) SCRIPT=/usr/local/bin/grayrouter-configbackup.sh; ARGS="restore $rest --yes"; DEVCAP=1
                  printf '%s' "$rest" | grep -Eq '^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$' || {
                    write_res "error" 74 "备份 id 不合法：$rest"; log "拒绝 backup-restore: $rest"; continue; } ;;
+  # ---- 组件分区（grayrouter-components.sh）----
+  comp-list)       SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="list"; DEVCAP=1 ;;
+  comp-detail)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="detail $rest"; DEVCAP=1 ;;
+  comp-enable)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="enable $rest"; DEVCAP=1 ;;
+  comp-disable)    SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="disable $rest"; DEVCAP=1 ;;
+  comp-reinstall)  SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="reinstall $rest"; DEVCAP=1 ;;
+  comp-remove)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="remove $rest"; DEVCAP=1 ;;
   *)
     write_res "unknown" 64 "不认识的命令：$cmd"
     log "拒绝：$cmd"

@@ -106,11 +106,11 @@ class ReleaseContract(unittest.TestCase):
         with self.assertRaises(SystemExit):
             router.prepare(self.source, first)
         with zipfile.ZipFile(first) as archive:
-            manifest = archive.read("GrayRouter-1.52.3/SHA256SUMS").decode().splitlines()
+            manifest = archive.read("GrayRouter-1.53.0/SHA256SUMS").decode().splitlines()
             self.assertEqual(len(manifest) + 1, len(archive.namelist()))
             for row in manifest:
                 digest, name = row.split('  ', 1)
-                data = archive.read("GrayRouter-1.52.3/" + name)
+                data = archive.read("GrayRouter-1.53.0/" + name)
                 self.assertEqual(data, (self.source / 'Ubuntuflie' / name).read_bytes())
                 self.assertEqual(digest.lower(), hashlib.sha256(data).hexdigest())
         package_manifest = self.source / 'Ubuntuflie/package-files.txt'
@@ -153,7 +153,7 @@ class ReleaseContract(unittest.TestCase):
         self.assertFalse((root / 'var/lib/grayrouter/snapshots').exists())
 
         self.assertEqual(scriptpack.update(root, apply=True), 0)
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.52.3\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.53.0\n')
         self.assertEqual(binary.read_bytes(), (self.source / 'Ubuntuflie/bin/grayrouter-restore.sh').read_bytes())
 
         self.assertEqual(scriptpack.rollback(root, 'previous'), 0)
@@ -222,7 +222,7 @@ class ReleaseContract(unittest.TestCase):
         marker.write_text('1.50.0\n', encoding='utf-8')
         self.assertEqual(scriptpack.update(root, apply=True), 0)
         current_binary = binary.read_bytes()
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.52.3\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.53.0\n')
 
         original = scriptpack._atomic_write
         calls = 0
@@ -241,13 +241,13 @@ class ReleaseContract(unittest.TestCase):
         self.assertIn('ROLLBACK_ERROR|', output.getvalue())
         self.assertNotIn('ROLLBACK_OK|', output.getvalue())
         self.assertEqual(binary.read_bytes(), current_binary)
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.52.3\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.53.0\n')
 
     def package_and_export(self):
         self.tool('make_release.py')
         package, = self.release.glob('NetPanel-*')
         versions = json.loads((package / 'versions.json').read_bytes())
-        self.assertEqual(versions['embeddedScriptPack'], '1.52.3')
+        self.assertEqual(versions['embeddedScriptPack'], '1.53.0')
         self.assertEqual(versions['embeddedScriptPackSha256'], build.sha256(
             self.source / 'Windowsfile/src/assets/GrayRouter.zip'))
         self.assertEqual(versions['embeddedScriptPackKind'], 'router-safety-candidate')

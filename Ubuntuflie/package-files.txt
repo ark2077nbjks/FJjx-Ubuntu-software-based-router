@@ -17,6 +17,7 @@ bin/grayrouter-beacon.service
 bin/grayrouter-beacon.timer
 bin/grayrouter-boot-up.sh
 bin/grayrouter-boot.service
+bin/grayrouter-components.sh
 bin/grayrouter-configbackup.sh
 bin/grayrouter-cron.sh
 bin/grayrouter-ctl.path
