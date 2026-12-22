@@ -1,0 +1,809 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'config.dart';
+import 'ctl_client.dart';
+import 'host_stats.dart';
+import 'known_hosts.dart';
+import 'models.dart';
+import 'ssh_client.dart';
+
+/// 总览页一条 SSH 采集的只读命令（分节输出，见 HostStats.parse）。
+/// 只读：/proc、free、df、thermal、band.env、systemctl is-active、/sys/class/net、
+/// ping 223.5.5.5、ip neigh。不改路由器任何配置。
+const String hostProbeCommand = r'''
+echo "##META"
+hostname
+. /etc/os-release 2>/dev/null; echo "OS=${PRETTY_NAME:-}"
+uname -r
+echo "##UPTIME"
+cat /proc/uptime
+cat /proc/loadavg
+nproc
+echo "##MEM"
+LC_ALL=C free -b | sed -n '2,3p'
+echo "##DISK"
+LC_ALL=C df -B1 / | tail -1
+echo "##TEMP"
+for z in /sys/class/thermal/thermal_zone*/temp; do cat "$z" 2>/dev/null; done
+echo
+echo "##BAND"
+cat /etc/grayrouter/band.env 2>/dev/null
+echo "##UNITS"
+systemctl is-active ua3f grayrouter-ctl.path grayrouter-watch.timer grayrouter-wanfail.timer grayrouter-beacon.timer grayrouter-audit.timer grayrouter-traffic.timer 2>/dev/null | tr '\n' ' '
+echo
+echo "##NICS"
+for i in /sys/class/net/*; do n=${i##*/}; [ -e "$i/device" ] || continue; sp=$(cat "$i/speed" 2>/dev/null); car=$(cat "$i/carrier" 2>/dev/null); echo "$n|${sp:--}|${car:--}"; done
+echo "##NETDEV"
+cat /proc/net/dev
+echo "##PING"
+LC_ALL=C ping -c1 -W2 223.5.5.5 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p' | head -1
+echo "##CLIENTS"
+ip neigh show 2>/dev/null | awk '$1 ~ /^192\.168\./ {print $1}' | sort -u | wc -l
+''';
+
+/// 无线页一条 SSH 只读探针（分节输出，见 WirelessInfo.parse）：
+/// `band.env` / `iw dev <if> info` / `iw dev <if> station dump` / `iw reg get` / `guard status`。
+const String wirelessProbeCommand = r'''
+echo "##BAND"
+cat /etc/grayrouter/band.env 2>/dev/null
+echo "##WIFI"
+for d in /sys/class/net/*; do n=${d##*/}; [ -d "$d/wireless" ] || continue; echo "IF=$n"; iw dev "$n" info 2>/dev/null; done
+echo "##STA"
+for d in /sys/class/net/*; do n=${d##*/}; [ -d "$d/wireless" ] || continue; echo "IF=$n"; iw dev "$n" station dump 2>/dev/null; done
+echo "##REG"
+iw reg get 2>/dev/null | head -3
+echo "##GUARD"
+/usr/local/bin/grayrouter-guard.sh status 2>/dev/null
+''';
+
+/// 系统页 SSH 只读探针：脚本版本（可能没有）+ ctl 脚本里是否有某些命令（旧机缺）。
+const String systemProbeCommand = r'''
+echo "##VERSION"
+cat /var/lib/grayrouter/VERSION 2>/dev/null
+echo "##CAPS"
+CTL=/usr/local/bin/grayrouter-ctl.sh
+for c in script-update script-rollback scriptpack-version-set panic prefer checkip preview restore-scripts; do grep -qE "^  $c[)]" "$CTL" 2>/dev/null && echo "$c=1" || echo "$c=0"; done
+''';
+
+/// 实时速率跟踪：每 2 秒采一次 /proc/net/dev（取 WAN 口 rx=下载 / tx=上传）。
+class SpeedTracker {
+  static const int capacity = 60;
+
+  final List<double> up = <double>[];
+  final List<double> down = <double>[];
+  int upRev = 0;
+  int downRev = 0;
+  double upTotal = 0;
+  double downTotal = 0;
+  double upPeak = 0;
+  double downPeak = 0;
+
+  Map<String, NetDevCounters>? _prev;
+  DateTime? _at;
+
+  bool get hasBaseline => _at != null;
+
+  /// 重新开始计时（保留已画曲线 / 累计 / 峰值，只重置差分基线）。
+  void rebase() {
+    _prev = null;
+    _at = null;
+  }
+
+  void reset() {
+    up.clear();
+    down.clear();
+    upRev = 0;
+    downRev = 0;
+    upTotal = 0;
+    downTotal = 0;
+    upPeak = 0;
+    downPeak = 0;
+    _prev = null;
+    _at = null;
+  }
+
+  /// 返回 true 表示新增了一个采样点（可刷新界面）。第一次调用只记基线。
+  bool add(
+    Map<String, NetDevCounters> snap,
+    DateTime now, {
+    String? wanIf,
+    Set<String>? physical,
+  }) {
+    final prev = _prev;
+    final at = _at;
+    if (prev == null || at == null) {
+      _prev = snap;
+      _at = now;
+      return false;
+    }
+    final dtMs = now.difference(at).inMilliseconds;
+    if (dtMs <= 0) return false;
+    final dt = dtMs / 1000.0;
+
+    double rx = 0, tx = 0;
+    final wan = wanIf ?? '';
+    if (wan.isNotEmpty && snap.containsKey(wan) && prev.containsKey(wan)) {
+      // 路由器视角：WAN 口 rx = 下载（进内网），tx = 上传（出外网）
+      rx = _delta(prev[wan]!.rx, snap[wan]!.rx);
+      tx = _delta(prev[wan]!.tx, snap[wan]!.tx);
+    } else {
+      for (final e in snap.entries) {
+        if (!_counted(e.key, physical)) continue;
+        final a = prev[e.key];
+        if (a == null) continue;
+        rx += _delta(a.rx, e.value.rx);
+        tx += _delta(a.tx, e.value.tx);
+      }
+    }
+    _prev = snap;
+    _at = now;
+
+    final downRate = rx / dt;
+    final upRate = tx / dt;
+    down.add(downRate);
+    up.add(upRate);
+    if (down.length > capacity) down.removeAt(0);
+    if (up.length > capacity) up.removeAt(0);
+    downRev++;
+    upRev++;
+    downTotal += rx;
+    upTotal += tx;
+    if (downRate > downPeak) downPeak = downRate;
+    if (upRate > upPeak) upPeak = upRate;
+    return true;
+  }
+
+  static double _delta(int a, int b) {
+    final d = b - a;
+    return d < 0 ? 0 : d.toDouble();
+  }
+
+  static final RegExp _virtual = RegExp(
+    r'^(lo$|docker|veth|br-|virbr|ifb|tun|tap|wg|tailscale|zt)',
+  );
+
+  static bool _counted(String name, Set<String>? physical) {
+    if (name == 'lo') return false;
+    if (physical != null && physical.isNotEmpty) return physical.contains(name);
+    return !_virtual.hasMatch(name);
+  }
+}
+
+/// 全应用状态（轻量 ChangeNotifier）：连接配置、SSH/ctl 客户端、总览数据。
+class AppState extends ChangeNotifier {
+  AppConfig config;
+  final SshClient ssh = SshClient();
+  late final CtlClient ctl = CtlClient(ssh);
+
+  bool connecting = false;
+  bool connected = false;
+  bool busy = false;
+  String lastError = '';
+
+  /// SSH 主机指纹待确认（首次连接 / 与记录不一致）——连接页显示提示条。
+  SshHostKeyIssue? hostKeyPrompt;
+
+  // F1（B10）：静默刷新撞上 busy 时记下页面 key，busy 收口后自动重放一次。
+  final Set<String> _deferredRefresh = {};
+
+  String hostname = '';
+  String osName = '';
+  RolesInfo? roles;
+  WanfailInfo? wanfail;
+  HostStats? stats;
+  DateTime? lastSync;
+
+  // 设备页数据（dev-list / dhcp-leases / lease-list）。
+  List<DeviceInfo> devices = const [];
+  List<DhcpLease> dhcpLeases = const [];
+  List<StaticLease> staticLeases = const [];
+  DateTime? devicesSync;
+
+  // 无线页数据（无线探针）。
+  WirelessInfo? wireless;
+  DateTime? wirelessSync;
+
+  // 系统页数据（快照 / 备份 / 脚本版本 / ctl 能力）。
+  String scriptVersion = '';
+  Map<String, bool> ctlCaps = const {};
+  List<SysSnapshot> snapshots = const [];
+  List<ConfigBackup> backups = const [];
+  DateTime? systemSync;
+
+  // 组件页数据（ctl comp-list / comp-detail）。
+  List<ComponentInfo> components = const [];
+  CompTxn? compTxn;
+  bool componentsLoaded = false;
+  bool componentsUnsupported = false; // 旧脚本包：ctl 还不认识 comp-list
+  DateTime? componentsSync;
+
+  // 时间校准（ctl time-status，HTTP Date）。
+  TimeStatus? timeStatus;
+
+  // 日志与诊断（只读：ctl log-sources / log-tail / diag）。
+  List<LogSource> logSources = const [];
+  bool logsUnsupported = false; // 旧脚本包：没有 log-sources/diag
+
+  /// 客户端本地的两个开关（不改路由器）：总览每 15 秒自动刷新 / 每 2 秒采实时速率。
+  bool autoRefresh = true;
+  bool liveSpeed = true;
+
+  final SpeedTracker speed = SpeedTracker();
+
+  Timer? _speedTimer;
+  Timer? _autoTimer;
+  bool _speedBusy = false;
+  bool _autoBusy = false;
+
+  bool _disposed = false;
+  final _messages = StreamController<String>.broadcast();
+  Stream<String> get messages => _messages.stream;
+
+  AppState(this.config);
+
+  static Future<AppState> create() async => AppState(AppConfig.load());
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void toast(String text) {
+    if (!_disposed) _messages.add(text);
+  }
+
+  // ---------- 派生数据（只含物理网卡） ----------
+
+  /// 物理网卡名集合（来自 `/sys/class/net/<n>/device`；采不到时为空）。
+  Set<String> get physicalNames => stats?.nicHw.keys.toSet() ?? const <String>{};
+
+  /// 只保留物理网卡的 roles-get 网口列表（排除 docker0 / veth / br- / ifb-gray 等）。
+  List<IfInfo> get physicalIfaces {
+    final all = roles?.ifaces ?? const <IfInfo>[];
+    final names = physicalNames;
+    if (names.isEmpty) {
+      return all.where((e) => !_looksVirtual(e.name)).toList();
+    }
+    return all.where((e) => names.contains(e.name)).toList();
+  }
+
+  static final RegExp _virtualName = RegExp(
+    r'^(lo$|docker|veth|br-|virbr|ifb|tun|tap|wg|tailscale|zt)',
+  );
+
+  static bool _looksVirtual(String name) => _virtualName.hasMatch(name);
+
+  /// roles-get 里 name 对应的网口。
+  IfInfo? iface(String name) {
+    for (final e in roles?.ifaces ?? const <IfInfo>[]) {
+      if (e.name == name) return e;
+    }
+    return null;
+  }
+
+  // ---------- 连接 ----------
+
+  /// 连接 + 只读自检（hostname / os-release / 主机数据）+ 拉总览。
+  Future<bool> connect({bool silent = false}) async {
+    if (connecting) return false;
+    connecting = true;
+    lastError = '';
+    hostKeyPrompt = null;
+    _notify();
+    try {
+      await ssh.connect(
+        host: config.host,
+        port: config.port,
+        user: config.user,
+        keyPath: config.keyPath,
+        password: config.password,
+      );
+      connected = true;
+      config.save();
+      speed.reset();
+      connecting = false;
+      _notify();
+      await refreshOverview(quiet: true);
+      if (connected) startSampling();
+      return connected;
+    } on SshException catch (e) {
+      lastError = e.message;
+      connected = false;
+      if (e.kind == 'hostkey-new' && ssh.hostKeyIssue != null && !ssh.hostKeyIssue!.changed) {
+        hostKeyPrompt = ssh.hostKeyIssue; // 首见：等用户在连接页点「信任并继续」
+      } else {
+        hostKeyPrompt = null;
+        if (!silent) toast('连接失败：${e.message}');
+      }
+      return false;
+    } catch (e) {
+      lastError = '$e';
+      connected = false;
+      return false;
+    } finally {
+      connecting = false;
+      _notify();
+    }
+  }
+
+  /// 用户确认信任首次见到的指纹 → 写 known_hosts.json 并重连。
+  Future<bool> trustHostKeyAndConnect() async {
+    final p = hostKeyPrompt;
+    if (p == null) return false;
+    KnownHosts.trust(p.host, p.port, p.type, p.fingerprint);
+    hostKeyPrompt = null;
+    return connect();
+  }
+
+  void dismissHostKeyPrompt() {
+    hostKeyPrompt = null;
+    _notify();
+  }
+
+  Future<void> disconnect() async {
+    _cancelTimers();
+    await ssh.close();
+    connected = false;
+    roles = null;
+    wanfail = null;
+    stats = null;
+    hostname = '';
+    osName = '';
+    lastSync = null;
+    devices = const [];
+    dhcpLeases = const [];
+    staticLeases = const [];
+    devicesSync = null;
+    wireless = null;
+    wirelessSync = null;
+    scriptVersion = '';
+    ctlCaps = const {};
+    snapshots = const [];
+    backups = const [];
+    systemSync = null;
+    components = const [];
+    compTxn = null;
+    componentsLoaded = false;
+    componentsUnsupported = false;
+    componentsSync = null;
+    timeStatus = null;
+    logSources = const [];
+    logsUnsupported = false;
+    hostKeyPrompt = null;
+    speed.reset();
+    _notify();
+  }
+
+  void _runDeferred() {
+    if (_deferredRefresh.isEmpty || busy || connecting || !connected) return;
+    final pages = _deferredRefresh.toList();
+    _deferredRefresh.clear();
+    unawaited(_replayDeferred(pages));
+  }
+
+  Future<void> _replayDeferred(List<String> pages) async {
+    for (final pg in pages) {
+      if (!connected) break;
+      switch (pg) {
+        case 'overview':
+          await refreshOverview(quiet: true);
+        case 'devices':
+          await refreshDevices(quiet: true);
+        case 'wireless':
+          await refreshWireless(quiet: true);
+        case 'system':
+          await refreshSystem(quiet: true);
+        case 'components':
+          await refreshComponents(quiet: true);
+      }
+    }
+  }
+
+  // ---------- 总览刷新 ----------
+
+  /// 总览刷新：ctl 只读命令（roles-get / wanfail-get）+ 一次 SSH 采集。
+  /// [quiet] = true 时不动 busy（自动刷新/连接后首次采集用）。
+  Future<void> refreshOverview({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('overview');
+      return;
+    }
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
+    try {
+      final r = await ctl.invoke('roles-get');
+      if (r.ok) {
+        final parsed = RolesInfo.parse(r.msg);
+        if (parsed.wanIf.isNotEmpty || parsed.ifaces.isNotEmpty) roles = parsed;
+      }
+      final w = await ctl.invoke('wanfail-get');
+      if (w.ok) wanfail = WanfailInfo.parse(w.msg);
+      final h = await ssh.run(hostProbeCommand, timeout: const Duration(seconds: 25));
+      if (h.ok && h.out.contains('##META')) {
+        final st = HostStats.parse(h.out);
+        stats = st;
+        hostname = st.hostname;
+        osName = st.osName;
+      }
+      lastSync = DateTime.now();
+      lastError = '';
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新失败：${e.message}');
+      }
+    } catch (e) {
+      lastError = '$e';
+      if (!quiet) toast('刷新失败：$e');
+    } finally {
+      if (!quiet) busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  // ---------- 设备页刷新 ----------
+
+  /// 设备页刷新：ctl 只读命令 dev-list（JSON）+ dhcp-leases + lease-list。
+  /// [quiet] = true 时不动 busy（页面首次进入/操作后静默拉取用）。
+  Future<void> refreshDevices({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('devices');
+      return;
+    }
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
+    try {
+      final r = await ctl.invoke('dev-list');
+      if (r.ok) {
+        final parsed = DeviceInfo.parseList(r.msg);
+        if (parsed != null) devices = parsed;
+      }
+      final l = await ctl.invoke('dhcp-leases');
+      if (l.ok) dhcpLeases = DhcpLease.parseList(l.msg);
+      final s = await ctl.invoke('lease-list');
+      if (s.ok) staticLeases = StaticLease.parseList(s.msg);
+      devicesSync = DateTime.now();
+      lastError = '';
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新设备失败：${e.message}');
+      }
+    } catch (e) {
+      lastError = '$e';
+      if (!quiet) toast('刷新设备失败：$e');
+    } finally {
+      if (!quiet) busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  // ---------- 无线页 ----------
+
+  /// 无线页刷新：SSH 只读探针（iw info / station dump / reg / guard status / band.env）。
+  Future<void> refreshWireless({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('wireless');
+      return;
+    }
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
+    try {
+      final r = await ssh.run(wirelessProbeCommand, timeout: const Duration(seconds: 20));
+      if (r.ok && r.out.contains('##WIFI')) {
+        final w = WirelessInfo.parse(r.out);
+        if (w != null) wireless = w;
+      }
+      wirelessSync = DateTime.now();
+      lastError = '';
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新无线失败：${e.message}');
+      }
+    } catch (e) {
+      lastError = '$e';
+      if (!quiet) toast('刷新无线失败：$e');
+    } finally {
+      if (!quiet) busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  /// 切换无线频段/信道：ctl `wifi-5g <ch>` / `wifi-2g <ch>`。
+  /// ctl 会先布 120 秒「变更守卫」再跑 set-band.sh（约 30 秒）；成功后必须 120 秒内
+  /// 回 `guard-ok` 确认保留，否则守卫自动回滚。返回第一次（切换）的结果。
+  Future<CtlResult?> switchBand({required String band, required int channel}) async {
+    final cmd = band == 'a' ? 'wifi-5g' : 'wifi-2g';
+    final r = await invoke('$cmd $channel', timeout: const Duration(seconds: 90));
+    if (r == null) return null;
+    if (r.ok) {
+      await invoke('guard-ok');
+      await refreshOverview(quiet: true);
+      await refreshWireless(quiet: true);
+    }
+    return r;
+  }
+
+  // ---------- 系统页 ----------
+
+  /// 系统页刷新：ctl snapshot-list + backup-list，SSH 探针（VERSION + ctl 能力）。
+  Future<void> refreshSystem({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('system');
+      return;
+    }
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
+    try {
+      final ls = await ctl.invoke('snapshot-list');
+      if (ls.ok) snapshots = SysSnapshot.parseList(ls.msg);
+      final lb = await ctl.invoke('backup-list');
+      if (lb.ok) backups = ConfigBackup.parseList(lb.msg);
+      final tm = await ctl.invoke('time-status');
+      if (tm.ok) timeStatus = TimeStatus.parse(tm.msg);
+      final lgs = await ctl.invoke('log-sources');
+      if (lgs.ok) {
+        logSources = LogSource.parseSources(lgs.msg);
+        logsUnsupported = false;
+      } else if (lgs.state == 'unknown') {
+        logsUnsupported = true;
+      }
+      final pr = await ssh.run(systemProbeCommand, timeout: const Duration(seconds: 15));
+      if (pr.ok && pr.out.contains('##CAPS')) {
+        final probe = SystemProbe.parse(pr.out);
+        scriptVersion = probe.version;
+        ctlCaps = probe.caps;
+      }
+      systemSync = DateTime.now();
+      lastError = '';
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新系统页失败：${e.message}');
+      }
+    } catch (e) {
+      lastError = '$e';
+      if (!quiet) toast('刷新系统页失败：$e');
+    } finally {
+      if (!quiet) busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  /// 某条 ctl 命令在当前真机上是否存在（探针没取到时按缺省 false 处理）。
+  bool hasCtl(String cmd) => ctlCaps[cmd] == true;
+
+  /// 重新拉日志源列表（只读）。
+  Future<void> refreshLogSources() async {
+    if (!connected) return;
+    try {
+      final r = await ctl.invoke('log-sources');
+      if (r.ok) {
+        logSources = LogSource.parseSources(r.msg);
+        logsUnsupported = false;
+      } else if (r.state == 'unknown') {
+        logsUnsupported = true;
+      }
+      _notify();
+    } catch (_) {}
+  }
+
+  /// 读某个日志源最后 200 行（只读）；失败返回 null。
+  Future<String?> logTail(String id) async {
+    if (!connected) return null;
+    try {
+      final r = await ctl.invoke('log-tail $id');
+      if (r.ok) return r.msg;
+      return '（读取失败：${r.msg.trim().isEmpty ? '退出码 ${r.exit}' : r.msg.trim()}）';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------- 组件页 ----------
+
+  /// 组件页刷新：ctl 只读命令 `comp-list`（每组件一行 K=V|K=V）。
+  /// 旧脚本包不认这条命令（state=unknown）→ componentsUnsupported=true，页面提示升级。
+  Future<void> refreshComponents({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('components');
+      return;
+    }
+    if (!quiet) {
+      busy = true;
+      _notify();
+    }
+    try {
+      final r = await ctl.invoke('comp-list');
+      if (r.ok) {
+        components = ComponentInfo.parseList(r.msg);
+        compTxn = CompTxn.parse(r.msg);
+        componentsUnsupported = false;
+        componentsLoaded = true;
+        componentsSync = DateTime.now();
+        lastError = '';
+      } else if (r.state == 'unknown') {
+        componentsUnsupported = true;
+        components = const [];
+        compTxn = null;
+        componentsSync = DateTime.now();
+      }
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新组件失败：${e.message}');
+      }
+    } catch (e) {
+      lastError = '$e';
+      if (!quiet) toast('刷新组件失败：$e');
+    } finally {
+      if (!quiet) busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  /// 组件动作：op = enable / disable / reinstall / remove → ctl `comp-<op> <id>`。
+  /// 服务端自带兜底（快照 → 备份 → 校验 → 失败回滚），耗时可能 >30s，这里给 150s。
+  Future<CtlResult?> componentAction(String id, String op) async {
+    final r = await invoke('comp-$op $id', timeout: const Duration(seconds: 150));
+    await refreshComponents(quiet: true);
+    return r;
+  }
+
+  /// 组件细项（ctl `comp-detail <id>`，只读）：展开卡片时按需拉取。
+  Future<ComponentDetail?> componentDetail(String id) async {
+    if (!connected) return null;
+    try {
+      final r = await ctl.invoke('comp-detail $id', timeout: const Duration(seconds: 15));
+      if (r.ok) return ComponentDetail.parse(r.msg);
+    } catch (_) {
+      // 细项拉不到不影响列表
+    }
+    return null;
+  }
+
+  /// 发一条 ctl 命令（页面用）。
+  Future<CtlResult?> invoke(String command, {Duration timeout = const Duration(seconds: 20)}) async {
+    if (!connected) {
+      toast('还没连上软路由');
+      return null;
+    }
+    busy = true;
+    _notify();
+    try {
+      final r = await ctl.invoke(command, timeout: timeout);
+      lastSync = DateTime.now();
+      return r;
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else {
+        toast(e.message);
+      }
+      return null;
+    } catch (e) {
+      lastError = '$e';
+      toast('$e');
+      return null;
+    } finally {
+      busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  // ---------- 总览采样（页面挂载时启动，卸载时停止） ----------
+
+  void startSampling() {
+    _cancelTimers();
+    if (!connected) return;
+    // 离开总览页期间不采样：重新进入时先重设基线，避免把空档算成一个超低速率点。
+    speed.rebase();
+    _speedTimer = Timer.periodic(const Duration(seconds: 2), (_) => _speedTick());
+    _autoTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoTick());
+  }
+
+  void stopSampling() {
+    _cancelTimers();
+  }
+
+  void _cancelTimers() {
+    _speedTimer?.cancel();
+    _speedTimer = null;
+    _autoTimer?.cancel();
+    _autoTimer = null;
+  }
+
+  void setAutoRefresh(bool v) {
+    if (v == autoRefresh) return;
+    autoRefresh = v;
+    _notify();
+  }
+
+  void setLiveSpeed(bool v) {
+    if (v == liveSpeed) return;
+    liveSpeed = v;
+    // 暂停期间不计时：恢复时只重设基线，保留已有曲线。
+    if (v) speed.rebase();
+    _notify();
+  }
+
+  Future<void> _speedTick() async {
+    if (!connected || _speedBusy || !liveSpeed) return;
+    _speedBusy = true;
+    try {
+      final r = await ssh.run('cat /proc/net/dev', timeout: const Duration(seconds: 6));
+      if (r.ok && connected) {
+        final snap = parseNetDev(r.out);
+        final phys = physicalNames.isEmpty ? null : physicalNames;
+        final changed = speed.add(snap, DateTime.now(), wanIf: roles?.wanIf, physical: phys);
+        if (changed) _notify();
+      }
+    } on SshException catch (e) {
+      if (!ssh.connected) _lost(e.message);
+    } catch (_) {
+      // 单次采样失败不打扰，下个周期再试
+    } finally {
+      _speedBusy = false;
+    }
+  }
+
+  Future<void> _autoTick() async {
+    if (!connected || !autoRefresh || busy || connecting || _autoBusy) return;
+    _autoBusy = true;
+    try {
+      await refreshOverview(quiet: true);
+    } finally {
+      _autoBusy = false;
+    }
+  }
+
+  void _lost(String message) {
+    if (!connected) return;
+    connected = false;
+    _cancelTimers();
+    lastError = message;
+    toast('与软路由的连接已断开：$message');
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _cancelTimers();
+    _messages.close();
+    ssh.close();
+    super.dispose();
+  }
+}

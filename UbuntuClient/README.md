@@ -1,0 +1,106 @@
+# Ubuntu Soft Router · 管理客户端
+
+Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来管理跑 Ubuntu 的软路由。
+后端沿用路由器上已有的 grayrouter 脚本（**SSH + ctl 文件通道**），本客户端不改后端。
+
+界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。
+
+## 功能（6 页）
+
+| 页 | 内容 |
+|---|---|
+| **连接** | 主机地址 / 端口 / 用户名 / 私钥路径（可选）/ 密码（可选，仅内存不落盘）；「连接并测试」；**SSH 主机指纹 TOFU**：首次连接显示 `SHA256:…` 指纹要求「信任并继续」（存 exe 同目录 `known_hosts.json`），之后自动比对；指纹变了报警并拒绝（防中间人） |
+| **总览** | FlClash 仪表盘同款布局（4 / 2 / 1 列 + standard / compact 密度）：运行状态玻璃卡（主机名、在线、外网 ping、WAN、运行时长、负载·温度）、上传/下载速率（每 2 秒采样 `/proc/net/dev` + LineChart 曲线）、无线频段条（5 GHz / 2.4 GHz，`›` 进无线页）、自动刷新/实时速率开关、内网地址（可复制）、存储与内存进度条（同 FlClash MemoryInfo 样式，点详情从**右侧滑出面板**）、服务状态 7/7、物理网卡表 + 系统信息（窗口够高时）、在线设备/网卡/服务摘要（矮窗口）。**网卡只显示物理网卡**；「在线设备」可点跳设备页，「服务状态」「物理网卡」（摘要卡与表格）可点开右侧详情面板 |
+| **设备** | 设备表（`dev-list`：名称/MAC/IP/接入/流量/在线/拉黑）、DHCP 租约、静态租约；拉黑 / 解黑 / 解黑全部、静态租约添加/删除、立即生效（全部先确认，危险动作红色在右） |
+| **无线** | 热点概况（SSID、频段、信道、带宽、功率、国家码、客户端数）、频段+信道切换（5G：36/40/44/48/149/153/157/161/165；2.4G：1–13）、Wi-Fi 客户端（`iw station dump`）、切换说明与变更守卫状态 |
+| **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
+| **系统** | 系统信息（含「客户端 v1.53.2」）、系统操作（重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）、配置快照（保存 / 软恢复 / 恢复）、配置备份（查看 / 保存）、脚本更新回滚、**时间校准**（HTTP Date 对时：显示偏差/来源 + 「校准时间」「启用每小时对时」）、**日志与诊断**（只读：一键体检报告弹窗 + 查看日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
+
+## 构建（Windows）
+
+环境：Flutter 3.50.3 / Dart 3.14.3（Flutter SDK 路径不要含中文括号，建议 ASCII 目录联接）。
+
+```bash
+flutter pub get
+flutter analyze          # 0 issues
+flutter test             # 20 个单测
+flutter build windows --release
+# 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
+```
+
+### 配置
+
+exe 同目录的 `config.json`（不含密码）：
+
+```json
+{ "host": "192.168.60.1", "port": 22, "user": "<LINUX_USER>", "keyPath": "" }
+```
+
+- `keyPath` 留空时自动尝试 `~/.ssh/id_ed25519`、`id_rsa`、`id_ecdsa`；也可以在「连接」页填私钥路径或密码（密码仅内存，不落盘）。
+
+### 开发 / 联调钩子（环境变量，默认不生效）
+
+| 变量 | 作用 |
+|---|---|
+| `USR_AUTOCONNECT=1` | 启动即静默连接（config.json 有用户名时） |
+| `USR_START_PAGE=0..5` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 连接） |
+
+## 窗口与响应式
+
+- **无边框窗口**（`window_manager` 0.4.0）：自绘 40px 标题栏——左=图标 + `Ubuntu Soft Router`，空白处按住拖动、双击最大化/还原；右=最小化 / 最大化↔还原 / 关闭；窗口四周 6px 拖拽缩放（`DragToResizeArea`）。
+- 初始窗口 1280×720 居中；最小 1000×640（`WindowOptions.minimumSize` + `win32_window.cpp` WM_GETMINMAXINFO 双保险）。
+- **窗口几何记忆**：exe 同目录 `window.json` `{x,y,w,h,maximized}`。`x/y/w/h` 始终记「正常状态」几何，最大化只记标志（取消最大化回到最大化前的尺寸）；最小化不写盘；启动时校验不合法（坏 JSON / 尺寸 < 最小 / 与所有显示器可视区交集 < 100×50）→ 回默认居中 1280×720。
+- 兜底：window_manager 初始化/调用异常 → catch → 退回系统标题栏（功能不受影响）。
+- 侧栏：窗口宽 <1080 自动收起（48px 图标栏），拉宽自动展开；也可手动折叠/展开。
+- 总览：FlClash 断点（内容宽 <640 单列、<860 两列、≥860 四列；四列且宽 <1040 或高 <824 为 compact；列宽上限 440 居中）。
+- 无线 / 系统：内容宽 ≥900 两栏，否则单列；设备：卡片内容宽 ≥740 表格，否则两行卡片。
+- 断点常量集中在 `lib/ui/breakpoints.dart`（`GrBreakpoints`），各页引用，不散落魔数。
+
+## 设计说明
+
+- **轮询范围（有意，仅总览页）**：2s 速率采样（`/proc/net/dev`）与 15s 自动刷新只在总览页挂载时运行；离开页面即停，回来重设基线并保留曲线。没有全局轮询。
+- **busy 延后刷新**：上一操作还在 busy / connecting 时，切页的静默刷新不丢弃——记入 `AppState._deferredRefresh`，当前操作结束自动重放一次（同一页只排一次）。
+- **ctl 客户端**：`CtlClient.invoke` 默认超时 30s；`invoke` 互斥串行（一次只有一个 ctl 在等）；**只读**命令超时自动换新 rid 重试 1 次，写命令不重试（防重复执行）。
+- **组件动作**：客户端只做确认 + 结果提示；服务端每个写动作自带兜底（flock → comp.txn → 配置快照 → 组件备份 → 执行 → 校验 → 失败自动回滚），动作超时按 150s 等。
+- **详情面板（FlClash 同款右侧滑出）**：内存/存储详情、服务状态列表、物理网卡明细用 prism_ui `showSheet`（桌面端 = 右侧 `SideSheet`，宽 40% clamp 360–560）；`showSheet` 异常自动退回居中对话框。确认框 / 表单 / 命令输出仍用居中对话框。
+
+## 与后端的约定
+
+- **SSH 只读探针**：`hostProbeCommand`（主机/内存/磁盘/温度/频段/systemd 单元/ping/邻居数）、`wirelessProbeCommand`（iw info / station dump / reg / guard status / band.env）、`systemProbeCommand`（VERSION + ctl 命令能力探测）。
+- **ctl 文件通道**：写 `/run/grayrouter/request`（`<rid> <cmd> [arg]`）→ 轮询 `/run/grayrouter/res/<rid>.json`（`state=running` 继续等，直到 `done` / `error`）。客户端侧 `invoke` 互斥串行、默认 30s 超时。
+- **只读 ctl**（`CtlClient.readOnlyCommands`，超时自动重试 1 次）：`roles-get`、`wanfail-get`、`dev-list`、`dhcp-leases`、`lease-list`、`dev-names`、`snapshot-list`、`backup-list`、`opt-status`、`sqm-get`、`sqm-stats`、`limit-list`、`traffic-now`、`traffic-summary`、`traffic-report`、`cron-get`、`comp-list`、`comp-detail`、`time-status`、`diag`、`log-sources`、`log-tail`。
+- **日志/诊断 ctl（1.53.2+）**：只读 `diag`（一键体检报告）、`log-sources`、`log-tail <id>`（`file:<grayrouter-*.log>` / `unit:<unit>`，最后 200 行）。
+- **时间 ctl（1.53.1+）**：只读 `time-status`；写 `time-sync`（HTTPS Date 对时，UDP 123 被封时用）、`time-setup`（装并启用 `grayrouter-time.timer`）。
+- **组件 ctl（1.53.0+）**：只读 `comp-list`、`comp-detail <id>`；写 `comp-enable` / `comp-disable` / `comp-reinstall` / `comp-remove` `<id>`（id 白名单 `^[a-z][a-z0-9-]{1,31}$`；base 不可卸载、core 不可关闭、usbnet 只可重装）。
+- **写 ctl（全部先弹确认框）**：`dev-block` / `dev-unblock` / `dev-unblock-all`、`lease-set` / `lease-del` / `lease-apply`、`wifi-5g` / `wifi-2g`（120 秒变更守卫：成功自动 `guard-ok`，否则回滚）、`sys-restart` / `sys-power`（`net-restart` / `reboot` / `shutdown`）、`rescue`、`snapshot-save` / `snapshot-restore` / `snapshot-restore-soft`、`backup-save`。
+- **旧机脚本差异**：2026-12-21 真机（11-23 部署）的 ctl 脚本缺 `script-update`、`script-rollback`、`scriptpack-version-set`、`panic`、`prefer`、`checkip`、`preview`、`restore-scripts` → 系统页「脚本更新 / 回滚」自动置灰并列出缺失命令；升级脚本后刷新即自动可用。
+
+## 目录
+
+```
+app/
+├─ lib/
+│  ├─ main.dart              PrismApp（LiquidGlassQuality.ultra）+ 开发钩子
+│  ├─ core/                  app_state / config / ctl_client / host_stats / models / ssh_client / window_state
+│  └─ ui/                    theme / l10n / glyphs / widgets / shell / breakpoints
+│     └─ pages/              connect_page / overview_page / devices_page / wireless_page / components_page / system_page
+├─ assets/
+│  ├─ fonts/                 JetBrainsMono-Regular.ttf + OFL.txt
+│  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
+├─ windows/runner/           窗口入口（标题 Ubuntu Soft Router、自绘图标 app_icon.ico、版本信息）
+├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）= 20 个单测
+├─ THIRD_PARTY.md            第三方组件与许可
+└─ LICENSE                   GPL-3.0
+```
+
+## 许可
+
+整体 **GPL-3.0**（根目录 `LICENSE`）。第三方组件与许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，许可全文在 `assets/licenses/`。
+
+## 已知项（2026-12-22）
+
+- 真机 `VERSION=1.52.3`；A3 写操作已真机验收（`shutdown` / `rescue` 按方案不做；旧脚本缺命令时对应入口自动置灰）。
+- ctl 偶发超时：客户端已缓解（30s + 只读重试 1 次 + 互斥串行）；设备时钟比 PC 快 ~165s 未开 NTP（建议开 NTP）。
+- 无边框窗口依赖 `window_manager` 插件（`window_manager_plugin.dll`、`screen_retriever_plugin.dll` 随 exe 一起发布）；`window.json` 是运行时状态文件，首次启动不存在时走默认 1280×720 居中。
+- 未做（有意）：全局轮询（仅总览页）；断点再细分（FlClash 同款 640 / 860 / 1040）。
+- 组件页需要脚本包 1.53.0+（`comp-list`）；旧包会在页面提示「先到系统页做脚本更新」。

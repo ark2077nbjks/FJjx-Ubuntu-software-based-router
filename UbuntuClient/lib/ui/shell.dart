@@ -1,0 +1,556 @@
+// 外壳：FlClash 同款 prism_ui NavigationSidebar（展开/收起）+ 顶栏 + 环境光背景。
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/icons/icons.dart';
+import 'package:prism_ui/prism_ui.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../core/app_state.dart';
+import 'glyphs.dart';
+import 'pages/components_page.dart';
+import 'pages/connect_page.dart';
+import 'pages/devices_page.dart';
+import 'pages/overview_page.dart';
+import 'pages/system_page.dart';
+import 'pages/wireless_page.dart';
+import 'widgets.dart';
+import 'breakpoints.dart';
+
+class NavItem {
+  final Glyph glyph;
+  final String label;
+  final String desc;
+  const NavItem(this.glyph, this.label, this.desc);
+}
+
+const List<NavItem> kNavItems = [
+  NavItem(AppGlyphs.dashboard, '总览', '外网、网口与运行状态'),
+  NavItem(AppGlyphs.devices, '设备', '在线设备、黑名单与静态租约'),
+  NavItem(AppGlyphs.wifi, '无线', '当前频段与 2.4G / 5G 切换'),
+  NavItem(AppGlyphs.puzzle, '组件', '基础 / 认证 / 伪装 / 自定义组件的开关与卸载重装'),
+  NavItem(AppGlyphs.settings, '系统', '重启、快照与备份'),
+  NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
+];
+
+class Shell extends StatefulWidget {
+  final AppState state;
+  final int initialIndex;
+  const Shell({super.key, required this.state, this.initialIndex = 0});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  /// 窗口比这个窄时侧栏自动收起（重新变宽时自动展开）。
+  static const double kSidebarAutoCollapseWidth = GrBreakpoints.sidebarAutoCollapse;
+
+  int _index = 0;
+  bool _sidebarExpanded = true;
+  bool? _lastNarrow;
+  bool _autoToggleScheduled = false;
+  StreamSubscription<String>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, kNavItems.length - 1);
+    // 首次按窗口逻辑宽度决定侧栏展开/收起。
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final logicalWidth = view.physicalSize.width / view.devicePixelRatio;
+    _lastNarrow = logicalWidth < kSidebarAutoCollapseWidth;
+    _sidebarExpanded = !(_lastNarrow ?? false);
+    _sub = widget.state.messages.listen((text) {
+      if (!mounted) return;
+      showGrBanner(context, text, error: true);
+    });
+  }
+
+  /// 窗口越过窄/宽阈值时自动收起/展开侧栏（只在越线时动一次，不跟手动切换打架）。
+  void _syncAutoSidebar(double width) {
+    final narrow = width < kSidebarAutoCollapseWidth;
+    if (_lastNarrow == narrow) return;
+    _lastNarrow = narrow;
+    if (_autoToggleScheduled) return;
+    _autoToggleScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoToggleScheduled = false;
+      if (!mounted) return;
+      setState(() => _sidebarExpanded = !narrow);
+    });
+  }
+
+  /// 每页自己的「上次刷新」时间（顶栏 tooltip 用）。
+  DateTime? _syncTimeOf(int i) {
+    final s = widget.state;
+    switch (i) {
+      case 0:
+        return s.lastSync;
+      case 1:
+        return s.devicesSync;
+      case 2:
+        return s.wirelessSync;
+      case 3:
+        return s.componentsSync;
+      case 4:
+        return s.systemSync;
+      default:
+        return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  void _go(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+  }
+
+  /// 顶栏刷新：按当前页刷新对应数据（总览 / 设备；其余页暂刷新总览）。
+  Future<void> _refresh() async {
+    final s = widget.state;
+    if (s.busy || s.connecting) return;
+    if (_index == 1) {
+      await s.refreshDevices();
+    } else if (_index == 2) {
+      await s.refreshWireless();
+    } else if (_index == 3) {
+      await s.refreshComponents();
+    } else if (_index == 4) {
+      await s.refreshSystem();
+    } else {
+      await s.refreshOverview();
+    }
+  }
+
+  Widget _page(AppState s) {
+    switch (_index) {
+      case 0:
+        return OverviewPage(state: s, onNavigate: _go);
+      case 1:
+        return DevicesPage(state: s);
+      case 2:
+        return WirelessPage(state: s);
+      case 3:
+        return ComponentsPage(state: s);
+      case 4:
+        return SystemPage(state: s);
+      default:
+        return ConnectPage(state: s, embedded: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    return AnimatedBuilder(
+      animation: s,
+      builder: (context, _) {
+        final cs = context.colorScheme;
+        if (!s.connected) {
+          return Surface(
+            color: cs.surface,
+            child: Stack(
+              children: [
+                const Positioned.fill(child: _GrAmbient()),
+                Column(
+                  children: [
+                    const _GrTitleBar(),
+                    Expanded(child: ConnectPage(state: s)),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+        final item = kNavItems[_index];
+        final busy = s.busy || s.connecting;
+        return Surface(
+          color: cs.surface,
+          child: Stack(
+            children: [
+              const Positioned.fill(child: _GrAmbient()),
+              Column(
+                children: [
+                  const _GrTitleBar(),
+                  Expanded(
+                    child: LayoutBuilder(
+                builder: (context, constraints) {
+                  _syncAutoSidebar(constraints.maxWidth);
+                  return Row(
+                    children: [
+                      _Sidebar(
+                        state: s,
+                        index: _index,
+                        expanded: _sidebarExpanded,
+                        onToggle: () => setState(() => _sidebarExpanded = !_sidebarExpanded),
+                        onSelect: _go,
+                        onRefresh: _refresh,
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _TopBar(
+                              item: item,
+                              state: s,
+                              onRefresh: _refresh,
+                              syncTime: _syncTimeOf(_index),
+                            ),
+                            if (busy)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: const LinearProgressIndicator(
+                                    minHeight: 3,
+                                    backgroundColor: Color(0x00000000),
+                                  ),
+                                ),
+                              ),
+                            Expanded(child: _page(s)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 环境光背景：深色底上两团柔和的蓝/紫光晕，液态玻璃面板会在上面产生折射与高光。
+class _GrAmbient extends StatelessWidget {
+  const _GrAmbient();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [cs.surface, Color.alphaBlend(cs.primary.withValues(alpha: 0.06), cs.surface)],
+              ),
+            ),
+          ),
+          Positioned(left: -160, top: -150, child: _blob(cs.primary.withValues(alpha: 0.13), 460)),
+          Positioned(right: -120, bottom: -170, child: _blob(const Color(0xFFBF5AF2).withValues(alpha: 0.08), 480)),
+          Positioned(right: 280, top: -180, child: _blob(const Color(0xFF5E5CE6).withValues(alpha: 0.07), 400)),
+        ],
+      ),
+    );
+  }
+
+  Widget _blob(Color color, double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+        ),
+      );
+}
+
+class _Sidebar extends StatelessWidget {
+  final AppState state;
+  final int index;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final void Function(int) onSelect;
+  final VoidCallback onRefresh;
+
+  const _Sidebar({
+    required this.state,
+    required this.index,
+    required this.expanded,
+    required this.onToggle,
+    required this.onSelect,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Surface(
+      color: cs.chromeSurface,
+      shape: BorderDirectional(end: Divider.createBorderSide(context)),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: expanded ? 1.0 : 0.0),
+        duration: const Duration(milliseconds: 250),
+        curve: Easing.standard,
+        builder: (context, p, _) => SizedBox(
+          width: lerpDouble(48, 220, p),
+          child: Column(
+            children: [
+              Expanded(
+                child: NavigationSidebar(
+                  destinations: [
+                    for (final it in kNavItems) SidebarDestination(glyph: it.glyph, label: it.label),
+                  ],
+                  selectedIndex: index,
+                  expanded: expanded,
+                  onSelected: onSelect,
+                  onToggle: onToggle,
+                ),
+              ),
+              _SidebarStatus(state: state, expanded: expanded, onRefresh: onRefresh),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarStatus extends StatelessWidget {
+  final AppState state;
+  final bool expanded;
+  final VoidCallback onRefresh;
+
+  const _SidebarStatus({required this.state, required this.expanded, required this.onRefresh});
+
+  String get _title => state.hostname.isNotEmpty ? state.hostname : state.config.host;
+
+  String get _sub => state.osName.isNotEmpty ? state.osName : 'Ubuntu 软路由';
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    if (!expanded) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: cs.success, shape: BoxShape.circle),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+      child: GrCard(
+        glass: true,
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(12, 9, 6, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: cs.success, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(color: cs.onSurface),
+                  ),
+                ),
+                MinIconButtonTheme(
+                  child: IconButton(
+                    tooltip: '刷新本页数据',
+                    onPressed: (state.busy || state.connecting) ? null : onRefresh,
+                    padding: EdgeInsets.zero,
+                    icon: const GlyphIcon(AppGlyphs.refresh, size: 16),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                _sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  final NavItem item;
+  final AppState state;
+  final VoidCallback onRefresh;
+  final DateTime? syncTime;
+
+  const _TopBar({required this.item, required this.state, required this.onRefresh, this.syncTime});
+
+  String get _syncText {
+    final t = syncTime;
+    if (t == null) return '未刷新';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final busy = state.busy || state.connecting;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 18, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.label,
+                  style: AppTextStyle.pageTitle
+                      .of(context, emphasized: true)
+                      .copyWith(color: cs.onSurface),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.desc,
+                  style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (busy) ...[
+            ActivityIndicator(size: 16, color: cs.primary),
+            const SizedBox(width: 8),
+            Text(
+              state.connecting ? '正在连接软路由…' : '处理中…',
+              style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(width: 6),
+          ],
+          TonalButtonTheme(
+            glass: true,
+            size: TonalButtonSize.bar,
+            child: TonalButtonGroup(
+              size: TonalButtonSize.bar,
+              children: [
+                IconButton(
+                  tooltip: '刷新本页（上次：$_syncText）',
+                  onPressed: busy ? null : onRefresh,
+                  icon: const GlyphIcon(AppGlyphs.refresh),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// 自绘标题栏（F4 / B6 无边框窗口）：高 40；左=标题，空白处按住拖动 / 双击最大化；右=最小化·最大化/还原·关闭。
+class _GrTitleBar extends StatefulWidget {
+  const _GrTitleBar();
+
+  @override
+  State<_GrTitleBar> createState() => _GrTitleBarState();
+}
+
+class _GrTitleBarState extends State<_GrTitleBar> with WindowListener {
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximized();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximized() async {
+    try {
+      final v = await windowManager.isMaximized();
+      if (mounted && v != _maximized) setState(() => _maximized = v);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleMaximize() async {
+    try {
+      if (await windowManager.isMaximized()) {
+        await windowManager.unmaximize();
+      } else {
+        await windowManager.maximize();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _maximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _maximized = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return SizedBox(
+      height: 40,
+      child: Row(
+        children: [
+          const SizedBox(width: 14),
+          GlyphIcon(AppGlyphs.link, size: 14, color: cs.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(
+            'Ubuntu Soft Router',
+            style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSurfaceVariant),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => windowManager.startDragging(),
+              onDoubleTap: _toggleMaximize,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          WindowCaptionButton.minimize(brightness: Brightness.dark, onPressed: windowManager.minimize),
+          _maximized
+              ? WindowCaptionButton.unmaximize(brightness: Brightness.dark, onPressed: _toggleMaximize)
+              : WindowCaptionButton.maximize(brightness: Brightness.dark, onPressed: _toggleMaximize),
+          WindowCaptionButton.close(brightness: Brightness.dark, onPressed: windowManager.close),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+}
