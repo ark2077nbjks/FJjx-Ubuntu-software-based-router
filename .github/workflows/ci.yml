@@ -1,8 +1,16 @@
-name: CI
+name: CI（旧 NetPanel · .NET）
 
+# 旧 NetPanel（.NET / WPF，Windowsfile/）的流水线；monorepo 按路径过滤：
+# 只有 Windowsfile/** 改动时才跑（或手动 workflow_dispatch）。
+# Ubuntu Soft Router 客户端（Flutter）→ ubuntu-client.yml；OpenWrt Lite → openwrt-lite.yml。
 on:
   push:
+    paths:
+      - 'Windowsfile/**'
   pull_request:
+    paths:
+      - 'Windowsfile/**'
+  workflow_dispatch:
 
 jobs:
   build-test-precheck:
@@ -24,22 +32,3 @@ jobs:
       - name: Precheck
         shell: bash
         run: bash tools/precheck.sh
-
-  client-analyze-test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: UbuntuClient
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.3'
-          channel: stable
-          cache: true
-      - name: Pub get
-        run: flutter pub get
-      - name: Analyze
-        run: flutter analyze
-      - name: Test
-        run: flutter test

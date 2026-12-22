@@ -1,0 +1,43 @@
+name: Ubuntu Client CI
+
+# Ubuntu Soft Router 客户端（UbuntuClient/，Flutter）独立流水线。
+# 只在 UbuntuClient/** 变更时跑；不修改、不依赖 ci.yml（旧 NetPanel）与 openwrt-lite.yml。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'UbuntuClient/**'
+      - '.github/workflows/ubuntu-client.yml'
+  pull_request:
+    paths:
+      - 'UbuntuClient/**'
+      - '.github/workflows/ubuntu-client.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ubuntu-client-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  client-analyze-test:
+    name: 客户端 analyze / test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: UbuntuClient
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
