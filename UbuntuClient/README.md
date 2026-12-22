@@ -23,7 +23,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 ```bash
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 20 个单测
+flutter test             # 21 个单测
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
 ```
@@ -90,7 +90,7 @@ app/
 │  ├─ fonts/                 JetBrainsMono-Regular.ttf + OFL.txt
 │  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
 ├─ windows/runner/           窗口入口（标题 Ubuntu Soft Router、自绘图标 app_icon.ico、版本信息）
-├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）= 20 个单测
+├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）= 21 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
 ├─ THIRD_PARTY.md            第三方组件与许可
 └─ LICENSE                   GPL-3.0
 ```
