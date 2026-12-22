@@ -11,6 +11,8 @@
 //   MemoryInfo                      → 内存（已用/总量，进度条）
 //   ConnectionsTable / ProxyGroups  → 物理网卡表 + 系统信息（窗口够高时出现）
 //   ConnectionStats / ProxySummary  → 在线设备 / 物理网卡 / 服务正常 + 网卡摘要（窗口不够高时）
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
@@ -171,6 +173,13 @@ class _OverviewPageState extends State<OverviewPage> {
   void initState() {
     super.initState();
     widget.state.startSampling();
+    // 联调钩子：USR_OPEN_TREND=1 时自动打开「流量趋势」面板（截图/验收用，不影响正常使用）。
+    if (Platform.environment['USR_OPEN_TREND'] == '1') {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        if (mounted) unawaited(_openTrafficTrend(context, widget.state));
+      });
+    }
   }
 
   @override
@@ -752,6 +761,14 @@ class _SpeedCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
                             style: _Dt.label(context),
+                          ),
+                        ),
+                        Transform.translate(
+                          offset: const Offset(8, 0),
+                          child: _CardIconButton(
+                            glyph: AppGlyphs.dataUsage,
+                            tooltip: '流量趋势',
+                            onPressed: () => _openTrafficTrend(context, state),
                           ),
                         ),
                       ],
@@ -1770,6 +1787,284 @@ class _NicSummaryCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 流量趋势（只读：ctl traffic-report <7|30> → grayrouter-usage.py 的日汇总）
+// 入口：总览两张速率卡标题行的「流量趋势」按钮；打开面板才拉一次，不进总览轮询。
+// ---------------------------------------------------------------------------
+
+Future<void> _openTrafficTrend(BuildContext context, AppState state) {
+  return showGrDetailSheet(
+    context: context,
+    title: '流量趋势',
+    builder: (_) => _TrafficTrendSheet(state: state),
+  );
+}
+
+TextStyle _trafficCap(BuildContext context) => AppTextStyle.caption1
+    .of(context)
+    .toTabular
+    .copyWith(color: context.colorScheme.onSurfaceVariant);
+
+String _trafficPeakLabel(TrafficReport r) {
+  TrafficDay? peak;
+  var best = -1;
+  for (final d in r.days) {
+    final t = d.up + d.down;
+    if (t > best) {
+      best = t;
+      peak = d;
+    }
+  }
+  if (peak == null || best <= 0) return '峰值 —';
+  return '峰值 ${peak.label} · ${_bytesText(best)}';
+}
+
+class _TrafficTrendSheet extends StatefulWidget {
+  final AppState state;
+  const _TrafficTrendSheet({required this.state});
+
+  @override
+  State<_TrafficTrendSheet> createState() => _TrafficTrendSheetState();
+}
+
+class _TrafficTrendSheetState extends State<_TrafficTrendSheet> {
+  @override
+  void initState() {
+    super.initState();
+    // 打开面板才拉一次（不进总览轮询）；沿用上次选的天数。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.state.loadTrafficReport(widget.state.trafficRangeDays);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final cs = context.colorScheme;
+    return AnimatedBuilder(
+      animation: s,
+      builder: (context, _) {
+        final r = s.trafficReport;
+        final downColor = cs.primary;
+        final upColor = cs.success;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedControl<int>(
+              segments: const [(7, '近 7 天'), (30, '近 30 天')],
+              value: s.trafficRangeDays,
+              onChanged: (days) {
+                if (days != s.trafficRangeDays || r == null) s.loadTrafficReport(days);
+              },
+            ),
+            const SizedBox(height: 14),
+            if (s.trafficLoading) ...[
+              const SizedBox(height: 20),
+              Center(child: ActivityIndicator(size: 22, color: cs.primary)),
+              const SizedBox(height: 12),
+              Center(child: Text('正在读取流量汇总…', style: _trafficCap(context))),
+              const SizedBox(height: 20),
+            ],
+            if (s.trafficError.isNotEmpty) ...[
+              Text(
+                '读取失败：${s.trafficError}',
+                style: AppTextStyle.footnote.of(context).copyWith(color: cs.error, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TonalButton(
+                  size: TonalButtonSize.compact,
+                  glyph: AppGlyphs.refresh,
+                  label: '重试',
+                  onPressed: s.trafficLoading ? null : () => s.loadTrafficReport(s.trafficRangeDays),
+                ),
+              ),
+            ],
+            if (s.trafficError.isEmpty && r != null && r.days.isEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '近 ${s.trafficRangeDays} 天暂无流量记录',
+                style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurface),
+              ),
+              const SizedBox(height: 6),
+              Text('设备端 /var/lib/grayrouter/traffic/*.csv 还没有数据。', style: _trafficCap(context)),
+            ],
+            if (s.trafficError.isEmpty && r != null && r.days.isNotEmpty) ...[
+              Row(
+                children: [
+                  Expanded(child: _TrafficStat(label: '下行合计', value: _bytesText(r.totalDown), color: downColor)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _TrafficStat(label: '上行合计', value: _bytesText(r.totalUp), color: upColor)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _TrafficBars(days: r.days, downColor: downColor, upColor: upColor),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _TrafficLegend(color: downColor, label: '下行'),
+                  const SizedBox(width: 14),
+                  _TrafficLegend(color: upColor, label: '上行'),
+                  const Spacer(),
+                  Text(_trafficPeakLabel(r), style: _trafficCap(context)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('共 ${r.days.length} 天有记录（没有流量的日期不在里面）。', style: _trafficCap(context)),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TrafficStat extends StatelessWidget {
+  final String label, value;
+  final Color color;
+  const _TrafficStat({required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: ShapeDecoration(color: SurfaceLevel.inset.colorOf(cs), shape: AppShape.all(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(label, style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: AppTextStyle.title2
+                  .of(context, emphasized: true)
+                  .toTabular
+                  .copyWith(color: cs.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrafficLegend extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _TrafficLegend({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant)),
+      ],
+    );
+  }
+}
+
+/// 堆叠柱：每天一根（下=下行在底、上=上行在顶）；悬停 Tooltip 显示当天数值。
+class _TrafficBars extends StatelessWidget {
+  final List<TrafficDay> days;
+  final Color downColor, upColor;
+  const _TrafficBars({required this.days, required this.downColor, required this.upColor});
+
+  @override
+  Widget build(BuildContext context) {
+    const chartHeight = 150.0;
+    const barSpace = 136.0; // 留 14 给最小柱高的余量，避免 Column 溢出
+    var peak = 0;
+    for (final d in days) {
+      final t = d.up + d.down;
+      if (t > peak) peak = t;
+    }
+    final scale = peak <= 0 ? 1 : peak;
+    final dense = days.length > 16;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: chartHeight,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: Tooltip(
+                    message: '${d.label}  下行 ${_bytesText(d.down)} · 上行 ${_bytesText(d.up)}',
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: dense ? 1.5 : 3),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (d.up > 0)
+                            Container(
+                              height: math.max(2.0, barSpace * d.up / scale),
+                              decoration: BoxDecoration(
+                                color: upColor,
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                              ),
+                            ),
+                          if (d.down > 0)
+                            Container(
+                              height: math.max(2.0, barSpace * d.down / scale),
+                              decoration: BoxDecoration(
+                                color: downColor,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(d.up > 0 ? 0 : 3),
+                                  bottom: const Radius.circular(2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Text(days.first.label, style: _trafficCap(context)),
+            if (days.length > 2) ...[
+              const Spacer(),
+              Text(days[days.length ~/ 2].label, style: _trafficCap(context)),
+            ],
+            const Spacer(),
+            if (days.length > 1) Text(days.last.label, style: _trafficCap(context)),
+          ],
+        ),
+      ],
     );
   }
 }

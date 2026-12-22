@@ -747,3 +747,48 @@ class LogSource {
     return out;
   }
 }
+
+/// `traffic-report <days>`（ctl → grayrouter-usage.py）里的一天：date=YYYYMMDD，up/down=字节。
+class TrafficDay {
+  final String date;
+  final int up, down;
+  const TrafficDay({required this.date, this.up = 0, this.down = 0});
+
+  /// 坐标轴标签：MM-DD。
+  String get label => date.length == 8 ? '${date.substring(4, 6)}-${date.substring(6, 8)}' : date;
+}
+
+/// 近 N 天流量日汇总（只读）。后端只返回有数据的天（rows==0 跳过）→ 日期可能不连续。
+class TrafficReport {
+  final List<TrafficDay> days;
+  final int totalUp, totalDown;
+  const TrafficReport({this.days = const [], this.totalUp = 0, this.totalDown = 0});
+
+  static int _int(Object? v) => v is int ? v : int.tryParse('${v ?? ''}') ?? 0;
+
+  /// 解析 ctl 返回的 JSON；坏 JSON / 非对象 → null。容错：去 BOM、字段缺失按 0、坏日期行跳过。
+  static TrafficReport? parse(String text) {
+    var s = text.trim();
+    if (s.startsWith('\uFEFF')) s = s.substring(1);
+    if (s.isEmpty) return null;
+    final Object? json;
+    try {
+      json = jsonDecode(s);
+    } catch (_) {
+      return null;
+    }
+    if (json is! Map) return null;
+    final days = <TrafficDay>[];
+    final rawDays = json['days'];
+    if (rawDays is List) {
+      for (final d in rawDays) {
+        if (d is! Map) continue;
+        final date = '${d['date'] ?? ''}';
+        if (date.length != 8 || int.tryParse(date) == null) continue;
+        days.add(TrafficDay(date: date, up: _int(d['up']), down: _int(d['down'])));
+      }
+    }
+    days.sort((a, b) => a.date.compareTo(b.date));
+    return TrafficReport(days: days, totalUp: _int(json['total_up']), totalDown: _int(json['total_down']));
+  }
+}

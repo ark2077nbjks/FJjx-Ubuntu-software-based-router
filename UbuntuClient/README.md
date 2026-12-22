@@ -14,7 +14,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 | **设备** | 设备表（`dev-list`：名称/MAC/IP/接入/流量/在线/拉黑）、DHCP 租约、静态租约；拉黑 / 解黑 / 解黑全部、静态租约添加/删除、立即生效（全部先确认，危险动作红色在右） |
 | **无线** | 热点概况（SSID、频段、信道、带宽、功率、国家码、客户端数）、频段+信道切换（5G：36/40/44/48/149/153/157/161/165；2.4G：1–13）、Wi-Fi 客户端（`iw station dump`）、切换说明与变更守卫状态 |
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
-| **系统** | 系统信息（含「客户端 v1.53.3」）、系统操作（重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）、配置快照（保存 / 软恢复 / 恢复）、配置备份（查看 / 保存）、脚本更新回滚、**时间校准**（HTTP Date 对时：显示偏差/来源 + 「校准时间」「启用每小时对时」）、**日志与诊断**（只读：一键体检报告弹窗 + 查看日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
+| **系统** | 系统信息（含「客户端 v1.54.0」）、系统操作（重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）、配置快照（保存 / 软恢复 / 恢复）、配置备份（查看 / 保存）、脚本更新回滚、**时间校准**（HTTP Date 对时：显示偏差/来源 + 「校准时间」「启用每小时对时」）、**日志与诊断**（只读：一键体检报告弹窗 + 查看日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 
 ## 构建（Windows）
 
@@ -23,7 +23,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 ```bash
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 21 个单测
+flutter test             # 23 个单测
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
 ```
@@ -44,6 +44,7 @@ exe 同目录的 `config.json`（不含密码）：
 |---|---|
 | `USR_AUTOCONNECT=1` | 启动即静默连接（config.json 有用户名时） |
 | `USR_START_PAGE=0..5` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 连接） |
+| `USR_OPEN_TREND=1` | 总览加载后自动打开「流量趋势」面板（截图/验收用） |
 
 ## 窗口与响应式
 
@@ -73,6 +74,8 @@ exe 同目录的 `config.json`（不含密码）：
 - **时间源可配置（1.53.3+）**：`/etc/grayrouter/time.conf` 里 `GR_TIME_SOURCES="https://... https://..."`（默认 baidu/qq/aliyun）。
 - **能力发现 ctl（1.53.3+）**：只读 `caps`（CAPS_VERSION / VERSION / `CAP=<命令名>` × N；客户端系统页能力探测首选它，旧包回退 SSH 探针）。
 - **时间 ctl（1.53.1+）**：只读 `time-status`；写 `time-sync`（HTTPS Date 对时，UDP 123 被封时用）、`time-setup`（装并启用 `grayrouter-time.timer`）。
+- **流量趋势 ctl（只读）**：`traffic-report <天数>`（1–400，`grayrouter-usage.py` 的日汇总 JSON `days[{date,up,down}]` + 总计）。总览两张速率卡标题行的「流量趋势」按钮 → 右侧面板：近 7 / 30 天切换、下行/上行合计、堆叠柱状图（悬停看当天数值）、峰值日。打开面板才拉一次，不进轮询。
+- **更新包签名（1.54.0+）**：`script-update`（preview 与 apply）在 `scriptpack.py` 里验 Ed25519 签名（zip 根 `SHA256SUMS.sig`，公钥内置 `TRUSTED_RELEASE_KEYS`）；缺签名/被改/未知 key 退出码 16，降级 17。客户端不用改，照常调 ctl。
 - **组件 ctl（1.53.0+）**：只读 `comp-list`、`comp-detail <id>`；写 `comp-enable` / `comp-disable` / `comp-reinstall` / `comp-remove` `<id>`（id 白名单 `^[a-z][a-z0-9-]{1,31}$`；base 不可卸载、core 不可关闭、usbnet 只可重装）。
 - **写 ctl（全部先弹确认框）**：`dev-block` / `dev-unblock` / `dev-unblock-all`、`lease-set` / `lease-del` / `lease-apply`、`wifi-5g` / `wifi-2g`（120 秒变更守卫：成功自动 `guard-ok`，否则回滚）、`sys-restart` / `sys-power`（`net-restart` / `reboot` / `shutdown`）、`rescue`、`snapshot-save` / `snapshot-restore` / `snapshot-restore-soft`、`backup-save`。
 - **旧机脚本差异**：2026-12-21 真机（11-23 部署）的 ctl 脚本缺 `script-update`、`script-rollback`、`scriptpack-version-set`、`panic`、`prefer`、`checkip`、`preview`、`restore-scripts` → 系统页「脚本更新 / 回滚」自动置灰并列出缺失命令；升级脚本后刷新即自动可用。
@@ -90,7 +93,7 @@ app/
 │  ├─ fonts/                 JetBrainsMono-Regular.ttf + OFL.txt
 │  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
 ├─ windows/runner/           窗口入口（标题 Ubuntu Soft Router、自绘图标 app_icon.ico、版本信息）
-├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）= 21 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
+├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）+ traffic_report_test.dart（2）= 23 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
 ├─ THIRD_PARTY.md            第三方组件与许可
 └─ LICENSE                   GPL-3.0
 ```

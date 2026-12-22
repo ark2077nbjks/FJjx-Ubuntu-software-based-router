@@ -226,6 +226,13 @@ class AppState extends ChangeNotifier {
   List<LogSource> logSources = const [];
   bool logsUnsupported = false; // 旧脚本包：没有 log-sources/diag
 
+  // 流量历史（只读 ctl traffic-report；只在打开「流量趋势」面板时拉，不进轮询）。
+  TrafficReport? trafficReport;
+  int trafficRangeDays = 30;
+  bool trafficLoading = false;
+  String trafficError = '';
+  int _trafficSeq = 0;
+
   /// 客户端本地的两个开关（不改路由器）：总览每 15 秒自动刷新 / 每 2 秒采实时速率。
   bool autoRefresh = true;
   bool liveSpeed = true;
@@ -370,6 +377,11 @@ class AppState extends ChangeNotifier {
     timeStatus = null;
     logSources = const [];
     logsUnsupported = false;
+    trafficReport = null;
+    trafficRangeDays = 30;
+    trafficLoading = false;
+    trafficError = '';
+    _trafficSeq++;
     hostKeyPrompt = null;
     speed.reset();
     _notify();
@@ -642,6 +654,41 @@ class AppState extends ChangeNotifier {
       return '（读取失败：${r.msg.trim().isEmpty ? '退出码 ${r.exit}' : r.msg.trim()}）';
     } catch (_) {
       return null;
+    }
+  }
+
+  /// 读近 [days] 天流量日汇总（只读 ctl `traffic-report <days>`）。
+  /// 面板里可能快速切换 7/30 天：只认最后一次请求（过期响应直接丢弃）。
+  Future<void> loadTrafficReport(int days) async {
+    if (!connected) return;
+    final seq = ++_trafficSeq;
+    trafficRangeDays = days;
+    trafficLoading = true;
+    trafficError = '';
+    _notify();
+    try {
+      final r = await ctl.invoke('traffic-report $days', timeout: const Duration(seconds: 20));
+      if (seq != _trafficSeq) return;
+      if (r.ok) {
+        final parsed = TrafficReport.parse(r.msg);
+        if (parsed == null) {
+          trafficError = '返回内容无法解析';
+        } else {
+          trafficReport = parsed;
+        }
+      } else if (r.state == 'unknown') {
+        trafficError = '当前脚本包还没有 traffic-report（需升级脚本包）';
+      } else {
+        final first = r.msg.trim().split('\n').first;
+        trafficError = first.isEmpty ? '读取失败（退出码 ${r.exit}）' : first;
+      }
+    } catch (e) {
+      if (seq == _trafficSeq) trafficError = '$e';
+    } finally {
+      if (seq == _trafficSeq) {
+        trafficLoading = false;
+        _notify();
+      }
     }
   }
 
