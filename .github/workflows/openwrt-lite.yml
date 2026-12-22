@@ -1,0 +1,114 @@
+name: OpenWrt Lite CI
+
+# GrayRouter OpenWrt Lite（openwrt-lite/：路由器端脚本 + GrayRouter Desk 桌面端）独立流水线。
+# 与仓库既有 ci.yml（Ubuntu NetPanel .NET）互不影响：只在 openwrt-lite/** 变更、
+# 或推 openwrt-lite-v* tag（触发自动发布）时运行；不修改、不依赖 ci.yml。
+
+on:
+  push:
+    paths:
+      - 'openwrt-lite/**'
+      - '.github/workflows/openwrt-lite.yml'
+    tags:
+      - 'openwrt-lite-v*'
+  pull_request:
+    paths:
+      - 'openwrt-lite/**'
+      - '.github/workflows/openwrt-lite.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: openwrt-lite-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: 桌面端 analyze / test / build / package
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: openwrt-lite/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 路由器端脚本语法检查（sh -n）
+        shell: bash
+        working-directory: openwrt-lite
+        run: |
+          set -euo pipefail
+          for f in bootstrap.sh deploy.sh install.sh uninstall.sh \
+                   files/usr/sbin/grayrouter-owrt \
+                   files/etc/init.d/grayrouter-owrt files/etc/init.d/grayrouter-srun files/etc/init.d/ua2f; do
+            sh -n "$f"
+            echo "OK $f"
+          done
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: 生成内置组件包（assets/pkg，不入库）
+        run: python tool/build_pkg_asset.py
+      - name: flutter pub get
+        run: flutter pub get
+      - name: flutter analyze
+        run: flutter analyze
+      - name: flutter test
+        run: flutter test
+      - name: flutter build windows --release
+        run: flutter build windows --release
+      - name: 安装 Inno Setup（编译安装版安装器）
+        run: choco install innosetup -y --no-progress
+      - name: 打包 Release 资产（zip + setup + sha256，纯前端/全量自动判定）
+        run: python tool/pack_release.py
+      - name: 上传构建工件
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-lite-desktop-${{ github.run_id }}
+          path: |
+            _release/grayrouter-desk-*-windows-x64-setup.exe
+            _release/grayrouter-desk-*-windows-x64-setup.exe.sha256
+            _release/grayrouter-desk-*-windows-x64.zip
+            _release/grayrouter-desk-*-windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: 发布 GitHub Release（openwrt-lite-v* tag）
+    if: startsWith(github.ref, 'refs/tags/openwrt-lite-v')
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openwrt-lite-desktop-${{ github.run_id }}
+          path: dist
+      - name: gh release create / upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#openwrt-lite-v}"
+          NOTES="openwrt-lite/releases/release-notes-${VER}.md"
+          FILES=(dist/* LICENSE openwrt-lite/THIRD_PARTY.md)
+          EXTRA=()
+          if [ -f "$NOTES" ]; then EXTRA+=(--notes-file "$NOTES"); else EXTRA+=(--generate-notes); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" \
+              --verify-tag \
+              --title "GrayRouter OpenWrt Lite ${TAG#openwrt-lite-}" \
+              "${EXTRA[@]}"
+          fi

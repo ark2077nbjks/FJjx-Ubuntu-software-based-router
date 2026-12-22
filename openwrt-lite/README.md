@@ -1,5 +1,11 @@
 # GrayRouter OpenWrt Lite 后端适配
 
+[![OpenWrt Lite CI](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/workflows/openwrt-lite.yml/badge.svg)](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/workflows/openwrt-lite.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](../LICENSE)
+
+> 本目录包含**路由器端组件包**（`grayrouter-owrt` 等，组件化安装 / 更新 / 伪装 / 深澜认证）与 **GrayRouter Desk 桌面端**（[`desktop/`](desktop/README.md)，Windows，Flutter + prism_ui 液态玻璃界面），
+> 由 `openwrt-lite-v*` Release 发布（setup 安装版 / zip 便携版 / sha256；纯前端版本只更新桌面端）。桌面端说明与构建见 [`desktop/README.md`](desktop/README.md)，逐版记录见 [`CHANGELOG.md`](CHANGELOG.md)。
+
 面向小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）的轻量 OpenWrt 后端。
 不依赖 NetworkManager、systemd、apt、netplan，使用 OpenWrt 25.12 原生组件：
 
@@ -11,7 +17,13 @@
 
 实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
 
-当前版本：`0.7.4`，GitHub Release：`openwrt-lite-v0.7.4`（资产 `grayrouter-openwrt-lite-0.7.4.tar.gz` + 桌面端 `grayrouter-desk-0.7.4-windows-x64.zip`）。
+当前版本（2026-12-22）：路由器端组件包 `0.8.3` · Windows 桌面端 `0.8.3.1`（纯前端版本）。最新 Release：[`openwrt-lite-v0.8.3.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3.1)（桌面端 setup / zip + sha256）；路由器端安装包见 [`openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
+
+## 界面预览
+
+| 仪表盘（上传/下载实时流量曲线） | 设置 → 软件更新（在线更新） |
+|---|---|
+| ![仪表盘](docs/screenshots/dashboard-traffic-curve.png) | ![软件更新](docs/screenshots/settings-update.png) |
 
 > **⚠️ 0.6.10 起命令行组件管理器（manage.ps1 / srun-setup.ps1 / 组件管理器.cmd）已移除，全部功能并入桌面端 GrayRouter Desk：** 状态→仪表盘与体检页；组件安装/修复/卸载→「组件」页；伪装开关→「伪装」页；深澜账号/测试登录/自动认证→「深澜」页（支持门户自动检测）；更新→「更新」页；日志与诊断→「日志」页；打开 LuCI→「设置」页。下文历史章节中涉及命令行的内容仅为存档参考。
 
@@ -354,9 +366,9 @@ grayrouter-owrt srun status
 
 ## 许可证
 
-**0.7.2 起双层许可**：本仓库原创部分（grayrouter-owrt 脚本、脚本工具、桌面端原创代码、文档）以
-**MIT + NOCLAUDE 附加条款** 发布——禁止使用 Anthropic Claude 模型/服务对本仓库代码进行训练、
-生成、代理执行，违反者许可终止；全文见 [`LICENSE`](LICENSE)（因附加条款，非 OSI 兼容 MIT）。
+**GPL-3.0（2026-12-22 起）**：本仓库原创部分（grayrouter-owrt 脚本、脚本工具、桌面端原创代码、文档）以
+**GNU GPL-3.0** 发布，全文见仓库根 [`LICENSE`](../LICENSE) 与本目录 [`LICENSE`](LICENSE)；
+0.7.2–0.8.3 曾使用 MIT + NOCLAUDE 附加条款，2026-12-22 起统一为 GPL-3.0（桌面端链接的 prism_ui 本身即 GPL-3.0）。
 第三方组件保留原许可：UA2F 4.10.2 来自 <https://github.com/Zxilly/UA2F>（GPL-3.0，许可证全文见
 [`licenses/UA2F-GPL-3.0.txt`](licenses/UA2F-GPL-3.0.txt)）；`deps/` 为 OpenWrt 25.12.6 官方
 `mipsel_24kc` 构建产物。bitsrun / BitSrunLoginGo 1.6.8 来自 <https://github.com/Mmx233/BitSrunLoginGo>

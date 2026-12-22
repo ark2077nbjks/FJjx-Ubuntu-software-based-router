@@ -1,6 +1,6 @@
 # 第三方组件与许可说明
 
-**双层许可（0.7.2 起）**：本仓库原创部分（grayrouter-owrt 脚本、install.sh 等脚本、desktop/ Flutter 桌面端原创代码、文档）以 **MIT + NOCLAUDE 附加条款** 发布（禁止使用 Anthropic Claude 模型/服务对本仓库代码训练、生成、代理执行），全文见 [`LICENSE`](LICENSE)。下表第三方组件均保留其原始许可，不随本许可变更。
+**许可（2026-12-22 起）**：本仓库原创部分（grayrouter-owrt 脚本、install.sh 等脚本、desktop/ Flutter 桌面端原创代码、文档）以 **GNU GPL-3.0** 发布，全文见仓库根 [`LICENSE`](../LICENSE) 与本目录 [`LICENSE`](LICENSE)（0.7.2–0.8.3 曾为 MIT + NOCLAUDE 附加条款，现已统一改为 GPL-3.0）。下表第三方组件均保留其原始许可，不随本许可变更。
 
 `openwrt-lite/` 随包分发以下第三方二进制/安装包，均为未修改的上游构建产物：
 

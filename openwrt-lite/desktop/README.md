@@ -7,7 +7,7 @@
 - 版本：`0.8.3.1`（**纯前端版本**，版本真源是 `lib/core/config.dart` 的 `kAppVersion`；0.8.3.1 起与路由器端组件包版本 `openwrt-lite/VERSION`（0.8.3）解耦——只更新桌面端，路由器端不改不推；`pubspec.yaml` 按 pub 规范只能写三段+构建号 `0.8.3+5`。0.8.1–0.8.3 为维护版本：验证 0.8.0 起的在线更新链路，0.8.2 起安装器追加 `/LOG=<%TEMP%\GrayRouterDeskUpdate\install.log>`，0.8.3 起应用写 `%TEMP%\GrayRouterDeskUpdate\update-trace.log` 排查日志。**注意**：0.8.3 及更早的客户端只认三段 tag，看不到 `openwrt-lite-v0.8.3.1`，需手动装一次本版；0.8.3.1 起在线更新同时识别三/四段 tag）
 - 发布物：`grayrouter-desk-0.8.3.1-windows-x64-setup.exe`（**安装版**：Inno Setup 安装到 `%LOCALAPPDATA%\Programs\GrayRouterDesk`，带卸载器与快捷方式；设置 → 软件更新 的「桌面端在线更新」可一键下载、静默更新并自动重启）、`grayrouter-desk-0.8.3.1-windows-x64.zip`（**便携版**：前端 + 后端一体包，内置路由器端安装包 v0.8.3，解压后双击 `grayrouter_desk.exe`；便携版不自动替换文件，在线更新时打开发布页）。纯前端版本不重发路由器端 `grayrouter-openwrt-lite-0.8.3.tar.gz`（0.8.3 的仍有效）
 - 页面：0.7.8 起为 **4 页**——仪表盘 / 组件（伪装+深澜并入，折叠式配置+导出导入）/ 体检 / 设置（顶部 5 段切换：连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新）
-- 许可：原创部分 MIT + NOCLAUDE（见仓库 `openwrt-lite/LICENSE`）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
+- 许可：**GNU GPL-3.0**（见仓库根 `LICENSE` / `openwrt-lite/LICENSE`；0.7.2–0.8.3 曾为 MIT+NOCLAUDE，2026-12-22 起统一为 GPL-3.0）；prism_ui / FlClash 图标 GPL-3.0，随包全文见 `assets/licenses/`
 - 路由器端要求：`grayrouter-owrt` **0.5.0+**（`capabilities --json`、`component list/status --json`、
   `check-config --json`、`component update --from ... --expect-version ... --json`）。0.7.1 起仪表盘卡片右上角「>」详情面板的内存细分 / 进程占用 / 逐接口字节需路由器端 **0.7.1+**（旧版对应行显示「—」）。
   若路由器上还是 0.4.x（没有这些机读接口），概览页会显示「未安装基础组件」，点「上传安装包并安装」即可升级到内置版本。

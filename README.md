@@ -1,5 +1,12 @@
 # 校园网软路由一体包
 
+> **本仓库包含两个独立产品，分别面向两台设备；Release 按 tag 前缀区分：**
+>
+> | 产品 | 设备 | 入口 |
+> |---|---|---|
+> | **GrayRouter OpenWrt Lite**：组件化伪装 / 校园网认证（路由器端 CLI + GrayRouter Desk 桌面端，FlClash 同款液态玻璃界面） | 小米路由器 4A 百兆版（R4AC，OpenWrt） | [openwrt-lite/README.md](openwrt-lite/README.md) · Release `openwrt-lite-v*` · 当前 0.8.3.1 |
+> | **Ubuntu 校园网软路由 + NetPanel**：把 Ubuntu 小主机变成能共享校园网的软路由，配 Windows 面板 | Ubuntu 小主机 | 本文下方说明 · Release `v1.52.*` |
+
 把一台 Ubuntu 小主机变成**能共享校园网的软路由**，并配一个 Windows 桌面面板来查看状态、管理网卡、测速、部署。
 整套东西**双击安装、中文界面、不需要命令行经验**。
 
@@ -346,4 +353,4 @@ SSH 没通。检查地址对不对、那台机器有没有开 SSH（`sudo system
 
 ## 许可
 
-自用分享，随便改。出问题自己担，别拿去卖。
+本仓库原创代码（Ubuntu 软路由脚本、NetPanel 面板、GrayRouter OpenWrt Lite 路由器端与 GrayRouter Desk 桌面端、文档）自 2026-12-22 起以 **GNU GPL-3.0** 发布，全文见 [`LICENSE`](LICENSE)。第三方组件保留各自许可，完整清单见 [`openwrt-lite/THIRD_PARTY.md`](openwrt-lite/THIRD_PARTY.md)。
