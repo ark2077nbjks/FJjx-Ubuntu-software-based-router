@@ -1,6 +1,6 @@
 // Ubuntu Soft Router 入口：加载配置 → prism_ui（FlClash 同款液态玻璃）外壳。
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -24,6 +24,34 @@ Future<void> main() async {
   }
   final startPage = int.tryParse(Platform.environment['USR_START_PAGE'] ?? '') ?? 0;
   runApp(UsrApp(state: state, initialPage: startPage));
+  // 联调钩子：USR_TEST_MIN=1 → 最小化/还原窗口并写 min_probe.txt（验证「最小化暂停采样」，正常使用不触发）。
+  if (Platform.environment['USR_TEST_MIN'] == '1') {
+    unawaited(_minimizeProbe(state));
+  }
+}
+
+/// 联调探针：记下 connected / samplingActive / windowHidden 在「最小化前 → 最小化后 → 还原后」的变化。
+/// 结果写到进程当前目录 min_probe.txt（只在 USR_TEST_MIN=1 时跑）。
+Future<void> _minimizeProbe(AppState state) async {
+  final out = StringBuffer();
+  void log(String tag) => out.writeln(
+      '$tag connected=${state.connected} sampling=${state.samplingActive} hidden=${state.windowHidden}');
+  log('boot');
+  await Future<void>.delayed(const Duration(seconds: 6));
+  log('t6-before-minimize');
+  try {
+    await windowManager.minimize();
+  } catch (_) {}
+  await Future<void>.delayed(const Duration(seconds: 2));
+  log('minimized+2s');
+  try {
+    await windowManager.restore();
+  } catch (_) {}
+  await Future<void>.delayed(const Duration(seconds: 2));
+  log('restored+2s');
+  try {
+    await File('min_probe.txt').writeAsString(out.toString());
+  } catch (_) {}
 }
 
 class UsrApp extends StatelessWidget {

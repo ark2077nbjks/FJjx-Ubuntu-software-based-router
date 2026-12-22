@@ -43,7 +43,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WindowListener {
   /// 窗口比这个窄时侧栏自动收起（重新变宽时自动展开）。
   static const double kSidebarAutoCollapseWidth = GrBreakpoints.sidebarAutoCollapse;
 
@@ -52,6 +52,7 @@ class _ShellState extends State<Shell> {
   bool? _lastNarrow;
   bool _autoToggleScheduled = false;
   StreamSubscription<String>? _sub;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
@@ -66,6 +67,14 @@ class _ShellState extends State<Shell> {
       if (!mounted) return;
       showGrBanner(context, text, error: true);
     });
+    // 最小化 / 还原 → 暂停 / 恢复采样（与 _GrTitleBarState 的 listener 并存）。
+    windowManager.addListener(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (await windowManager.isMinimized()) widget.state.setWindowHidden(true);
+      } catch (_) {}
+    });
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycleState);
   }
 
   /// 窗口越过窄/宽阈值时自动收起/展开侧栏（只在越线时动一次，不跟手动切换打架）。
@@ -103,8 +112,26 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    windowManager.removeListener(this);
+    _lifecycle?.dispose();
     _sub?.cancel();
     super.dispose();
+  }
+
+  // ---- 窗口最小化 / 隐藏 / 锁屏 → 暂停采样（PLAN-锁屏与最小化暂停采样-v1.md） ----
+  @override
+  void onWindowMinimize() => widget.state.setWindowHidden(true);
+
+  @override
+  void onWindowRestore() => widget.state.setWindowHidden(false);
+
+  /// 只认 hidden / paused（最小化 / 锁屏 / 睡眠）；inactive 只是失焦（切到别的窗口），不暂停。
+  void _onLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) {
+      widget.state.setWindowHidden(true);
+    } else if (s == AppLifecycleState.resumed) {
+      widget.state.setWindowHidden(false);
+    }
   }
 
   void _go(int i) {

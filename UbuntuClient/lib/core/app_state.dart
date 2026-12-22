@@ -172,6 +172,10 @@ class SpeedTracker {
 }
 
 /// 全应用状态（轻量 ChangeNotifier）：连接配置、SSH/ctl 客户端、总览数据。
+/// 采样闸门（纯函数，可单测）：总览页挂载 && 窗口未隐藏 && 已连接 才采样。
+bool samplingGate({required bool pageMounted, required bool windowHidden, required bool connected}) =>
+    pageMounted && !windowHidden && connected;
+
 class AppState extends ChangeNotifier {
   AppConfig config;
   final SshClient ssh = SshClient();
@@ -243,6 +247,14 @@ class AppState extends ChangeNotifier {
   Timer? _autoTimer;
   bool _speedBusy = false;
   bool _autoBusy = false;
+  bool _samplingWanted = false; // 总览页挂载中（startSampling / stopSampling 维护）
+  bool _windowHidden = false; // 窗口最小化 / 隐藏（Shell 的 WindowListener + 生命周期回调维护）
+
+  /// 采样定时器是否在跑（联调钩子 / 测试观察用）。
+  bool get samplingActive => _speedTimer != null;
+
+  /// 窗口当前是否被当作「隐藏」（最小化，或生命周期 hidden / paused）。
+  bool get windowHidden => _windowHidden;
 
   bool _disposed = false;
   final _messages = StreamController<String>.broadcast();
@@ -792,16 +804,33 @@ class AppState extends ChangeNotifier {
   // ---------- 总览采样（页面挂载时启动，卸载时停止） ----------
 
   void startSampling() {
-    _cancelTimers();
-    if (!connected) return;
-    // 离开总览页期间不采样：重新进入时先重设基线，避免把空档算成一个超低速率点。
-    speed.rebase();
-    _speedTimer = Timer.periodic(const Duration(seconds: 2), (_) => _speedTick());
-    _autoTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoTick());
+    _samplingWanted = true;
+    _syncSampling();
   }
 
   void stopSampling() {
-    _cancelTimers();
+    _samplingWanted = false;
+    _syncSampling();
+  }
+
+  /// 窗口最小化 / 隐藏 / 锁屏（Shell 的 WindowListener 与 AppLifecycleListener 调它）→ 暂停或恢复采样。
+  void setWindowHidden(bool hidden) {
+    if (_windowHidden == hidden) return;
+    _windowHidden = hidden;
+    _syncSampling();
+  }
+
+  /// 采样闸门：总览页挂载 && 窗口没被隐藏 && 已连接。只在「停 → 启」时 rebase 一次（不重置已有曲线）。
+  void _syncSampling() {
+    final want = samplingGate(pageMounted: _samplingWanted, windowHidden: _windowHidden, connected: connected);
+    if (want && _speedTimer == null) {
+      // 离开总览 / 最小化 / 锁屏期间不采样：重新开始时先重设基线，避免把空档算成一个超低速率点。
+      speed.rebase();
+      _speedTimer = Timer.periodic(const Duration(seconds: 2), (_) => _speedTick());
+      _autoTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoTick());
+    } else if (!want) {
+      _cancelTimers();
+    }
   }
 
   void _cancelTimers() {
