@@ -232,6 +232,17 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## GrayRouter 脚本包 1.55.0 · 2026-12-22
+
+### 组件全量自定义管理（全部可 开/关/重装/卸载）+ 自检组件 selftest
+
+- `grayrouter-components.sh`：`comp_can` 内置组件统一 `en,dis,re,rm`（原来 core 空、usbnet 只 re、其余 base 无 rm）。
+- `usbnet`（模板单元）：开关改用标志文件 `/etc/grayrouter/usbnet.off`（`grayrouter-usbnet-up.sh` 见到就退出）；`eval_state` template 分支：未关闭时按「运行中/可用」计；`comp_files` 加 `/etc/udev/rules.d/70-grayrouter-usbnet.rules`。
+- `core`（ctl 通道）：`enable`→`enable --now grayrouter-ctl.path`；`disable`→`disable`+`stop` 只动 `.path`（**绝不 `--now ctl.service`——那是正在跑本脚本的 oneshot，会自杀**）；`remove`→删两个 unit + daemon-reload；只能 SSH `sudo bash /opt/grayrouter/bin/grayrouter-components.sh enable|reinstall core` 恢复。
+- 新增内置 **自检组件 `selftest`**（`bin/grayrouter-selftest.sh` + `grayrouter-selftest.service`，oneshot+RemainAfterExit，no-op 不联网）：用来验证 开/关/重装/卸载；unit 由 components 脚本现场生成（script-update 不部署 /etc/systemd/system）。
+- 客户端 1.55.0：组件页 core 二次确认 + 成功后弹窗给 SSH 恢复命令；impact 文案补 core/selftest/usbnet；`componentAction` 对 core 的 disable/remove 不再刷新（否则白等 30–60s 超时）。
+- 版本 1.55.0；契约测试常量 1.55.0；`package-files.txt` 加 `bin/grayrouter-selftest.sh`。
+
 ## GrayRouter 脚本包 1.54.0 · 2026-12-22
 
 ### 更新包签名（Ed25519 分离签名）+ 防降级

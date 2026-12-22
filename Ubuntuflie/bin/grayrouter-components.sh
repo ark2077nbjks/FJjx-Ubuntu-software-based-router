@@ -51,7 +51,8 @@ boot|base|开机自启|开机拉起 LAN/AP 与 TTL/伪装规则|service|grayrout
 limit|base|限速恢复|每设备限速（tc）开机重建|enabled|grayrouter-limit.service|@OPT@/bin/grayrouter-limit.sh
 devices|base|设备管理|设备列表/黑名单/静态租约应用|service|grayrouter-devices.service|@OPT@/bin/grayrouter-devices.sh
 lan2|base|LAN-USB 扩展|USB 网口（LAN-USB）规则与开机恢复|service|grayrouter-lan2.service|@OPT@/bin/lan-usb.sh
-usbnet|base|USB 网络共享|USB 共享网络模板单元（按需触发）|template|grayrouter-usbnet@.service|@OPT@/bin/grayrouter-usbnet-up.sh @OPT@/bin/grayrouter-usbnet-now.sh
+usbnet|base|USB 网络共享|USB 共享网络模板单元（按需触发）|template|grayrouter-usbnet@.service|@OPT@/bin/grayrouter-usbnet-up.sh @OPT@/bin/grayrouter-usbnet-now.sh /etc/udev/rules.d/70-grayrouter-usbnet.rules
+selftest|base|自检组件|组件管理自检用（不联网、无副作用）|service|grayrouter-selftest.service|@OPT@/bin/grayrouter-selftest.sh
 auth|auth|深澜认证|校园网认证：bitsrun + grayrouter-auth.sh（面板「立即认证」用）|auth||
 camo|camo|伪装层 UA3F|IPID 重写 + 明文 UA（关闭不影响上网）|service|ua3f.service|@OPT@/bin/ua3f @OPT@/bin/ua3f-rules.sh @ETC@/ua3f.yaml'
 
@@ -65,12 +66,8 @@ is_builtin() { [ -n "$(row_of "$1")" ]; }
 comp_units() { comp_field "$1" 6; }
 comp_kind() { comp_field "$1" 5; }
 comp_can() {
-  case "$1" in
-    core) printf '' ;;
-    usbnet) printf 're' ;;
-    auth|camo) printf 'en,dis,re,rm' ;;
-    *) printf 'en,dis,re' ;;
-  esac
+  # 1.55.0：内置组件全部可 开 / 关 / 重装 / 卸载（core 自锁由 action_exec 特判 + 客户端二次确认兜底）
+  printf 'en,dis,re,rm'
 }
 
 gr_user() { sed -n 's/^GR_USER="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$GR_ETC/ctl.conf" 2>/dev/null | head -1; }
@@ -202,7 +199,10 @@ eval_state() {
     e=$(unit_enabled "$u"); [ "$e" = enabled ] && en=1
     a=$(unit_active "$u"); [ "$a" = failed ] && failed=1
   done
-  if [ "$kind" = enabled ]; then
+  if [ "$kind" = template ]; then
+    # 模板单元（usbnet）没有 [Install]（static）：用 /etc/grayrouter/usbnet.off 当开关
+    if [ "$inst" = 1 ] && [ ! -e "$GR_ETC/usbnet.off" ]; then en=1; run=1; fi
+  elif [ "$kind" = enabled ]; then
     [ "$inst" = 1 ] && [ "$en" = 1 ] && run=1
   else
     a=$(unit_active "$primary"); [ "$a" = active ] && run=1
@@ -244,6 +244,7 @@ backup_component() {
     local u
     for u in $(comp_units "$id"); do printf 'unit|%s|%s|%s\n' "$u" "$(unit_enabled "$u")" "$(unit_active "$u")"; done
     printf 'flag|%s|%s\n' "$GR_ETC/auth.off" "$([ -e "$GR_ETC/auth.off" ] && echo 1 || echo 0)"
+    printf 'flag|%s|%s\n' "$GR_ETC/usbnet.off" "$([ -e "$GR_ETC/usbnet.off" ] && echo 1 || echo 0)"
   } > "$f.meta" 2>/dev/null
   chmod 600 "$f" "$f.meta" 2>/dev/null
   ls -1t "$BACKUP_DIR/$id-"*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do
@@ -300,6 +301,21 @@ custom_action() {
   return $?
 }
 
+# 自检组件（selftest）的 unit：script-update 不部署 /etc/systemd/system，这里现场生成
+selftest_write_unit() {
+  cat > "$GR_UNIT_DIR/grayrouter-selftest.service" <<'UNIT'
+[Unit]
+Description=GrayRouter selftest component (no-op)
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/grayrouter-selftest.sh
+[Install]
+WantedBy=multi-user.target
+UNIT
+  chmod 644 "$GR_UNIT_DIR/grayrouter-selftest.service" 2>/dev/null || true
+}
+
 action_exec() {   # $1=id $2=op
   local id=$1 op=$2 kind units rc p need u
   if ! is_builtin "$id"; then
@@ -311,6 +327,16 @@ action_exec() {   # $1=id $2=op
   case "$op" in
     enable)
       if [ "$kind" = auth ]; then rm -f "$GR_ETC/auth.off"; return 0; fi
+      if [ "$kind" = template ]; then rm -f "$GR_ETC/usbnet.off"; return 0; fi
+      if [ "$id" = selftest ] && [ ! -f "$GR_UNIT_DIR/grayrouter-selftest.service" ]; then
+        selftest_write_unit || return 1
+        $GR_SYSTEMCTL daemon-reload >/dev/null 2>&1
+      fi
+      if [ "$id" = core ]; then
+        # 只动 ctl.path：ctl.service 是正在跑本 ctl 脚本的 oneshot，--now 会把自己杀掉
+        $GR_SYSTEMCTL enable --now grayrouter-ctl.path
+        return $?
+      fi
       $GR_SYSTEMCTL enable --now $units
       rc=$?
       if [ "$id" = camo ] && [ "$rc" -eq 0 ]; then
@@ -324,11 +350,35 @@ action_exec() {   # $1=id $2=op
         : > "$GR_ETC/auth.off"; chmod 644 "$GR_ETC/auth.off" 2>/dev/null || true
         return 0
       fi
+      if [ "$kind" = template ]; then
+        : > "$GR_ETC/usbnet.off"; chmod 644 "$GR_ETC/usbnet.off" 2>/dev/null || true
+        return 0
+      fi
+      if [ "$id" = core ]; then
+        $GR_SYSTEMCTL disable grayrouter-ctl.path >/dev/null 2>&1
+        $GR_SYSTEMCTL stop grayrouter-ctl.path >/dev/null 2>&1
+        return 0
+      fi
       if [ "$id" = camo ] && [ -f "$GR_OPT/bin/ua3f-rules.sh" ]; then bash "$GR_OPT/bin/ua3f-rules.sh" clear; fi
       $GR_SYSTEMCTL disable --now $units
       return $?
       ;;
     reinstall)
+      if [ "$id" = selftest ]; then
+        if [ ! -f "$GR_OPT/bin/grayrouter-selftest.sh" ]; then
+          # 脚本被 remove 删了：从最近的、确实含脚本的组件备份恢复（最新的可能是失败重装留下的空备份）
+          for b in $(ls -1t "$BACKUP_DIR/selftest-"*.tar.gz 2>/dev/null); do
+            if tar tzf "$b" 2>/dev/null | grep -q '^opt/grayrouter/bin/grayrouter-selftest.sh$'; then
+              restore_backup "$b" && break
+            fi
+          done
+        fi
+        [ -f "$GR_OPT/bin/grayrouter-selftest.sh" ] || { echo "缺少 /opt/grayrouter/bin/grayrouter-selftest.sh 且没有含脚本的组件备份（可先在系统页做脚本更新重装脚本包）"; return 1; }
+        [ -f "$GR_UNIT_DIR/grayrouter-selftest.service" ] || selftest_write_unit || return 1
+        $GR_SYSTEMCTL daemon-reload >/dev/null 2>&1
+        $GR_SYSTEMCTL enable --now $units
+        return $?
+      fi
       need=0
       for p in $(comp_backup_paths "$id"); do
         if [ ! -e "$p" ] && [ ! -L "$p" ]; then need=1; break; fi
@@ -342,6 +392,8 @@ action_exec() {   # $1=id $2=op
       fi
       $GR_SYSTEMCTL daemon-reload >/dev/null 2>&1
       if [ "$kind" = auth ]; then rm -f "$GR_ETC/auth.off"; return 0; fi
+      if [ "$kind" = template ]; then rm -f "$GR_ETC/usbnet.off"; return 0; fi
+      if [ "$id" = core ]; then $GR_SYSTEMCTL enable --now grayrouter-ctl.path; return $?; fi
       $GR_SYSTEMCTL enable --now $units || return 1
       if [ "$id" = camo ]; then
         sleep 2
@@ -353,6 +405,20 @@ action_exec() {   # $1=id $2=op
       if [ "$kind" = auth ]; then
         : > "$GR_ETC/auth.off"; chmod 644 "$GR_ETC/auth.off" 2>/dev/null || true
         for p in $(comp_files "$id"); do rm -f "$p"; done
+        return 0
+      fi
+      if [ "$kind" = template ]; then
+        for u in $(comp_units "$id"); do rm -f "$GR_UNIT_DIR/$u"; done
+        for p in $(comp_files "$id"); do rm -f "$p"; done
+        $GR_SYSTEMCTL daemon-reload >/dev/null 2>&1
+        command -v udevadm >/dev/null 2>&1 && udevadm control --reload >/dev/null 2>&1
+        return 0
+      fi
+      if [ "$id" = core ]; then
+        $GR_SYSTEMCTL disable grayrouter-ctl.path >/dev/null 2>&1
+        $GR_SYSTEMCTL stop grayrouter-ctl.path >/dev/null 2>&1
+        rm -f "$GR_UNIT_DIR/grayrouter-ctl.path" "$GR_UNIT_DIR/grayrouter-ctl.service"
+        $GR_SYSTEMCTL daemon-reload >/dev/null 2>&1
         return 0
       fi
       if [ "$id" = camo ] && [ -f "$GR_OPT/bin/ua3f-rules.sh" ]; then bash "$GR_OPT/bin/ua3f-rules.sh" clear; fi

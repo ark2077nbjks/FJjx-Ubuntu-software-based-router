@@ -46,6 +46,7 @@ bin/grayrouter-restore-scripts.sh
 bin/grayrouter-restore.sh
 bin/grayrouter-roles.sh
 bin/grayrouter-rollback.sh
+bin/grayrouter-selftest.sh
 bin/grayrouter-snapshot.sh
 bin/grayrouter-sqm.service
 bin/grayrouter-sqm.sh

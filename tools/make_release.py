@@ -96,7 +96,7 @@ def main() -> None:
         # 新嵌入包必须由当前受控清单生成，并与源文件、包内清单和摘要逐项一致。
         prepare_router_candidate.validate(embedded_asset, source_root)
         with zipfile.ZipFile(embedded_asset) as archive:
-            roots = {name.split("/", 1)[0] for name in archive.namelist()}
+            roots = {name.split("/", 1)[0] for name in archive.namelist() if "/" in name}  # 根级 SHA256SUMS.sig 不算版本目录
         embedded_version = next(iter(roots)).removeprefix("GrayRouter-")
         embedded_kind = "router-safety-candidate"
 

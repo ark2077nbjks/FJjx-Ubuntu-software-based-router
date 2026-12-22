@@ -4,6 +4,8 @@
 #   想用它当出口，只能由 grayrouter-wanfail.sh 显式加路由（切不通会被拒）
 # 由 udev 触发（grayrouter-usbnet@<iface>.service）
 set -uo pipefail
+# 组件页「关闭 USB 网络共享」→ /etc/grayrouter/usbnet.off：直接退出（不建连接、不上线）
+[ -e /etc/grayrouter/usbnet.off ] && exit 0
 IF="${1:-}"
 [ -z "$IF" ] && exit 0
 [ -d "/sys/class/net/$IF" ] || exit 0
