@@ -6,6 +6,8 @@ name: OpenWrt Lite CI
 
 on:
   push:
+    # 必须同时写 branches：GitHub 里 push 只写 tags 不写 branches 时，分支推送不会触发。
+    branches: [main]
     paths:
       - 'openwrt-lite/**'
       - '.github/workflows/openwrt-lite.yml'
