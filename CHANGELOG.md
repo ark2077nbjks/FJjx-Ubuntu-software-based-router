@@ -232,6 +232,34 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## Ubuntu Soft Router 客户端 1.55.2 · 2026-12-23
+
+### 设备类型识别 +「只连 Ubuntu」门禁
+
+- `lib/core/device_type.dart`（新）：`classifyBanner` / `bannerBlocksConnect` / `bannerBadge`、`parseDeviceProbe`（`##K/##ID/##GR`：`uname -s` + `/etc/os-release` 的 ID/PRETTY_NAME + `/var/lib/grayrouter/VERSION`）、`classifyDevice`（grayRouter / ubuntu / otherLinux / unknown）、`DeviceGate.fromBanner` / `fromReport`、`deviceProbeCommand`（只读）。
+- `app_state.dart`：`connect()` 加 L1 banner 预检（dropbear / 未标 Ubuntu 的 OpenSSH → `deviceGate` 卡片，**不发起 SSH、不发凭据**；banner 读不到 → 不拦；配置不完整 → 跳过预检）+ L2 认证后 os-release 判定（非 Ubuntu → `ssh.close()` + gate）；`approveDeviceGateAndConnect()` / `dismissDeviceGate()`；放行按 `host:port` 只对当前目标有效，`disconnect()` 复位。
+- `connect_page.dart`：`_DeviceGateCard`（[仍然连接（不推荐）] / [取消|知道了]）、`_CandidateRow` 类型徽标（`非 Ubuntu 设备 · Dropbear` 红字）、`_IdentityBar` 按类型变色（绿 Ubuntu 软路由 / 橙 Ubuntu 无脚本包 / 红 非 Ubuntu 已放行）。
+- 版本 1.55.2（pubspec `1.55.2+1`）；`test/device_type_test.dart` 9 条 → 40 单测；analyze 0；test 40/40；截图 `screenshots/38-*.png`。
+
+## Ubuntu Soft Router 客户端 1.55.1 · 2026-12-23（补记）
+
+- 连接探测（自动发现·轻量）P1：`lib/core/net_probe.dart`（本机 IPv4 / 默认网关 PowerShell Get-NetRoute / ARP 邻居 / TCP 22 + SSH banner；`classifyProbeError`、`mergeCandidateSeeds`、`parseArpIps`）；连接页打开自动 `runLightDiscovery()` → 候选（上次地址 / known_hosts / 网关 / ARP）；候选卡点一下填 host；连接失败后 22 端口诊断一句；已连接身份条（GrayRouter 版本）。
+- `known_hosts.dart` 加 `keys()`；`USR_NO_AUTOCONNECT=1` 联调钩子；`test/net_probe_test.dart` 5 条 → 31 单测。
+
+## Ubuntu Soft Router 客户端 1.54.2 · 2026-12-22（补记）
+
+- 最小化 / 隐藏暂停采样：`samplingGate(pageMounted, windowHidden, connected)` 纯函数 + `_samplingWanted/_windowHidden`；`WindowListener.onWindowMinimize/onWindowRestore` + `AppLifecycleListener` → `setWindowHidden()`；停→启 `speed.rebase()` 一次；`USR_TEST_MIN=1` 探针（Windows 实测最小化 true→false→true；锁屏不暂停）。
+- `test/sampling_gate_test.dart` 3 条 → 26 单测。
+
+## Ubuntu Soft Router 客户端 1.54.1 · 2026-12-22（补记）
+
+- 前端布局精进 U1–U10：删重复刷新圆钮；系统页 4 个分组；无线说明默认折叠；总览服务 4 格可点跳组件页；「系统信息」→「版本与环境」；快照/备份文案区分；Tooltip 补齐；切页滚动位置保持（`PageStorageKey`）；`_MiniIconButton` 三页重复 → `GrMiniIconButton`；设备页段控（设备｜DHCP 租约｜静态租约）+ 搜索。
+- 版本 1.54.1；单测 23。
+
+## Ubuntu Soft Router 客户端 1.54.0 · 2026-12-22（补记）
+
+- 总览「流量趋势」右侧面板：`traffic-report <days>`（近 7 / 30 天）→ 合计卡 + 堆叠柱状图 + 峰值日；打开面板才拉；`models.dart` 的 `TrafficDay` / `TrafficReport.parse`；`USR_OPEN_TREND=1`；`test/traffic_report_test.dart` 2 条。
+
 ## GrayRouter 脚本包 1.55.0 · 2026-12-22
 
 ### 组件全量自定义管理（全部可 开/关/重装/卸载）+ 自检组件 selftest
