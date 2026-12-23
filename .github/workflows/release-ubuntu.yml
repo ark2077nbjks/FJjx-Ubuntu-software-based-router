@@ -1,0 +1,113 @@
+name: Ubuntu Client Release
+
+# Ubuntu Soft Router 客户端（UbuntuClient/，Flutter）发布流水线。
+# 推 v* tag 触发：构建 Windows 客户端 → 白名单打包 → 拼 SHA256SUMS → 建 GitHub Release；
+# workflow_dispatch 只构建 + 打包（试运行，不发版、不看有没有 release notes 也没有关系——检查步骤会跳过）。
+# 独立新文件：不改动 ci.yml（旧 NetPanel）、ubuntu-client.yml（客户端 CI）、openwrt-lite.yml（另一条线）。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: ubuntu-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  # 脚本包本版未变（GrayRouter 1.55.0）：复用既有 Release 里已签名的包。
+  # 换脚本包版本时改这两项 + 同步 docs/release 说明里的资产表。
+  SCRIPT_PACK_TAG: v1.55.2
+  SCRIPT_PACK_VERSION: '1.55.0'
+
+jobs:
+  release:
+    name: 客户端打包发布
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        working-directory: UbuntuClient
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: UbuntuClient
+        run: flutter analyze
+
+      - name: Test
+        working-directory: UbuntuClient
+        run: flutter test
+
+      - name: Build Windows release
+        working-directory: UbuntuClient
+        run: flutter build windows --release
+
+      - name: Pack client zip (whitelist)
+        run: python tools/pack_ubuntu_client.py
+
+      - name: Check tag / version / release notes
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $src = Get-Content -Raw -Encoding UTF8 UbuntuClient/lib/core/app_version.dart
+          if ($src -notmatch "kAppVersion\s*=\s*'([^']+)'") { throw "读不到 kAppVersion" }
+          $ver = $Matches[1]
+          $tag = "${{ github.ref_name }}"
+          if ("v$ver" -ne $tag) { throw "tag $tag 与客户端版本 v$ver 不一致" }
+          $notes = "docs/release-$tag.md"
+          if (!(Test-Path $notes)) { throw "缺少发布说明 $notes" }
+          Write-Output "ok: tag=$tag version=$ver notes=$notes"
+
+      - name: Fetch signed script pack (unchanged 1.55.0)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path _release | Out-Null
+          gh release download $env:SCRIPT_PACK_TAG --pattern "GrayRouter-$env:SCRIPT_PACK_VERSION.zip" --dir _release --clobber
+          Get-ChildItem _release | ForEach-Object { "$($_.Name)  $($_.Length)" }
+
+      - name: Write SHA256SUMS
+        shell: pwsh
+        run: |
+          Set-Location _release
+          $lines = Get-ChildItem *.zip | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  *$($_.Name)"
+          }
+          [IO.File]::WriteAllText((Join-Path (Get-Location) 'SHA256SUMS'), (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+          Get-Content SHA256SUMS
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          $spver = $env:SCRIPT_PACK_VERSION
+          $title = "Ubuntu Soft Router $ver · 客户端 + 脚本包 $spver"
+          $notes = "docs/release-$tag.md"
+          $files = @(
+            "_release/UbuntuSoftRouter-$ver-windows-x64.zip",
+            "_release/GrayRouter-$spver.zip",
+            "_release/SHA256SUMS",
+            $notes
+          )
+          foreach ($f in $files) { if (!(Test-Path $f)) { throw "缺少释放资产 $f" } }
+          gh release create $tag --title $title --notes-file $notes --verify-tag @files
