@@ -21,7 +21,7 @@ Future<void> main() async {
   final auto = (state.config.autoConnect && Platform.environment['USR_NO_AUTOCONNECT'] != '1') ||
       Platform.environment['USR_AUTOCONNECT'] == '1';
   if (auto && state.config.user.trim().isNotEmpty) {
-    unawaited(state.connect(silent: true));
+    unawaited(_autoConnect(state));
   }
   final startPage = int.tryParse(Platform.environment['USR_START_PAGE'] ?? '') ?? 0;
   runApp(UsrApp(state: state, initialPage: startPage));
@@ -29,6 +29,14 @@ Future<void> main() async {
   if (Platform.environment['USR_TEST_MIN'] == '1') {
     unawaited(_minimizeProbe(state));
   }
+}
+
+/// 启动自动连接；失败且不是「指纹待确认 / 设备门禁」→ 自动跑一次轻量发现，把候选列出来。
+Future<void> _autoConnect(AppState state) async {
+  final ok = await state.connect(silent: true);
+  if (ok || state.connected) return;
+  if (state.hostKeyPrompt != null || state.deviceGate != null) return;
+  if (!state.discoveryRan && !state.discoveryBusy) await state.runLightDiscovery();
 }
 
 /// 联调探针：记下 connected / samplingActive / windowHidden 在「最小化前 → 最小化后 → 还原后」的变化。

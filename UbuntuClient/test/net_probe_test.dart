@@ -57,6 +57,8 @@ void main() {
 
   test('来源标签 / ProbeResult 状态文案', () {
     expect(candidateSourceLabel(CandidateSource.gateway), '默认网关');
+    expect(candidateSourceLabel(CandidateSource.mdns), 'mDNS 服务');
+    expect(candidateSourceLabel(CandidateSource.scan), '局域网扫描');
     const ok = ProbeResult(
       host: 'h',
       port: 22,
@@ -68,5 +70,73 @@ void main() {
     expect(ok.isUbuntu, isTrue);
     expect(ok.statusText, '12 ms');
     expect(const ProbeResult(host: 'h', port: 22, status: ProbeStatus.timeout).statusText, contains('超时'));
+  });
+
+  test('subnetHosts：/24 → 254 个（排除自身 253 个）；/16 收敛到 /24；/25 → 126；非法 → 空', () {
+    final all24 = subnetHosts('192.168.60.52');
+    expect(all24.length, 254);
+    expect(all24.first, '192.168.60.1');
+    expect(all24.last, '192.168.60.254');
+    final noSelf = subnetHosts('192.168.60.52', prefix: 24, excludeIp: '192.168.60.52');
+    expect(noSelf.length, 253);
+    expect(noSelf.contains('192.168.60.52'), isFalse);
+    expect(subnetHosts('10.1.2.3', prefix: 16).length, 254); // 大网收敛到 /24
+    expect(subnetHosts('192.168.1.5', prefix: 25).length, 126);
+    expect(subnetHosts('192.168.1.5', prefix: 30).length, 2);
+    expect(subnetHosts('bad'), isEmpty);
+  });
+
+  test('isPrivateIpv4 / pickScanAddress：只认私网，优先网关同 /24 的地址', () {
+    expect(isPrivateIpv4('192.168.1.1'), isTrue);
+    expect(isPrivateIpv4('10.0.0.1'), isTrue);
+    expect(isPrivateIpv4('172.16.0.1'), isTrue);
+    expect(isPrivateIpv4('172.31.255.1'), isTrue);
+    expect(isPrivateIpv4('172.32.0.1'), isFalse);
+    expect(isPrivateIpv4('8.8.8.8'), isFalse);
+    expect(pickScanAddress(['10.149.31.48', '192.168.60.52'], gateway: '192.168.60.1'), '192.168.60.52');
+    expect(pickScanAddress(['10.0.0.5']), '10.0.0.5');
+    expect(pickScanAddress(['8.8.8.8', '169.254.1.2'], gateway: '8.8.8.4'), isNull);
+  });
+
+  test('scanSubnet：并发不超过上限、只返回 TCP 通的', () async {
+    var inflight = 0;
+    var peak = 0;
+    final hosts = [for (var i = 1; i <= 20; i++) '10.0.0.$i'];
+    final res = await scanSubnet(
+      hosts: hosts,
+      port: 22,
+      concurrency: 4,
+      timeout: const Duration(milliseconds: 5),
+      probe: (String h, int p, Duration t) async {
+        inflight++;
+        if (inflight > peak) peak = inflight;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        inflight--;
+        final n = int.parse(h.split('.').last);
+        return ProbeResult(host: h, port: p, status: n.isEven ? ProbeStatus.ok : ProbeStatus.timeout);
+      },
+    );
+    expect(peak, lessThanOrEqualTo(4));
+    expect(res.length, 10);
+    expect(res.every((r) => r.ok), isTrue);
+    expect(res.first.host, '10.0.0.2'); // 按地址排序
+  });
+
+  test('scanSubnet：isCancelled → 提前停，不会跑满全部地址', () async {
+    var calls = 0;
+    final hosts = [for (var i = 1; i <= 50; i++) '10.0.0.$i'];
+    final res = await scanSubnet(
+      hosts: hosts,
+      port: 22,
+      concurrency: 2,
+      timeout: const Duration(milliseconds: 5),
+      isCancelled: () => calls >= 4,
+      probe: (String h, int p, Duration t) async {
+        calls++;
+        return ProbeResult(host: h, port: p, status: ProbeStatus.ok);
+      },
+    );
+    expect(calls, lessThan(50));
+    expect(res.length, calls);
   });
 }

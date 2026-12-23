@@ -1,21 +1,25 @@
-// 连接探测（自动发现·轻量版）：本机网络 / 默认网关 / ARP 邻居 / TCP 22 + SSH banner。
-// 只读、无副作用：只做本机查询与 TCP 连接/读 banner（不登录、不发应用数据）。
-// 依据 PLAN-连接检测与自动发现-v1.md §3/§9。
+// 连接探测（自动发现）：本机网络 / 默认网关 / ARP 邻居 / mDNS / 局域网扫描 / TCP 22 + SSH banner。
+// 只读、无副作用：只做本机查询、组播查询与 TCP 连接/读 banner（不登录、不发应用数据）。
+// 依据 PLAN-连接检测与自动发现-v1.md §3/§9，P2 见 §11。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:multicast_dns/multicast_dns.dart';
+
 /// 探测结论。
 enum ProbeStatus { ok, refused, timeout, unreachable, error }
 
-/// 候选来源（枚举顺序 = 优先级：history > known > gateway > arp）。
-enum CandidateSource { history, known, gateway, arp }
+/// 候选来源（枚举顺序 = 优先级：history > known > gateway > arp > mdns > scan）。
+enum CandidateSource { history, known, gateway, arp, mdns, scan }
 
 String candidateSourceLabel(CandidateSource s) => switch (s) {
       CandidateSource.history => '上次地址',
       CandidateSource.known => '已信任主机',
       CandidateSource.gateway => '默认网关',
       CandidateSource.arp => '局域网邻居',
+      CandidateSource.mdns => 'mDNS 服务',
+      CandidateSource.scan => '局域网扫描',
     };
 
 class LocalNet {
@@ -222,4 +226,196 @@ Future<ProbeResult> probeHost(String host, int port, {Duration timeout = const D
   } finally {
     sock?.destroy();
   }
+}
+
+// ---------- 局域网扫描（用户点「扫描局域网」才跑；只 TCP 22 + banner，不登录） ----------
+
+/// IPv4 → 32 位整数；非法 → null。
+int? ipv4ToInt(String ip) {
+  final p = ip.trim().split('.');
+  if (p.length != 4) return null;
+  var v = 0;
+  for (final x in p) {
+    final n = int.tryParse(x);
+    if (n == null || n < 0 || n > 255) return null;
+    v = (v << 8) | n;
+  }
+  return v;
+}
+
+String _intToIpv4(int v) =>
+    '${(v >> 24) & 255}.${(v >> 16) & 255}.${(v >> 8) & 255}.${v & 255}';
+
+/// 私有 IPv4（RFC1918）：10/8、172.16/12、192.168/16。
+bool isPrivateIpv4(String ip) {
+  final v = ipv4ToInt(ip);
+  if (v == null) return false;
+  final a = (v >> 24) & 255;
+  final b = (v >> 16) & 255;
+  if (a == 10) return true;
+  if (a == 172 && b >= 16 && b <= 31) return true;
+  if (a == 192 && b == 168) return true;
+  return false;
+}
+
+/// 扫描主机列表：按本机地址 + 掩码前缀枚举（不含网络号 / 广播号 / 自身）。
+/// 前缀小于 24 → 收敛到本机所在 /24（避免 /16 扫 6 万多个地址）；大于 30 → 按 /30。
+List<String> subnetHosts(String ip, {int prefix = 24, String? excludeIp}) {
+  final v = ipv4ToInt(ip);
+  if (v == null) return const [];
+  final p = prefix < 24 ? 24 : (prefix > 30 ? 30 : prefix);
+  final mask = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF;
+  final base = v & mask;
+  final size = 1 << (32 - p);
+  final skip = excludeIp == null ? null : ipv4ToInt(excludeIp);
+  final out = <String>[];
+  for (var i = 1; i < size - 1; i++) {
+    final x = base + i;
+    if (skip != null && x == skip) continue;
+    out.add(_intToIpv4(x));
+  }
+  return out;
+}
+
+/// 选扫描用的本机地址：优先和网关同 /24 的私网地址；否则第一个私网地址；没有 → null。
+String? pickScanAddress(List<String> addresses, {String? gateway}) {
+  final priv = addresses.where(isPrivateIpv4).toList();
+  if (priv.isEmpty) return null;
+  final gw = gateway == null ? null : ipv4ToInt(gateway);
+  if (gw != null) {
+    final g24 = gw & 0xFFFFFF00;
+    for (final a in priv) {
+      final v = ipv4ToInt(a);
+      if (v != null && (v & 0xFFFFFF00) == g24) return a;
+    }
+  }
+  return priv.first;
+}
+
+/// 读本机某地址的掩码前缀长度（Windows PowerShell / Linux ip；失败 → 24）。
+Future<int> readPrefixLength(String ip) async {
+  try {
+    if (Platform.isWindows) {
+      final r = await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        "(Get-NetIPAddress -AddressFamily IPv4 -IPAddress '$ip' -ErrorAction SilentlyContinue | Select-Object -First 1).PrefixLength",
+      ], stdoutEncoding: utf8).timeout(const Duration(seconds: 4));
+      final n = int.tryParse('${r.stdout}'.trim());
+      if (n != null && n >= 8 && n <= 32) return n;
+    } else if (Platform.isLinux) {
+      final r = await Process.run('ip', ['-o', '-f', 'inet', 'addr', 'show'], stdoutEncoding: utf8)
+          .timeout(const Duration(seconds: 4));
+      final m = RegExp('inet ${RegExp.escape(ip)}/(\\d+)').firstMatch('${r.stdout}');
+      final n = int.tryParse(m?.group(1) ?? '');
+      if (n != null && n >= 8 && n <= 32) return n;
+    }
+  } catch (_) {}
+  return 24;
+}
+
+/// 局域网扫描：对 hosts 逐个 TCP connect + 读 banner（复用 [probeHost]；只读、不登录）。
+/// 并发上限 [concurrency]，单主机 [timeout]；[onProgress] 报进度；[isCancelled] 为真 → 提前停。
+/// [probe] 可注入（单测用，默认 [probeHost]）。只返回 TCP 通了的（probe.ok）。
+Future<List<ProbeResult>> scanSubnet({
+  required List<String> hosts,
+  required int port,
+  int concurrency = 24,
+  Duration timeout = const Duration(milliseconds: 500),
+  void Function(int done, int total)? onProgress,
+  bool Function()? isCancelled,
+  Future<ProbeResult> Function(String host, int port, Duration timeout)? probe,
+}) async {
+  final results = <ProbeResult>[];
+  if (hosts.isEmpty) return results;
+  final probeFn = probe ?? (String h, int p, Duration t) => probeHost(h, p, timeout: t);
+  final n = concurrency < 1 ? 1 : concurrency;
+  var next = 0;
+  var done = 0;
+  Future<void> worker() async {
+    while (true) {
+      if (isCancelled?.call() ?? false) return;
+      final i = next++;
+      if (i >= hosts.length) return;
+      final r = await probeFn(hosts[i], port, timeout);
+      done++;
+      if (r.ok) results.add(r);
+      onProgress?.call(done, hosts.length);
+      if (isCancelled?.call() ?? false) return;
+    }
+  }
+
+  await Future.wait(List.generate(n < hosts.length ? n : hosts.length, (_) => worker()));
+  results.sort((a, b) =>
+      (ipv4ToInt(a.host) ?? 0x7FFFFFFF).compareTo(ipv4ToInt(b.host) ?? 0x7FFFFFFF));
+  return results;
+}
+
+// ---------- mDNS 浏览（用户打开连接页 / 重新查找时顺带跑；只读、静默失败） ----------
+
+/// mDNS 服务类型白名单（RFC 6763 命名；要支持新服务在这里加一行）。
+const List<String> mdnsServiceTypes = ['_grayrouter._tcp', '_ssh._tcp', '_workstation._tcp'];
+
+/// mDNS 浏览：白名单服务类型 → PTR → SRV（端口 / 目标）→ A（IPv4）→ 候选 seed。
+/// 各服务类型并发查询、共用一个总预算（到点 client.stop() 收尾）；
+/// 组播被挡 / 平台不支持 / 超时 → 返回已收到的（可能为空），不抛错。
+Future<List<CandidateSeed>> mdnsSeeds({Duration timeout = const Duration(milliseconds: 1800)}) async {
+  final out = <CandidateSeed>[];
+  final seen = <String>{};
+  final client = MDnsClient();
+  Timer? killer;
+  try {
+    // Windows：默认会连 loopback 一起 joinMulticast → 抛 errno 10042（WSAENOPROTOOPT）；
+    // 只列真实网卡（不含 loopback），实测可正常收 mDNS 响应。
+    await client
+        .start(interfacesFactory: (type) => NetworkInterface.list(type: type, includeLoopback: false))
+        .timeout(timeout);
+    // 注意：lookup 流不会因为收到响应就结束（要等它自己的 5s 计时器），
+    // 所以总预算到了就直接 stop()（会 close 所有 pending 流），不能只靠 Stream.timeout。
+    killer = Timer(timeout, () {
+      try {
+        client.stop();
+      } catch (_) {}
+    });
+    // 各类型并发查询（顺序查的话，第一个没响应就把总预算耗光了，后面的类型永远轮不到）。
+    await Future.wait([
+      for (final type in mdnsServiceTypes) _mdnsBrowseType(client, type, out, seen),
+    ]);
+  } catch (_) {
+    // start 失败（无组播 / 无网卡）→ 静默跳过
+  } finally {
+    killer?.cancel();
+    try {
+      client.stop();
+    } catch (_) {}
+  }
+  return out;
+}
+
+Future<void> _mdnsBrowseType(
+  MDnsClient client,
+  String type,
+  List<CandidateSeed> out,
+  Set<String> seen,
+) async {
+  try {
+    final ptrs = client.lookup<PtrResourceRecord>(ResourceRecordQuery.serverPointer('$type.local'));
+    await for (final ptr in ptrs) {
+      if (ptr.domainName.isEmpty) continue;
+      try {
+        final srv =
+            await client.lookup<SrvResourceRecord>(ResourceRecordQuery.service(ptr.domainName)).first;
+        if (srv.port <= 0 || srv.port > 65535) continue;
+        final ip = await client
+            .lookup<IPAddressResourceRecord>(ResourceRecordQuery.addressIPv4(srv.target))
+            .first;
+        final host = ip.address.address;
+        if (!_validIpv4(host)) continue;
+        final key = '$host:${srv.port}';
+        if (seen.add(key)) {
+          out.add(CandidateSeed(host: host, port: srv.port, source: CandidateSource.mdns));
+        }
+      } catch (_) {}
+    }
+  } catch (_) {}
 }

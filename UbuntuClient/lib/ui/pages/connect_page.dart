@@ -414,10 +414,44 @@ class _CandidatesPanel extends StatelessWidget {
                 size: TonalButtonSize.compact,
                 glyph: AppGlyphs.refresh,
                 label: '重新查找',
-                onPressed: s.discoveryBusy ? null : () => s.runLightDiscovery(),
+                onPressed: s.discoveryBusy || s.scanning ? null : () => s.runLightDiscovery(),
+              ),
+              const SizedBox(width: 6),
+              TonalButton(
+                size: TonalButtonSize.compact,
+                glyph: AppGlyphs.locate,
+                label: '扫描局域网',
+                onPressed: s.discoveryBusy || s.scanning ? null : () => s.scanLan(),
               ),
             ],
           ),
+          if (s.scanning) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                ActivityIndicator(size: 12, color: cs.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.scanTotal > 0 ? '正在扫描局域网 ${s.scanDone}/${s.scanTotal}…' : '正在准备扫描…',
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+                TonalButton(
+                  size: TonalButtonSize.compact,
+                  glyph: AppGlyphs.close,
+                  label: '取消扫描',
+                  onPressed: s.cancelScan,
+                ),
+              ],
+            ),
+          ] else if (s.scanNote.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              s.scanNote,
+              style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
           if (!s.discoveryBusy && list.isEmpty) ...[
             const SizedBox(height: 6),
             Text(

@@ -191,11 +191,22 @@ class AppState extends ChangeNotifier {
   /// SSH 主机指纹待确认（首次连接 / 与记录不一致）——连接页显示提示条。
   SshHostKeyIssue? hostKeyPrompt;
 
-  // 连接探测（自动发现·轻量）：本机网络 + 候选（上次地址 / 已信任主机 / 默认网关 / ARP 邻居）。
+  // 连接探测（自动发现·轻量）：本机网络 + 候选（上次地址 / 已信任主机 / 默认网关 / ARP 邻居 / mDNS）。
   LocalNet? localNet;
   List<NetCandidate> candidates = const [];
   bool discoveryBusy = false;
   String discoveryNote = '';
+
+  // 局域网扫描（P2）：只在用户点「扫描局域网」时跑（TCP 22 + banner，不登录；只扫本机私网 /24）。
+  bool scanning = false;
+  int scanDone = 0;
+  int scanTotal = 0;
+  String scanNote = '';
+  bool _scanCancelled = false;
+  bool _discoveryRan = false;
+
+  /// 本次运行里是否已经跑过轻量发现（autoConnect 失败后的兜底不重复跑）。
+  bool get discoveryRan => _discoveryRan;
 
   // 设备类型识别（认证后 /etc/os-release 权威判定）+「只连 Ubuntu」门禁。
   DeviceReport? device;
@@ -492,12 +503,13 @@ class AppState extends ChangeNotifier {
 
   // ---------- 连接探测（自动发现·轻量） ----------
 
-  /// 轻量发现：读本机网络 → 候选（上次地址 / known_hosts / 默认网关 / ARP 邻居）→ 逐个 TCP 22 + banner。
+  /// 轻量发现：读本机网络 → 候选（上次地址 / known_hosts / 默认网关 / ARP 邻居 / mDNS）→ 逐个 TCP 22 + banner。
   /// 只读：不扫网段、不登录、不试密码。
   Future<void> runLightDiscovery() async {
     if (discoveryBusy || connected) return;
     discoveryBusy = true;
     discoveryNote = '';
+    _discoveryRan = true;
     _notify();
     try {
       final net = await readLocalNetwork();
@@ -519,6 +531,10 @@ class AppState extends ChangeNotifier {
       for (final a in await readArpHosts()) {
         seeds.add(CandidateSeed(host: a, port: defaultPort, source: CandidateSource.arp));
       }
+      // mDNS（P2）：自带超时、失败静默；收不到就只是少一个来源。
+      for (final md in await mdnsSeeds()) {
+        seeds.add(md);
+      }
       final merged = mergeCandidateSeeds(seeds);
       final out = <NetCandidate>[];
       const batch = 8;
@@ -538,6 +554,81 @@ class AppState extends ChangeNotifier {
       discoveryBusy = false;
       _notify();
     }
+  }
+
+  /// 局域网扫描（用户点按钮才跑）：本机地址 + 掩码枚举网段（前缀 < 24 收敛到 /24）→
+  /// 并发 24 / 单主机 500ms 的 TCP 22 + banner（不登录）→ 并入候选（来源「局域网扫描」）。
+  Future<void> scanLan() async {
+    if (scanning || connected) return;
+    scanning = true;
+    _scanCancelled = false;
+    scanDone = 0;
+    scanTotal = 0;
+    scanNote = '';
+    _notify();
+    try {
+      final net = localNet ?? await readLocalNetwork();
+      localNet = net;
+      final ip = pickScanAddress(net.addresses, gateway: net.gateway);
+      if (ip == null) {
+        scanNote = '没有可扫描的局域网地址（先连上软路由的 LAN / Wi-Fi）';
+        return;
+      }
+      final prefix = await readPrefixLength(ip);
+      final hosts = subnetHosts(ip, prefix: prefix, excludeIp: ip);
+      scanTotal = hosts.length;
+      scanDone = 0;
+      _notify();
+      final found = await scanSubnet(
+        hosts: hosts,
+        port: config.port,
+        concurrency: 24,
+        timeout: const Duration(milliseconds: 500),
+        onProgress: (d, t) {
+          scanDone = d;
+          if (d == t || d % 8 == 0) _notify();
+        },
+        isCancelled: () => _scanCancelled,
+      );
+      final byKey = <String, NetCandidate>{
+        for (final c in candidates) '${c.host}:${c.port}': c,
+      };
+      var added = 0;
+      for (final r in found) {
+        final key = '${r.host}:${r.port}';
+        final cur = byKey[key];
+        if (cur == null) {
+          byKey[key] = NetCandidate(
+            seed: CandidateSeed(host: r.host, port: r.port, source: CandidateSource.scan),
+            probe: r,
+            known: KnownHosts.lookup(r.host, r.port) != null,
+          );
+          added++;
+        } else if (!cur.probe.ok) {
+          // 之前探测失败的（例如网关候选超时），用这次扫到的结果补上；来源仍保留更高优先级的那个。
+          byKey[key] = NetCandidate(seed: cur.seed, probe: r, known: cur.known);
+        }
+      }
+      final order = mergeCandidateSeeds(byKey.values.map((c) => c.seed));
+      candidates = [for (final s in order) byKey['${s.host}:${s.port}']!];
+      if (_scanCancelled) {
+        scanNote = '已取消（已扫 $scanDone/$scanTotal，发现 ${found.length} 台）';
+      } else if (found.isEmpty) {
+        scanNote = '扫描完成（$scanTotal 个地址）：没有发现开放 SSH 的主机';
+      } else {
+        scanNote = '扫描完成：发现 ${found.length} 台，新增 $added 个候选';
+      }
+    } catch (e) {
+      scanNote = '扫描失败：$e';
+    } finally {
+      scanning = false;
+      _notify();
+    }
+  }
+
+  /// 取消局域网扫描（正在进行的探测会在当前主机完成后停下）。
+  void cancelScan() {
+    if (scanning) _scanCancelled = true;
   }
 
   // ---------- 总览刷新 ----------

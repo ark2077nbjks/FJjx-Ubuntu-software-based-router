@@ -9,12 +9,12 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 
 | 页 | 内容 |
 |---|---|
-| **连接** | 主机地址 / 端口 / 用户名 / 私钥路径（可选）/ 密码（可选，仅内存不落盘）；「连接并测试」；「启动时自动连接」开关（config.json `autoConnect`）；**SSH 主机指纹 TOFU**：首次连接显示 `SHA256:…` 指纹要求「信任并继续」（存 exe 同目录 `known_hosts.json`），之后自动比对；指纹变了报警并拒绝（防中间人）；**设备类型识别 +「只连 Ubuntu」门禁（1.55.2+）**：连接前 SSH banner 预检（dropbear / 未标 Ubuntu 的 OpenSSH → 直接拦下、不发凭据）→ 认证后 `/etc/os-release` 判定（非 Ubuntu 自动断开；可「仍然连接（不推荐）」，只对当前 host:port 一次） |
+| **连接** | 主机地址 / 端口 / 用户名 / 私钥路径（可选）/ 密码（可选，仅内存不落盘）；「连接并测试」；「启动时自动连接」开关（config.json `autoConnect`）；**SSH 主机指纹 TOFU**：首次连接显示 `SHA256:…` 指纹要求「信任并继续」（存 exe 同目录 `known_hosts.json`），之后自动比对；指纹变了报警并拒绝（防中间人）；**设备类型识别 +「只连 Ubuntu」门禁（1.55.2+）**：连接前 SSH banner 预检（dropbear / 未标 Ubuntu 的 OpenSSH → 直接拦下、不发凭据）→ 认证后 `/etc/os-release` 判定（非 Ubuntu 自动断开；可「仍然连接（不推荐）」，只对当前 host:port 一次）；**连接探测 P2（1.55.3+）**：打开连接页自动 mDNS 浏览（`_grayrouter._tcp` / `_ssh._tcp` / `_workstation._tcp`）+「扫描局域网」按钮（本机私网 /24、TCP 22 并发 24 / 500ms / 可取消）+ 自动连接失败后自动跑一次轻量发现 |
 | **总览** | FlClash 仪表盘同款布局（4 / 2 / 1 列 + standard / compact 密度）：运行状态玻璃卡（主机名、在线、外网 ping、WAN、运行时长、负载·温度）、上传/下载速率（每 2 秒采样 `/proc/net/dev` + LineChart 曲线）、无线频段条（5 GHz / 2.4 GHz，`›` 进无线页）、自动刷新/实时速率开关、内网地址（可复制）、存储与内存进度条（同 FlClash MemoryInfo 样式，点详情从**右侧滑出面板**）、服务状态 7/7、物理网卡表 + 系统信息（窗口够高时）、在线设备/网卡/服务摘要（矮窗口）。**网卡只显示物理网卡**；「在线设备」可点跳设备页，「服务状态」「物理网卡」（摘要卡与表格）可点开右侧详情面板 |
 | **设备** | 顶部段控「设备｜DHCP 租约｜静态租约」+ 搜索框（名称/MAC/IP）；设备表（`dev-list`：名称/MAC/IP/接入/流量/在线/拉黑）、DHCP 租约、静态租约；拉黑 / 解黑 / 解黑全部、静态租约添加/删除、立即生效（全部先确认，危险动作红色在右） |
 | **无线** | 热点概况（SSID、频段、信道、带宽、功率、国家码、客户端数）、频段+信道切换（5G：36/40/44/48/149/153/157/161/165；2.4G：1–13）、Wi-Fi 客户端（`iw station dump`）、切换说明与变更守卫状态（默认折叠，点箭头展开） |
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
-| **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.2」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
+| **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.3」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 
 ## 构建（Windows）
 
@@ -23,7 +23,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 ```bash
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 40 个单测
+flutter test             # 44 个单测
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
 ```
@@ -63,7 +63,7 @@ exe 同目录的 `config.json`（不含密码）：
 
 - **轮询范围（有意，仅总览页）**：2s 速率采样（`/proc/net/dev`）与 15s 自动刷新只在总览页挂载时运行；离开页面即停，回来重设基线并保留曲线。没有全局轮询。
 - **最小化 / 隐藏暂停采样（1.54.2+）**：采样闸门 = 总览挂载 && 窗口未隐藏 && 已连接。`WindowListener.onWindowMinimize/onWindowRestore` + `AppLifecycleListener`（只认 hidden/paused，`inactive` 失焦不算）→ `AppState.setWindowHidden()`；停→启时 `speed.rebase()` 一次。事件不来时退化成原行为。**Windows 实测：最小化/还原生效（USR_TEST_MIN 探针：sampling true→false→true）；锁屏时系统不让 Flutter 报 hidden/paused → 锁屏不暂停**，只保最小化这一半。
-- **连接探测（自动发现·轻量，1.55.1+）**：连接页打开（未连接）自动跑 `net_probe`：本机 IPv4/默认网关（Windows PowerShell `Get-NetRoute`）→ 候选（上次地址 / known_hosts / 网关 / ARP 邻居，`mergeCandidateSeeds` 去重）→ TCP 22 + SSH banner（2s）；候选卡点一下填入 host；连接失败后再测一次 22 端口给诊断一句；已连接时连接页顶部显示「已连接 · Ubuntu 软路由 · GrayRouter x.y.z · hostname」。只读：不扫网段、不登录、不试密码。
+- **连接探测（自动发现，1.55.1+ / P2 1.55.3+）**：连接页打开（未连接）自动跑 `net_probe`：本机 IPv4/默认网关（Windows PowerShell `Get-NetRoute`）→ 候选（上次地址 / known_hosts / 网关 / ARP 邻居 / mDNS，`mergeCandidateSeeds` 去重）→ TCP 22 + SSH banner（2s）；候选卡点一下填入 host；连接失败后再测一次 22 端口给诊断一句；已连接时连接页顶部显示「已连接 · Ubuntu 软路由 · GrayRouter x.y.z · hostname」。**1.55.3 P2**：mDNS 浏览（`multicast_dns`，`_grayrouter._tcp` / `_ssh._tcp` / `_workstation._tcp` 白名单，1.8s 超时静默失败）；「扫描局域网」按钮（按本机地址 + 掩码，前缀 < 24 收敛到本机 /24；并发 24、单主机 500ms、可取消、只 TCP 22 + banner）；autoConnect 失败（非指纹/非门禁）自动跑一次轻量发现。只读：不登录、不试密码。
 - **设备类型识别 +「只连 Ubuntu」门禁（1.55.2+）**：连接前先 TCP 22 读 SSH banner（`classifyBanner`）：含 Ubuntu → 放行；Dropbear / 未标 Ubuntu 的 OpenSSH → **不发起 SSH、不发任何凭据**，弹「目标看起来不是 Ubuntu」卡片（[取消] / [仍然连接（不推荐）]）；banner 读不到 → 不拦。认证后跑只读 `deviceProbeCommand`（`uname -s` + `/etc/os-release` 的 ID/PRETTY_NAME + `/var/lib/grayrouter/VERSION`）：`ID=ubuntu` + 有版本 → 绿条「Ubuntu 软路由 · GrayRouter x.y.z」；`ID=ubuntu` 无脚本包 → 橙条「Ubuntu · 未检测到 GrayRouter 脚本包」；其它 Linux / 未知 → **自动断开** + 门禁卡片（可仍然连接）。放行只对当前 `host:port` 生效，`disconnect()` / 取消即复位。候选行加类型徽标（`非 Ubuntu 设备 · Dropbear` 红字）。
 - **busy 延后刷新**：上一操作还在 busy / connecting 时，切页的静默刷新不丢弃——记入 `AppState._deferredRefresh`，当前操作结束自动重放一次（同一页只排一次）。
 - **ctl 客户端**：`CtlClient.invoke` 默认超时 30s；`invoke` 互斥串行（一次只有一个 ctl 在等）；**只读**命令超时自动换新 rid 重试 1 次，写命令不重试（防重复执行）。
@@ -96,9 +96,9 @@ app/
 │     └─ pages/              connect_page / overview_page / devices_page / wireless_page / components_page / system_page
 ├─ assets/
 │  ├─ fonts/                 JetBrainsMono-Regular.ttf + OFL.txt
-│  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
+│  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、multicast_dns BSD-3-Clause、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
 ├─ windows/runner/           窗口入口（标题 Ubuntu Soft Router、自绘图标 app_icon.ico、版本信息）
-├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）+ traffic_report_test.dart（2）+ sampling_gate_test.dart（3）+ net_probe_test.dart（5）+ device_type_test.dart（9）= 40 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
+├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）+ traffic_report_test.dart（2）+ sampling_gate_test.dart（3）+ net_probe_test.dart（9）+ device_type_test.dart（9）= 44 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
 ├─ THIRD_PARTY.md            第三方组件与许可
 └─ LICENSE                   GPL-3.0
 ```

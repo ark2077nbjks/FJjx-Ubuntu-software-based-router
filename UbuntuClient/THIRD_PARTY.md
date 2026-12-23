@@ -11,6 +11,7 @@
 | dartssh2 | 4.5.0 | pub.dev `dartssh2`（https://pub.dev/packages/dartssh2） | MIT | `assets/licenses/dartssh2-MIT.txt` |
 | window_manager | 0.4.0 | pub.dev `window_manager` | MIT | `assets/licenses/window_manager-MIT.txt` |
 | screen_retriever | 0.1.9 | pub.dev `screen_retriever` | MIT | `assets/licenses/screen_retriever-MIT.txt` |
+| multicast_dns | 0.3.3+1 | pub.dev `multicast_dns`（flutter/core-packages） | BSD-3-Clause | `assets/licenses/multicast_dns-BSD-3-Clause.txt` |
 
 ## 随源码 / 模板引入的第三方代码
 
@@ -37,4 +38,4 @@
 
 - 本项目分发并链接了 GPL-3.0 的 `prism_ui`，并包含 FlClash 派生代码（AppGlyphs、仪表盘布局参照）→ 整体按 **GPL-3.0** 发布（根目录 `LICENSE` 为 GPL-3.0 全文）。
 - 对外分发二进制（exe）时，请同时提供对应源码（本仓库）与本 `THIRD_PARTY.md` / `assets/licenses/` 全文。
-- 本应用运行时 **不引入** `material_ui` / `cupertino_icons`（`pubspec.yaml` 的直接依赖：`prism_ui`、`dartssh2`、`window_manager`、`screen_retriever`）。
+- 本应用运行时 **不引入** `material_ui` / `cupertino_icons`（`pubspec.yaml` 的直接依赖：`prism_ui`、`dartssh2`、`multicast_dns`、`window_manager`、`screen_retriever`）。
