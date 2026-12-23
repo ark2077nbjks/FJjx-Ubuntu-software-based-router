@@ -1,16 +1,18 @@
 name: Ubuntu Client CI
 
 # Ubuntu Soft Router 客户端（UbuntuClient/，Flutter）独立流水线。
-# 只在 UbuntuClient/** 变更时跑；不修改、不依赖 ci.yml（旧 NetPanel）与 openwrt-lite.yml。
+# 只在 UbuntuClient/** 或 tools/** 变更时跑；不修改、不依赖 ci.yml（旧 NetPanel）与 openwrt-lite.yml。
 on:
   push:
     branches: [main]
     paths:
       - 'UbuntuClient/**'
+      - 'tools/**'
       - '.github/workflows/ubuntu-client.yml'
   pull_request:
     paths:
       - 'UbuntuClient/**'
+      - 'tools/**'
       - '.github/workflows/ubuntu-client.yml'
   workflow_dispatch:
 

@@ -94,6 +94,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: 版本一致性检查（check_versions.py）
+        run: python3 tools/check_versions.py --line openwrt --tag "${GITHUB_REF_NAME}"
       - uses: actions/download-artifact@v4
         with:
           name: openwrt-lite-desktop-${{ github.run_id }}

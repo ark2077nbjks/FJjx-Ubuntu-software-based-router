@@ -34,6 +34,10 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Check versions (check_versions.py)
+        if: github.event_name == 'push'
+        run: python tools/check_versions.py --line ubuntu --tag ${{ github.ref_name }}
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'
