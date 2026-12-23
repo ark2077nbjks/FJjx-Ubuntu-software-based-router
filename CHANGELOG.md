@@ -232,6 +232,16 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
+## Ubuntu Soft Router 客户端 1.55.3 · 2026-12-23
+
+### 连接探测 P2：mDNS 浏览 +「扫描局域网」+ autoConnect 失败自动轻量发现
+
+- `lib/core/net_probe.dart`：`CandidateSource` 加 `mdns` / `scan`（标签「mDNS 服务」「局域网扫描」）；`subnetHosts`（掩码收敛 /24、跳网络/广播/自身）、`pickScanAddress`、`readPrefixLength`、`scanSubnet`（并发 24、单主机 500ms、只回成功、可取消）、`mdnsServiceTypes`（`_grayrouter._tcp` / `_ssh._tcp` / `_workstation._tcp`）、`mdnsSeeds`（PTR→SRV→A，三类型并发 + 1.8s 总预算；Windows 用 interfacesFactory 排除 loopback 规避 joinMulticast 10042）。
+- `app_state.dart`：`scanLan()` / `cancelScan()`（只由用户点按钮触发；合并候选，已有失败探测由扫描结果补全并保留更高优先级来源）；`runLightDiscovery()` 并入 `mdnsSeeds()`。`main.dart`：autoConnect 失败（非 hostKeyPrompt / 非 deviceGate）且未跑过发现 → 自动跑一次轻量发现。
+- `connect_page.dart`：候选面板「扫描局域网」按钮 + 扫描进度行（`正在扫描局域网 x/y…` + 取消扫描）+ 结果提示行。
+- 依赖 `multicast_dns 0.3.3+1`（BSD-3，许可文本 `assets/licenses/multicast_dns-BSD-3-Clause.txt`，THIRD_PARTY 同步）。
+- 版本 1.55.3（pubspec `1.55.3+1`）；`test/net_probe_test.dart` 9 条 → 44 单测；analyze 0；test 44/44；真机实测扫描 253 地址约 5.5s 命中 192.168.60.1/.2；autoConnect 失败回退实测通过；截图 `screenshots/40-p2-*.png`（4 张）。
+
 ## Ubuntu Soft Router 客户端 1.55.2 · 2026-12-23
 
 ### 设备类型识别 +「只连 Ubuntu」门禁
