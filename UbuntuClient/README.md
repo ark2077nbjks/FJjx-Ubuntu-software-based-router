@@ -3,6 +3,22 @@
 Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来管理跑 Ubuntu 的软路由。
 后端沿用路由器上已有的 grayrouter 脚本（**SSH + ctl 文件通道**），本客户端不改后端。
 
+## 当前版本与下载（Ubuntu 线，2026-12-23）
+
+| 东西 | 版本 | Release 资产 | 说明 |
+|---|---|---|---|
+| Windows 客户端 **Ubuntu Soft Router** | 1.55.3 | `UbuntuSoftRouter-1.55.3-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 `UbuntuClient/`（Flutter，6 页：连接 / 总览 / 设备 / 无线 / 组件 / 系统） |
+| Ubuntu 脚本包 **GrayRouter** | 1.55.0 | `GrayRouter-1.55.0.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](../Ubuntuflie/) |
+
+- Release 页：[`v1.55.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.3) · 发布说明 [`docs/release-v1.55.3.md`](../docs/release-v1.55.3.md)（上一版 [`docs/release-v1.55.2.md`](../docs/release-v1.55.2.md)）· 校验 `SHA256SUMS`。
+- 客户端首次连上要核对 SSH 主机指纹（TOFU）；脚本包更新会验签并拒绝降级。
+- **客户端 1.55.3（2026-12-23）新增**：连接探测 P2 —— mDNS 服务浏览 + 连接页「扫描局域网」（/24 TCP 22，可取消）+ autoConnect 失败自动轻量发现（非指纹/门禁时）。详见 `../docs/release-v1.55.3.md`。
+- **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `../docs/release-v1.55.2.md`。
+- **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
+
+> **Ubuntu 线（2026-12-23）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.3)**（`UbuntuSoftRouter-1.55.3-windows-x64.zip` + `GrayRouter-1.55.0.zip` + `SHA256SUMS`）：客户端 1.55.3 新增连接探测 P2（mDNS 浏览 +「扫描局域网」+ autoConnect 失败自动轻量发现，2026-12-23）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.3.md`](../docs/release-v1.55.3.md)。
+
+
 界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。
 
 ## 功能（6 页）

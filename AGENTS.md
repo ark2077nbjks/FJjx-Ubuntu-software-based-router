@@ -1,8 +1,32 @@
 # AGENTS.md
 
-给进入本仓库的 AI 代理和人。先读本文件，再读 `docs/PLAN.md`（制作计划：任务、负责人、顺序、验收）、`docs/ARCHITECTURE.md`（结构）和 `docs/HANDOFF.md`（当前进度、未决事项）。
+给进入本仓库的 AI 代理和人。**先读本文件顶部「当前状态」**（两条独立产品线），再读各自产品线的 README；`docs/PLAN.md` 等是旧 NetPanel 时期文档，仅作历史参考。
 
-## 接手第一步（2026-12-07 起，最优先）
+## 当前状态（2026-12-23 起，最优先）
+
+本仓是 monorepo：**两条互相独立的产品线**，各改各的目录、各发各的 Release，可并行开工、并行发版，互不打扰。
+
+| 线 | 只改这些目录 | tag 前缀 | CI / 发布 workflow | 版本源 | CHANGELOG |
+|---|---|---|---|---|---|
+| **Ubuntu 线**（Ubuntu Soft Router 客户端 + GrayRouter 脚本包） | `UbuntuClient/`、`Ubuntuflie/`、`tools/`、`docs/` | `v*`（如 `v1.55.3`） | `ubuntu-client.yml`（CI）/ `release-ubuntu.yml`（推 `v*` tag 自动发布） | 客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION` | `UbuntuClient/CHANGELOG.md` |
+| **OpenWrt 线**（GrayRouter OpenWrt Lite 路由器端 + GrayRouter Desk 桌面端） | `openwrt-lite/` | `openwrt-lite-v*`（如 `openwrt-lite-v0.8.4.1`） | `openwrt-lite.yml`（CI + 推 `openwrt-lite-v*` tag 自动发布） | 桌面端 `openwrt-lite/desktop/lib/core/config.dart` 的 `kAppVersion`；路由器端 `openwrt-lite/VERSION`（与桌面端有意解耦，纯前端版本只升桌面端） | `openwrt-lite/CHANGELOG.md` |
+| 旧 NetPanel（历史，≤1.52.x） | `Windowsfile/` | — | `ci.yml` | — | 根 `CHANGELOG.md` 历史段 |
+
+规矩：
+
+1. **目录边界**：只改自己线的目录；不要顺手改另一条线的文件。两条线都在 `main` 上开发。
+2. **根文件只做索引**：根 `README.md` 不写具体版本号（版本以各线 README / Release 为准）；根 `CHANGELOG.md` 只留历史、不再追加（新条目写各线 CHANGELOG）。
+3. **发布 SOP（各自独立）**：
+   - Ubuntu 线：改 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart` → 写 `docs/release-v<ver>.md` → 更新 `UbuntuClient/CHANGELOG.md` → commit push `main` → `git tag -a v<ver> -m "…"` → `git push origin v<ver>` → `release-ubuntu.yml` 自动构建、打包、写 SHA256SUMS、建 Release。
+   - OpenWrt 线：改 `openwrt-lite/desktop/lib/core/config.dart` 的 `kAppVersion`（路由器端有变再改 `openwrt-lite/VERSION`）→ 写 `openwrt-lite/releases/release-notes-<ver>.md` → 更新 `openwrt-lite/CHANGELOG.md` → commit push `main` → `git tag -a openwrt-lite-v<ver> -m "…"` → `git push origin openwrt-lite-v<ver>` → `openwrt-lite.yml` 自动发布。
+   - 发布前跑 `python tools/check_versions.py --line ubuntu|openwrt`（CI 发布前也会跑）；发布 tag 一律 annotated（`git tag -a`）。
+4. **并行 / 本地**：一任务一分支一 worktree（`git worktree add -b feat/<line>-xxx <目录> origin/main`）；同一分支不能同时在两个 worktree 检出；Ubuntu 线工作目录 `Desktop\Ubuntu soft router\repo`（sparse，不签出 openwrt-lite），OpenWrt 线主工作目录 `E:\Ai laptop work\Orca workplace\ruanluyou\connectinternetplan`；push 前先 `git fetch && git rebase origin/main`。
+5. **GitHub Latest 只有一个**：会在两条线之间跳（谁最后发版谁是 Latest）；更新器/脚本一律按 tag 前缀过滤（`v*` / `openwrt-lite-v*`），不要用 `/releases/latest` 判断某个产品的版本。
+6. **谁可提交**：2026-12-23 起取代 2026-12-07 的「不提交、不推送」旧口径——经所有者授权后，可 commit / push / 打 tag（只动自己线的目录）；未经授权仍按「先方案、后动手」。
+
+> 以下「接手第一步」「项目是什么」是 2026-12-07 NetPanel 时期的旧口径，**已不适用**，保留仅作历史参考。
+
+### 旧：接手第一步（2026-12-07 NetPanel 时期，已不适用）
 
 1. 先读 **`docs/RESUME-GUIDE.md` 顶部**的「最新暂停点」：当前做到哪、恢复后按什么顺序做、所有者当前的明确要求。
 2. 再读 `docs/README.md`（文档地图：每份文档的用途、谁写、更新时机）与 `plan/reviews/待决.md`（需要所有者决定的事）。
@@ -16,9 +40,9 @@
 - 给所有者的话、报告、文档一律中文。
 - 发给另一个 bot 的消息，若它的原会话卡在失败状态会被自动开成**新会话**；要停止或改口径，须用 `--chat <会话 id>` 直接发给仍在 working 的会话，并用 `orca worktree ps` 核对。
 
-## 项目是什么
+### 旧：项目是什么（2026-12-07 NetPanel 时期）
 
-GrayRouter：把一台 Ubuntu 小主机做成共享校园网的软路由，加一个 Windows 桌面面板 NetPanel 来管理它。
+GrayRouter（NetPanel 时代）：
 
 - Windows 面板：`Windowsfile/src/`，WPF，.NET 10（`net10.0-windows`）。
 - Ubuntu 脚本：`Ubuntuflie/`（bash、systemd 单元、nftables、netplan）。
@@ -64,7 +88,7 @@ View (XAML) -> ViewModel -> Service 接口 -> 外部命令 / SSH / 文件
 
 1. **动手前先给方案**（一页以内），等所有者说「可以」再改。
 2. **改任何已有文件前先备份**：同目录 `原名.bak_功能名_时间戳`。
-3. **不提交、不推送、不回退**：不要 `git commit/push/reset/checkout/clean/stash`。工作区里可能有所有者未提交的改动，不要动。提交和推送由所有者决定。
+3. **提交 / 推送**：2026-12-23 起，经所有者授权可 commit / push / 打 tag（只动自己线的目录，见顶部「当前状态」）；未经授权仍不提交、不推送、不回退。工作区里可能有所有者未提交的改动，不要动别人的文件。
 4. **不新增 NuGet 依赖**，要加先说明理由并等批准。当前只批准过：测试项目里的 xUnit 三个包。SSH.NET 有 2 个已知漏洞（NU1903），所有者决定软路由上线前不升级。
 5. **不连软路由，不 SSH**，除非所有者明确指示。真机才能验证的项写进「需要真机验证」清单，不要说成已验证。
 6. 每完成一个里程碑，更新 `docs/HANDOFF.md` 的状态表，并在 `CHANGELOG.md` 追加一节。

@@ -4,10 +4,10 @@
 >
 > | 产品 | 设备 | 入口 |
 > |---|---|---|
-> | **GrayRouter OpenWrt Lite**：组件化伪装 / 校园网认证（路由器端 CLI + GrayRouter Desk 桌面端，FlClash 同款液态玻璃界面） | 小米路由器 4A 百兆版（R4AC，OpenWrt） | [openwrt-lite/README.md](openwrt-lite/README.md) · Release `openwrt-lite-v*` · 当前 0.8.4.1 |
-> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，6 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 当前 **v1.55.3**（客户端 1.55.3 / 脚本包 1.55.0） |
+> | **GrayRouter OpenWrt Lite**：组件化伪装 / 校园网认证（路由器端 CLI + GrayRouter Desk 桌面端，FlClash 同款液态玻璃界面） | 小米路由器 4A 百兆版（R4AC，OpenWrt） | [openwrt-lite/README.md](openwrt-lite/README.md) · Release `openwrt-lite-v*` · 版本见该 README |
+> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，6 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 版本见该 README |
 
-> **Ubuntu 线（2026-12-23）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.3)**（`UbuntuSoftRouter-1.55.3-windows-x64.zip` + `GrayRouter-1.55.0.zip` + `SHA256SUMS`）：客户端 1.55.3 新增连接探测 P2（mDNS 浏览 +「扫描局域网」+ autoConnect 失败自动轻量发现，2026-12-23）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**本文下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看 [`UbuntuClient/README.md`](UbuntuClient/README.md)、发布说明看 [`docs/release-v1.55.3.md`](docs/release-v1.55.3.md)。
+> Ubuntu 线（`UbuntuClient/` 客户端 + `Ubuntuflie/` 脚本包）的当前版本、下载与发布说明见 [`UbuntuClient/README.md`](UbuntuClient/README.md)；历史 NetPanel（`Windowsfile/`，≤1.52.x）说明见本文下方，保留不删。
 
 把一台 Ubuntu 小主机变成**能共享校园网的软路由**，并配一个 Windows 桌面面板来查看状态、管理网卡、测速、部署。
 整套东西**双击安装、中文界面、不需要命令行经验**。
@@ -67,7 +67,7 @@
 
 ## OpenWrt 轻量后端（可选，2026-12-19 新增）
 
-在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本：Windows 桌面端 `0.8.4.1`（纯前端版本，仅桌面端）+ 路由器端组件包 `0.8.3`；最新发布在 [Release `openwrt-lite-v0.8.4.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.4.1)（`grayrouter-desk-0.8.4.1-windows-x64-setup.exe` / `.zip`），路由器安装包 `grayrouter-openwrt-lite-0.8.3.tar.gz` 见 [Release `openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
+在小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）上新增了不依赖 systemd / NetworkManager / apt 的 OpenWrt 25.12 轻量适配层，位于 [`openwrt-lite/`](openwrt-lite/README.md)。原 Ubuntu 后端与 Windows 面板保持不变。当前版本与下载见 [`openwrt-lite/README.md`](openwrt-lite/README.md) 与 [Releases](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases)（tag 前缀 `openwrt-lite-v*`）。
 
 0.3.0 起程序按**组件**管理（基础组件 / 伪装组件 / 深澜认证组件，可随时单独安装、修复、卸载），并附带电脑端全中文**组件管理器**（`openwrt-lite/tools/manage.ps1`，桌面启动器 `组件管理器.cmd`）。0.3.1 起组件管理器会精确检测目标系统是否为 OpenWrt（要求 `/etc/openwrt_release` 中 `DISTRIB_ID='OpenWrt'`，横幅显示系统版本/架构，不是 OpenWrt 则拒绝操作）。0.4.0 起组件管理器会在每个操作前**预检组件是否存在、overlay 空间是否够**（缺组件直接中文提示），并新增**更新 OpenWrt Lite**（菜单 `u`，保留账号与配置）和**配置体检**（菜单 `c`，检测配置够不够并给出结论）。0.5.0 起路由器端提供一整套**机读接口**（`capabilities`、`component status/list/verify`、`check-config`、`component update` 的 `--json`），`install.sh` 带架构守卫并同时适配 `apk`/`opkg`（面向任意 OpenWrt 设备软硬件）；电脑端新增 **GrayRouter Desk 桌面端**（[`openwrt-lite/desktop/`](openwrt-lite/desktop/README.md)，Flutter + dartssh2 直连 SSH，小白双击即用，8 页：概览 / 组件 / 伪装 / 深澜 / 体检 / 更新 / 日志 / 设置），`manage.ps1` 全部动作支持 `-Json` 并保留为命令行/兜底入口。
 0.6.0 起桌面端前端改用 FlClash 同款 **prism_ui** 设计系统（液态玻璃面板/按钮、`NavigationSidebar` 侧栏、自绘 `GlyphIcon` 图标、顶部通知横幅），8 页全部重写为 FlClash 仪表盘风格；路由器端脚本无功能变化，内置安装包同步到 0.6.0。
@@ -136,18 +136,9 @@ grayrouter-owrt component remove camo|srun|base|all [--purge-config]
 
 ---
 
-## 当前版本与下载（Ubuntu 线，2026-12-23）
+## Ubuntu 线（客户端 + 脚本包）
 
-| 东西 | 版本 | Release 资产 | 说明 |
-|---|---|---|---|
-| Windows 客户端 **Ubuntu Soft Router** | 1.55.3 | `UbuntuSoftRouter-1.55.3-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 [`UbuntuClient/`](UbuntuClient/README.md)（Flutter，6 页：连接 / 总览 / 设备 / 无线 / 组件 / 系统） |
-| Ubuntu 脚本包 **GrayRouter** | 1.55.0 | `GrayRouter-1.55.0.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](Ubuntuflie/) |
-
-- Release 页：[`v1.55.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.3) · 发布说明 [`docs/release-v1.55.3.md`](docs/release-v1.55.3.md)（上一版 [`docs/release-v1.55.2.md`](docs/release-v1.55.2.md)）· 校验 `SHA256SUMS`。
-- 客户端首次连上要核对 SSH 主机指纹（TOFU）；脚本包更新会验签并拒绝降级。
-- **客户端 1.55.3（2026-12-23）新增**：连接探测 P2 —— mDNS 服务浏览 + 连接页「扫描局域网」（/24 TCP 22，可取消）+ autoConnect 失败自动轻量发现（非指纹/门禁时）。详见 `docs/release-v1.55.3.md`。
-- **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `docs/release-v1.55.2.md`。
-- **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
+当前版本、下载与发布说明已移到 [`UbuntuClient/README.md`](UbuntuClient/README.md)（各线版本以各线 README / Release 为准）。
 
 ## 快速开始（Ubuntu，历史 · NetPanel 1.52.x 时期）
 
@@ -315,13 +306,23 @@ sudo bash Ubuntuflie/install-devmgr.sh
 
 命令白名单只接受 `aa:bb:cc:dd:ee:ff` 形式的参数，别的格式直接拒绝 —— 面板没法借这条通道执行任意命令。
 
+## 版本 ↔ tag 对照（2026-12-23）
+
+| tag 前缀 / 范围 | 属于 | 说明 |
+|---|---|---|
+| `v1.0.0` – `v1.52.1` | 旧 NetPanel（`Windowsfile/`，.NET） | 历史客户端；`v1.52.2`–`v1.55.0` 当时未打 tag（见根 `CHANGELOG.md` 历史段） |
+| `v1.55.1` 起 | **Ubuntu 线**（Ubuntu Soft Router 客户端 + GrayRouter 脚本包） | 客户端版本号；脚本包版本另看 `Ubuntuflie/VERSION`（与客户端有意解耦） |
+| `openwrt-lite-v*` | **OpenWrt 线**（GrayRouter OpenWrt Lite + GrayRouter Desk） | 另一产品，与 `v*` 互不影响 |
+
+> GitHub 的 Latest 只有一个，会在两条线之间跳（谁最后发版谁是 Latest）；请按 tag 前缀找 Release，不要用 `/releases/latest` 判断某个产品的版本。
+
 ## 仓库地图（2026-12-23）
 
 | 目录 | 是什么 | 状态 |
 |---|---|---|
-| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，6 页） | 在用 · 1.55.3 |
-| [`Ubuntuflie/`](Ubuntuflie/) | **GrayRouter 脚本包**后端（Ubuntu 软路由脚本、组件、更新包签名校验） | 在用 · 1.55.0 |
-| [`openwrt-lite/`](openwrt-lite/README.md) | **GrayRouter OpenWrt Lite**（另一产品：小米路由器 4A + GrayRouter Desk 桌面端） | 在用 · 0.8.4.1（另一条维护线） |
+| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，6 页） | 在用 |
+| [`Ubuntuflie/`](Ubuntuflie/) | **GrayRouter 脚本包**后端（Ubuntu 软路由脚本、组件、更新包签名校验） | 在用 |
+| [`openwrt-lite/`](openwrt-lite/README.md) | **GrayRouter OpenWrt Lite**（另一产品：小米路由器 4A + GrayRouter Desk 桌面端） | 在用（另一条维护线） |
 | [`Windowsfile/`](Windowsfile/) | NetPanel 面板（.NET 10 / WPF） | 历史（≤1.52.x） |
 | [`tools/`](tools/) | 发布 / 验签 / 预检脚本（`sign_release.py`、`pack_ubuntu_client.py`、`prepare_router_candidate.py`…） | 在用 |
 | [`docs/`](docs/) | 历史文档（ARCHITECTURE / DEPLOY / HANDOFF…）+ 各版发布说明 `release-v*.md` | 历史 + 发布说明 |

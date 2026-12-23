@@ -1,3 +1,10 @@
+# 变更日志（历史归档）
+
+> 2026-12-23 起：本文件只留历史，不再追加新条目。
+> - OpenWrt Lite 线：新条目写 [`openwrt-lite/CHANGELOG.md`](openwrt-lite/CHANGELOG.md)（本文件上方是它的早期历史）。
+> - Ubuntu 线（客户端 + 脚本包）：新条目写 [`UbuntuClient/CHANGELOG.md`](UbuntuClient/CHANGELOG.md)（原第 235–362 行已搬过去）。
+> - 下方 `## 1.52.1` 起是旧 NetPanel（`Windowsfile/`，≤1.52.x）历史。
+
 ## OpenWrt Lite v0.8.3.1（纯前端版本） · 2026-12-22
 
 ### 仪表盘上传/下载实时流量曲线（FlClash 同款）+ 纯前端版本机制
@@ -232,133 +239,6 @@
 - 未验证：真机 `router on/off/confirm` 与 180 秒回滚；真实重启恢复；router 模式下下游客户端端到端与吞吐；上游 NTP 可达性（当前 UDP 123 出站不可达，sysntpd 回复 Stratum 16 未同步）；反 Flash Cookie（未实现）。
 - 防 UA 仍受 UA2F 包长不变限制；HTTPS 不解密。AP 模式下规则只对本机流量生效，对下游生效需 router 模式。
 - 已发布 GitHub Release `openwrt-lite-v0.1.0`（资产 `grayrouter-openwrt-lite-0.1.0.tar.gz` + `.sha256`）；文档改前备份在 `tmp/backup-openwrt-lite-20261219-192900/`。
-## Ubuntu Soft Router 客户端 1.55.3 · 2026-12-23
-
-### 连接探测 P2：mDNS 浏览 +「扫描局域网」+ autoConnect 失败自动轻量发现
-
-- `lib/core/net_probe.dart`：`CandidateSource` 加 `mdns` / `scan`（标签「mDNS 服务」「局域网扫描」）；`subnetHosts`（掩码收敛 /24、跳网络/广播/自身）、`pickScanAddress`、`readPrefixLength`、`scanSubnet`（并发 24、单主机 500ms、只回成功、可取消）、`mdnsServiceTypes`（`_grayrouter._tcp` / `_ssh._tcp` / `_workstation._tcp`）、`mdnsSeeds`（PTR→SRV→A，三类型并发 + 1.8s 总预算；Windows 用 interfacesFactory 排除 loopback 规避 joinMulticast 10042）。
-- `app_state.dart`：`scanLan()` / `cancelScan()`（只由用户点按钮触发；合并候选，已有失败探测由扫描结果补全并保留更高优先级来源）；`runLightDiscovery()` 并入 `mdnsSeeds()`。`main.dart`：autoConnect 失败（非 hostKeyPrompt / 非 deviceGate）且未跑过发现 → 自动跑一次轻量发现。
-- `connect_page.dart`：候选面板「扫描局域网」按钮 + 扫描进度行（`正在扫描局域网 x/y…` + 取消扫描）+ 结果提示行。
-- 依赖 `multicast_dns 0.3.3+1`（BSD-3，许可文本 `assets/licenses/multicast_dns-BSD-3-Clause.txt`，THIRD_PARTY 同步）。
-- 版本 1.55.3（pubspec `1.55.3+1`）；`test/net_probe_test.dart` 9 条 → 44 单测；analyze 0；test 44/44；真机实测扫描 253 地址约 5.5s 命中 192.168.60.1/.2；autoConnect 失败回退实测通过；截图 `screenshots/40-p2-*.png`（4 张）。
-
-## Ubuntu Soft Router 客户端 1.55.2 · 2026-12-23
-
-### 设备类型识别 +「只连 Ubuntu」门禁
-
-- `lib/core/device_type.dart`（新）：`classifyBanner` / `bannerBlocksConnect` / `bannerBadge`、`parseDeviceProbe`（`##K/##ID/##GR`：`uname -s` + `/etc/os-release` 的 ID/PRETTY_NAME + `/var/lib/grayrouter/VERSION`）、`classifyDevice`（grayRouter / ubuntu / otherLinux / unknown）、`DeviceGate.fromBanner` / `fromReport`、`deviceProbeCommand`（只读）。
-- `app_state.dart`：`connect()` 加 L1 banner 预检（dropbear / 未标 Ubuntu 的 OpenSSH → `deviceGate` 卡片，**不发起 SSH、不发凭据**；banner 读不到 → 不拦；配置不完整 → 跳过预检）+ L2 认证后 os-release 判定（非 Ubuntu → `ssh.close()` + gate）；`approveDeviceGateAndConnect()` / `dismissDeviceGate()`；放行按 `host:port` 只对当前目标有效，`disconnect()` 复位。
-- `connect_page.dart`：`_DeviceGateCard`（[仍然连接（不推荐）] / [取消|知道了]）、`_CandidateRow` 类型徽标（`非 Ubuntu 设备 · Dropbear` 红字）、`_IdentityBar` 按类型变色（绿 Ubuntu 软路由 / 橙 Ubuntu 无脚本包 / 红 非 Ubuntu 已放行）。
-- 版本 1.55.2（pubspec `1.55.2+1`）；`test/device_type_test.dart` 9 条 → 40 单测；analyze 0；test 40/40；截图 `screenshots/38-*.png`。
-
-## Ubuntu Soft Router 客户端 1.55.1 · 2026-12-23（补记）
-
-- 连接探测（自动发现·轻量）P1：`lib/core/net_probe.dart`（本机 IPv4 / 默认网关 PowerShell Get-NetRoute / ARP 邻居 / TCP 22 + SSH banner；`classifyProbeError`、`mergeCandidateSeeds`、`parseArpIps`）；连接页打开自动 `runLightDiscovery()` → 候选（上次地址 / known_hosts / 网关 / ARP）；候选卡点一下填 host；连接失败后 22 端口诊断一句；已连接身份条（GrayRouter 版本）。
-- `known_hosts.dart` 加 `keys()`；`USR_NO_AUTOCONNECT=1` 联调钩子；`test/net_probe_test.dart` 5 条 → 31 单测。
-
-## Ubuntu Soft Router 客户端 1.54.2 · 2026-12-22（补记）
-
-- 最小化 / 隐藏暂停采样：`samplingGate(pageMounted, windowHidden, connected)` 纯函数 + `_samplingWanted/_windowHidden`；`WindowListener.onWindowMinimize/onWindowRestore` + `AppLifecycleListener` → `setWindowHidden()`；停→启 `speed.rebase()` 一次；`USR_TEST_MIN=1` 探针（Windows 实测最小化 true→false→true；锁屏不暂停）。
-- `test/sampling_gate_test.dart` 3 条 → 26 单测。
-
-## Ubuntu Soft Router 客户端 1.54.1 · 2026-12-22（补记）
-
-- 前端布局精进 U1–U10：删重复刷新圆钮；系统页 4 个分组；无线说明默认折叠；总览服务 4 格可点跳组件页；「系统信息」→「版本与环境」；快照/备份文案区分；Tooltip 补齐；切页滚动位置保持（`PageStorageKey`）；`_MiniIconButton` 三页重复 → `GrMiniIconButton`；设备页段控（设备｜DHCP 租约｜静态租约）+ 搜索。
-- 版本 1.54.1；单测 23。
-
-## Ubuntu Soft Router 客户端 1.54.0 · 2026-12-22（补记）
-
-- 总览「流量趋势」右侧面板：`traffic-report <days>`（近 7 / 30 天）→ 合计卡 + 堆叠柱状图 + 峰值日；打开面板才拉；`models.dart` 的 `TrafficDay` / `TrafficReport.parse`；`USR_OPEN_TREND=1`；`test/traffic_report_test.dart` 2 条。
-
-## GrayRouter 脚本包 1.55.0 · 2026-12-22
-
-### 组件全量自定义管理（全部可 开/关/重装/卸载）+ 自检组件 selftest
-
-- `grayrouter-components.sh`：`comp_can` 内置组件统一 `en,dis,re,rm`（原来 core 空、usbnet 只 re、其余 base 无 rm）。
-- `usbnet`（模板单元）：开关改用标志文件 `/etc/grayrouter/usbnet.off`（`grayrouter-usbnet-up.sh` 见到就退出）；`eval_state` template 分支：未关闭时按「运行中/可用」计；`comp_files` 加 `/etc/udev/rules.d/70-grayrouter-usbnet.rules`。
-- `core`（ctl 通道）：`enable`→`enable --now grayrouter-ctl.path`；`disable`→`disable`+`stop` 只动 `.path`（**绝不 `--now ctl.service`——那是正在跑本脚本的 oneshot，会自杀**）；`remove`→删两个 unit + daemon-reload；只能 SSH `sudo bash /opt/grayrouter/bin/grayrouter-components.sh enable|reinstall core` 恢复。
-- 新增内置 **自检组件 `selftest`**（`bin/grayrouter-selftest.sh` + `grayrouter-selftest.service`，oneshot+RemainAfterExit，no-op 不联网）：用来验证 开/关/重装/卸载；unit 由 components 脚本现场生成（script-update 不部署 /etc/systemd/system）。
-- 客户端 1.55.0：组件页 core 二次确认 + 成功后弹窗给 SSH 恢复命令；impact 文案补 core/selftest/usbnet；`componentAction` 对 core 的 disable/remove 不再刷新（否则白等 30–60s 超时）。
-- 版本 1.55.0；契约测试常量 1.55.0；`package-files.txt` 加 `bin/grayrouter-selftest.sh`。
-
-## GrayRouter 脚本包 1.54.0 · 2026-12-22
-
-### 更新包签名（Ed25519 分离签名）+ 防降级
-
-- `lib/scriptpack.py`：新增纯标准库 Ed25519 验签（RFC 8032，不依赖 cryptography）；`validate_package()` 里 **preview 与 apply 都验签**：zip 根 `SHA256SUMS.sig`（`GRSIG1 <key-id> <base64>`）签的是 `SHA256SUMS` 原样字节；缺签名 / 未知 key / 验签失败 → 退出码 16，不改文件、不建快照。内置 `TRUSTED_RELEASE_KEYS`（k1）。
-- 防降级：`update()` 拒绝比当前 `VERSION` 低的包（退出码 17），回退走 `script-rollback` 快照。
-- 签名文件放 **zip 根**（与 `GrayRouter-<ver>/` 同级）→ 旧 scriptpack（≤1.53.3）只扫版本目录，升级不会被「多出来的文件」卡住（bootstrap 兼容）。
-- 新工具 `tools/sign_release.py`：`keygen` / `sign`（就地重写 zip，重复签名替换旧 sig 不重复条目）/ `verify` / `show-keys`；`tools/prepare_router_candidate.py --validate` 允许并校验根级 sig。
-- 新文档 `Ubuntuflie/docs/发布签名.md`：格式、验证点、密钥保管与轮换。
-- 版本：`VERSION` 1.53.3 → 1.54.0；签名后 zip sha256 `ff3b7fc39913a977830e7114797ada82d01d6b61b48d37bbbb6906e1cd5d69bb`；`Windowsfile/src/assets/GrayRouter.zip` 同步；`test_release_contract.py` 升 1.54.0 + 新增 4 项（RFC 8032 向量 / 签名候选包与篡改 / scriptpack 拒未签名 / 拒降级）→ 11 项全过。
-
-## GrayRouter 脚本包 1.53.3 · 2026-12-22
-
-### 能力发现 caps + 时间源可配置
-
-- 新增 `bin/grayrouter-caps.sh`：输出 `CAPS_VERSION=1` / `VERSION=<脚本包>` / `CAP=<ctl 命令名>`（从 grayrouter-ctl.sh 的 case 分支自动抓，新增命令不必再改客户端探针）。
-- `grayrouter-ctl.sh`：新增只读 `caps`。
-- `grayrouter-time.sh`：支持 `/etc/grayrouter/time.conf`（`GR_TIME_SOURCES="https://... https://..."` 覆盖默认 baidu/qq/aliyun 三源）。
-- 客户端 1.53.3：能力探测改走 `ctl caps`（旧包回退 SSH grep 探针）；`AppConfig.autoConnect`（config.json 的 `autoConnect` + 连接页「启动时自动连接」开关）。
-- `package-files.txt` 加 `bin/grayrouter-caps.sh`；`VERSION` 1.53.2 → 1.53.3；重打 zip（sha256 `cb00905d97ab4e10101c406eb19d2bbc5db2a4287c6236932e120200bca4acb5`）；`test_release_contract.py` 1.53.3；`test-ctl-validate.sh` 加 caps 3 条 → 133/133。
-
-## GrayRouter 脚本包 1.53.2 · 2026-12-22
-
-### 新增：只读体检 / 日志查看（grayrouter-diagnose.sh + ctl diag / log-sources / log-tail）
-
-- 新增 `bin/grayrouter-diagnose.sh`（**只读、不做网络请求**）：`report`（一键体检：版本/主机/内核/负载、连接与默认路由/DNS、grayrouter·ua3f 单元 is-active/is-enabled 与 failed 数、监听端口、nft 表与 UA3F tproxy 规则数、comp-list、时间同步、watch/ctl/audit 日志摘要）、`sources`（`file:<grayrouter-*.log>` 与 `unit:<单元>` 列表，`id|title|size|mtime`）、`tail <id>`（最后 200 行；file 用 tail，unit 用 journalctl，id 白名单 `^(file|unit):[A-Za-z0-9@._-]{1,64}$`）。
-- `grayrouter-ctl.sh`：新增只读 `diag` / `log-sources` / `log-tail <id>` 白名单校验与分发（DEVCAP=1）。
-- 客户端（1.53.2）：系统页底部新增「日志与诊断」卡——「一键体检」弹报告、「查看日志」右侧 SideSheet 选源看 tail；`readOnlyCommands` 加 `diag`/`log-sources`/`log-tail`；旧脚本包显示「需升级脚本包」。
-- `package-files.txt` 加 `bin/grayrouter-diagnose.sh`；`VERSION` 1.53.1 → 1.53.2；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `5f7553a58014f66ce7cb5b752f9e1e8353f593939e4be91d0e766d171d6d4fe3`）；`tools/test_release_contract.py` 常量同步 1.53.2；`tools/test-ctl-validate.sh` 加 diag/log-* 11 条 → 130/130。
-- 真机（2026-12-22）：`script-update` 1.53.2；`diag` / `log-sources` / `log-tail file:grayrouter-watch.log` / `log-tail unit:grayrouter-watch.service` 正常；只读体检不影响上网。
-
-## GrayRouter 脚本包 1.53.1 · 2026-12-22
-
-### 对时（HTTPS Date，UDP 123 被封）+ 快照保留分目录
-
-- 校园网实测 UDP 123 全超时（chrony 8 个源 reach=0）→ 新增 `bin/grayrouter-time.sh`：`status`（只读：SYNC/OFFSET/SOURCE/NOW/LAST）、`sync`（取 `https://www.baidu.com` / `www.qq.com` / `www.aliyun.com` 的 HTTPS `Date:` 头 → 偏差 ≥1s 才 `date -s` → `hwclock -w`）、`setup`（写 `grayrouter-time.service` + `.timer`：OnBootSec=2min、OnUnitActiveSec=1h，enable --now）。只发 HTTPS GET，**不碰 netplan / NetworkManager / nft / 路由 / DNS**。
-- `grayrouter-ctl.sh`：新增 `time-status`（只读）/ `time-sync` / `time-setup`（写）白名单 + 分发（DEVCAP=1）。
-- `grayrouter-snapshot.sh`：`do_save` 的 KEEP=10 轮转**排除 `scripts-*`**（脚本快照归 scriptpack 管），并清掉对应 tar 已不在的孤儿 `scripts-*.tar.gz.version`。
-- `lib/scriptpack.py`：`create_snapshot` 成功后 `_prune_script_snapshots(keep=4)`（脚本快照留最近 4 份 + 清孤儿 .version）。
-- `package-files.txt` 加 `bin/grayrouter-time.sh`；`VERSION` 1.53.0 → 1.53.1；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `b1426895139aea88649463c259309028d43d2076f31e02e0323c049a8bf57219`）；`tools/test_release_contract.py` 常量同步 1.53.1；`tools/test-ctl-validate.sh` 加 time-* 6 条 → 119/119。
-- 真机（2026-12-22）：`script-update` 1.53.1；`time-status` OFFSET=162 → `time-sync` 调整 162s → OFFSET=-1（与 PC 一致）；`time-setup` → timer active；`snapshot-save` 后孤儿 .version 清掉、`scripts-*` 仍保留；上网体检全过（三连接 activated、默认路由 eno1、ping 47ms、DNS、curl 200、failed 0）。
-
-## GrayRouter 脚本包 1.53.0 · 2026-12-22
-
-### 新增：组件分区后端 —— 组件列表 / 开启 / 关闭 / 重装 / 卸载 + 自定义组件清单
-
-- 新增 `bin/grayrouter-components.sh`：
-  - 只读：`list`（每组件一行 `GROUP=..|ID=..|NAME=..|STATE=..|INSTALLED=..|ENABLED=..|VER=..|CAN=..|CUSTOM=..|DESC=..`；有未完成事务时首行 `TXN=<id>|<op>|<phase>|<ts>|<backup>`）、`detail <id>`（UNIT / FILE / LAST）。
-  - 写（root）：`enable|disable|reinstall|remove <id>`；固定兜底流程 `flock(comp.lock)` → `comp.txn` → `grayrouter-snapshot.sh save comp-<id>-<op>` → 组件备份（unit+文件 → `/var/lib/grayrouter/comp-backup/<id>-<ts>.tar.gz(.meta)`，每组件留 6 份）→ 执行 → 校验 → 失败自动回滚 → 清 txn；日志 `/var/log/grayrouter-components.log`。
-  - 4 组 16 项：`base`（core、watch、wanfail、beacon、audit、traffic、sqm、opt、band、boot、limit、devices、lan2、usbnet）/ `auth`（深澜认证）/ `camo`（ua3f）/ `custom`（`/etc/grayrouter/components.d/<id>.json` + `/opt/grayrouter/components/<id>/`）。
-  - CAN 策略：base 不可卸载、core 不可关闭（CAN 空）、usbnet 模板单元只可重装；auth / camo 可开关卸重装。
-  - camo 关闭：`systemctl disable --now ua3f.service` + `ua3f-rules.sh clear`；开启：`enable --now` + `ua3f-rules.sh apply`。auth 关闭：写 `/etc/grayrouter/auth.off`（`grayrouter-auth.sh` 见到就拒绝：`认证组件已关闭`）。auth 卸载/重装按备份恢复 `~/bitsrun`、`~/Config.yaml`、`grayrouter-auth.sh` 与 `/usr/local/bin` 软链（原属主）。
-  - 自定义清单校验：id `^[a-z][a-z0-9-]{1,31}$`；`*_cmd` 必须在 `/opt/grayrouter/components/<id>/` 下、普通文件、root 所有、非软链；`status_cmd` 输出 K=V（INSTALLED/ENABLED/RUNNING）；坏 JSON 显示 broken 不可操作。
-- `grayrouter-ctl.sh`：新增 `comp-list` / `comp-detail <id>`（只读）与 `comp-enable|comp-disable|comp-reinstall|comp-remove <id>`（`validate_request` 白名单 `^[a-z][a-z0-9-]{1,31}$`）；`comp-remove|comp-reinstall` 入「残留高危不自动重放」。
-- `grayrouter-auth.sh`：开头检查 `/etc/grayrouter/auth.off`，存在则拒绝认证。
-- `Ubuntuflie/docs/组件清单规范.md`：自定义组件清单字段 + status_cmd 约定 + 模板脚本。
-- `package-files.txt` 加 `bin/grayrouter-components.sh`；`VERSION` 1.52.3 → 1.53.0；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `3cbb9acc7f66601202ea4a3315d3e1c8f8a50006f6c315481f5d25395e4b1038`）；`tools/test_release_contract.py` 常量同步 1.53.0。
-- `tools/test-ctl-validate.sh` 加 comp-* 白名单 14 条 → 113/113 通过；`test_release_contract.py` 7/7 通过。
-- 真机验证（2026-12-22）：`script-update` 1.52.3 → 1.53.0；`comp-list`（14 base + auth + camo 状态与 systemctl 一致）/ `comp-detail`；watch 关→stopped→开→running；camo 关（ua3f 停、ip rule 0x1c9 与 1080 监听消失）→开恢复；auth 关→auth.sh 拒绝→开；camo 卸载→文件/unit 消失→重装恢复（16.5MB 二进制、active、规则回来）；auth 卸载→重装（bitsrun 8.4MB、Config.yaml 600、auth.sh、软链按原属主恢复）。
-- 客户端（Flutter）：导航新增「组件」页（总览/设备/无线/**组件**/系统/连接）——4 组卡片、状态点、细项展开（unit/文件/最近操作）、开启/关闭/重装/卸载（确认框带影响说明）；新一轮截图 `screenshots/08–15`。
-
-## GrayRouter 脚本包 1.52.3 · 2026-12-21
-
-### 修复：安全重启 NetworkManager（清孤儿 dnsmasq）+ 统一 4 处 NM 重启调用
-
-- A3 实测 `sys-power net-restart` 后发现：`systemctl restart NetworkManager` 停 NM 时偶尔不回收 shared 连接的 dnsmasq（systemd 报 remains running after unit stopped），残留占 192.168.60.1:53 → 新 NM 的 dnsmasq 绑定失败 → LAN-USB activating/failed 死循环（需重启清掉）。
-- 新增 `bin/grayrouter-nm-restart.sh`：stop NM → 清 `--conf-file=/dev/null` 的 dnsmasq 残留 → start NM。
-- 统一 4 处 `systemctl restart NetworkManager` 调用改调它：`grayrouter-sys.sh`(net-restart)、`grayrouter-snapshot.sh`(硬恢复)、`grayrouter-watch.sh`(自愈升级)、`grayrouter-panic.sh`(L3)。
-- `package-files.txt` 加新脚本；`VERSION` 1.52.2 → 1.52.3；重打 zip（sha256 `a3bdcae01b87d5956014b004a11cd038308f6832169726b8d6f9a09fe64f2a9c`）；`tools/test_release_contract.py` 常量同步。
-
-## GrayRouter 脚本包 1.52.2 · 2026-12-21
-
-### 修复：静态租约备注非 ASCII 导致 dnsmasq 解析失败、shared 连接起不来
-
-- A3 真机实测 `lease-set … 192.168.60.230 验收测试` 后 `lease-apply`：dnsmasq 报 `bad DHCP host name` / `Configuration problem (1)` → `LAN-USB`（shared）从 activated → failed 循环 → 管理口断约 2 分钟；`lease-del` 后恢复。
-- `bin/grayrouter-lease.sh`：`do_set` 备注先按主机名字符清洗（`LC_ALL=C tr -c 'A-Za-z0-9._-' '-'`，去首尾，≤32）；清洗后为空就写 `dhcp-host=MAC,IP` 不带名字。`do_set` 写盘前、`do_apply` 重启前各跑 `dnsmasq --test -C <conf>`，不过就不动连接（三段式提示）。
-- `do_apply`：只重启租约 IP 所在网段对应的 shared 连接；`activating` 时不再叠加 `up`；等待 7s → 20s；失败三段式。
-- `Ubuntuflie/VERSION` 1.52.1 → 1.52.2；重打 `Windowsfile/src/assets/GrayRouter.zip`（sha256 `c011647bd6f88a5eab075c3b268068e0523b6e5fa9d9a2597a453b943045d05c`）；`tools/test_release_contract.py` 常量同步 1.52.2。
 
 ## 1.52.1 · 2026-12-21
 
