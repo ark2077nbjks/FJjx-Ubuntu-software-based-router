@@ -1,7 +1,7 @@
 name: grayrouter_desk
 description: "GrayRouter Desk — OpenWrt Lite 桌面端（Flutter + prism_ui 液态玻璃界面 + dartssh2 直连 SSH）。"
 publish_to: 'none'
-version: 0.8.4+6
+version: 0.8.4+7
 
 environment:
   sdk: ^3.14.3

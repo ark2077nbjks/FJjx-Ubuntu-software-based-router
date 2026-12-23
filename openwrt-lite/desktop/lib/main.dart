@@ -41,8 +41,8 @@ class GrayRouterApp extends StatefulWidget {
 }
 
 class _GrayRouterAppState extends State<GrayRouterApp> {
-  /// 0.8.4：设置 → 外观的偏好（液态玻璃档位 / 页面切换动画档位）。
-  /// 默认 极致 + 标准 200ms = 0.8.3.1 观感；改动即时生效并写 ui_prefs.json。
+  /// 0.8.4 起：设置 → 外观的偏好（液态玻璃档位 / 页面切换动画档位）。
+  /// 0.8.4.1 默认 = 极致液态玻璃 + 平滑（手机/FlClash 滑动同款水平切页）；改动即时生效并写 ui_prefs.json。
   UiPrefs get _prefs => widget.state.uiPrefs;
 
   @override
@@ -86,7 +86,7 @@ class _GrayRouterAppState extends State<GrayRouterApp> {
         DefaultWidgetsLocalizations.delegate,
       ],
       // FlClash 同款 iOS 27 液态玻璃：标题栏按钮、侧栏状态卡、确认框与通知横幅均走 liquid_glass.frag 着色器。
-      // 0.8.4：档位来自 设置 → 外观（off → null 关闭玻璃；standard → 标准；ultra → 极致，默认）。
+      // 0.8.4 起：档位来自 设置 → 外观（off → null 关闭玻璃；standard → 标准；ultra → 极致，默认）。
       liquidGlass: prefs.prismLiquidGlass,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
@@ -96,8 +96,8 @@ class _GrayRouterAppState extends State<GrayRouterApp> {
           // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件）。
           child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
-        if (prefs.motion == MotionMode.off) {
-          // 「关闭动画」：向 prism_ui 注入 disableAnimations（其内部动效走零时长），
+        if (prefs.animationsDisabled) {
+          // 「无」档：向 prism_ui 注入 disableAnimations（其内部动效走零时长），
           // 外壳/详情面板等自有动效同时按 UiPrefs.pageDuration / scale 归零。
           out = MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),

@@ -106,7 +106,7 @@ class AppState extends ChangeNotifier {
   /// 不依赖路由器连接，设置页「软件更新」段始终可用。
   final DeskUpdateController deskUpdate = DeskUpdateController();
 
-  /// 界面偏好（0.8.4）：设置 → 外观（液态玻璃档位 / 页面切换动画档位）。
+  /// 界面偏好（0.8.4 起）：设置 → 外观（液态玻璃档位 / 页面切换动画档位：无·平滑·淡出）。
   /// 设备本地 ui_prefs.json，不随 config.json 导出导入，不含连接信息。
   UiPrefs uiPrefs = UiPrefs();
 

@@ -4,6 +4,16 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.8.4.1（纯前端版本）· 2026-12-23
+
+### 设置 → 外观：页面切换动画改为 FlClash 同款「无 / 平滑 / 淡出」三档，方向随导航布局
+
+- **三档改造**（`desktop/lib/core/ui_prefs.dart` `MotionMode`）：`none` 无（0ms，向 prism_ui 注入 `MediaQuery(disableAnimations: true)`，外壳/详情面板/侧栏/进度条动效归零）/ `smooth` 平滑（默认，300ms + `Curves.easeOut` 整页滑动，对齐 FlClash `TabAnimation.slide` 与 `kTabScrollDuration`）/ `fade` 淡出（220ms + `Curves.easeInOut` 交叉淡化，对齐 FlClash「淡入」/ prism_ui `fadeTabDuration`·`fadeTabCurve`）；液态玻璃档位（关闭/标准/极致）沿用 0.8.4。`ui_prefs.json` 升 `version: 2`，0.8.4 写入的旧档位读入自动迁移：`off→none`、`subtle→fade`、`standard→smooth`、`soft→smooth`，未知值回落默认（极致 + 平滑）。
+- **新动效实现**（`desktop/lib/ui/page_motion.dart` `GrPageMotion`）：`shell.dart` 的 `AnimatedSwitcher` 过渡改为按档位输出整页位移或交叉淡化（`direction` 随侧栏页签顺序：去往更靠后页签新页从右/下进、旧页向左/上出）；轴随导航布局——窄窗（<600，底部 `NavigationDock`）`Axis.horizontal` 左右滑，桌面侧栏布局 `Axis.vertical` 上下滑；控件结构恒定，切档不重建页面子树（设置页仍停在「外观」）。
+- **界面**：设置 → 外观 动画分段改为「无 / 平滑 / 淡出」，默认 = 极致液态玻璃 + 平滑；说明文案写明平滑的横/纵方向规则；「恢复默认外观」回 极致 + 平滑。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 44 项通过（`core_test` 39 + 重写 `appearance_test` 5：三档映射与仅 none 注入 disableAnimations / 设置→外观 切换不丢页签与恢复默认 / Shell 时长与方向 / `GrPageMotion` 三档位移与透明度 / 窄窗底部导航左右滑与桌面侧栏上下滑）；真机 Release 预览逐档切换、重启持久化、恢复默认并截图核对。
+- **版本**：`kAppVersion=0.8.4.1`（pubspec `0.8.4+7`），纯前端版本，路由器端组件包保持 0.8.3。
+
 ## 0.8.4（纯前端版本）· 2026-12-23
 
 ### 设置 → 外观：液态玻璃与页面切换动画可选档位（FlClash 同款自定义强度）

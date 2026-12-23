@@ -1,6 +1,7 @@
-// 界面偏好（0.8.4）：外观 → 液态玻璃档位 + 页面切换动画档位（设置 → 外观）。
+// 界面偏好（0.8.4 起）：外观 → 液态玻璃档位 + 页面切换动画档位（设置 → 外观）。
+// 0.8.4.1：页面切换动画改为 FlClash 同款三档「无 / 平滑 / 淡出」，旧档位（off/subtle/standard/soft）读取时自动迁移。
 // 存 %APPDATA%\GrayRouterDesk\ui_prefs.json（设备本地偏好，不随 config.json 导出/导入，不含任何连接信息）。
-// 默认值 = 0.8.3.1 的现状（极致玻璃 + 200ms 淡入淡出），老用户升级后观感不变。
+// 默认值 = 极致液态玻璃 + 平滑切换（像手机一样的水平页面滑动，FlClash「滑动」同款）。
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,18 +16,17 @@ import 'config.dart';
 ///   ultra    极致——完整 iOS27 液态玻璃着色器（默认，与 0.7.9–0.8.3.1 相同）。
 enum GlassMode { off, standard, ultra }
 
-/// 页面切换动画档位（外壳页签切换 / 详情面板等界面动效的强度）：
-///   off      关闭——页签瞬间切换，所有界面动效时长归零，并向 prism_ui 注入 disableAnimations；
-///   subtle   精简——100ms 淡入；
-///   standard 标准——200ms 淡入淡出（默认，与 FlClash FadePageRoute 一致）；
-///   soft     柔和——320ms 淡入 + 轻微上移。
-enum MotionMode { off, subtle, standard, soft }
+/// 页面切换动画档位（0.8.4.1 起，FlClash 同款三档）：
+///   none   无——页签瞬间切换，界面动效时长归零，并向 prism_ui 注入 disableAnimations；
+///   smooth 平滑——手机/FlClash「滑动」同款：新旧页随页签顺序整幅水平滑动（300ms，easeOut）；
+///   fade   淡出——FlClash「淡入」同款：旧页淡出、新页淡入交叉淡化（220ms，easeInOut）。
+enum MotionMode { none, smooth, fade }
 
 class UiPrefs extends ChangeNotifier {
   GlassMode glass;
   MotionMode motion;
 
-  UiPrefs({this.glass = GlassMode.ultra, this.motion = MotionMode.standard});
+  UiPrefs({this.glass = GlassMode.ultra, this.motion = MotionMode.smooth});
 
   /// 测试专用：改写落盘路径。界面测试（appearance_test.dart）指向临时文件，
   /// 避免与 core_test.dart 并行跑时共用真实 %APPDATA% 偏好文件互相干扰；生产恒为 null。
@@ -36,17 +36,28 @@ class UiPrefs extends ChangeNotifier {
   static String get filePath =>
       debugFilePath ?? '${AppConfig.dirPath}${Platform.pathSeparator}ui_prefs.json';
 
-  Map<String, dynamic> toJson() => {'version': 1, 'glass': glass.name, 'motion': motion.name};
+  Map<String, dynamic> toJson() => {'version': 2, 'glass': glass.name, 'motion': motion.name};
+
+  /// 0.8.4 旧动画档位 → 0.8.4.1 三档：
+  ///   off→none；subtle（100ms 淡入）→fade；standard（旧默认 200ms 淡入淡出）与 soft（带位移）→smooth（新默认）。
+  static const Map<String, MotionMode> _legacyMotion = {
+    'off': MotionMode.none,
+    'subtle': MotionMode.fade,
+    'standard': MotionMode.smooth,
+    'soft': MotionMode.smooth,
+  };
 
   factory UiPrefs.fromJson(Map<String, dynamic> j) {
     var g = GlassMode.ultra;
     for (final v in GlassMode.values) {
       if (v.name == j['glass']) g = v;
     }
-    var m = MotionMode.standard;
+    var m = MotionMode.smooth;
+    final raw = j['motion'];
     for (final v in MotionMode.values) {
-      if (v.name == j['motion']) m = v;
+      if (v.name == raw) m = v;
     }
+    if (raw is String) m = _legacyMotion[raw] ?? m;
     return UiPrefs(glass: g, motion: m);
   }
 
@@ -89,9 +100,9 @@ class UiPrefs extends ChangeNotifier {
   }
 
   Future<void> resetDefaults() async {
-    if (glass == GlassMode.ultra && motion == MotionMode.standard) return;
+    if (glass == GlassMode.ultra && motion == MotionMode.smooth) return;
     glass = GlassMode.ultra;
-    motion = MotionMode.standard;
+    motion = MotionMode.smooth;
     notifyListeners();
     await save();
   }
@@ -105,22 +116,16 @@ class UiPrefs extends ChangeNotifier {
         GlassMode.ultra => LiquidGlassQuality.ultra,
       };
 
-  /// 页签切换动画时长；off = Duration.zero（外壳直接不包切换动画）。
+  /// 是否关闭全部界面动效（「无」档）：注入 disableAnimations，自有动效时长归零。
+  bool get animationsDisabled => motion == MotionMode.none;
+
+  /// 页签切换动画时长（与 GrPageMotion / FlClash 同款参数）：无为 0；平滑 300ms；淡出 220ms。
   Duration get pageDuration => switch (motion) {
-        MotionMode.off => Duration.zero,
-        MotionMode.subtle => const Duration(milliseconds: 100),
-        MotionMode.standard => const Duration(milliseconds: 200),
-        MotionMode.soft => const Duration(milliseconds: 320),
+        MotionMode.none => Duration.zero,
+        MotionMode.smooth => const Duration(milliseconds: 300),
+        MotionMode.fade => const Duration(milliseconds: 220),
       };
 
-  /// 页面切换是否带轻微位移（仅「柔和」档）。
-  bool get pageSlide => motion == MotionMode.soft;
-
-  /// 其它界面动效（详情面板 250ms 等）按时长缩放；off → 0。
-  Duration scale(Duration base) => switch (motion) {
-        MotionMode.off => Duration.zero,
-        MotionMode.subtle => Duration(microseconds: (base.inMicroseconds * 0.5).round()),
-        MotionMode.standard => base,
-        MotionMode.soft => Duration(microseconds: (base.inMicroseconds * 1.3).round()),
-      };
+  /// 其它界面动效（详情面板/侧栏展开 250ms 等）：「无」档归零，平滑/淡出保持基准。
+  Duration scale(Duration base) => motion == MotionMode.none ? Duration.zero : base;
 }

@@ -59,7 +59,7 @@ class _DetailLayerState extends State<DetailLayer>
     }
   }
 
-  /// 0.8.4：滑入/收回时长跟随 设置 → 外观 的动画档位（基准 250ms；off → 0ms）。
+  /// 0.8.4 起：滑入/收回时长跟随 设置 → 外观 的动画档位（基准 250ms；「无」→ 0ms）。
   Duration get _motion => widget.state.uiPrefs.scale(const Duration(milliseconds: 250));
 
   void _onDetailChanged() {

@@ -478,50 +478,60 @@ void main() {
     });
   });
 
-  group('UiPrefs 外观偏好（0.8.4）', () {
-    test('默认 = 0.8.3.1 现状：极致玻璃 + 标准 200ms 动画', () {
+  group('UiPrefs 外观偏好（0.8.4 / 0.8.4.1）', () {
+    test('默认 = 极致玻璃 + 平滑切换（300ms，手机/FlClash 滑动同款）', () {
       final p = UiPrefs();
       expect(p.glass, GlassMode.ultra);
-      expect(p.motion, MotionMode.standard);
+      expect(p.motion, MotionMode.smooth);
       expect(p.prismLiquidGlass, LiquidGlassQuality.ultra);
-      expect(p.pageDuration, const Duration(milliseconds: 200));
-      expect(p.pageSlide, isFalse);
+      expect(p.animationsDisabled, isFalse);
+      expect(p.pageDuration, const Duration(milliseconds: 300));
       expect(p.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 250));
       p.dispose();
     });
 
-    test('JSON 往返；未知/缺省值回落默认', () {
-      final j = UiPrefs(glass: GlassMode.off, motion: MotionMode.soft).toJson();
+    test('JSON 往返（version 2）；0.8.4 旧动画档位自动迁移；未知/缺省回落默认', () {
+      final j = UiPrefs(glass: GlassMode.off, motion: MotionMode.fade).toJson();
+      expect(j['version'], 2);
+      expect(j['motion'], 'fade');
       final back = UiPrefs.fromJson(jsonDecode(jsonEncode(j)) as Map<String, dynamic>);
       expect(back.glass, GlassMode.off);
-      expect(back.motion, MotionMode.soft);
+      expect(back.motion, MotionMode.fade);
+      for (final m in MotionMode.values) {
+        expect(UiPrefs.fromJson(<String, dynamic>{'motion': m.name}).motion, m);
+      }
+      // 0.8.4 旧档位迁移：off→none；subtle→fade；standard（旧默认）与 soft→smooth（新默认）。
+      expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'off'}).motion, MotionMode.none);
+      expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'subtle'}).motion, MotionMode.fade);
+      expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'standard'}).motion, MotionMode.smooth);
+      expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'soft'}).motion, MotionMode.smooth);
       final bad = UiPrefs.fromJson(<String, dynamic>{'glass': 'neon', 'motion': 3});
       expect(bad.glass, GlassMode.ultra);
-      expect(bad.motion, MotionMode.standard);
+      expect(bad.motion, MotionMode.smooth);
       final empty = UiPrefs.fromJson(<String, dynamic>{});
       expect(empty.glass, GlassMode.ultra);
-      expect(empty.motion, MotionMode.standard);
+      expect(empty.motion, MotionMode.smooth);
     });
 
-    test('档位映射：玻璃 → PrismApp，动画 → 时长/位移/缩放', () {
+    test('档位映射：玻璃 → PrismApp，动画 → 时长/动效开关', () {
       expect(UiPrefs(glass: GlassMode.off).prismLiquidGlass, isNull);
       expect(UiPrefs(glass: GlassMode.standard).prismLiquidGlass, LiquidGlassQuality.standard);
       expect(UiPrefs(glass: GlassMode.ultra).prismLiquidGlass, LiquidGlassQuality.ultra);
 
-      final off = UiPrefs(motion: MotionMode.off);
-      expect(off.pageDuration, Duration.zero);
-      expect(off.pageSlide, isFalse);
-      expect(off.scale(const Duration(milliseconds: 250)), Duration.zero);
+      final none = UiPrefs(motion: MotionMode.none);
+      expect(none.animationsDisabled, isTrue);
+      expect(none.pageDuration, Duration.zero);
+      expect(none.scale(const Duration(milliseconds: 250)), Duration.zero);
 
-      final subtle = UiPrefs(motion: MotionMode.subtle);
-      expect(subtle.pageDuration, const Duration(milliseconds: 100));
-      expect(subtle.pageSlide, isFalse);
-      expect(subtle.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 125));
+      final smooth = UiPrefs(motion: MotionMode.smooth);
+      expect(smooth.animationsDisabled, isFalse);
+      expect(smooth.pageDuration, const Duration(milliseconds: 300));
+      expect(smooth.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 250));
 
-      final soft = UiPrefs(motion: MotionMode.soft);
-      expect(soft.pageDuration, const Duration(milliseconds: 320));
-      expect(soft.pageSlide, isTrue);
-      expect(soft.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 325));
+      final fade = UiPrefs(motion: MotionMode.fade);
+      expect(fade.animationsDisabled, isFalse);
+      expect(fade.pageDuration, const Duration(milliseconds: 220));
+      expect(fade.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 250));
     });
 
     test('setGlass/setMotion 通知并写盘，同值不通知，resetDefaults 回默认', () async {
@@ -533,20 +543,20 @@ void main() {
       p.addListener(() => n++);
       try {
         await p.setGlass(GlassMode.standard);
-        await p.setMotion(MotionMode.soft);
+        await p.setMotion(MotionMode.none);
         expect(n, 2);
         final loaded = await UiPrefs.load();
         expect(loaded.glass, GlassMode.standard);
-        expect(loaded.motion, MotionMode.soft);
-        await p.setMotion(MotionMode.soft); // 同值：不通知
+        expect(loaded.motion, MotionMode.none);
+        await p.setMotion(MotionMode.none); // 同值：不通知
         expect(n, 2);
         await p.resetDefaults();
         expect(n, 3);
         expect(p.glass, GlassMode.ultra);
-        expect(p.motion, MotionMode.standard);
+        expect(p.motion, MotionMode.smooth);
         final l2 = await UiPrefs.load();
         expect(l2.glass, GlassMode.ultra);
-        expect(l2.motion, MotionMode.standard);
+        expect(l2.motion, MotionMode.smooth);
         loaded.dispose();
         l2.dispose();
       } finally {

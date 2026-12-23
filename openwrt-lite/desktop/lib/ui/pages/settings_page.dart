@@ -1,6 +1,7 @@
 // 设置页（0.7.8 起兼做诊断中心）：顶部 6 段切换——连接与信任 / 认证日志 / 诊断信息 / 深澜体检 / 软件更新 / 外观。
 // 0.7.8：日志页并入设置页（导航 5→4），原「日志」页四页签原样迁入（单层，不再嵌套）。
 // 0.8.4：新增「外观」段（液态玻璃档位 + 页面切换动画档位，FlClash 同款可选程度）。
+// 0.8.4.1：切换动画改为 FlClash 同款三档「无 / 平滑 / 淡出」。
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -307,7 +308,8 @@ class _SettingsPageState extends State<SettingsPage> {
     return _logTab(context, s);
   }
 
-  /// 设置 → 外观（0.8.4）：像 FlClash 一样把液态玻璃与切换动画做成可选档位。
+  /// 设置 → 外观（0.8.4 起）：像 FlClash 一样把液态玻璃与切换动画做成可选档位。
+  /// 0.8.4.1：切换动画改为 FlClash 同款三档「无 / 平滑 / 淡出」（平滑 = 手机同款水平翻页滑动）。
   /// 只改本机界面观感（ui_prefs.json），不改路由器任何配置。
   Widget _appearanceCard(BuildContext context, AppState s) {
     final cs = context.colorScheme;
@@ -327,12 +329,11 @@ class _SettingsPageState extends State<SettingsPage> {
         '极致（默认）：完整 iOS 27 液态玻璃着色器（折射、色散与高光），与 0.8.3.1 及 FlClash 同款观感一致，GPU 占用相对更高。',
     };
     final motionHint = switch (prefs.motion) {
-      MotionMode.off => '已关闭：页签瞬间切换，界面动效时长全部归零（等同系统「减少动态效果」）。',
-      MotionMode.subtle => '精简：100ms 淡入，节奏更快。',
-      MotionMode.standard => '标准（默认）：200ms 淡入淡出，与 FlClash 页面切换一致。',
-      MotionMode.soft => '柔和：320ms 淡入并带轻微上移（约 16px），过渡更舒缓。',
+      MotionMode.none => '无：页签瞬间切换，界面动效全部关闭（等同系统「减少动态效果」）。',
+      MotionMode.smooth => '平滑（默认）：像手机切换页面一样整页滑动（约 300ms）——底部导航的窄窗左右滑，侧栏桌面布局上下滑，与 FlClash「滑动」同款。',
+      MotionMode.fade => '淡出：旧页淡出、新页淡入（交叉淡化，约 220ms）——与 FlClash「淡入」同款时长与曲线。',
     };
-    final isDefault = prefs.glass == GlassMode.ultra && prefs.motion == MotionMode.standard;
+    final isDefault = prefs.glass == GlassMode.ultra && prefs.motion == MotionMode.smooth;
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(22),
@@ -355,7 +356,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '液态玻璃与页面切换动效的强度，可按设备性能与个人喜好自选；改动立即生效，只保存在本机。',
+                      '液态玻璃与页面切换动画的可选档位，可按设备性能与个人喜好自选；改动立即生效，只保存在本机。',
                       style: AppTextStyle.footnote
                           .of(context)
                           .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
@@ -396,10 +397,9 @@ class _SettingsPageState extends State<SettingsPage> {
             width: 440,
             child: SegmentedControl<MotionMode>(
               segments: const [
-                (MotionMode.off, '关闭'),
-                (MotionMode.subtle, '精简 100ms'),
-                (MotionMode.standard, '标准 200ms'),
-                (MotionMode.soft, '柔和 320ms'),
+                (MotionMode.none, '无'),
+                (MotionMode.smooth, '平滑'),
+                (MotionMode.fade, '淡出'),
               ],
               value: prefs.motion,
               onChanged: (v) {
@@ -426,7 +426,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       : () async {
                           await prefs.resetDefaults();
                           if (context.mounted) {
-                            showGrBanner(context, '已恢复默认外观：极致液态玻璃 · 标准 200ms 动画');
+                            showGrBanner(context, '已恢复默认外观：极致液态玻璃 · 平滑切换动画');
                           }
                         },
                 ),

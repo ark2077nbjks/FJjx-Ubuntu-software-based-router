@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import 'glyphs.dart';
+import 'page_motion.dart';
 import 'pages/check_page.dart';
 import 'pages/components_page.dart';
 import 'pages/overview_page.dart';
@@ -46,6 +47,10 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _index = 0;
+
+  /// 「平滑」档滑动方向：+1 = 去往导航中更靠后的页签（新页从右进、旧页向左出），-1 = 反之。
+  /// 与 FlClash / 手机 PageView 翻页方向一致，由 _go 在切页前记录。
+  int _dir = 1;
   bool _sidebarExpanded = true;
   StreamSubscription<Toast>? _sub;
 
@@ -81,16 +86,21 @@ class _ShellState extends State<Shell> {
 
   void _go(int i) {
     if (i == _index) return;
-    setState(() => _index = i);
+    setState(() {
+      _dir = i > _index ? 1 : -1;
+      _index = i;
+    });
   }
 
-  Widget _page(AppState s) {
-    // 页面切换动效跟随 设置 → 外观 的档位（0.8.4）：
-    //   off      时长为 0，瞬间换页；
-    //   subtle   100ms 淡入；
-    //   standard 200ms 淡入淡出（默认，与 prism_ui FadePageRoute 一致，FlClash 详情页切换同款）；
-    //   soft     320ms 淡入 + 轻微上移（约 16px，FlClash 手机端页面进入观感）。
-    // 侧栏自身的 48/220 展开动画由 NavigationSidebar 在内部以 250ms Easing.standard 完成。
+  Widget _page(AppState s, {required bool mobile}) {
+    // 页面切换动效跟随 设置 → 外观 的档位（0.8.4.1，FlClash 同款三档）：
+    //   none   时长为 0，瞬间换页；
+    //   smooth 平滑——手机/FlClash「滑动」同款（300ms easeOut）：窄窗底部导航时左右滑，
+    //          桌面侧栏布局时上下滑（沿侧栏顺序，新页从下/上进入）；
+    //   fade   淡出——FlClash「淡入」同款：旧页淡出、新页淡入交叉淡化（220ms easeInOut）。
+    // 具体位移/透明度由 GrPageMotion 按档位与滑动轴计算（控件结构恒定，切换档位不重建当前页子树）。
+    // 侧栏自身的 48/220 展开动画由 NavigationSidebar 在内部以 250ms Easing.standard 完成，
+    // 「无」档时按 scale 归零。
     late final Widget page;
     switch (_index) {
       case 0:
@@ -103,17 +113,25 @@ class _ShellState extends State<Shell> {
         page = SettingsPage(state: s, onNavigate: _go, initialTab: widget.initialSettingsTab);
     }
     final prefs = s.uiPrefs;
-    // 「柔和」档的轻微上移比例（相对页面高度）；其它档为 0。
-    // 始终保留 SlideTransition > FadeTransition 的同一结构，切换档位时不重建页面子树（设置页当前页签不丢）。
-    final slide = prefs.pageSlide ? 0.02 : 0.0;
     return AnimatedSwitcher(
       duration: prefs.pageDuration,
-      switchInCurve: Easing.standardDecelerate,
-      switchOutCurve: Easing.standardAccelerate,
-      transitionBuilder: (child, animation) => SlideTransition(
-        position: Tween<Offset>(begin: Offset(0, slide), end: Offset.zero).animate(animation),
-        child: FadeTransition(opacity: animation, child: child),
-      ),
+      // 曲线由 GrPageMotion 内部按档位应用（平滑 easeOut / 淡出 easeInOut），这里保持线性，
+      // 好让进场页与退场页共用同一条正向进度 t（FlClash PageView 同款：两页同步移动）。
+      switchInCurve: Curves.linear,
+      switchOutCurve: Curves.linear,
+      transitionBuilder: (child, animation) {
+        final key = child is KeyedSubtree ? child.key : null;
+        final childIndex = key is ValueKey<int> ? key.value : _index;
+        return GrPageMotion(
+          animation: animation,
+          incoming: childIndex == _index,
+          mode: prefs.motion,
+          // 只有底部导航的窄窗（手机布局）左右滑；侧栏桌面布局按上下列表方向上下滑。
+          axis: mobile ? Axis.horizontal : Axis.vertical,
+          direction: _dir,
+          child: child,
+        );
+      },
       layoutBuilder: (currentChild, previousChildren) => Stack(
         children: [
           for (final child in previousChildren) Positioned.fill(child: child),
@@ -163,7 +181,7 @@ class _ShellState extends State<Shell> {
                             children: [
                               _TopBar(item: item, state: s),
                               if (busy) busyBar,
-                              Expanded(child: _page(s)),
+                              Expanded(child: _page(s, mobile: true)),
                             ],
                           ),
                         ),
@@ -196,7 +214,7 @@ class _ShellState extends State<Shell> {
                       children: [
                         _TopBar(item: item, state: s),
                         if (busy) busyBar,
-                        Expanded(child: _page(s)),
+                        Expanded(child: _page(s, mobile: false)),
                       ],
                     ),
                   ),
@@ -271,7 +289,7 @@ class _Sidebar extends StatelessWidget {
       shape: BorderDirectional(end: Divider.createBorderSide(context)),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: expanded ? 1.0 : 0.0),
-        // 0.8.4：跟随 设置 → 外观 的动画档位（off → 0ms；subtle ×0.5；soft ×1.3）。
+        // 0.8.4.1：跟随 设置 → 外观 的动画档位（none → 0ms；平滑/淡出保持 250ms 基准）。
         duration: state.uiPrefs.scale(const Duration(milliseconds: 250)),
         curve: Easing.standard,
         builder: (context, p, _) => SizedBox(
