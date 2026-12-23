@@ -1,6 +1,6 @@
 # 文档地图（docs/README.md）
 
-> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.1.md`](release-v1.55.1.md)（main 上 Ubuntu 客户端源码已到 1.55.2，尚未发 Release）。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
+> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.2.md`](release-v1.55.2.md)。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
 
 更新：2026-12-07 18:30，总指挥维护。接手的 AI 先读 `AGENTS.md` 顶部「接手第一步」，再按下表找文档。新鲜度一列是 12-07 18:30 的核对结果，不是承诺；以文件内的日期为准。
 

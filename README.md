@@ -5,9 +5,9 @@
 > | 产品 | 设备 | 入口 |
 > |---|---|---|
 > | **GrayRouter OpenWrt Lite**：组件化伪装 / 校园网认证（路由器端 CLI + GrayRouter Desk 桌面端，FlClash 同款液态玻璃界面） | 小米路由器 4A 百兆版（R4AC，OpenWrt） | [openwrt-lite/README.md](openwrt-lite/README.md) · Release `openwrt-lite-v*` · 当前 0.8.4 |
-> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，6 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 客户端 **1.55.2**（main；最新 Release v1.55.1）/ 脚本包 **1.55.0** |
+> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，6 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 当前 **v1.55.2**（客户端 1.55.2 / 脚本包 1.55.0） |
 
-> **Ubuntu 线（2026-12-23）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.1)**（`UbuntuSoftRouter-1.55.1-windows-x64.zip` + `GrayRouter-1.55.0.zip` + `SHA256SUMS`）；**main 上的客户端源码已到 1.55.2**（设备类型识别 +「只连 Ubuntu」门禁，2026-12-23，尚未发 Release）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**本文下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看 [`UbuntuClient/README.md`](UbuntuClient/README.md)、发布说明看 [`docs/release-v1.55.1.md`](docs/release-v1.55.1.md)。
+> **Ubuntu 线（2026-12-23）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.2`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.2)**（`UbuntuSoftRouter-1.55.2-windows-x64.zip` + `GrayRouter-1.55.0.zip` + `SHA256SUMS`）：客户端 1.55.2 新增设备类型识别 +「只连 Ubuntu」门禁（2026-12-23）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**本文下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看 [`UbuntuClient/README.md`](UbuntuClient/README.md)、发布说明看 [`docs/release-v1.55.1.md`](docs/release-v1.55.1.md)。
 
 把一台 Ubuntu 小主机变成**能共享校园网的软路由**，并配一个 Windows 桌面面板来查看状态、管理网卡、测速、部署。
 整套东西**双击安装、中文界面、不需要命令行经验**。
@@ -140,12 +140,12 @@ grayrouter-owrt component remove camo|srun|base|all [--purge-config]
 
 | 东西 | 版本 | Release 资产 | 说明 |
 |---|---|---|---|
-| Windows 客户端 **Ubuntu Soft Router** | 1.55.1（main 源码 1.55.2，未发 Release） | `UbuntuSoftRouter-1.55.1-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 [`UbuntuClient/`](UbuntuClient/README.md)（Flutter，6 页：连接 / 总览 / 设备 / 无线 / 组件 / 系统） |
+| Windows 客户端 **Ubuntu Soft Router** | 1.55.2 | `UbuntuSoftRouter-1.55.2-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 [`UbuntuClient/`](UbuntuClient/README.md)（Flutter，6 页：连接 / 总览 / 设备 / 无线 / 组件 / 系统） |
 | Ubuntu 脚本包 **GrayRouter** | 1.55.0 | `GrayRouter-1.55.0.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](Ubuntuflie/) |
 
-- Release 页：[`v1.55.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.1) · 发布说明 [`docs/release-v1.55.1.md`](docs/release-v1.55.1.md) · 校验 `SHA256SUMS`。
+- Release 页：[`v1.55.2`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.2) · 发布说明 [`docs/release-v1.55.2.md`](docs/release-v1.55.2.md)（上一版 [`docs/release-v1.55.1.md`](docs/release-v1.55.1.md)）· 校验 `SHA256SUMS`。
 - 客户端首次连上要核对 SSH 主机指纹（TOFU）；脚本包更新会验签并拒绝降级。
-- **main 源码 1.55.2（2026-12-23）**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。GitHub Release 只到 `v1.55.1`；要发 `v1.55.2` 用 `tools/pack_ubuntu_client.py` 打包 + tag + `gh release create`。
+- **客户端 1.55.2（2026-12-23）新增**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `docs/release-v1.55.2.md`。
 - **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
 
 ## 快速开始（Ubuntu，历史 · NetPanel 1.52.x 时期）
@@ -318,7 +318,7 @@ sudo bash Ubuntuflie/install-devmgr.sh
 
 | 目录 | 是什么 | 状态 |
 |---|---|---|
-| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，6 页） | 在用 · 1.55.2（main；最新 Release 1.55.1） |
+| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，6 页） | 在用 · 1.55.2 |
 | [`Ubuntuflie/`](Ubuntuflie/) | **GrayRouter 脚本包**后端（Ubuntu 软路由脚本、组件、更新包签名校验） | 在用 · 1.55.0 |
 | [`openwrt-lite/`](openwrt-lite/README.md) | **GrayRouter OpenWrt Lite**（另一产品：小米路由器 4A + GrayRouter Desk 桌面端） | 在用 · 0.8.4（另一条维护线） |
 | [`Windowsfile/`](Windowsfile/) | NetPanel 面板（.NET 10 / WPF） | 历史（≤1.52.x） |
