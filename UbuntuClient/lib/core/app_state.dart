@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'config.dart';
+import 'device_type.dart';
 import 'ctl_client.dart';
 import 'host_stats.dart';
 import 'known_hosts.dart';
@@ -196,6 +197,17 @@ class AppState extends ChangeNotifier {
   bool discoveryBusy = false;
   String discoveryNote = '';
 
+  // 设备类型识别（认证后 /etc/os-release 权威判定）+「只连 Ubuntu」门禁。
+  DeviceReport? device;
+  DeviceGate? deviceGate;
+  // 一次性放行：只对 'host:port' 这个目标生效（换目标自动失效；disconnect / dismiss 复位）。
+  String _allowNonUbuntuFor = '';
+
+  /// 当前目标是否被手动放行（非 Ubuntu）。
+  bool get allowNonUbuntu => _allowNonUbuntuFor.isNotEmpty && _allowNonUbuntuFor == _targetKey;
+
+  String get _targetKey => '${config.host.trim()}:${config.port}';
+
   // F1（B10）：静默刷新撞上 busy 时记下页面 key，busy 收口后自动重放一次。
   final Set<String> _deferredRefresh = {};
 
@@ -316,8 +328,26 @@ class AppState extends ChangeNotifier {
     connecting = true;
     lastError = '';
     hostKeyPrompt = null;
+    deviceGate = null;
     _notify();
     try {
+      final host = config.host.trim();
+      final port = config.port;
+      final allowed = _allowNonUbuntuFor.isNotEmpty && _allowNonUbuntuFor == '$host:$port';
+      if (_allowNonUbuntuFor.isNotEmpty && !allowed) _allowNonUbuntuFor = ''; // 换了目标 → 放行失效
+
+      // L1 连接前：banner 预检（只读、不认证）。明显不是 Ubuntu → 不发起 SSH，不发任何凭据。
+      // 配置不完整（空主机 / 非法端口 / 空用户名）时不做预检，交给 ssh.connect 报原来的配置错误。
+      final validConfig = host.isNotEmpty && port > 0 && port <= 65535 && config.user.trim().isNotEmpty;
+      if (!allowed && validConfig) {
+        final pr = await probeHost(host, port);
+        final bk = classifyBanner(pr.banner);
+        if (pr.ok && bannerBlocksConnect(bk)) {
+          deviceGate = DeviceGate.fromBanner(host: host, port: port, banner: pr.banner, kind: bk);
+          return false; // finally: connecting=false + _notify
+        }
+      }
+
       await ssh.connect(
         host: config.host,
         port: config.port,
@@ -325,6 +355,16 @@ class AppState extends ChangeNotifier {
         keyPath: config.keyPath,
         password: config.password,
       );
+
+      // L2 认证后：/etc/os-release + GrayRouter VERSION 权威判定。不是 Ubuntu → 断开 + 门禁。
+      final dev = parseDeviceProbe((await ssh.run(deviceProbeCommand, timeout: const Duration(seconds: 15))).out);
+      device = dev;
+      if (!allowed && !dev.isUbuntu) {
+        await ssh.close();
+        deviceGate = DeviceGate.fromReport(host: host, port: port, report: dev);
+        return false;
+      }
+
       connected = true;
       config.save();
       speed.reset();
@@ -368,6 +408,21 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
+  /// 门禁卡片「仍然连接（不推荐）」：仅对当前 host:port 放行，重试连接。
+  Future<void> approveDeviceGateAndConnect() async {
+    _allowNonUbuntuFor = _targetKey;
+    deviceGate = null;
+    _notify();
+    await connect(silent: true);
+  }
+
+  /// 门禁卡片「取消 / 知道了」：关闭卡片并复位放行。
+  void dismissDeviceGate() {
+    deviceGate = null;
+    _allowNonUbuntuFor = '';
+    _notify();
+  }
+
   Future<void> disconnect() async {
     _cancelTimers();
     await ssh.close();
@@ -403,6 +458,9 @@ class AppState extends ChangeNotifier {
     trafficError = '';
     _trafficSeq++;
     hostKeyPrompt = null;
+    device = null;
+    deviceGate = null;
+    _allowNonUbuntuFor = '';
     speed.reset();
     _notify();
   }

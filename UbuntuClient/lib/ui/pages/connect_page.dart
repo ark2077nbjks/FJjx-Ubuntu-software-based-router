@@ -4,6 +4,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/app_version.dart';
+import '../../core/device_type.dart';
 import '../../core/known_hosts.dart';
 import '../../core/net_probe.dart';
 import '../../core/ssh_client.dart';
@@ -66,7 +67,7 @@ class _ConnectPageState extends State<ConnectPage> {
       ..password = _pwd.text;
     setState(() => _diag = '');
     await s.connect();
-    if (!mounted || s.connected || s.hostKeyPrompt != null) return;
+    if (!mounted || s.connected || s.hostKeyPrompt != null || s.deviceGate != null) return;
     // 失败后再测一次 TCP 22 + banner：告诉用户卡在哪一层（只读）。
     final pr = await probeHost(s.config.host, s.config.port);
     if (!mounted || s.connected) return;
@@ -229,6 +230,10 @@ class _ConnectPageState extends State<ConnectPage> {
                           const SizedBox(height: 14),
                           _HostKeyCard(prompt: s.hostKeyPrompt!, state: s),
                         ],
+                        if (s.deviceGate != null) ...[
+                          const SizedBox(height: 14),
+                          _DeviceGateCard(gate: s.deviceGate!, state: s),
+                        ],
                         const SizedBox(height: 18),
                         Row(
                           children: [
@@ -254,6 +259,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   const SizedBox(height: 14),
                   InfoBanner(
                     '只发只读命令：连接后先跑 hostname / os-release 自检，再拉 roles-get 与 wanfail-get。'
+                    ' 默认只连 Ubuntu；其它设备会被拦下（可手动放行）。'
                     ' 不走密码登录时用本机 SSH 密钥（与 ssh 命令同一套）。客户端 v$kAppVersion',
                     tone: GrTone.info,
                     glyph: AppGlyphs.info,
@@ -421,49 +427,7 @@ class _CandidatesPanel extends StatelessWidget {
           ],
           for (final c in list) ...[
             const SizedBox(height: 6),
-            PressSurface(
-              fill: SurfaceLevel.block.colorOf(cs),
-              shape: AppShape.all(14),
-              onPressed: () => onPick(c),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: c.probe.ok ? cs.success : cs.outline,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${c.host}:${c.port}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
-                          ),
-                          Text(
-                            '${candidateSourceLabel(c.source)} · ${c.probe.statusText}'
-                            '${c.probe.ok && c.probe.banner.isNotEmpty ? ' · ${c.probe.isUbuntu ? 'Ubuntu OpenSSH' : c.probe.banner}' : ''}'
-                            '${c.known ? ' · 指纹已信任' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                    GlyphIcon(AppGlyphs.chevronForward, size: 16, color: cs.onSurfaceVariant),
-                  ],
-                ),
-              ),
-            ),
+            _CandidateRow(candidate: c, onPick: () => onPick(c)),
           ],
         ],
       ),
@@ -471,7 +435,132 @@ class _CandidatesPanel extends StatelessWidget {
   }
 }
 
-/// 已连接时的身份条：`已连接 · Ubuntu 软路由 · GrayRouter 1.55.0 · <hostname>`。
+/// 候选行：IP:端口 · 来源 · 状态 · 类型徽标（非 Ubuntu 用 cs.error 标出）· 指纹已信任。
+class _CandidateRow extends StatelessWidget {
+  final NetCandidate candidate;
+  final VoidCallback onPick;
+  const _CandidateRow({required this.candidate, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final c = candidate;
+    final bk = classifyBanner(c.probe.banner);
+    final badge = c.probe.ok && c.probe.banner.isNotEmpty ? bannerBadge(bk, c.probe.banner) : '';
+    final badgeColor = bk == BannerKind.dropbear ? cs.error : cs.onSurfaceVariant;
+    return PressSurface(
+      fill: SurfaceLevel.block.colorOf(cs),
+      shape: AppShape.all(14),
+      onPressed: onPick,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: c.probe.ok ? cs.success : cs.outline,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${c.host}:${c.port}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                      children: [
+                        TextSpan(text: '${candidateSourceLabel(c.source)} · ${c.probe.statusText}'),
+                        if (badge.isNotEmpty) TextSpan(text: ' · $badge', style: TextStyle(color: badgeColor)),
+                        if (c.known) const TextSpan(text: ' · 指纹已信任'),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            GlyphIcon(AppGlyphs.chevronForward, size: 16, color: cs.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「只连 Ubuntu」门禁卡片：L1 banner 预检（未认证）/ L2 认证后判定（已自动断开）。
+class _DeviceGateCard extends StatelessWidget {
+  final DeviceGate gate;
+  final AppState state;
+  const _DeviceGateCard({required this.gate, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final g = gate;
+    final bg = cs.warningContainer;
+    final fg = cs.onWarningContainer;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: ShapeDecoration(color: bg, shape: AppShape.all(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              GlyphIcon(AppGlyphs.warning, size: 17, color: fg),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  g.title,
+                  style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: fg),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SelectableText(
+            g.evidence,
+            style: AppTextStyle.caption1.of(context).toTabular.copyWith(color: fg, fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          Text(g.body, style: AppTextStyle.caption1.of(context).copyWith(color: fg, height: 1.5)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.icon(
+                onPressed: state.connecting ? null : () => state.approveDeviceGateAndConnect(),
+                icon: const GlyphIcon(AppGlyphs.check),
+                label: const Text('仍然连接（不推荐）'),
+              ),
+              TonalButton(
+                size: TonalButtonSize.compact,
+                glyph: AppGlyphs.close,
+                label: g.stage == DeviceGateStage.banner ? '取消' : '知道了',
+                onPressed: state.connecting ? null : state.dismissDeviceGate,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 已连接时的身份条：按设备类型（GrayRouter / Ubuntu 无脚本包 / 非 Ubuntu 已放行）。
 class _IdentityBar extends StatelessWidget {
   final AppState state;
   const _IdentityBar({required this.state});
@@ -480,21 +569,41 @@ class _IdentityBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final s = state;
-    final ver = s.scriptVersion.isEmpty ? '' : ' · GrayRouter ${s.scriptVersion}';
+    final d = s.device;
+    final kind = d?.kind;
     final host = s.hostname.isNotEmpty ? ' · ${s.hostname}' : '';
+    final Color bg;
+    final Color fg;
+    final String text;
+    if (kind == DeviceKind.ubuntu) {
+      bg = cs.warningContainer;
+      fg = cs.onWarningContainer;
+      text = '已连接 · Ubuntu · 未检测到 GrayRouter 脚本包$host';
+    } else if (kind == DeviceKind.otherLinux || kind == DeviceKind.unknown) {
+      bg = cs.errorContainer;
+      fg = cs.onErrorContainer;
+      text = '已连接 · ${d!.describe}（已手动放行）$host';
+    } else {
+      final gv = (d?.grayVersion ?? '').isNotEmpty ? d!.grayVersion : s.scriptVersion;
+      final ver = gv.isEmpty ? '' : ' · GrayRouter $gv';
+      bg = cs.successContainer;
+      fg = cs.onSuccessContainer;
+      text = '已连接 · Ubuntu 软路由$ver$host';
+    }
+    final ok = kind == null || kind == DeviceKind.grayRouter;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: ShapeDecoration(color: cs.successContainer, shape: AppShape.all(16)),
+      decoration: ShapeDecoration(color: bg, shape: AppShape.all(16)),
       child: Row(
         children: [
-          GlyphIcon(AppGlyphs.checkCircle, size: 16, color: cs.onSuccessContainer),
+          GlyphIcon(ok ? AppGlyphs.checkCircle : AppGlyphs.warning, size: 16, color: fg),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '已连接 · Ubuntu 软路由$ver$host',
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSuccessContainer),
+              style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: fg),
             ),
           ),
         ],
