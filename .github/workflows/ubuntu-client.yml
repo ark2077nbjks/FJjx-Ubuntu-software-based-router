@@ -32,6 +32,11 @@ jobs:
         working-directory: UbuntuClient
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 版本一致性检查（--warn，不阻断）
+        working-directory: .
+        run: python3 tools/check_versions.py --line ubuntu --warn
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'

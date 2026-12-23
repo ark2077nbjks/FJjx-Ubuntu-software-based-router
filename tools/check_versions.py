@@ -2,9 +2,10 @@
 """版本一致性检查（只读，不改任何文件）。
 
 用法：
-  python tools/check_versions.py                      # 两条线都查
+  python tools/check_versions.py                      # 两条线都查（严格：不一致 exit 1）
   python tools/check_versions.py --line ubuntu
   python tools/check_versions.py --line openwrt --tag openwrt-lite-v0.8.4.1
+  python tools/check_versions.py --line ubuntu --warn   # 日常 CI：只警告不阻断，exit 0
 
 检查规则（2026-12-23 起，见 AGENTS.md 顶部「当前状态」）：
   Ubuntu 线
@@ -84,15 +85,19 @@ def latest_tag(pattern: str) -> str | None:
 
 
 class Result:
-    def __init__(self) -> None:
+    def __init__(self, warn: bool = False) -> None:
         self.fails: list[str] = []
+        self.warn = warn
 
     def ok(self, name: str, msg: str) -> None:
         _out(f"[OK]   {name}  {msg}")
 
     def fail(self, name: str, msg: str) -> None:
         self.fails.append(f"{name}: {msg}")
-        _out(f"[FAIL] {name}  {msg}")
+        if self.warn:
+            _out(f"[WARN] {name}  {msg}")
+        else:
+            _out(f"[FAIL] {name}  {msg}")
 
     def info(self, name: str, msg: str) -> None:
         _out(f"[INFO] {name}  {msg}")
@@ -164,9 +169,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="版本一致性检查（只读）")
     ap.add_argument("--line", choices=["ubuntu", "openwrt", "all"], default="all")
     ap.add_argument("--tag", default=None, help="显式指定发布 tag（CI 用；不传则取本地最新 tag）")
+    ap.add_argument("--warn", action="store_true", help="只警告不阻断（退出码恒 0；日常 CI 用）")
     args = ap.parse_args()
 
-    res = Result()
+    res = Result(warn=args.warn)
     try:
         if args.line in ("ubuntu", "all"):
             check_ubuntu(res, args.tag)
@@ -177,6 +183,11 @@ def main() -> int:
         return 2
 
     if res.fails:
+        if args.warn:
+            _out(f"\n版本不一致 {len(res.fails)} 处（--warn 模式，不阻断；发版时会严格检查）：")
+            for f in res.fails:
+                _out(f"  - {f}")
+            return 0
         _out(f"\n版本不一致 {len(res.fails)} 处：")
         for f in res.fails:
             _out(f"  - {f}")

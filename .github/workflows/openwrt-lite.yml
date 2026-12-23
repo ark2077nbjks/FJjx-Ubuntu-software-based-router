@@ -40,9 +40,14 @@ jobs:
         working-directory: openwrt-lite/desktop
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: 版本一致性检查（--warn，不阻断）
+        working-directory: .
+        run: python tools/check_versions.py --line openwrt --warn
       - name: 路由器端脚本语法检查（sh -n）
         shell: bash
         working-directory: openwrt-lite
