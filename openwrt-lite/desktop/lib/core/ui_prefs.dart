@@ -28,7 +28,13 @@ class UiPrefs extends ChangeNotifier {
 
   UiPrefs({this.glass = GlassMode.ultra, this.motion = MotionMode.standard});
 
-  static String get filePath => '${AppConfig.dirPath}${Platform.pathSeparator}ui_prefs.json';
+  /// 测试专用：改写落盘路径。界面测试（appearance_test.dart）指向临时文件，
+  /// 避免与 core_test.dart 并行跑时共用真实 %APPDATA% 偏好文件互相干扰；生产恒为 null。
+  @visibleForTesting
+  static String? debugFilePath;
+
+  static String get filePath =>
+      debugFilePath ?? '${AppConfig.dirPath}${Platform.pathSeparator}ui_prefs.json';
 
   Map<String, dynamic> toJson() => {'version': 1, 'glass': glass.name, 'motion': motion.name};
 

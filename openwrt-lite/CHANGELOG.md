@@ -12,7 +12,7 @@
 - **页面切换动画档位**（`MotionMode`）：关闭 / 精简 100ms / 标准 200ms（默认）/ 柔和 320ms 淡入 + 轻微上移。关闭时向 prism_ui 注入 `MediaQuery(disableAnimations: true)`，外壳页签切换、详情面板（基准 250ms 按档位缩放）、侧栏展开与进度条动画时长归零。
 - **持久化**：`%APPDATA%\GrayRouterDesk\ui_prefs.json`（设备本地偏好，不随 `config.json` 导出/导入，不含连接信息；文件损坏或未知值回落默认）。默认值 = 0.8.3.1 观感，老用户升级后观感不变。
 - **界面**：设置页顶部由 5 段扩为 6 段（新增「外观」），含两个档位 `SegmentedControl`、当前档位说明、「默认 / 已自定义」状态胶囊与「恢复默认外观」按钮；`kAppVersion=0.8.4`（pubspec `0.8.4+6`），纯前端版本，路由器端组件包保持 0.8.3。
-- **验证**：`flutter analyze` 0 issues、`flutter test` 39 项通过（新增 UiPrefs 4 项：默认值 / JSON 往返与非法值回落 / 档位映射 / 写盘与恢复默认）。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 42 项通过（UiPrefs 4 项：默认值 / JSON 往返与非法值回落 / 档位映射 / 写盘与恢复默认；发布后补充 `test/appearance_test.dart` 3 项界面装配测试：GrayRouterApp 档位映射与 disableAnimations 注入 / 设置→外观 点击切换与恢复默认 / Shell 切换时长，`UiPrefs.debugFilePath` 测试隔离）。
 
 ## 0.8.3.1（纯前端版本）· 2026-12-22
 

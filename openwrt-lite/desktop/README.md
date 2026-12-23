@@ -54,7 +54,7 @@
 - **液态玻璃档位**：`GlassMode.off/standard/ultra` → `UiPrefs.prismLiquidGlass` 返回 `null` / `LiquidGlassQuality.standard` / `LiquidGlassQuality.ultra`，`main.dart` 的 `GrayRouterApp`（0.8.4 起 StatefulWidget，监听偏好）把它传给 `PrismApp(liquidGlass:)`；`off` 时 `LiquidGlassScope.enabled=false`，`GrCard(glass: true)` 检测到后走普通实色卡分支，`LiquidGlassHost` 停用（不跑 `liquid_glass.frag`）。
 - **页面切换动画档位**：`MotionMode.off/subtle/standard/soft` → `pageDuration` 0/100/200/320ms、`pageSlide` 仅 soft 为真（`shell.dart` 页签切换 `AnimatedSwitcher` 保持统一的 `SlideTransition(0.02→0) > FadeTransition` 结构，切档不重建页面子树）；`scale()` 把详情面板 250ms 等界面动效按时长缩放；`off` 时 `main.dart` 在 `PrismApp.builder` 注入 `MediaQuery(disableAnimations: true)`（prism_ui 内部动效归零），`GrBar` 也按 `MediaQuery.disableAnimationsOf` 归零。
 - **界面**：`settings_page.dart` 顶部 6 段新增「外观」（`_appearanceCard`）：两个 `SegmentedControl`（`GlassMode` / `MotionMode`）、当前档位说明、默认/已自定义 `StatusPill`、「恢复默认外观」按钮（`UiPrefs.resetDefaults`）；`main_preview.dart` 的 `GR_PREVIEW_TAB` 可取 0..5。
-- **测试**：`test/core_test.dart` 新增 `UiPrefs 外观偏好（0.8.4）` 4 项（默认值、JSON 往返与非法值回落、档位映射、写盘与恢复默认并还原原文件），共 39 项通过。
+- **测试**：`test/core_test.dart` 新增 `UiPrefs 外观偏好（0.8.4）` 4 项（默认值、JSON 往返与非法值回落、档位映射、写盘与恢复默认并还原原文件）；`test/appearance_test.dart` 新增 3 项界面装配测试（GrayRouterApp 把档位映射到 `PrismApp.liquidGlass` 并在动画关闭时注入 disableAnimations；设置 → 外观 控件渲染、点击切换与「恢复默认外观」；Shell 页签切换时长随档位变化），用 `UiPrefs.debugFilePath` 把偏好落盘指到临时目录（不碰真实 %APPDATA%，可与其他测试文件并行）。`flutter test` 共 42 项通过。
 
 ### 存储与内存进度条（0.6.5，FlClash 同款）
 
@@ -162,6 +162,7 @@ tool/
                                0.8.3.1 起 --desktop-only（或 kAppVersion≠VERSION）为纯前端模式，只打桌面端资产、跳过 tar.gz
   probe_router.dart            核心层真机联调脚本（不依赖 GUI）
 test/core_test.dart            核心层单元测试（39 项，含在线更新 / 四段版本识别 / TrafficMeter 流量计量 5 项 / UiPrefs 外观偏好 4 项）
+test/appearance_test.dart      外观（0.8.4）界面装配测试（3 项：GrayRouterApp 档位映射与 disableAnimations / 设置→外观 交互 / Shell 切换时长）
 windows/                       Flutter Windows runner（窗口标题/尺寸/居中/最小尺寸由 Win32 设置）
 windows/packaging/exe/         Inno Setup 安装器脚本（inno_setup.iss + ChineseSimplified.isl，0.8.0）
 ```
@@ -182,7 +183,7 @@ python tool\build_pkg_asset.py
 # 2. 依赖、静态检查、单元测试
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 39 项通过
+flutter test             # 42 项通过（core_test 39 + appearance_test 3）
 
 # 3. 构建发布版
 flutter build windows --release
