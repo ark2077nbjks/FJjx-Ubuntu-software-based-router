@@ -1,8 +1,8 @@
 # 文档地图（docs/README.md）
 
-> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.3.md`](release-v1.55.3.md)。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
+> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.3.md`](release-v1.55.3.md)；1.52 时代根 README 原文见 [`history-netpanel.md`](history-netpanel.md)，OpenWrt 早期摘要见 [`history-openwrt-lite-root.md`](history-openwrt-lite-root.md)。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
 
-更新：2026-12-07 18:30，总指挥维护。接手的 AI 先读 `AGENTS.md` 顶部「接手第一步」，再按下表找文档。新鲜度一列是 12-07 18:30 的核对结果，不是承诺；以文件内的日期为准。
+更新：2026-12-07 18:30，总指挥维护。接手的 AI 先读 `AGENTS.md` 顶部「当前状态」，再按下表找文档。新鲜度一列是 12-07 18:30 的核对结果，不是承诺；以文件内的日期为准。
 
 | 文档 | 用途 | 谁写 | 什么时候更新 | 新鲜度（18:30） |
 |---|---|---|---|---|
