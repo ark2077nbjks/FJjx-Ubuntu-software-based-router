@@ -4,6 +4,16 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.8.5（全量版本）· 2026-12-24
+
+### 仪表盘 UI 去重 + 连接设备数据修复（桌面端 + 路由器端脚本）
+
+- **仪表盘窄窗去重**（`desktop/lib/ui/pages/overview_page.dart`）：flow 布局（窗宽 <860）下 `_ModeBarCard` 与 `_IpCard` 旧版「网络模式」块同屏，出现两条一样的「AP 桥接 | Router 路由」；删掉 `_IpCard` 内重复块，模式切换只留控制行 `_ModeBarCard` 一条。
+- **网络信息卡可读性**：宽屏 4 列 `_IpSummaryCard` 由三列横排改纵排（标签 + 完整值），网关 / DNS / WAN IPv4 不再被挤成「192.168....」。
+- **路由器端 `devices()` 修复**（`files/usr/sbin/grayrouter-owrt`）：① 频段改从 `iw dev <if> info` 的 `channel 149 (5745 MHz)` 取 MHz 判 2.4G/5G（旧版把信道号 149/6 当 MHz 匹配，band 永远 "?"）；② 站点记录改为 Station 边界/END 输出——`connected time` 行在 `signal` 之后，旧版在 signal 行就打印导致 connected 永远 "-"。
+- **验证**：`sh -n` 通过；新脚本上传 R4AC `/tmp` 实测 `devices --json` 输出 `band:"5G"`、`connected:"27782"`（旧版 `?` / `-`）；`flutter analyze` 0 issues、`flutter test` 44 通过。
+- **版本**：`kAppVersion=0.8.5`（pubspec `0.8.5+8`）＝ `openwrt-lite/VERSION=0.8.5`，全量版本（桌面端 + 路由器端组件包）。
+
 ## 0.8.4.1（纯前端版本）· 2026-12-23
 
 ### 设置 → 外观：页面切换动画改为 FlClash 同款「无 / 平滑 / 淡出」三档，方向随导航布局
