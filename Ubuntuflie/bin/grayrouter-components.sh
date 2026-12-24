@@ -91,9 +91,13 @@ comp_files() {
   printf '%s\n' "$raw"
 }
 
-# 备份/恢复要碰的所有路径：单元文件 + 组件文件
+# 备份/恢复要碰的所有路径：单元文件 + 组件文件（自定义组件：清单 + 整个组件目录）
 comp_backup_paths() {
   local id=$1 u p
+  if ! is_builtin "$id"; then
+    printf '%s\n' "$GR_COMPONENTS_DIR/$id.json" "$GR_CUSTOM_ROOT/$id"
+    return 0
+  fi
   for u in $(comp_units "$id"); do printf '%s\n' "$GR_UNIT_DIR/$u"; done
   for p in $(comp_files "$id"); do printf '%s\n' "$p"; done
 }
@@ -245,6 +249,9 @@ backup_component() {
     for u in $(comp_units "$id"); do printf 'unit|%s|%s|%s\n' "$u" "$(unit_enabled "$u")" "$(unit_active "$u")"; done
     printf 'flag|%s|%s\n' "$GR_ETC/auth.off" "$([ -e "$GR_ETC/auth.off" ] && echo 1 || echo 0)"
     printf 'flag|%s|%s\n' "$GR_ETC/usbnet.off" "$([ -e "$GR_ETC/usbnet.off" ] && echo 1 || echo 0)"
+    if ! is_builtin "$id"; then
+      printf 'flag|%s|%s\n' "$GR_ETC/$id.off" "$([ -e "$GR_ETC/$id.off" ] && echo 1 || echo 0)"
+    fi
   } > "$f.meta" 2>/dev/null
   chmod 600 "$f" "$f.meta" 2>/dev/null
   ls -1t "$BACKUP_DIR/$id-"*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do

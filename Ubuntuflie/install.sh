@@ -434,6 +434,100 @@ done
 ok "已建 /usr/local/bin 兼容链接（$(ls /usr/local/bin/grayrouter-*.sh 2>/dev/null | wc -l) 个）"
 ok "脚本安装到 $GR_OPT/bin（$(ls "$GR_OPT"/bin/*.sh 2>/dev/null | wc -l) 个）"
 
+# 随包组件（components/<id>/）：通用铺装 → /opt/grayrouter/components/<id>/ + /etc/grayrouter/components.d/<id>.json
+# 约定：_ 开头的目录（_template）只是模板，不安装；单个组件出错只 warn 并跳过，不影响整体安装。
+install_packaged_components() {
+  local root="$HERE/components" d id mf msg cdir f base rc count=0
+  [ -d "$root" ] || return 0
+  if ! command -v python3 >/dev/null 2>&1; then
+    warn "没有 python3，跳过随包组件铺装"
+    return 0
+  fi
+  if [ ! -d "$GR_ETC/components.d" ]; then
+    mkdir -p "$GR_ETC/components.d" && track_dir "$GR_ETC/components.d"
+  fi
+  if [ ! -d "$GR_OPT/components" ]; then
+    mkdir -p "$GR_OPT/components" && track_dir "$GR_OPT/components"
+  fi
+  for d in "$root"/*/; do
+    [ -d "$d" ] || continue
+    id=$(basename "$d")
+    case "$id" in _*) continue ;; esac
+    if ! [[ "$id" =~ ^[a-z][a-z0-9-]{1,31}$ ]]; then
+      warn "随包组件 id 不合法，跳过：$id"
+      continue
+    fi
+    mf="$d/manifest.json"
+    if [ ! -f "$mf" ]; then
+      warn "随包组件缺 manifest.json，跳过：$id"
+      continue
+    fi
+    # 清单校验：JSON 可解析、id 与目录同名、引用的命令文件都在本组件目录里
+    msg=$(python3 -I - "$mf" "$id" <<'PY' 2>&1
+import json, os, sys
+mf, cid = sys.argv[1], sys.argv[2]
+try:
+    with open(mf, encoding="utf-8") as fh:
+        d = json.load(fh)
+except Exception as exc:
+    print("清单 JSON 解析失败：%s" % exc)
+    raise SystemExit(1)
+if not isinstance(d, dict) or d.get("id") != cid:
+    print("清单 id 与目录不一致")
+    raise SystemExit(1)
+root = os.path.dirname(os.path.abspath(mf))
+for k in ("status_cmd", "enable_cmd", "disable_cmd", "reinstall_cmd", "remove_cmd"):
+    p = d.get(k) or ""
+    if not p:
+        if k == "status_cmd":
+            print("清单缺 status_cmd")
+            raise SystemExit(1)
+        continue
+    if not isinstance(p, str) or not os.path.isfile(os.path.join(root, os.path.basename(p))):
+        print("%s 指向的脚本不存在：%s" % (k, p))
+        raise SystemExit(1)
+raise SystemExit(0)
+PY
+    ); rc=$?
+    if [ "$rc" -ne 0 ]; then
+      warn "随包组件清单不合法，跳过：$id（${msg:-未知原因}）"
+      continue
+    fi
+    cdir="$GR_OPT/components/$id"
+    if [ ! -d "$cdir" ]; then
+      mkdir -p "$cdir" || { warn "建不了组件目录，跳过：$id"; continue; }
+      track_dir "$cdir"
+    fi
+    rc=0
+    for f in "$d"*; do
+      base=$(basename "$f")
+      if [ -d "$f" ] && [ ! -L "$f" ]; then
+        rm -rf "$cdir/$base" && cp -R "$f" "$cdir/$base" || rc=1
+      elif [ -f "$f" ] && [ ! -L "$f" ]; then
+        case "$base" in
+          *.sh) install -m 755 "$f" "$cdir/$base" || rc=1 ;;
+          *)    install -m 644 "$f" "$cdir/$base" || rc=1 ;;
+        esac
+      fi
+    done
+    if [ "$rc" -ne 0 ]; then
+      warn "随包组件文件复制出错（继续）：$id"
+      continue
+    fi
+    if install -m 644 "$mf" "$GR_ETC/components.d/$id.json" 2>/dev/null; then
+      track_created "$GR_ETC/components.d/$id.json"
+      count=$((count + 1))
+      ok "随包组件已部署：$id"
+    else
+      warn "随包组件清单写入失败，跳过：$id"
+    fi
+  done
+  if [ "$count" -gt 0 ]; then
+    ok "随包组件部署完成：$count 个（组件页可见）"
+  fi
+}
+install_packaged_components
+
 # 转发
 SYSCTL_DIR=${SYSCTL_DIR:-/etc/sysctl.d}
 SYSCTL_F=$SYSCTL_DIR/99-grayrouter.conf

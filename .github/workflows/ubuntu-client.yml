@@ -1,17 +1,19 @@
 name: Ubuntu Client CI
 
 # Ubuntu Soft Router 客户端（UbuntuClient/，Flutter）独立流水线。
-# 只在 UbuntuClient/** 或 tools/** 变更时跑；不修改、不依赖 ci.yml（旧 NetPanel）与 openwrt-lite.yml。
+# 只在 UbuntuClient/**、Ubuntuflie/**（脚本包/组件引擎）或 tools/** 变更时跑；不修改、不依赖 ci.yml（旧 NetPanel）与 openwrt-lite.yml。
 on:
   push:
     branches: [main]
     paths:
       - 'UbuntuClient/**'
+      - 'Ubuntuflie/**'
       - 'tools/**'
       - '.github/workflows/ubuntu-client.yml'
   pull_request:
     paths:
       - 'UbuntuClient/**'
+      - 'Ubuntuflie/**'
       - 'tools/**'
       - '.github/workflows/ubuntu-client.yml'
   workflow_dispatch:
@@ -44,6 +46,9 @@ jobs:
           cache: true
       - name: Pub get
         run: flutter pub get
+      - name: Speedtest engine selftest（离线，不联网）
+        working-directory: .
+        run: python3 -I Ubuntuflie/components/speedtest/engine.py selftest
       - name: Analyze
         run: flutter analyze
       - name: Test

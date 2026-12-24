@@ -240,8 +240,17 @@ def _is_deployed_payload(name: str) -> bool:
     path = PurePosixPath(name)
     if path.parts[0] == "lib":
         return path.suffix in {".py", ".sh"}
+    if path.parts[0] == "components":
+        # 随包组件：components/<id>/<文件>（_ 开头是模板，不部署）
+        return len(path.parts) >= 3 and not path.parts[1].startswith("_")
     return (path.parts[0] == "bin" and
             (path.suffix in {".py", ".sh"} or path.name == "ua3f"))
+
+
+def _is_component_manifest(name: str) -> bool:
+    path = PurePosixPath(name)
+    return (len(path.parts) == 3 and path.parts[0] == "components"
+            and not path.parts[1].startswith("_") and path.parts[2] == "manifest.json")
 
 
 def _managed_destinations(root: Path, files: dict[str, Path] | None = None) -> dict[str, Path]:
@@ -250,6 +259,8 @@ def _managed_destinations(root: Path, files: dict[str, Path] | None = None) -> d
         for name, source in files.items():
             if _is_deployed_payload(name):
                 destinations[(MANAGED_PREFIX / name).as_posix()] = source
+            if _is_component_manifest(name):
+                destinations[f"etc/grayrouter/components.d/{PurePosixPath(name).parts[1]}.json"] = source
     return destinations
 
 
@@ -270,6 +281,16 @@ def _installed_targets(root: Path) -> list[tuple[str, Path]]:
             if path.is_file() and not path.is_symlink() and (
                     directory.name == "lib" and path.suffix in {".py", ".sh"}
                     or directory.name == "bin" and (path.suffix in {".sh", ".py"} or path.name == "ua3f")):
+                found[path.relative_to(root).as_posix()] = path
+    components = root / "opt/grayrouter/components"
+    if components.is_dir():
+        for path in components.rglob("*"):
+            if path.is_file() and not path.is_symlink():
+                found[path.relative_to(root).as_posix()] = path
+    manifests = root / "etc/grayrouter/components.d"
+    if manifests.is_dir():
+        for path in manifests.glob("*.json"):
+            if path.is_file() and not path.is_symlink():
                 found[path.relative_to(root).as_posix()] = path
     local_bin = root / "usr/local/bin"
     if local_bin.is_dir():
@@ -370,6 +391,10 @@ def _safe_snapshot_members(snapshot: Path) -> dict[str, tarfile.TarInfo]:
                     and (path.suffix in {".sh", ".py"} or path.name == "ua3f")
                     or path.parts[:3] == ("opt", "grayrouter", "lib")
                     and path.suffix in {".py", ".sh"}
+                    or path.parts[:3] == ("opt", "grayrouter", "components")
+                    and len(path.parts) >= 4
+                    or path.parts[:3] == ("etc", "grayrouter", "components.d")
+                    and len(path.parts) == 4 and path.suffix == ".json"
                     or path.parts[:3] == ("usr", "local", "bin")
                     and path.suffix in {".py", ".sh"}
                     or name == "var/lib/grayrouter/VERSION"

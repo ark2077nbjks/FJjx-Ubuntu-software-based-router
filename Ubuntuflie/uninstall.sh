@@ -48,6 +48,19 @@ for lf in /usr/local/bin/grayrouter-* /usr/local/bin/lan-usb.sh /usr/local/bin/n
   case "$(readlink "$lf")" in "$GR_OPT"/*) rm -f "$lf"; ok "删除链接 $lf" ;; esac
 done
 rm -rf "$GR_OPT"
+# 随包组件清单（components.d/<id>.json）：按包内 components/ 清单撤掉；别人放的自定义组件不动
+if [ -d "$HERE/components" ]; then
+  for d in "$HERE/components"/*/; do
+    [ -d "$d" ] || continue
+    cid=$(basename "$d")
+    case "$cid" in _*) continue ;; esac
+    if [ -f "$GR_ETC/components.d/$cid.json" ]; then
+      rm -f "$GR_ETC/components.d/$cid.json" && ok "删除组件清单 $cid.json"
+    fi
+    rm -f "$GR_ETC/$cid.off"
+  done
+  rmdir "$GR_ETC/components.d" 2>/dev/null || true
+fi
 mkdir -p "$GR_VAR"
 mv "$GR_JOURNAL" "$GR_VAR/journal.uninstalled.$(date +%s)" 2>/dev/null
 ok "已清理（日志留在 $GR_VAR）"

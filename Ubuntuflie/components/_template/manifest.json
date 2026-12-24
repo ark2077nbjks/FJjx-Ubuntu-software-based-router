@@ -1,0 +1,13 @@
+{
+  "id": "__ID__",
+  "name": "示例按需工具",
+  "group": "custom",
+  "version": "1.0.0",
+  "desc": "按需工具型组件模板：装好即可用，无常驻进程（把 __ID__ 换成目录名）",
+  "status_cmd": "/opt/grayrouter/components/__ID__/status.sh",
+  "enable_cmd": "/opt/grayrouter/components/__ID__/enable.sh",
+  "disable_cmd": "/opt/grayrouter/components/__ID__/disable.sh",
+  "reinstall_cmd": "/opt/grayrouter/components/__ID__/reinstall.sh",
+  "remove_cmd": "/opt/grayrouter/components/__ID__/remove.sh",
+  "can": "en,dis,re,rm"
+}

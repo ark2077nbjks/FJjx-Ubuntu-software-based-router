@@ -124,11 +124,11 @@ class ReleaseContract(unittest.TestCase):
         with self.assertRaises(SystemExit):
             router.prepare(self.source, first)
         with zipfile.ZipFile(first) as archive:
-            manifest = archive.read("GrayRouter-1.55.0/SHA256SUMS").decode().splitlines()
+            manifest = archive.read("GrayRouter-1.56.0/SHA256SUMS").decode().splitlines()
             self.assertEqual(len(manifest) + 1, len(archive.namelist()))
             for row in manifest:
                 digest, name = row.split('  ', 1)
-                data = archive.read("GrayRouter-1.55.0/" + name)
+                data = archive.read("GrayRouter-1.56.0/" + name)
                 self.assertEqual(data, (self.source / 'Ubuntuflie' / name).read_bytes())
                 self.assertEqual(digest.lower(), hashlib.sha256(data).hexdigest())
         package_manifest = self.source / 'Ubuntuflie/package-files.txt'
@@ -173,7 +173,7 @@ class ReleaseContract(unittest.TestCase):
         self.assertFalse((root / 'var/lib/grayrouter/snapshots').exists())
 
         self.assertEqual(scriptpack.update(root, apply=True), 0)
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.55.0\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.56.0\n')
         self.assertEqual(binary.read_bytes(), (self.source / 'Ubuntuflie/bin/grayrouter-restore.sh').read_bytes())
 
         self.assertEqual(scriptpack.rollback(root, 'previous'), 0)
@@ -242,7 +242,7 @@ class ReleaseContract(unittest.TestCase):
         marker.write_text('1.50.0\n', encoding='utf-8')
         self.assertEqual(scriptpack.update(root, apply=True), 0)
         current_binary = binary.read_bytes()
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.55.0\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.56.0\n')
 
         original = scriptpack._atomic_write
         calls = 0
@@ -261,7 +261,7 @@ class ReleaseContract(unittest.TestCase):
         self.assertIn('ROLLBACK_ERROR|', output.getvalue())
         self.assertNotIn('ROLLBACK_OK|', output.getvalue())
         self.assertEqual(binary.read_bytes(), current_binary)
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.55.0\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.56.0\n')
 
     def test_ed25519_rfc8032_vectors(self):
         vectors = [
@@ -295,11 +295,11 @@ class ReleaseContract(unittest.TestCase):
         sign_release.sign_zip(signed, TEST_PRIVATE, TEST_KEY_ID)
         key_id, manifest = sign_release.verify_zip(signed)
         self.assertEqual(key_id, TEST_KEY_ID)
-        self.assertEqual(manifest, 'GrayRouter-1.55.0/SHA256SUMS')
+        self.assertEqual(manifest, 'GrayRouter-1.56.0/SHA256SUMS')
         router.validate(signed, self.source)  # prepare.validate 也验签
         with zipfile.ZipFile(signed) as archive:
             names = archive.namelist()
-            rows = archive.read('GrayRouter-1.55.0/SHA256SUMS').decode().splitlines()
+            rows = archive.read('GrayRouter-1.56.0/SHA256SUMS').decode().splitlines()
             self.assertEqual(names.count('SHA256SUMS.sig'), 1)
             self.assertEqual(len(names), len(rows) + 2)
             self.assertIn('SHA256SUMS.sig', names)
@@ -355,7 +355,7 @@ class ReleaseContract(unittest.TestCase):
         self.assertEqual(binary.read_bytes(), b'old restore\n')
         signature.write_bytes(original)
         self.assertEqual(scriptpack.update(root, apply=True), 0)
-        self.assertEqual(marker.read_text(encoding='utf-8'), '1.55.0\n')
+        self.assertEqual(marker.read_text(encoding='utf-8'), '1.56.0\n')
 
     def test_scriptpack_rejects_downgrade(self):
         root = self.stage_script_package()
@@ -374,7 +374,7 @@ class ReleaseContract(unittest.TestCase):
         self.tool('make_release.py')
         package, = self.release.glob('NetPanel-*')
         versions = json.loads((package / 'versions.json').read_bytes())
-        self.assertEqual(versions['embeddedScriptPack'], '1.55.0')
+        self.assertEqual(versions['embeddedScriptPack'], '1.56.0')
         self.assertEqual(versions['embeddedScriptPackSha256'], build.sha256(
             self.source / 'Windowsfile/src/assets/GrayRouter.zip'))
         self.assertEqual(versions['embeddedScriptPackKind'], 'router-safety-candidate')

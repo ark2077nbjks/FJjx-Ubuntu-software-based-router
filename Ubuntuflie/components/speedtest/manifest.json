@@ -1,0 +1,13 @@
+{
+  "id": "speedtest",
+  "name": "网络测速",
+  "group": "custom",
+  "version": "1.0.0",
+  "desc": "按需测速：网速 / 网站连通性 / 游戏延迟（测完即走，无常驻进程）",
+  "status_cmd": "/opt/grayrouter/components/speedtest/status.sh",
+  "enable_cmd": "/opt/grayrouter/components/speedtest/enable.sh",
+  "disable_cmd": "/opt/grayrouter/components/speedtest/disable.sh",
+  "reinstall_cmd": "/opt/grayrouter/components/speedtest/reinstall.sh",
+  "remove_cmd": "/opt/grayrouter/components/speedtest/remove.sh",
+  "can": "en,dis,re,rm"
+}

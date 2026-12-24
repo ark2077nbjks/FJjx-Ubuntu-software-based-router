@@ -18,10 +18,10 @@ permissions:
   contents: write
 
 env:
-  # 脚本包本版未变（GrayRouter 1.55.0）：复用既有 Release 里已签名的包。
+  # 脚本包 1.56.0（新增 speedtest 随包组件 + ctl comp-call）：签名包托管在 Release `scriptpack-v1.56.0`。
   # 换脚本包版本时改这两项 + 同步 docs/release 说明里的资产表。
-  SCRIPT_PACK_TAG: v1.55.2
-  SCRIPT_PACK_VERSION: '1.55.0'
+  SCRIPT_PACK_TAG: scriptpack-v1.56.0
+  SCRIPT_PACK_VERSION: '1.56.0'
 
 jobs:
   release:
@@ -76,7 +76,7 @@ jobs:
           if (!(Test-Path $notes)) { throw "缺少发布说明 $notes" }
           Write-Output "ok: tag=$tag version=$ver notes=$notes"
 
-      - name: Fetch signed script pack (unchanged 1.55.0)
+      - name: Fetch signed script pack (${{ env.SCRIPT_PACK_VERSION }})
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

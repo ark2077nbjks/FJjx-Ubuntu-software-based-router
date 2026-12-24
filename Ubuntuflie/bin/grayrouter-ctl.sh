@@ -76,6 +76,12 @@ valid_wanfail_set() {
   esac
 }
 
+# comp-call：<组件id> <子命令> [参数…]；id 按组件清单规范，参数只允许安全字符、不能含空格
+valid_comp_call() {
+  local rest=${1:-}
+  [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}[[:space:]]+[A-Za-z0-9_.:@+=/-]+([[:space:]]+[A-Za-z0-9_.:@+=/-]+)*$ ]]
+}
+
 validate_request() {
   local raw=${1:-} rid cmd rest ip kb down up extra a b note
   rid=$(printf '%s' "$raw" | awk '{print $1}')
@@ -94,6 +100,7 @@ validate_request() {
     comp-list) [ -z "$rest" ] ;;
     comp-detail|comp-enable|comp-disable|comp-reinstall|comp-remove)
       [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}$ ]] ;;
+    comp-call) valid_comp_call "$rest" ;;
     backup-export|backup-restore)
       [[ "$rest" =~ ^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$ ]] ;;
     script-update)
@@ -381,6 +388,14 @@ case "$cmd" in
   comp-disable)    SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="disable $rest"; DEVCAP=1 ;;
   comp-reinstall)  SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="reinstall $rest"; DEVCAP=1 ;;
   comp-remove)     SCRIPT=/usr/local/bin/grayrouter-components.sh; ARGS="remove $rest"; DEVCAP=1 ;;
+  # ---- 组件调用（comp-call <id> <子命令> [参数…] → /opt/grayrouter/components/<id>/cli.sh）----
+  comp-call)
+    if ! valid_comp_call "$rest"; then
+      write_res "error" 67 "comp-call 参数不合法：$rest"; log "拒绝 comp-call: $rest"; continue
+    fi
+    cid=${rest%% *}
+    cargs=${rest#* }
+    SCRIPT="/opt/grayrouter/components/$cid/cli.sh"; ARGS="$cargs"; DEVCAP=1 ;;
   *)
     write_res "unknown" 64 "不认识的命令：$cmd"
     log "拒绝：$cmd"
@@ -404,6 +419,14 @@ if [ ! -f "$SCRIPT" ]; then
   write_res "error" 66 "找不到脚本：$SCRIPT"
   log "找不到 $SCRIPT"
   continue
+fi
+if [ "$cmd" = comp-call ]; then
+  # 组件入口必须是 root 所有的普通文件、非软链（请求文件是 666 权限，任何本地用户都能写）
+  if [ -L "$SCRIPT" ] || [ "$(stat -c %u "$SCRIPT" 2>/dev/null)" != "0" ]; then
+    write_res "error" 66 "组件入口脚本不合法（需 root 普通文件、非软链）：$SCRIPT"
+    log "comp-call 拒绝脚本：$SCRIPT"
+    continue
+  fi
 fi
 
 if [ -n "$guard_type" ]; then

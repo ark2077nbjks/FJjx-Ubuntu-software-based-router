@@ -861,6 +861,19 @@ expect_accept "caps" "r caps"
 expect_reject "caps 多参数" "r caps x"
 expect_contains "ctl 分派 caps" "$CTL" 'caps\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-caps.sh'
 
+# ---- 随包组件 comp-call（1.56.0）----
+expect_accept "comp-call targets" "r comp-call speedtest targets"
+expect_accept "comp-call run 预设" "r comp-call speedtest run speed p:speed-tuna"
+expect_accept "comp-call poll" "r comp-call speedtest poll j1a2b3c4d"
+expect_accept "comp-call cancel" "r comp-call speedtest cancel j1a2b3c4d"
+expect_accept "comp-call 自定义 spec" "r comp-call speedtest run web jeyJraW5kIjoid2ViIn0="
+expect_reject "comp-call 缺参数" "r comp-call speedtest"
+expect_reject "comp-call 缺组件 id" "r comp-call"
+expect_reject "comp-call id 大写" "r comp-call SpeedTest targets"
+expect_reject "comp-call 参数带分号" "r comp-call speedtest run speed p:speed-tuna;id"
+expect_contains "ctl 分派 comp-call" "$CTL" 'comp-call\)'
+expect_contains "ctl 校验组件入口所有权" "$CTL" '组件入口脚本不合法'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1

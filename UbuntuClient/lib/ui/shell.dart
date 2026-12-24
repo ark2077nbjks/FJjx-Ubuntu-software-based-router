@@ -13,6 +13,7 @@ import 'pages/components_page.dart';
 import 'pages/connect_page.dart';
 import 'pages/devices_page.dart';
 import 'pages/overview_page.dart';
+import 'pages/speedtest_page.dart';
 import 'pages/system_page.dart';
 import 'pages/wireless_page.dart';
 import 'widgets.dart';
@@ -31,6 +32,7 @@ const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.wifi, '无线', '当前频段与 2.4G / 5G 切换'),
   NavItem(AppGlyphs.puzzle, '组件', '基础 / 认证 / 伪装 / 自定义组件的开关与卸载重装'),
   NavItem(AppGlyphs.settings, '系统', '系统操作、配置存档、脚本与诊断'),
+  NavItem(AppGlyphs.speed, '测速', '网速、网站连通性与游戏延迟（在路由器上测）'),
   NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
 ];
 
@@ -168,6 +170,8 @@ class _ShellState extends State<Shell> with WindowListener {
         return ComponentsPage(state: s);
       case 4:
         return SystemPage(state: s);
+      case 5:
+        return SpeedtestPage(state: s, onNavigate: _go);
       default:
         return ConnectPage(state: s, embedded: true);
     }

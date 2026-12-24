@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "updated": "2026-12-24",
+  "note": "测速组件的预设目标。每条 id 全局唯一；params 字段含义见 docs/组件清单规范.md「随包组件」一节。改这里不用改客户端：客户端 targets 命令直接读本文件。",
+  "targets": [
+    {
+      "id": "speed-tuna",
+      "kind": "speed",
+      "name": "清华 TUNA",
+      "desc": "清华开源镜像站 1GB 测速文件",
+      "params": {
+        "download_url": "https://mirrors.tuna.tsinghua.edu.cn/speedtest/1000mb.bin"
+      }
+    },
+    {
+      "id": "speed-tencent",
+      "kind": "speed",
+      "name": "腾讯云镜像",
+      "desc": "腾讯云 Ubuntu 镜像索引文件（支持 Range，约 41MB 自动续流）",
+      "params": {
+        "download_url": "https://mirrors.cloud.tencent.com/ubuntu/ls-lR.gz"
+      }
+    },
+    {
+      "id": "speed-huawei",
+      "kind": "speed",
+      "name": "华为云镜像",
+      "desc": "华为云 Ubuntu 22.04 镜像 ISO（大文件、支持 Range）",
+      "params": {
+        "download_url": "https://mirrors.huaweicloud.com/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso"
+      }
+    },
+    {
+      "id": "speed-aliyun",
+      "kind": "speed",
+      "name": "阿里云镜像",
+      "desc": "阿里云 Ubuntu 镜像索引文件（约 41MB 自动续流）",
+      "params": {
+        "download_url": "https://mirrors.aliyun.com/ubuntu/ls-lR.gz"
+      }
+    },
+    {
+      "id": "speed-cloudflare",
+      "kind": "speed",
+      "name": "Cloudflare",
+      "desc": "Cloudflare 测速端点（支持上传测速）",
+      "params": {
+        "download_url": "https://speed.cloudflare.com/__down?bytes=50000000",
+        "upload_url": "https://speed.cloudflare.com/__up"
+      }
+    },
+    {
+      "id": "web-bilibili",
+      "kind": "web",
+      "name": "哔哩哔哩",
+      "desc": "DNS / TCP / TLS / HTTP 首字节",
+      "params": {
+        "url": "https://www.bilibili.com/"
+      }
+    },
+    {
+      "id": "web-baidu",
+      "kind": "web",
+      "name": "百度",
+      "desc": "DNS / TCP / TLS / HTTP 首字节",
+      "params": {
+        "url": "https://www.baidu.com/"
+      }
+    },
+    {
+      "id": "web-github",
+      "kind": "web",
+      "name": "GitHub",
+      "desc": "DNS / TCP / TLS / HTTP 首字节",
+      "params": {
+        "url": "https://github.com/"
+      }
+    },
+    {
+      "id": "web-chatgpt",
+      "kind": "web",
+      "name": "ChatGPT",
+      "desc": "DNS / TCP / TLS / HTTP 首字节",
+      "params": {
+        "url": "https://chatgpt.com/"
+      }
+    },
+    {
+      "id": "game-cs2-pw",
+      "kind": "game",
+      "name": "CS2 · 完美世界",
+      "desc": "完美世界国服入口（自动选 ICMP/TCP/A2S 中最先通的）",
+      "params": {
+        "host": "pvp.wanmei.com",
+        "port": 443,
+        "proto": "auto"
+      }
+    },
+    {
+      "id": "game-cs2-steam",
+      "kind": "game",
+      "name": "CS2 · Steam 港服中继",
+      "desc": "Steam 港服中继（ICMP 被屏蔽、A2S 不通，走 TCP 27015 建连时延）",
+      "params": {
+        "host": "cmp1-hkg1.steamserver.net",
+        "port": 27015,
+        "proto": "tcp"
+      }
+    },
+    {
+      "id": "game-pw-platform",
+      "kind": "game",
+      "name": "完美世界平台",
+      "desc": "完美世界官网（平台入口）",
+      "params": {
+        "host": "www.wanmei.com",
+        "port": 443,
+        "proto": "auto"
+      }
+    }
+  ]
+}
