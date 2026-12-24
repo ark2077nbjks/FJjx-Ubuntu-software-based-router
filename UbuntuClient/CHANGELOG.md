@@ -4,6 +4,24 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.4 + GrayRouter 脚本包 1.56.0 · 2026-12-24
+
+### 测速功能：左侧新增「测速」页（网速 / 网站连通性 / 游戏延迟），测量全在路由器上执行
+
+脚本包 1.56.0（新增 `comp-call` 与随包组件机制）：
+
+- `Ubuntuflie/bin/grayrouter-ctl.sh`：新增 `comp-call <id> <子命令> [参数…]` —— `valid_comp_call` 白名单校验（id `^[a-z][a-z0-9-]{1,31}$`，参数只许 `[A-Za-z0-9_.:@+=/-]`、不许空格/分号），分派到 `/opt/grayrouter/components/<id>/cli.sh`（`DEVCAP=1`、`bash` 直跑字面参数）；执行前校验入口必须是 root 所有普通文件、非软链（否则 res error 66）；`comp-call` 加入 `validate_request`（非法参数写 res error 67）。
+- 随包组件机制（脚本包自带组件，安装 / 脚本更新 / 回滚 / 卸载全程托管）：`Ubuntuflie/components/<id>/`（`_` 开头为模板不部署）；`install.sh` 铺装到 `/opt/grayrouter/components/<id>/` 与 `/etc/grayrouter/components.d/<id>.json`（校验 id / manifest JSON / 清单 `*_cmd` 指向文件存在）；`uninstall.sh` 清理；`lib/scriptpack.py` 部署、快照、回滚都含 `components/<id>/**` 与 `components.d/<id>.json`；`grayrouter-components.sh` 的 `comp_backup_paths` 含清单与组件目录，`.meta` 增 off 标志；`package-files.txt` 增 16 条。`Ubuntuflie/docs/组件清单规范.md` 追加「随包组件 / `_template` 按需工具型 / `comp-call` 协议 / `speedtest` 组件」章节。
+- 新组件 `Ubuntuflie/components/speedtest/`：`engine.py`（纯标准库：HTTP 下载/上传测速（10s 窗口、预热 2s、75MB 预算、上传按 25MB/请求，总时限 55s）、网站连通性（DNS/TCP/TLS/HTTP 首字节/劫持页识别，不下载整页）、游戏延迟（ICMP / TCP 建连 / A2S，平均/抖动/丢包）、错误码 `E_*`，离线 `selftest` 14 项）；`targets.json` 12 条预设（清华 TUNA / 腾讯云 / 华为云 / 阿里云 / Cloudflare；bilibili / baidu / GitHub / ChatGPT；CS2 完美世界 / CS2 Steam / 完美平台）；`cli.sh`（`targets/run/poll/cancel`；run 经 `systemd-run --unit=grayrouter-speedtest-<job> --collect` 独立单元执行，避开 ctl oneshot 的 cgroup 清理，fallback `setsid` + 关闭 fd 9；`.lock` 单实例）；`manifest.json` + 5 个动作脚本（`status.sh` 按文件存在报 INSTALLED，`enable/disable` 删写 `/etc/grayrouter/speedtest.off`）；`_template/` 通用按需工具型模板。
+- `tools/test-ctl-validate.sh`：追加 11 条 `comp-call` 用例（targets/run/poll/cancel/自定义 spec 接受；缺参数/缺 id/大写/分号拒绝；contains 分派 + 入口所有权校验）。
+
+客户端 1.55.4：
+
+- 新页「测速」（`lib/ui/pages/speedtest_page.dart` + `lib/core/speedtest.dart`，侧栏顺序：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / 连接）：三板块预设目标（来自 `comp-call speedtest targets`）+「自定义…」目标对话框（speed：下载/上传地址；web：网址；game：host/port/proto）→ `comp-call speedtest run` → 650ms 轮询任务 JSON 显示阶段/结果卡（下载/上传 Mbps、HTTP 状态/首字节/TLS/TCP/DNS/总耗时、游戏平均/抖动/丢包/方式）→「取消」；自定义目标存本机 `speedtest_custom.json`（与 config.json 同目录，每类最多 5 条，去重）；仅保留本页会话内每类最近一次结果，无历史。
+- 兜底：组件缺失 / 关闭 / 异常 / 脚本包太旧（`comp-list` 返回 unknown 或 `comp-call` unknown）都出状态卡 +「去组件页 / 去系统页 / 重新检查」；ctl 超时/传输失败 3 次重试后报错；任务 90 秒无终态则客户端兜底取消并报 E_TIMEOUT；错误码映射中文说明；客户端未把 `comp-call` 加入只读重试（run 重试会重复起任务）。
+- `lib/ui/shell.dart`：加第 6 项导航「测速」（`AppGlyphs.speed`），连接页 index 5→6。`test/speedtest_test.dart` 7 条 → 51 单测。
+- 版本：客户端 1.55.4（pubspec `1.55.4+1`）；脚本包 1.56.0。CI：`ubuntu-client.yml` paths 加 `Ubuntuflie/**` + `engine.py selftest` 步骤；`release-ubuntu.yml` `SCRIPT_PACK_TAG=scriptpack-v1.56.0`、`SCRIPT_PACK_VERSION=1.56.0`。`flutter analyze` 0；`flutter test` 51/51；`engine.py selftest` 14/14；`tools/test-ctl-validate.sh` 135 passed（仅 Windowsfile 旧 NetPanel 用例因 sparse 未签出失败，与本次无关）。
+
 ## Ubuntu Soft Router 客户端 1.55.3 · 2026-12-23
 
 ### 连接探测 P2：mDNS 浏览 +「扫描局域网」+ autoConnect 失败自动轻量发现
