@@ -45,11 +45,17 @@ class _SettingsPageState extends State<SettingsPage> {
   // 顶部 6 段：0 连接与信任（本页原四张卡）、1 认证日志、2 诊断信息、3 深澜体检、4 软件更新、5 外观（0.8.4）。
   late int _tab;
 
+  /// 上一次看到的全局刷新时间：顶栏「刷新」完成后 lastSync 变化，当前日志页签随之重新读取。
+  DateTime? _lastSyncSeen;
+  bool _reloadQueued = false;
+
   @override
   void initState() {
     super.initState();
     _tab = widget.initialTab.clamp(0, 5);
     widget.state.uiPrefs.addListener(_onPrefs);
+    widget.state.addListener(_onState);
+    _lastSyncSeen = widget.state.lastSync;
     final c = widget.state.config;
     _host = TextEditingController(text: c.host);
     _port = TextEditingController(text: '${c.port}');
@@ -71,6 +77,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    widget.state.removeListener(_onState);
     widget.state.uiPrefs.removeListener(_onPrefs);
     _host.dispose();
     _port.dispose();
@@ -133,9 +140,28 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// 设置页不再单独放「刷新」按钮（顶栏「刷新」是唯一入口）：全局刷新完成（lastSync 变化）后，
+  /// 若正停在认证日志 / 诊断信息页签，把对应文本也重新读一遍。
+  /// 深澜体检结果（srunCheck）已由 AppState._refreshInner 随全局刷新一起更新，无需再读一次。
+  void _onState() {
+    final s = widget.state;
+    if (!mounted) return;
+    if (s.lastSync == _lastSyncSeen) return;
+    _lastSyncSeen = s.lastSync;
+    if (_tab < 1 || _tab > 3) return;
+    if (_tab == 3) return;
+    if (!s.connected || s.busy || s.connecting) return;
+    if (_reloadQueued) return;
+    _reloadQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reloadQueued = false;
+      if (mounted) _loadLog();
+    });
+  }
+
   Future<void> _loadLog() async {
     final s = widget.state;
-    if (!s.connected || s.busy) return;
+    if (!s.connected || s.busy || s.connecting) return;
     switch (_tab) {
       case 1:
         await s.loadLogs();
@@ -163,8 +189,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final logging = _tab >= 1 && _tab <= 3;
     return LayoutBuilder(
       builder: (context, box) {
-        // 6 段页签 660 封顶；右侧给刷新/复制按钮留位，窄窗自动收窄（分段文字省略）而不是溢出。
-        final reserve = logging ? 12.0 + 104.0 : 0.0;
+        // 6 段页签 660 封顶；右侧只给「复制到剪贴板」按钮留位（刷新统一在顶栏，0.8.5.1 去重），
+        // 窄窗自动收窄（分段文字省略）而不是溢出。
+        final reserve = logging ? 12.0 + 52.0 : 0.0;
         final width = math.min(660.0, math.max(0.0, box.maxWidth - reserve));
         return Row(
           children: [
@@ -195,11 +222,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: TonalButtonGroup(
                   size: TonalButtonSize.bar,
                   children: [
-                    IconButton(
-                      tooltip: '刷新',
-                      onPressed: s.busy ? null : _loadLog,
-                      icon: const GlyphIcon(AppGlyphs.refresh),
-                    ),
                     IconButton(
                       tooltip: '复制到剪贴板',
                       onPressed: hasText
@@ -245,7 +267,7 @@ class _SettingsPageState extends State<SettingsPage> {
               : Padding(
                   padding: const EdgeInsets.all(18),
                   child: Text(
-                    s.busy ? '正在读取…' : '暂无内容，点击「刷新」重新读取。',
+                    s.busy ? '正在读取…' : '暂无内容，点击右上角「刷新」重新读取。',
                     style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),

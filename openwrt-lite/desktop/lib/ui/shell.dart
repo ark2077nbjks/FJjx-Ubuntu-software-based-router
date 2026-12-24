@@ -382,14 +382,8 @@ class _SidebarStatus extends StatelessWidget {
                         .copyWith(color: cs.onSurface),
                   ),
                 ),
-                MinIconButtonTheme(
-                  child: IconButton(
-                    tooltip: '刷新状态',
-                    onPressed: state.busy || state.connecting ? null : state.refresh,
-                    padding: EdgeInsets.zero,
-                    icon: GlyphIcon(AppGlyphs.refresh, size: 17),
-                  ),
-                ),
+                // 0.8.5.1：侧栏底部不再重复放「刷新状态」——顶栏「刷新」是全局唯一刷新入口
+                // （与 Ubuntu Soft Router 客户端 U1 去重同一约定）。
               ],
             ),
             Row(

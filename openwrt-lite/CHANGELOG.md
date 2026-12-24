@@ -4,6 +4,15 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.8.5.1（纯前端版本）· 2026-12-25
+
+### 设置页刷新入口去重（桌面端）
+
+- **刷新入口只保留顶栏一个**（`desktop/lib/ui/shell.dart`、`desktop/lib/ui/pages/settings_page.dart`）：设置 → 认证日志 / 诊断信息 / 深澜体检原先同时出现顶栏「刷新状态」、侧栏底部「刷新状态」与页面头部「刷新」三个按钮；现在侧栏底部刷新按钮移除，设置页头部只保留「复制到剪贴板」（与 Ubuntu Soft Router 客户端 U1 去重同一约定）。
+- **顶栏刷新联动当前日志页签**：`SettingsPage` 监听 `AppState.lastSync` 变化，全局刷新完成后若停在认证日志 / 诊断信息页签则自动重新读取对应文本；深澜体检结果（`srunCheck`）随 `_refreshInner` 的全局刷新一起更新；空态提示改为「点击右上角「刷新」重新读取」。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 45 项通过（新增 `test/settings_refresh_test.dart`：认证日志 / 诊断信息 / 深澜体检三页签仅 1 个刷新入口、设置页内无刷新按钮且保留复制、侧栏旧「刷新状态」按钮已移除）。
+- **版本**：`kAppVersion=0.8.5.1`（pubspec `0.8.5+8`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.8.5（全量版本）· 2026-12-24
 
 ### 仪表盘 UI 去重 + 连接设备数据修复（桌面端 + 路由器端脚本）
