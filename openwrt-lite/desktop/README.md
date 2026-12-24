@@ -204,6 +204,21 @@ python tool\pack_release.py --desktop-only   # 只出桌面端 setup/zip + 两�
 
 - 安装版需要 Inno Setup 6（`ISCC.exe`）：`pack_release.py` 会依次找环境变量 `ISCC`、PATH、`%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`、`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`。也可单独编译：`cd windows\packaging\exe && ISCC.exe /DAppVersion=<ver> inno_setup.iss`（产物写到仓库根 `_release\`；iss 文件必须是 UTF-8 with BOM，否则中文会乱码）。
 
+### Android 构建（0.9.0 基线新增，实验）
+
+前置：JDK 17、Android SDK（`platforms/android-36`、`build-tools/36.0.0`、`platform-tools`、NDK `28.2.13676358`、CMake `3.22.1`）、Flutter 3.50+。
+
+```powershell
+cd openwrt-lite\desktop
+python tool\build_pkg_asset.py       # 生成内置更新包 assets/pkg/（不入库）
+flutter pub get
+flutter build apk --release          # 产物 build\app\outputs\flutter-apk\app-release.apk
+```
+
+- **Flutter SDK 路径必须是 ASCII**：Android 的 Flutter Gradle 插件用 ISO-8859-1 读 `local.properties`，SDK 路径含中文/全角字符时 Gradle 报 `native_plugin_loader.gradle.kts ... does not exist`。用 `subst X: "<Flutter SDK 路径>"` 后用 `X:\bin\flutter.bat build apk --release` 即可（`android/settings.gradle.kts` 已按 UTF-8 读 `local.properties`；`android/gradle.properties` 已关 Kotlin 增量编译，避开 Windows 上 `Could not close incremental caches`）。
+- Android 端与 Windows 的差异：配置/偏好/凭据在应用私有目录（`path_provider`，凭据存私有 `credentials.json`）；私钥用系统文件选择器选后复制到私有目录；导出配置写到应用外部目录 `Android/data/<包名>/files/export/`（`file_selector_android` 未实现保存对话框）；「软件更新」只打开发布页，APK 由用户手动安装；窗口相关（`window_manager`）在 Android 上全部跳过。
+- `android/app/build.gradle.kts` 的 release 暂用 debug 签名（Flutter 模板默认），正式发布前换成自己的签名。
+
 注意：
 
 - **Flutter SDK 路径不要含中文 / 全角字符**（例如 `D:\Flutter SDK（stable）`）。否则 `impellerc` 编译 shader 时会报
@@ -222,7 +237,7 @@ python tool\pack_release.py --desktop-only   # 只出桌面端 setup/zip + 两�
 
 - 桌面端因使用 GPL-3.0 的 `prism_ui` 与 FlClash 图标库（`AppGlyphs`），二进制发布物按 GPL-3.0 分发；源码即本仓库 `openwrt-lite/desktop/`。
 
-- 只提供 Windows 的构建脚本与发布包（凭据管理器也是 Windows 专用）；Flutter 代码本身不依赖 Windows API（除 `credential_store.dart`）。
+- 只提供 Windows 的构建脚本与发布包（凭据管理器也是 Windows 专用）；Flutter 代码本身不依赖 Windows API（除 `credential_store.dart`，Android 已改为私有文件版，见「Android 构建」）。Android 版为 0.9.0 基线新增（实验），尚未真机验收。
 - **在线更新只覆盖安装版**：便携 zip 版（exe 旁没有 `unins000.exe`）不会自动替换文件，「检查更新」后主按钮是「打开发布页下载」；用一次 setup 安装版即可一键静默更新。
 - `camo` / `srun` 组件二进制目前只有 `mipsel_24kc`（R4AC / MT7628）版本；其它架构由路由器端 `component list --json` 给出 `supported=false` 与原因，桌面端据此禁用按钮并展示原因。
 - 真实学校深澜门户登录与 `router` 模式切换需要现场接校园网验证；桌面端在 AP 模式下会阻止「测试登录」并给出切换提示。

@@ -1,7 +1,8 @@
 // 更新包操作：内置 tar.gz 上传 -> 解包 -> 调路由器端 component install / component update。
 // 安装包查找顺序：<exe>/data/pkg → <exe>/data/flutter_assets/assets/pkg（Flutter 打包产物）→ <exe> → 当前目录/assets/pkg → 仓库 desktop/assets/pkg。
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 
 import 'models.dart';
 import 'router_api.dart';
@@ -38,6 +39,14 @@ class PackageOps {
   }
 
   static Future<String> packageVersion() async {
+    if (Platform.isAndroid) {
+      // Android：内置包在 Flutter 资产里（无 exe 目录可找）。
+      try {
+        return (await rootBundle.loadString('assets/pkg/VERSION')).trim();
+      } catch (_) {
+        return '';
+      }
+    }
     final loc = locate();
     final vf = loc.versionFile;
     if (vf == null) return '';
@@ -49,6 +58,11 @@ class PackageOps {
   }
 
   static Future<Uint8List> _tarBytes() async {
+    if (Platform.isAndroid) {
+      // Android：直接从 Flutter 资产读内置更新包（构建前已跑 tool/build_pkg_asset.py）。
+      final data = await rootBundle.load('assets/pkg/openwrt-lite.tar.gz');
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    }
     final loc = locate();
     final tar = loc.tar;
     if (tar == null) {

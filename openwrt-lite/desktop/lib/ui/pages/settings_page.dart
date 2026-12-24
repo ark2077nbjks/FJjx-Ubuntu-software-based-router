@@ -137,6 +137,22 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _browseKey() async {
     // 0.9.0.1（F）：改用项目已有的 file_selector（与配置导入/导出同一个文件选择框实现，不再调 PowerShell 弹框）。
+    if (Platform.isAndroid) {
+      // Android：选到的私钥复制进应用私有目录（缓存路径会被系统清）。
+      try {
+        final f = await openFile();
+        if (f == null) return;
+        final dir = Directory('${AppConfig.dirPath}${Platform.pathSeparator}keys');
+        if (!await dir.exists()) await dir.create(recursive: true);
+        final safeName = (f.name.isEmpty ? 'id_key' : f.name).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final dest = '${dir.path}${Platform.pathSeparator}$safeName';
+        await File(dest).writeAsBytes(await f.readAsBytes(), flush: true);
+        if (mounted) setState(() => _keyPath.text = dest);
+      } catch (e) {
+        if (mounted) showGrBanner(context, '无法选择私钥文件：$e', error: true);
+      }
+      return;
+    }
     try {
       final f = await openFile();
       if (f != null && mounted) {

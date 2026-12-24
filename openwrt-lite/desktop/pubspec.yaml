@@ -19,6 +19,9 @@ dependencies:
   window_manager: 0.4.0
   # 在线更新（0.8.0）：下载安装包后校验 sha256（发布资产 .sha256 文件）。
   crypto: ^3.0.6
+  # 安卓版：应用私有目录（配置/偏好/凭据）与外部链接打开。
+  path_provider: ^2.1.6
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
