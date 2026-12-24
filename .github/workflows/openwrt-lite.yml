@@ -87,6 +87,9 @@ jobs:
             _release/grayrouter-desk-*-windows-x64-setup.exe.sha256
             _release/grayrouter-desk-*-windows-x64.zip
             _release/grayrouter-desk-*-windows-x64.zip.sha256
+            # 全量版本才有（纯前端版本 pack_release 跳过）：路由器端组件包 tar.gz + sha
+            _release/grayrouter-openwrt-lite-*.tar.gz
+            _release/grayrouter-openwrt-lite-*.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
 
