@@ -1920,20 +1920,22 @@ devices() {
     local ifc freq band wifi_n=0
     for ifc in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
         case "$ifc" in *ap*) ;; *) continue ;; esac
-        freq=$(iw dev "$ifc" info 2>/dev/null | awk '/channel/{print $2; exit}')
+        # iw 输出：`channel 149 (5745 MHz), width: ...`——$2 是信道号，$3 是带括号的 MHz（旧版误把信道号当 MHz，永远得到 "?"）
+        freq=$(iw dev "$ifc" info 2>/dev/null | awk '/channel/ { gsub(/[()]/, "", $3); print $3; exit }')
         case "$freq" in
             2[0-9][0-9][0-9]) band="2.4G" ;;
             [456][0-9][0-9][0-9]) band="5G" ;;
             *) band="?" ;;
         esac
+        # 站点记录在下一个 Station 或结束（END）时才输出：connected time 行在 signal 之后（旧版在 signal 行就打印，connected 永远 "-"）
         iw dev "$ifc" station dump 2>/dev/null | awk -v ifc="$ifc" -v band="$band" '
-            /^Station/ { mac=tolower($2); sig="-"; conn="-" }
-            /signal:/  { sig=$2 }
-            /connected time:/ { conn=$3 }
-            /^$/ || /^Station/ { next }
-            {
-                if (mac != "" && sig != "-") { print "wifi\t" ifc "\t" band "\t" mac "\t" sig "\t" conn; mac="" }
+            function emit() {
+                if (mac != "" && sig != "-") printf "wifi\t%s\t%s\t%s\t%s\t%s\n", ifc, band, mac, sig, conn
             }
+            /^Station/ { emit(); mac=tolower($2); sig="-"; conn="-"; next }
+            /signal:/ { sig=$2 }
+            /connected time:/ { conn=$3 }
+            END { emit() }
         ' >> "$tmp/wifi"
     done
     # 2) ARP 邻居（只取已解析的完整表项）
