@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_update.dart';
 import 'config.dart';
@@ -824,7 +825,10 @@ class AppState extends ChangeNotifier {
   Future<void> openWeb() async {
     final url = webUrl;
     try {
-      if (Platform.isWindows) {
+      if (Platform.isAndroid) {
+        final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        if (!ok) throw '系统未能打开浏览器';
+      } else if (Platform.isWindows) {
         await Process.run('cmd', ['/c', 'start', '', url]);
       } else if (Platform.isMacOS) {
         await Process.run('open', [url]);
@@ -920,7 +924,7 @@ class AppState extends ChangeNotifier {
         if (rememberPassword) {
           final saved = CredStore.write(key, _password!);
           if (!saved) {
-            _toast('未能写入 Windows 凭据管理器：密码仅本次运行有效', error: true);
+            _toast('未能保存密码（凭据存储写入失败）：密码仅本次运行有效', error: true);
           }
         } else {
           CredStore.delete(key);

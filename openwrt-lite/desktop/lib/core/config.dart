@@ -51,7 +51,12 @@ class AppConfig {
     return cfg;
   }
 
+  /// Android 等移动平台没有 %APPDATA%：由 main() 启动时用 path_provider 取应用私有目录后写入这里。
+  static String? dirOverride;
+
   static String get dirPath {
+    final o = dirOverride;
+    if (o != null && o.isNotEmpty) return o;
     final env = Platform.environment;
     final appData = env['APPDATA'];
     if (appData != null && appData.isNotEmpty) {

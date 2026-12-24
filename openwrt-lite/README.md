@@ -3,7 +3,7 @@
 [![OpenWrt Lite CI](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/workflows/openwrt-lite.yml/badge.svg)](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/workflows/openwrt-lite.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](../LICENSE)
 
-> 本目录包含**路由器端组件包**（`grayrouter-owrt` 等，组件化安装 / 更新 / 伪装 / 深澜认证）与 **GrayRouter Desk 桌面端**（[`desktop/`](desktop/README.md)，Windows，Flutter + prism_ui 液态玻璃界面），
+> 本目录包含**路由器端组件包**（`grayrouter-owrt` 等，组件化安装 / 更新 / 伪装 / 深澜认证）与 **GrayRouter Desk 桌面端**（[`desktop/`](desktop/README.md)，Windows，Android 版 0.9.0 基线新增（实验），Flutter + prism_ui 液态玻璃界面），
 > 由 `openwrt-lite-v*` Release 发布（setup 安装版 / zip 便携版 / sha256；纯前端版本只更新桌面端）。桌面端说明与构建见 [`desktop/README.md`](desktop/README.md)，逐版记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 面向小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）的轻量 OpenWrt 后端。

@@ -1,11 +1,16 @@
 // GrayRouter Desk 入口：加载配置/凭据，进入 FlClash 同款 prism_ui 外壳（液态玻璃 + 深色侧栏）。
 // 窗口为 FlClash 同款无边框样式（隐藏原生标题栏），最小尺寸由 Win32 runner 设置，
 // 标题栏隐藏与窗口控制按钮由 window_manager 0.4.x 提供（顶栏可拖拽/双击最大化）。
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/app_state.dart';
+import 'core/config.dart';
 import 'core/ui_prefs.dart';
 import 'ui/l10n.dart';
 import 'ui/shell.dart';
@@ -13,18 +18,33 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // FlClash 同款：隐藏原生标题栏，最小化/最大化/关闭由界面自绘（见 ui/shell.dart 的 _WindowControls）。
-  await windowManager.ensureInitialized();
-  const WindowOptions windowOptions = WindowOptions(
-    title: 'GrayRouter Desk',
-    titleBarStyle: TitleBarStyle.hidden,
-    minimumSize: Size(520, 640),
-    center: false,
-  );
-  await windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  if (Platform.isAndroid) {
+    // Android：没有 %APPDATA%，配置/偏好/凭据一律放应用私有目录（AppConfig.dirPath 会用它）。
+    final dir = await getApplicationSupportDirectory();
+    AppConfig.dirOverride = dir.path;
+    // Android 15+ 默认 edge-to-edge：系统栏透明 + 浅色图标（深色主题），内容由 SafeArea 避开（见 builder）。
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Color(0x00000000),
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Color(0x00000000),
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarDividerColor: Color(0x00000000),
+    ));
+  } else {
+    // FlClash 同款：隐藏原生标题栏，最小化/最大化/关闭由界面自绘（见 ui/shell.dart 的 _WindowControls）。
+    await windowManager.ensureInitialized();
+    const WindowOptions windowOptions = WindowOptions(
+      title: 'GrayRouter Desk',
+      titleBarStyle: TitleBarStyle.hidden,
+      minimumSize: Size(520, 640),
+      center: false,
+    );
+    await windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+  }
   final state = await AppState.create();
   runApp(GrayRouterApp(state: state));
 }
@@ -90,12 +110,20 @@ class _GrayRouterAppState extends State<GrayRouterApp> {
       liquidGlass: prefs.prismLiquidGlass,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
+        Widget content = child!;
+        if (!Platform.isAndroid) {
+          // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件；手机无窗口边框）。
+          content = DragToResizeArea(resizeEdgeSize: 6, child: content);
+        }
         Widget out = ViewScope(
           size: size,
           isMobile: size.width < 600,
-          // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件）。
-          child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
+          child: content,
         );
+        if (Platform.isAndroid) {
+          // Android 15+ 强制 edge-to-edge：整页避开状态栏/手势条，系统栏区域用主题底色填充。
+          out = ColoredBox(color: context.colorScheme.surface, child: SafeArea(child: out));
+        }
         if (prefs.animationsDisabled) {
           // 「无」档：向 prism_ui 注入 disableAnimations（其内部动效走零时长），
           // 外壳/详情面板等自有动效同时按 UiPrefs.pageDuration / scale 归零。

@@ -1,5 +1,6 @@
 // 外壳：FlClash 同款 prism_ui NavigationSidebar（展开/收起）+ 页面标题栏（液态玻璃按钮）+ 环境光背景 + iOS 通知横幅。
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
@@ -438,8 +439,9 @@ class _TopBar extends StatelessWidget {
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => windowManager.startDragging(),
+              onPanStart: Platform.isAndroid ? null : (_) => windowManager.startDragging(),
               onDoubleTap: () async {
+                if (Platform.isAndroid) return;
                 if (await windowManager.isMaximized()) {
                   await windowManager.unmaximize();
                 } else {
@@ -506,9 +508,11 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          // FlClash 同款自绘窗口控制：最小化 / 最大化·还原 / 关闭（原生 Windows 风格）。
-          const SizedBox(width: 10),
-          const _WindowControls(),
+          // FlClash 同款自绘窗口控制：最小化 / 最大化·还原 / 关闭（原生 Windows 风格；Android 无窗口边框，不显示）。
+          if (!Platform.isAndroid) ...[
+            const SizedBox(width: 10),
+            const _WindowControls(),
+          ],
         ],
       ),
     );

@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'config.dart';
@@ -135,10 +136,12 @@ void updateTrace(String msg) {
   } catch (_) {}
 }
 
-/// 用系统默认方式打开外链（Windows: cmd start；与 AppState.openWeb 同法）。
+/// 用系统默认方式打开外链（Windows: cmd start；Android: url_launcher；与 AppState.openWeb 同法）。
 Future<void> openExternalUrl(String url) async {
   try {
-    if (Platform.isWindows) {
+    if (Platform.isAndroid) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } else if (Platform.isWindows) {
       await Process.run('cmd', ['/c', 'start', '', url]);
     } else if (Platform.isMacOS) {
       await Process.run('open', [url]);

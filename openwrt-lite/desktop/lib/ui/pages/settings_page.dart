@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
@@ -124,6 +125,22 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _browseKey() async {
+    if (Platform.isAndroid) {
+      // Android：走系统文件选择器（file_selector），选到的私钥复制进应用私有目录（缓存路径会被系统清）。
+      try {
+        final f = await openFile();
+        if (f == null) return;
+        final dir = Directory('${AppConfig.dirPath}${Platform.pathSeparator}keys');
+        if (!await dir.exists()) await dir.create(recursive: true);
+        final safeName = (f.name.isEmpty ? 'id_key' : f.name).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final dest = '${dir.path}${Platform.pathSeparator}$safeName';
+        await File(dest).writeAsBytes(await f.readAsBytes(), flush: true);
+        if (mounted) setState(() => _keyPath.text = dest);
+      } catch (e) {
+        if (mounted) showGrBanner(context, '无法选择私钥文件：$e', error: true);
+      }
+      return;
+    }
     try {
       final r = await Process.run('powershell', [
         '-NoProfile',

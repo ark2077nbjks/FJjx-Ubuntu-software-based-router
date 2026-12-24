@@ -1,8 +1,11 @@
 // 组件页 0.7.2：基础 / 伪装 / 深澜三个组件的统一管理中心 ——
 // 安装、修复、卸载、开关与详细配置（伪装/深澜不再单独一页）全部在这里，
 // 另有配置导出/导入（含深澜账号，明文，提示妥善保管）。
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -541,6 +544,15 @@ class _MaintenanceCard extends StatelessWidget {
     final now = DateTime.now();
     final defaultName =
         'grayrouter-config-${state.state?.ver ?? '0.7.2'}-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.tar.gz';
+    if (Platform.isAndroid) {
+      // file_selector_android 没有实现 getSaveLocation：直接写到应用外部文件目录（文件管理器可见，无需存储权限）。
+      final base = await getExternalStorageDirectory();
+      if (base == null) return;
+      final dir = Directory('${base.path}${Platform.pathSeparator}export');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      await state.exportConfig('${dir.path}${Platform.pathSeparator}$defaultName');
+      return;
+    }
     final loc = await getSaveLocation(suggestedName: defaultName, acceptedTypeGroups: _tarTypes);
     if (loc == null) return;
     await state.exportConfig(loc.path);

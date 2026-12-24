@@ -1,6 +1,8 @@
 // 软件更新面板（0.7.7 并入日志页；0.8.0 加桌面端在线更新）：
 //   1) 桌面端在线更新（GrayRouter Desk 自身，经 GitHub Releases，不依赖路由器连接）
 //   2) 路由器端更新（版本对比 → 上传内置包 → component update，保留配置）
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -481,7 +483,9 @@ class DeskUpdateCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   StatusPill(
-                    d.canSelfUpdate ? '安装版 · 可一键更新' : '便携版 · 打开发布页',
+                    d.canSelfUpdate
+                        ? '安装版 · 可一键更新'
+                        : (Platform.isAndroid ? '安卓版 · 打开发布页' : '便携版 · 打开发布页'),
                     tone: d.canSelfUpdate ? GrTone.ok : GrTone.info,
                     glyph: d.canSelfUpdate ? AppGlyphs.checkCircle : AppGlyphs.info,
                   ),
@@ -572,8 +576,10 @@ class DeskUpdateCard extends StatelessWidget {
           if (!d.canSelfUpdate) ...[
             const SizedBox(height: 8),
             Text(
-              '当前是便携版（exe 旁没有 unins000.exe，没经过安装器），不会自动替换文件：点「打开发布页下载」获取新版 zip。'
-              '用一次安装版（setup.exe）装好后，以后就能一键静默更新。',
+              Platform.isAndroid
+                  ? '安卓版不自动替换 APK：点「打开发布页下载」获取新版安装包。'
+                  : '当前是便携版（exe 旁没有 unins000.exe，没经过安装器），不会自动替换文件：点「打开发布页下载」获取新版 zip。'
+                      '用一次安装版（setup.exe）装好后，以后就能一键静默更新。',
               style: bodyStyle,
             ),
           ],
