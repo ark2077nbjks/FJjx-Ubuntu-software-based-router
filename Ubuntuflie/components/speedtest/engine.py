@@ -1159,12 +1159,18 @@ def _run_selftest():
     except ProbeError as exc:
         check("game_a2s", False, "%s %s" % (exc.code, exc.text))
 
-    # 7) 游戏：ICMP（某些平台/权限下不可用 → 提示 skip，不算失败）
-    try:
+    # 7) 游戏：ICMP（某些平台/权限下不可用：非 root 且 ping_group_range 没放开 → 提示 skip，不算失败；
+    #    路由器上 cli.sh 以 root 运行，raw socket 可用；Windows 本地 selftest 走 raw socket）
+    _sock, _raw = _icmp_socket()
+    if _sock is None:
+        check("game_icmp", True, "skip: 当前环境不允许 ICMP socket（非 root / ping_group_range 未放开）")
+    else:
+        try:
+            _sock.close()
+        except Exception:
+            pass
         st = icmp_ping("127.0.0.1", count=3, interval=0.05, timeout=0.5)
         check("game_icmp", st is not None and st.get("recv", 0) >= 1, "avg=%s" % (st or {}).get("rtt_avg_ms"))
-    except ProbeError as exc:
-        check("game_icmp", exc.code == "E_DNS", "skip: %s" % exc.code)
 
     # 8) 上传不支持（POST 返回 404 → warn 记录，不抛）
     # /404 也接受 POST 吗？我们的 do_POST 对任何路径都回 200，所以另测一个不存在端口的上传错误
