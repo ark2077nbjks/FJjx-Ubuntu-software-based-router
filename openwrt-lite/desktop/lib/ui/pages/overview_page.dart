@@ -1127,8 +1127,8 @@ class _IpCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final isRouter = state.state?.isRouter == true;
-    // 0.7.3 去重：内网 IP 与出口接口已在 Hero 卡展示，本卡只留网关/DNS/WAN 与模式切换。
+    // 去重：模式切换统一由控制行 _ModeBarCard 提供（flow 布局下本卡曾重复渲染同一条
+    // AP 桥接 | Router 路由 分段条）；内网 IP 与出口接口已在 Hero 卡展示，本卡只留网关/DNS/WAN。
     final rows = <(String, String)>[
       ('网关', caps?.gateway.isEmpty ?? true ? '-' : caps!.gateway),
       ('DNS', (caps?.dns.isEmpty ?? true) ? '-' : caps!.dns.take(2).join(' / ')),
@@ -1167,34 +1167,6 @@ class _IpCard extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 14),
-          _DashHeader(accent: cs.primary, title: '网络模式'),
-          const SizedBox(height: 8),
-          // FlClash 出站模式同款分段选择：AP 桥接 | Router 路由。
-          // 点击另一段切换（弹危险确认）；Router 模式下再点当前段 = 确认（不再 180 秒回滚）。
-          SegmentedControl<int>(
-            segments: const [(0, 'AP 桥接'), (1, 'Router 路由')],
-            value: isRouter ? 1 : 0,
-            onChanged: (int v) {
-                if (state.busy) return;
-                if (v == 1 && isRouter) {
-                  _modeAction(context, state, 'confirm');
-                } else if (v == 1) {
-                  _modeAction(context, state, 'on');
-                } else if (!isRouter) {
-                  _modeAction(context, state, 'off');
-                }
-              },
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isRouter
-                ? 'Router 模式：再点一次「Router 路由」段即可确认，不确认 180 秒后自动回滚 AP。'
-                : 'AP 桥接模式：伪装仅对本机流量生效；接入校园网请切 Router。',
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
-          ),
         ],
       ),
     );
@@ -1352,33 +1324,31 @@ class _IpSummaryCard extends StatelessWidget {
         children: [
           _DashHeader(accent: cs.primary, title: '网络信息'),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (i, r) in rows.indexed) ...[
-                if (i > 0) const SizedBox(width: 18),
+          // 单列卡宽度下横排三项会把 IP 挤成「192.168....」，改为纵排两列（标签 + 完整值）。
+          for (final (i, r) in rows.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              children: [
+                SizedBox(
+                  width: 62,
+                  child: Text(
+                    r.$1,
+                    style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        r.$1,
-                        style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        r.$2,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.footnote
-                            .of(context, emphasized: true)
-                            .copyWith(color: cs.onSurface, fontSize: 12.5),
-                      ),
-                    ],
+                  child: Text(
+                    r.$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: cs.onSurface, fontSize: 12.5),
                   ),
                 ),
               ],
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );
