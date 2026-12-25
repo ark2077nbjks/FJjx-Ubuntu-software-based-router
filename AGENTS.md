@@ -23,6 +23,7 @@
 4. **并行 / 本地**：一任务一分支一 worktree（`git worktree add -b feat/<line>-xxx <目录> origin/main`）；同一分支不能同时在两个 worktree 检出；Ubuntu 线工作目录 `Desktop\Ubuntu soft router\repo`（sparse，不签出 openwrt-lite），OpenWrt 线主工作目录 `E:\Ai laptop work\Orca workplace\ruanluyou\connectinternetplan`；push 前先 `git fetch && git rebase origin/main`。
 5. **GitHub Latest 只有一个**：会在两条线之间跳（谁最后发版谁是 Latest）；更新器/脚本一律按 tag 前缀过滤（`v*` / `openwrt-lite-v*`），不要用 `/releases/latest` 判断某个产品的版本。
 6. **谁可提交**：2026-12-23 起取代 2026-12-07 的「不提交、不推送」旧口径——经所有者授权后，可 commit / push / 打 tag（只动自己线的目录）；未经授权仍按「先方案、后动手」。
+7. **Ubuntu 线发版节奏（2026-12-25 起）**：小改动先合 `main` 并记入 `UbuntuClient/CHANGELOG.md` 的「未发布」段，不随每次改动打 tag。固定每月最后一个周五为发版窗口；未发布的用户可见改动满 3 项才发版，不足则顺延并入下月。只有 P0 问题（数据错误 / 连不上 / 会断网 / 安全）可热修单独发版；纯文档改动随窗口或并入下一批，不单独发版。
 
 > 以下「接手第一步」「项目是什么」是 2026-12-07 NetPanel 时期的旧口径，**已不适用**，保留仅作历史参考。
 

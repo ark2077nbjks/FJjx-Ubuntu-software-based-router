@@ -10,6 +10,7 @@ import 'known_hosts.dart';
 import 'net_probe.dart';
 import 'models.dart';
 import 'ssh_client.dart';
+import 'wifi_scan.dart';
 
 /// 总览页一条 SSH 采集的只读命令（分节输出，见 HostStats.parse）。
 /// 只读：/proc、free、df、thermal、band.env、systemctl is-active、/sys/class/net、
@@ -42,7 +43,7 @@ cat /proc/net/dev
 echo "##PING"
 LC_ALL=C ping -c1 -W2 223.5.5.5 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p' | head -1
 echo "##CLIENTS"
-ip neigh show 2>/dev/null | awk '$1 ~ /^192\.168\./ {print $1}' | sort -u | wc -l
+ip neigh show 2>/dev/null | awk '$1 ~ /^192\.168\./ && $NF ~ /^(REACHABLE|DELAY|PROBE)$/ {print $1}' | sort -u | wc -l
 ''';
 
 /// 无线页一条 SSH 只读探针（分节输出，见 WirelessInfo.parse）：
@@ -66,7 +67,7 @@ echo "##VERSION"
 cat /var/lib/grayrouter/VERSION 2>/dev/null
 echo "##CAPS"
 CTL=/usr/local/bin/grayrouter-ctl.sh
-for c in script-update script-rollback scriptpack-version-set panic prefer checkip preview restore-scripts; do grep -qE "^  $c[)]" "$CTL" 2>/dev/null && echo "$c=1" || echo "$c=0"; done
+for c in script-update script-rollback scriptpack-version-set panic prefer checkip preview restore-scripts wifi-scan; do grep -qE "^  $c[)]" "$CTL" 2>/dev/null && echo "$c=1" || echo "$c=0"; done
 ''';
 
 /// 实时速率跟踪：每 2 秒采一次 /proc/net/dev（取 WAN 口 rx=下载 / tx=上传）。
@@ -235,9 +236,23 @@ class AppState extends ChangeNotifier {
   List<StaticLease> staticLeases = const [];
   DateTime? devicesSync;
 
+  /// 设备统计唯一口径（总览 / 设备页共用，数据来源 dev-list）。
+  int get onlineDeviceCount => devices.where((d) => d.online).length;
+  int get blockedDeviceCount => devices.where((d) => d.blocked).length;
+
   // 无线页数据（无线探针）。
   WirelessInfo? wireless;
   DateTime? wirelessSync;
+
+  // 周边 Wi-Fi 扫描（只读 ctl wifi-scan，脚本包 1.57.0+；5 分钟缓存，旧结果淡化保留）。
+  // 注意：rtw88 等单接口网卡上，脚本扫描时会短暂停 AP（约 3–8 秒，自动恢复；有线不受影响），
+  // 返回 source=iw-managed；能直接 AP 扫描的网卡 source=iw（不中断）。
+  WifiScanSnapshot? wifiScan;
+  DateTime? wifiScanAt;
+  bool wifiScanning = false;
+  bool wifiScanUnsupported = false; // 旧脚本包：ctl 还不认识 wifi-scan
+  String wifiScanError = '';
+  int _wifiScanSeq = 0;
 
   // 系统页数据（快照 / 备份 / 脚本版本 / ctl 能力）。
   String scriptVersion = '';
@@ -267,9 +282,12 @@ class AppState extends ChangeNotifier {
   String trafficError = '';
   int _trafficSeq = 0;
 
-  /// 客户端本地的两个开关（不改路由器）：总览每 15 秒自动刷新 / 每 2 秒采实时速率。
+  /// 客户端本地总开关（不写路由器）：开 = 总览每 15 秒状态刷新 + 每 2 秒采实时速率。
   bool autoRefresh = true;
-  bool liveSpeed = true;
+
+  static const Duration autoRefreshInterval = Duration(seconds: 15);
+  static const Duration speedSampleInterval = Duration(seconds: 2);
+  static const Duration wifiScanTtl = Duration(minutes: 5);
 
   final SpeedTracker speed = SpeedTracker();
 
@@ -379,6 +397,12 @@ class AppState extends ChangeNotifier {
       connected = true;
       config.save();
       speed.reset();
+      _wifiScanSeq++;
+      wifiScan = null;
+      wifiScanAt = null;
+      wifiScanning = false;
+      wifiScanUnsupported = false;
+      wifiScanError = '';
       connecting = false;
       _notify();
       await refreshOverview(quiet: true);
@@ -450,6 +474,12 @@ class AppState extends ChangeNotifier {
     devicesSync = null;
     wireless = null;
     wirelessSync = null;
+    _wifiScanSeq++;
+    wifiScan = null;
+    wifiScanAt = null;
+    wifiScanning = false;
+    wifiScanUnsupported = false;
+    wifiScanError = '';
     scriptVersion = '';
     ctlCaps = const {};
     snapshots = const [];
@@ -653,6 +683,7 @@ class AppState extends ChangeNotifier {
       }
       final w = await ctl.invoke('wanfail-get');
       if (w.ok) wanfail = WanfailInfo.parse(w.msg);
+      await _loadDevList();
       final h = await ssh.run(hostProbeCommand, timeout: const Duration(seconds: 25));
       if (h.ok && h.out.contains('##META')) {
         final st = HostStats.parse(h.out);
@@ -681,6 +712,17 @@ class AppState extends ChangeNotifier {
 
   // ---------- 设备页刷新 ----------
 
+  /// 只读取 dev-list 并更新设备快照（总览与设备页共用）；成功解析才刷新 devicesSync。
+  Future<bool> _loadDevList() async {
+    final r = await ctl.invoke('dev-list');
+    if (!r.ok) return false;
+    final parsed = DeviceInfo.parseList(r.msg);
+    if (parsed == null) return false;
+    devices = parsed;
+    devicesSync = DateTime.now();
+    return true;
+  }
+
   /// 设备页刷新：ctl 只读命令 dev-list（JSON）+ dhcp-leases + lease-list。
   /// [quiet] = true 时不动 busy（页面首次进入/操作后静默拉取用）。
   Future<void> refreshDevices({bool quiet = false}) async {
@@ -694,16 +736,11 @@ class AppState extends ChangeNotifier {
       _notify();
     }
     try {
-      final r = await ctl.invoke('dev-list');
-      if (r.ok) {
-        final parsed = DeviceInfo.parseList(r.msg);
-        if (parsed != null) devices = parsed;
-      }
+      await _loadDevList();
       final l = await ctl.invoke('dhcp-leases');
       if (l.ok) dhcpLeases = DhcpLease.parseList(l.msg);
       final s = await ctl.invoke('lease-list');
       if (s.ok) staticLeases = StaticLease.parseList(s.msg);
-      devicesSync = DateTime.now();
       lastError = '';
     } on SshException catch (e) {
       lastError = e.message;
@@ -760,6 +797,58 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 只读扫描周边 Wi-Fi：ctl `wifi-scan`（脚本包 1.57.0+；正常 3–12 秒，脚本最坏路径约 25 秒内）。
+  /// 5 分钟缓存（单接口网卡扫描会短暂停 AP，自动入口要省着触发）；非 force 命中缓存直接返回；
+  /// 扫描中/忙/正在连接时跳过；失败保留旧快照。
+  Future<void> scanWifi({bool force = false}) async {
+    if (!connected || connecting || wifiScanning || wifiScanUnsupported) return;
+    if (busy) return;
+    final at = wifiScanAt;
+    if (!force && wifiScan != null && at != null && DateTime.now().difference(at) < wifiScanTtl) return;
+    wifiScanning = true;
+    wifiScanError = '';
+    _notify();
+    final seq = ++_wifiScanSeq;
+    try {
+      final r = await ctl.invoke('wifi-scan', timeout: const Duration(seconds: 35));
+      if (seq != _wifiScanSeq || !connected) return;
+      if (r.state == 'unknown') {
+        wifiScanUnsupported = true;
+        wifiScanError = '';
+        return;
+      }
+      final parsed = WifiScanResult.parse(r.msg);
+      if (r.ok && parsed != null && parsed.ok) {
+        wifiScan = WifiScanSnapshot.merge(fresh: parsed, previous: wifiScan);
+        wifiScanAt = DateTime.now();
+        wifiScanUnsupported = false;
+        wifiScanError = '';
+      } else {
+        final fallback = r.ok
+            ? '扫描结果为空'
+            : (r.msg.trim().isEmpty ? '扫描失败（退出码 ${r.exit}）' : r.msg.trim().split('\n').first);
+        wifiScanError = (parsed != null && parsed.message.isNotEmpty)
+            ? parsed.message
+            : (parsed != null && parsed.error.isNotEmpty ? parsed.error : fallback);
+      }
+    } on SshException catch (e) {
+      if (seq != _wifiScanSeq) return;
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else {
+        wifiScanError = e.message;
+      }
+    } catch (e) {
+      if (seq != _wifiScanSeq) return;
+      wifiScanError = '$e';
+    } finally {
+      if (seq == _wifiScanSeq) {
+        wifiScanning = false;
+        _notify();
+      }
+    }
+  }
+
   /// 切换无线频段/信道：ctl `wifi-5g <ch>` / `wifi-2g <ch>`。
   /// ctl 会先布 120 秒「变更守卫」再跑 set-band.sh（约 30 秒）；成功后必须 120 秒内
   /// 回 `guard-ok` 确认保留，否则守卫自动回滚。返回第一次（切换）的结果。
@@ -769,6 +858,11 @@ class AppState extends ChangeNotifier {
     if (r == null) return null;
     if (r.ok) {
       await invoke('guard-ok');
+      _wifiScanSeq++;
+      wifiScanning = false;
+      wifiScan = null;
+      wifiScanAt = null;
+      wifiScanError = '';
       await refreshOverview(quiet: true);
       await refreshWireless(quiet: true);
     }
@@ -1030,14 +1124,16 @@ class AppState extends ChangeNotifier {
     _syncSampling();
   }
 
-  /// 采样闸门：总览页挂载 && 窗口没被隐藏 && 已连接。只在「停 → 启」时 rebase 一次（不重置已有曲线）。
+  /// 采样闸门：总览页挂载 && 窗口没被隐藏 && 已连接 && 自动刷新总开关打开。
+  /// 只在「停 → 启」时 rebase 一次（不重置已有曲线）。
   void _syncSampling() {
-    final want = samplingGate(pageMounted: _samplingWanted, windowHidden: _windowHidden, connected: connected);
+    final want = samplingGate(pageMounted: _samplingWanted, windowHidden: _windowHidden, connected: connected) &&
+        autoRefresh;
     if (want && _speedTimer == null) {
       // 离开总览 / 最小化 / 锁屏期间不采样：重新开始时先重设基线，避免把空档算成一个超低速率点。
       speed.rebase();
-      _speedTimer = Timer.periodic(const Duration(seconds: 2), (_) => _speedTick());
-      _autoTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoTick());
+      _speedTimer = Timer.periodic(speedSampleInterval, (_) => _speedTick());
+      _autoTimer = Timer.periodic(autoRefreshInterval, (_) => _autoTick());
     } else if (!want) {
       _cancelTimers();
     }
@@ -1050,22 +1146,17 @@ class AppState extends ChangeNotifier {
     _autoTimer = null;
   }
 
+  /// 总开关：开 = 状态刷新 + 速率采样都跑；关 = 两个定时器都停（恢复时重设基线）。
   void setAutoRefresh(bool v) {
     if (v == autoRefresh) return;
     autoRefresh = v;
-    _notify();
-  }
-
-  void setLiveSpeed(bool v) {
-    if (v == liveSpeed) return;
-    liveSpeed = v;
-    // 暂停期间不计时：恢复时只重设基线，保留已有曲线。
     if (v) speed.rebase();
+    _syncSampling();
     _notify();
   }
 
   Future<void> _speedTick() async {
-    if (!connected || _speedBusy || !liveSpeed) return;
+    if (!connected || _speedBusy) return;
     _speedBusy = true;
     try {
       final r = await ssh.run('cat /proc/net/dev', timeout: const Duration(seconds: 6));

@@ -18,10 +18,10 @@ permissions:
   contents: write
 
 env:
-  # 脚本包 1.56.0（新增 speedtest 随包组件 + ctl comp-call）：签名包托管在 Release `scriptpack-v1.56.0`。
+  # 脚本包 1.57.0（新增 ctl wifi-scan 只读周边扫描）：签名包托管在 Release `scriptpack-v1.57.0`。
   # 换脚本包版本时改这两项 + 同步 docs/release 说明里的资产表。
-  SCRIPT_PACK_TAG: scriptpack-v1.56.0
-  SCRIPT_PACK_VERSION: '1.56.0'
+  SCRIPT_PACK_TAG: scriptpack-v1.57.0
+  SCRIPT_PACK_VERSION: '1.57.0'
 
 jobs:
   release:

@@ -66,6 +66,7 @@ bin/grayrouter-usbnet@.service
 bin/grayrouter-wanfail.service
 bin/grayrouter-wanfail.sh
 bin/grayrouter-wanfail.timer
+bin/grayrouter-wifi-scan.sh
 bin/grayrouter-watch.service
 bin/grayrouter-watch.sh
 bin/grayrouter-watch.timer

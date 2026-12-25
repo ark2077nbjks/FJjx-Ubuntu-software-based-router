@@ -1,4 +1,7 @@
 // 通用组件：基于 prism_ui（与 FlClash 同一套设计系统）的卡片、胶囊、横幅、空态、确认框与等宽文本块。
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -481,13 +484,141 @@ void showGrBanner(BuildContext context, String text, {bool error = false}) {
 }
 
 
-/// 右侧滑出详情面板（prism_ui showSheet：桌面端 = 右侧 SideSheet，FlClash 同款）。
+/// 右侧详情面板的内容区宿主：遮罩与面板只压在本宿主边界内（右侧内容区），左侧导航保持原样。
+class SideSheetHost extends StatefulWidget {
+  final Widget child;
+  const SideSheetHost({super.key, required this.child});
+
+  @override
+  State<SideSheetHost> createState() => _SideSheetHostState();
+}
+
+class _SideSheetRequest {
+  final String title;
+  final WidgetBuilder builder;
+  const _SideSheetRequest(this.title, this.builder);
+}
+
+class _SideSheetHostState extends State<SideSheetHost> {
+  _SideSheetRequest? _request;
+  Completer<void>? _done;
+
+  Future<void> open(String title, WidgetBuilder builder) {
+    final prev = _done;
+    if (prev != null && !prev.isCompleted) prev.complete();
+    final done = Completer<void>();
+    setState(() {
+      _request = _SideSheetRequest(title, builder);
+      _done = done;
+    });
+    return done.future;
+  }
+
+  void close() {
+    final done = _done;
+    if (_request == null && done == null) return;
+    if (mounted) {
+      setState(() {
+        _request = null;
+        _done = null;
+      });
+    } else {
+      _request = null;
+      _done = null;
+    }
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  @override
+  void dispose() {
+    final done = _done;
+    _request = null;
+    _done = null;
+    if (done != null && !done.isCompleted) done.complete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final req = _request;
+    return _SideSheetHostScope(
+      host: this,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final sheetWidth = constraints.maxWidth < 420 ? constraints.maxWidth : 420.0;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(child: widget.child),
+              if (req != null) ...[
+                Positioned.fill(
+                  child: ModalBarrier(
+                    dismissible: true,
+                    onDismiss: close,
+                    color: const Color(0x66000000),
+                    semanticsLabel: '关闭详情面板',
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: sheetWidth,
+                  child: CallbackShortcuts(
+                    bindings: <ShortcutActivator, VoidCallback>{
+                      const SingleActivator(LogicalKeyboardKey.escape): close,
+                    },
+                    child: Focus(
+                      autofocus: true,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: SurfaceLevel.card.colorOf(cs),
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
+                          border: Border(left: BorderSide(color: cs.outline.withValues(alpha: 0.25))),
+                          boxShadow: grShadow(context),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
+                          child: _GrDetailSheet(
+                            title: req.title,
+                            onClose: close,
+                            child: Builder(builder: req.builder),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SideSheetHostScope extends InheritedWidget {
+  final _SideSheetHostState host;
+  const _SideSheetHostScope({required this.host, required super.child});
+
+  @override
+  bool updateShouldNotify(_SideSheetHostScope oldWidget) => host != oldWidget.host;
+}
+
+/// 右侧滑出详情面板：内容区宿主内走自建面板（侧栏不变暗），宿主外回退 prism_ui showSheet。
 /// 兜底：showSheet 抛异常 → 回退旧的居中对话框内容（保证功能不丢）。
 Future<void> showGrDetailSheet({
   required BuildContext context,
   required String title,
   required WidgetBuilder builder,
 }) async {
+  final scope = context.getInheritedWidgetOfExactType<_SideSheetHostScope>();
+  if (scope != null) {
+    await scope.host.open(title, builder);
+    return;
+  }
   try {
     await showSheet<void>(
       context: context,
@@ -513,7 +644,8 @@ Future<void> showGrDetailSheet({
 class _GrDetailSheet extends StatelessWidget {
   final String title;
   final Widget child;
-  const _GrDetailSheet({required this.title, required this.child});
+  final VoidCallback? onClose;
+  const _GrDetailSheet({required this.title, required this.child, this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +668,7 @@ class _GrDetailSheet extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: '关闭',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: onClose ?? () => Navigator.of(context).pop(),
                   icon: GlyphIcon(AppGlyphs.close, size: 18, color: cs.onSurfaceVariant),
                 ),
               ],

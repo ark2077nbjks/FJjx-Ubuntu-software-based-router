@@ -248,16 +248,9 @@ class _OverviewPageState extends State<OverviewPage> {
     final tRefresh = _ToggleTile(
       glyph: AppGlyphs.refresh,
       title: '自动刷新',
-      subtitle: s.autoRefresh ? '每 15 秒刷新' : '已关闭',
+      subtitle: s.autoRefresh ? '每 15 秒刷新 · 2 秒采样速率' : '已关闭',
       value: s.autoRefresh,
       onChanged: s.setAutoRefresh,
-    );
-    final tSpeed = _ToggleTile(
-      glyph: AppGlyphs.speed,
-      title: '实时速率',
-      subtitle: s.liveSpeed ? '每 2 秒采样' : '已暂停',
-      value: s.liveSpeed,
-      onChanged: s.setLiveSpeed,
     );
     final lan = _LanIpCard(state: s);
     final storage = _MeterCard.storage(s);
@@ -277,7 +270,7 @@ class _OverviewPageState extends State<OverviewPage> {
             sized(topH, hero),
             sized(topH, row([(1, up), (1, down)])),
             sized(controlH, band),
-            sized(controlH, row([(1, tRefresh), (1, tSpeed)])),
+            sized(controlH, tRefresh),
             sized(middleH, row([(1, lan), (1, storage)])),
             sized(middleH, row([(1, services), (1, memory)])),
             sized(
@@ -294,7 +287,7 @@ class _OverviewPageState extends State<OverviewPage> {
 
     final rows = <Widget>[
       sized(topH, row([(2, hero), (1, up), (1, down)])),
-      sized(controlH, row([(2, band), (1, tRefresh), (1, tSpeed)])),
+      sized(controlH, row([(2, band), (2, tRefresh)])),
       sized(middleH, row([(1, lan), (1, storage), (1, services), (1, memory)])),
     ];
     final rowsHeight = padding.vertical + topH + controlH + middleH + gap * 3;
@@ -366,19 +359,9 @@ class _OverviewPageState extends State<OverviewPage> {
             _ToggleTile(
               glyph: AppGlyphs.refresh,
               title: '自动刷新',
-              subtitle: s.autoRefresh ? '每 15 秒刷新' : '已关闭',
+              subtitle: s.autoRefresh ? '每 15 秒刷新 · 2 秒采样速率' : '已关闭',
               value: s.autoRefresh,
               onChanged: s.setAutoRefresh,
-            ),
-          ),
-          sized(
-            controlH,
-            _ToggleTile(
-              glyph: AppGlyphs.speed,
-              title: '实时速率',
-              subtitle: s.liveSpeed ? '每 2 秒采样' : '已暂停',
-              value: s.liveSpeed,
-              onChanged: s.setLiveSpeed,
             ),
           ),
           sized(middleH, _LanIpCard(state: s)),
@@ -1692,7 +1675,10 @@ class _QuickStatsCard extends StatelessWidget {
     final d = scope.density;
     final nics = state.physicalIfaces;
     final st = state.stats;
-    final clients = st?.clients?.toString() ?? '—';
+    // 在线设备与设备页同源（dev-list）；旧脚本包拿不到 dev-list 时回退到严格状态的邻居数。
+    final clients = state.devicesSync != null
+        ? state.onlineDeviceCount.toString()
+        : (st?.clients?.toString() ?? '—');
     final total = st?.units.length ?? 0;
     final active = st?.unitsActive ?? 0;
     final nav = onNavigate;

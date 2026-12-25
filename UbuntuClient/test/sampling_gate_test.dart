@@ -44,4 +44,21 @@ void main() {
     expect(s.samplingActive, isFalse);
     s.dispose();
   });
+
+  test('AppState：自动刷新总开关关闭即停两个定时器，恢复重新计时', () {
+    final s = AppState(AppConfig());
+    s.connected = true;
+    s.startSampling();
+    expect(s.samplingActive, isTrue);
+    s.setAutoRefresh(false);
+    expect(s.autoRefresh, isFalse);
+    expect(s.samplingActive, isFalse);
+    s.setWindowHidden(true);
+    s.setWindowHidden(false);
+    expect(s.samplingActive, isFalse);
+    s.setAutoRefresh(true);
+    expect(s.autoRefresh, isTrue);
+    expect(s.samplingActive, isTrue);
+    s.dispose();
+  });
 }

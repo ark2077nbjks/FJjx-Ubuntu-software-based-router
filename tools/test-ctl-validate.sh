@@ -78,6 +78,9 @@ expect_reject "导出不接受路径" "r backup-export ../bad"
 expect_reject "恢复多参数" "r backup-restore grayrouter-config-20261216-120000 --yes"
 
 expect_accept "A2 safe rid" "rid_01 snapshot-list"
+expect_accept "无线扫描无参数" "r wifi-scan"
+expect_reject "无线扫描拒绝多余参数" "r wifi-scan extra"
+expect_contains "无线扫描直连 /opt 脚本" "$CTL" '/opt/grayrouter/bin/grayrouter-wifi-scan\.sh'
 
 # A3: restore paths reject traversal and accept a normal home archive.
 expect_reject "A3 restore traversal" "r1 restore-file /home/user/../evil.tar.gz"

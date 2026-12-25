@@ -227,8 +227,8 @@ class _DeviceSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final s = state;
-    final online = s.devices.where((d) => d.online).length;
-    final blocked = s.devices.where((d) => d.blocked).length;
+    final online = s.onlineDeviceCount;
+    final blocked = s.blockedDeviceCount;
     return GrCard(
       radius: 32,
       padding: const EdgeInsets.all(8),
