@@ -224,27 +224,30 @@ class _ShellState extends State<Shell> with WindowListener {
                         onSelect: _go,
                       ),
                       Expanded(
-                        child: Column(
-                          children: [
-                            _TopBar(
-                              item: item,
-                              state: s,
-                              onRefresh: _refresh,
-                              syncTime: _syncTimeOf(_index),
-                            ),
-                            if (busy)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: const LinearProgressIndicator(
-                                    minHeight: 3,
-                                    backgroundColor: Color(0x00000000),
+                        child: SideSheetHost(
+                          key: ValueKey<int>(_index),
+                          child: Column(
+                            children: [
+                              _TopBar(
+                                item: item,
+                                state: s,
+                                onRefresh: _refresh,
+                                syncTime: _syncTimeOf(_index),
+                              ),
+                              if (busy)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: const LinearProgressIndicator(
+                                      minHeight: 3,
+                                      backgroundColor: Color(0x00000000),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            Expanded(child: _page(s)),
-                          ],
+                              Expanded(child: _page(s)),
+                            ],
+                          ),
                         ),
                       ),
                     ],

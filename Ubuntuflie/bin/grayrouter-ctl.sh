@@ -92,6 +92,7 @@ validate_request() {
     dev-block|dev-unblock)
       [[ "$rest" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]] ;;
     dev-unblock-all|dev-list|lease-list|lease-apply|limit-list|limit-clear) [ -z "$rest" ] ;;
+    wifi-scan) [ -z "$rest" ] ;;
     rescue|panic|restore-scripts)
       [ -z "$rest" ] ;;
     backup-save|backup-list) [ -z "$rest" ] ;;
@@ -277,6 +278,7 @@ case "$cmd" in
   harden)        SCRIPT=/usr/local/bin/grayrouter-harden.sh ;;
   wifi-5g)       SCRIPT=/usr/local/bin/set-band.sh; ARGS="5g ${arg:-36}" ;;
   wifi-2g)       SCRIPT=/usr/local/bin/set-band.sh; ARGS="2g ${arg:-6}" ;;
+  wifi-scan)     SCRIPT=/opt/grayrouter/bin/grayrouter-wifi-scan.sh; ARGS=""; DEVCAP=1 ;;
   dev-block)     SCRIPT=/usr/local/bin/grayrouter-devices.sh; ARGS="block $rest"; DEVCAP=1 ;;
   dev-unblock)   SCRIPT=/usr/local/bin/grayrouter-devices.sh; ARGS="unblock $rest"; DEVCAP=1 ;;
   dev-unblock-all) SCRIPT=/usr/local/bin/grayrouter-devices.sh; ARGS="unblock-all"; DEVCAP=1 ;;

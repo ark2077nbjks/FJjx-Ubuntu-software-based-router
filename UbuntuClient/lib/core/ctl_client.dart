@@ -30,7 +30,7 @@ class CtlClient {
 
   /// 只读、可安全重试的 ctl 命令（按 command 第一个词匹配）。
   static const Set<String> readOnlyCommands = {
-    'roles-get', 'wanfail-get', 'dev-list', 'dhcp-leases', 'lease-list', 'dev-names',
+    'roles-get', 'wanfail-get', 'dev-list', 'dhcp-leases', 'lease-list', 'dev-names', 'wifi-scan',
     'snapshot-list', 'backup-list', 'opt-status', 'sqm-get', 'sqm-stats', 'limit-list',
     'traffic-now', 'traffic-summary', 'traffic-report', 'cron-get', 'comp-list', 'comp-detail',
     'time-status', 'diag', 'log-sources', 'log-tail', 'caps',

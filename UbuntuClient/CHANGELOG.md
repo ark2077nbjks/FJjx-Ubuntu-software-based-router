@@ -4,6 +4,33 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.5 + GrayRouter 脚本包 1.57.0 · 2026-12-25
+
+### 总览与交互修复（P0，纯客户端零网络影响）
+
+- 总览「在线设备」改用与设备页同一份 `dev-list` 快照与统计口径（`AppState.onlineDeviceCount` / `blockedDeviceCount`），修复邻居表把 FAILED/STALE、跨网段 192.168.50.x 与旁路由算进去导致显示 7（实际在线 3 / 总数 4）的问题；旧脚本包拿不到 `dev-list` 时回退到只计 REACHABLE/DELAY/PROBE 的邻居数。`hostProbeCommand` 的 `##CLIENTS` 同步收紧为有效状态过滤；`refreshOverview` 只额外调一次只读 `dev-list`，不拉租约。
+- 总览「自动刷新 / 实时速率」两个开关合并为一个「自动刷新」总开关：开 = 15 秒状态刷新 + 2 秒速率采样，关 = 两个定时器全部停止；删除 `liveSpeed/setLiveSpeed` 与两处重复 `_ToggleTile`；采样/刷新间隔收进 `AppState` 常量。
+- 总览等页面的右侧详情面板改用内容区自建 `SideSheetHost`（FlClash 同款思路）：遮罩只覆盖右侧内容区，左侧导航栏保持原亮度且可点，切换页面自动关闭；保留 `prism_ui.showSheet` 作为宿主外兜底；关闭按钮走 `onClose` 回调，避免误触 `Navigator.pop`。
+- 发版节奏写入 `AGENTS.md`：未发布改动先进 CHANGELOG 未发布段，月度窗口 + 用户可见改动满 3 项才发版，仅 P0 热修例外；本批并入客户端 1.55.5（4 项 P0 + P1 频段图，满足攒批条件）。
+
+### 无线频段频谱图 + 周边 Wi-Fi 扫描（P1，脚本包 1.57.0 + 客户端）
+
+脚本包 1.57.0（预发布 `scriptpack-v1.57.0` 已托管签名包 `GrayRouter-1.57.0.zip`）：
+
+- 新 `Ubuntuflie/bin/grayrouter-wifi-scan.sh`（无参数，root ctl 调用，只读不改持久配置；单行 JSON schema=1，最多 80 条，同 BSSID 留最强，按信号降序，隐藏 SSID 清理为 `hidden:true`，security 归一 `开放/WEP/WPA/WPA2/3`，freq→channel/band 校验 2g/5g/6g）。
+- 扫描顺序按驱动能力自动选择：1) `iw dev <AP> scan ap-force`（支持 AP 扫描的网卡，零中断，`source=iw`）；2) 单接口驱动（本机 RTL8821CE/rtw88 实测 AP 模式扫描报 `-95`、临时 managed 接口 up 报 `EBUSY`）→ 短暂 `nmcli connection down` AP 连接 → 接口切 managed → 等系统扫描结果进 `iw dev scan dump`（或补发 `iw scan`）→ 立即 `nmcli connection up` 恢复 AP，EXIT trap 兜底，`source=iw-managed`；3) `nmcli device wifi list` 缓存兜底，`source=nmcli`。失败输出 `scan_failed` JSON，不中断有线网络。
+- `Ubuntuflie/bin/grayrouter-ctl.sh`：新增 `wifi-scan`（空参校验、`DEVCAP=1`、`validate_request` 放行、分派 `/opt/grayrouter/bin/grayrouter-wifi-scan.sh`）；`package-files.txt` 增脚本；`VERSION` 1.57.0；`release-ubuntu.yml` 改 `SCRIPT_PACK_TAG=scriptpack-v1.57.0` / `SCRIPT_PACK_VERSION=1.57.0`；`tools/test-ctl-validate.sh` 加 3 条 `wifi-scan` 用例；`tools/check_versions.py` 支持 `## 未发布` 无版本标题段。
+- 真机实测（2026-12-25，192.168.60.1，RTL8821CE/rtw88，AP `wlp2s0` ch36）：`wifi-scan` 约 5.1 秒，命中真实邻居 `R4AC-OpenWrt` ch6 -39 dBm、`Xiaomi_4624` ch11 -40 dBm（`source=iw-managed`），扫描后 `wlp2s0` 自动恢复 AP `Gray-Router` ch36 且 NM 连接 connected；期间 WiFi 约短暂 3–8 秒，有线 LAN 不受影响。
+- 升级注意（1.56.0 → 1.57.0）：本次不带随包组件变更，一次脚本更新即可生效；`scriptpack-v1.57.0` prerelease 需附签名 `GrayRouter-1.57.0.zip`。
+
+客户端 1.55.5：
+
+- 新 `lib/core/wifi_scan.dart`：`WifiScanResult.parse`（解析成功/失败 JSON、BSSID 校验、缺 channel/band 由 freq 推导、隐藏 SSID 清理）、`WifiScanSnapshot.merge`（本次缺失的旧条目保留为「上次遗留」淡化，记录 `source` 与 fresh/stale 计数）、`WifiScanResult|Snapshot.source`。
+- 新 `lib/core/wifi_spectrum.dart`：2.4 GHz（1–13）/5 GHz（36/40/44/48/149/153/157/161/165）信道表、本机 AP 信道判定、dBm→归一化坐标、按频段过滤/排序/遗留标记的频谱点纯函数。
+- `lib/core/app_state.dart`：`ctlCaps`/`systemProbeCommand` 识别 `wifi-scan`；`scanWifi()` 只读 ctl `wifi-scan`（35 秒超时，单飞，busy/connecting 跳过，旧脚本包 `unknown`→unsupported，失败保留旧快照，断线走 `_lost`）；5 分钟缓存（单接口网卡每次扫描短暂停 AP，自动入口节流）；连接/切频段清理扫描状态，切频段成功后强制重扫。
+- `lib/ui/pages/wireless_page.dart`：无线页新增「周边频段图」卡片 —— 2.4/5 GHz 页签、CustomPainter 平面直角坐标（x=信道、y=dBm）、本机 AP 竖带标记、周边网络散点按 BSSID 派生颜色、隐藏 SSID 标签、上次遗留淡化、明细列表（SSID/信道/信号/安全/BSSID）；自动首扫 + 手动重新扫描按钮 + 扫描进度；`source=iw-managed` 时明确提示「单接口网卡：扫描时短暂停 AP 约 3–8 秒，已自动恢复；有线不受影响」，`nmcli` 时提示缓存口径；旧脚本包提示升级 1.57.0。
+- `test/wifi_scan_test.dart`：7 条（JSON 解析/错误/坏条目、merge 遗留与 source、坐标、点过滤/排序/stale、本机 AP 判定）；`flutter analyze` 0；`flutter test` 62/62 全通过；`flutter build windows --release` 成功；真机扫描已验证（见上）；客户端无线页目视待主人点验。
+
 ## Ubuntu Soft Router 客户端 1.55.4 + GrayRouter 脚本包 1.56.0 · 2026-12-24
 
 ### 测速功能：左侧新增「测速」页（网速 / 网站连通性 / 游戏延迟），测量全在路由器上执行

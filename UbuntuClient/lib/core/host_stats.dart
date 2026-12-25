@@ -61,7 +61,7 @@ class HostStats {
   final Map<String, NetDevCounters> netDev;
   final double? pingMs; // null = 本次探测失败/未探测
   final bool pingTried;
-  final int? clients; // 邻居表里的 192.168.x 设备数
+  final int? clients; // 回退用：邻居表里有效状态(REACHABLE/DELAY/PROBE)的 192.168.x 设备数
 
   const HostStats({
     this.hostname = '',

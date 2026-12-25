@@ -43,13 +43,12 @@ def read_text(rel: str) -> str:
 
 
 def first_changelog_version(rel: str) -> str | None:
-    """取 CHANGELOG 第一个 `## ` 标题里的 x.y.z（或 x.y.z.w）。"""
+    """取 CHANGELOG 第一个带 x.y.z（或 x.y.z.w）的 `## ` 标题版本；「未发布」段自动跳过。"""
     for line in read_text(rel).splitlines():
         if line.startswith("## "):
             m = re.search(r"(\d+(?:\.\d+){2,3})", line)
             if m:
                 return m.group(1)
-            return None
     return None
 
 
