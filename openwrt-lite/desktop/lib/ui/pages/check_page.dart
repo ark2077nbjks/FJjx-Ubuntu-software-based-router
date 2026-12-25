@@ -1,11 +1,14 @@
-// 体检页：12 项配置体检结果（来自路由器端 check-config --json，与安装包版本比对）。
+// 体检页（0.9.0.1）：12 项配置体检结果 —— 结论式摘要 + 逐项一句人话 + 唯一动作按钮。
+// 路由器端仍执行 check-config --json（不改路由器端）；本页只按 id/status 做呈现层映射（见 core/guide.dart）。
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/guide.dart';
 import '../../core/models.dart';
 import '../glyphs.dart';
+import '../guide_actions.dart';
 import '../widgets.dart';
 
 class CheckPage extends StatelessWidget {
@@ -23,14 +26,15 @@ class CheckPage extends StatelessWidget {
         ],
       );
     }
-    if (state.state == null) {
+    final st = state.state;
+    if (st == null) {
       return PageScroll(
         children: [
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '基础组件未安装',
-            desc: '请先到「概览」上传安装包并安装 OpenWrt Lite，再回来体检。',
-            action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去概览安装')),
+            desc: '请先到「仪表盘」上传安装包并安装 OpenWrt Lite，再回来体检。',
+            action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去仪表盘安装')),
           ),
         ],
       );
@@ -43,7 +47,7 @@ class CheckPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.verified,
             title: '暂无体检结果',
-            desc: '点击下面按钮在路由器上执行一次体检（grayrouter-owrt check-config --json）。',
+            desc: '体检只读，不改路由器配置。点下面按钮在路由器上执行一次体检。',
             action: FilledButton.icon(
               onPressed: state.busy ? null : state.refresh,
               icon: GlyphIcon(AppGlyphs.refresh, size: 17),
@@ -54,15 +58,20 @@ class CheckPage extends StatelessWidget {
       );
     }
 
-    final tone = chk.ok ? GrTone.ok : (chk.fail > 0 ? GrTone.fail : GrTone.warn);
+    final summary = summarizeCheck(chk, st: st);
+    final tone = switch (summary.tone) {
+      GuideTone.ok => GrTone.ok,
+      GuideTone.fail => GrTone.fail,
+      GuideTone.info => GrTone.info,
+      _ => GrTone.warn,
+    };
     final accent = grToneFg(context, tone);
-    final title = chk.ok
-        ? '配置足够，可以登录校园网'
-        : (chk.fail > 0 ? '配置还不够，共 ${chk.fail} 项不足' : '有 ${chk.warn} 项提醒（不影响登录）');
-    final sub = chk.ok
-        ? (chk.warn > 0 ? '另有 ${chk.warn} 项提醒：不影响登录，但建议看一眼下面的建议。' : '所有检查项均通过。')
-        : '请按每项下面的「修复建议」处理，改完后点右上角刷新重新体检。';
     final fill = Color.alphaBlend(accent.withValues(alpha: 0.14), SurfaceLevel.card.colorOf(cs));
+    final items = sortCheckItems(chk.items);
+    final routerVer = chk.ver.isEmpty ? '—' : chk.ver;
+    final pkgVer = chk.expect.isNotEmpty
+        ? chk.expect
+        : (state.packageVersion.isEmpty ? '未知' : state.packageVersion);
 
     return PageScroll(
       children: [
@@ -72,21 +81,21 @@ class CheckPage extends StatelessWidget {
           fill: fill,
           child: Row(
             children: [
-              GrIconBox(chk.ok ? AppGlyphs.verified : AppGlyphs.warning, accent, size: 52),
+              GrIconBox(summary.tone == GuideTone.ok ? AppGlyphs.verified : AppGlyphs.warning, accent, size: 52),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      summary.title,
                       style: AppTextStyle.title3
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      sub,
+                      summary.sub,
                       style: AppTextStyle.footnote
                           .of(context)
                           .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
@@ -96,11 +105,11 @@ class CheckPage extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        StatusPill('通过 ${chk.pass}', tone: GrTone.ok),
-                        StatusPill('警告 ${chk.warn}', tone: GrTone.warn),
-                        StatusPill('不足 ${chk.fail}', tone: GrTone.fail),
-                        StatusPill('提示 ${chk.info}', tone: GrTone.info),
-                        StatusPill('共 ${chk.items.length} 项', tone: GrTone.neutral),
+                        StatusPill('通过 ${summary.passCount}', tone: GrTone.ok),
+                        StatusPill('警告 ${summary.warnCount}', tone: GrTone.warn),
+                        StatusPill('不足 ${summary.failCount}', tone: GrTone.fail),
+                        StatusPill('提示 ${summary.infoCount}', tone: GrTone.info),
+                        StatusPill('共 ${summary.total} 项', tone: GrTone.neutral),
                       ],
                     ),
                   ],
@@ -121,20 +130,25 @@ class CheckPage extends StatelessWidget {
           '逐项结果',
           glyph: AppGlyphs.status,
           trailing: Text(
-            '路由器端 v${chk.ver} · 安装包 v${chk.expect.isEmpty ? (state.packageVersion.isEmpty ? '未知' : state.packageVersion) : chk.expect}',
+            '路由器端 v$routerVer · 安装包 v$pkgVer',
             style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
           ),
         ),
-        for (final it in chk.items)
+        for (final it in items)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _ItemCard(item: it),
+            child: _ItemCard(
+              item: it,
+              guide: guideForCheckItem(it, st: st),
+              busy: state.busy,
+              onAction: (a) => runGuideAction(context, state, a, navigate: onNavigate),
+            ),
           ),
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Text(
-            '体检由路由器端 grayrouter-owrt check-config 执行；「不足」项会让结论变成配置不够用，「警告」只做提醒。',
+            '体检只读，不改路由器配置；「不足」会让结论变成配置不够用，「警告」只做提醒。',
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.outline, height: 1.55),
@@ -147,7 +161,16 @@ class CheckPage extends StatelessWidget {
 
 class _ItemCard extends StatelessWidget {
   final CheckItem item;
-  const _ItemCard({required this.item});
+  final CheckItemGuide guide;
+  final bool busy;
+  final Future<void> Function(GuideAction action) onAction;
+
+  const _ItemCard({
+    required this.item,
+    required this.guide,
+    required this.busy,
+    required this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -182,30 +205,21 @@ class _ItemCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  item.text,
+                  guide.text,
                   style: AppTextStyle.footnote
                       .of(context)
                       .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
                 ),
-                if (item.hint.isNotEmpty) ...[
-                  const SizedBox(height: 7),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: GlyphIcon(AppGlyphs.bolt, size: 14, color: cs.warning),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '修复建议：${item.hint}',
-                          style: AppTextStyle.footnote
-                              .of(context)
-                              .copyWith(color: cs.warning, height: 1.5, fontSize: 12.5),
-                        ),
-                      ),
-                    ],
+                if (guide.hasAction) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TonalButton(
+                      size: TonalButtonSize.section,
+                      glyph: guideActionGlyph(guide.action),
+                      label: guide.buttonLabel,
+                      onPressed: busy ? null : () => onAction(guide.action),
+                    ),
                   ),
                 ],
               ],

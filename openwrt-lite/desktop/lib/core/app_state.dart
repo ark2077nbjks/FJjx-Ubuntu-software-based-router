@@ -40,6 +40,12 @@ class AppState extends ChangeNotifier {
   /// 页面跳转回调（由外壳注入，卡片跳转用）；不持久化。
   void Function(int index)? onNavigateOf;
 
+  /// 0.9.0.1：一次性页面深链请求（不持久化、不通知）。
+  /// pendingComponentExpand = 组件 id（如 'srun'）：组件页首次构建时自动展开该组件详细配置并清空。
+  /// pendingSettingsTab = 设置页签 index（4 = 软件更新）：设置页首次构建时直接落位并清空。
+  String? pendingComponentExpand;
+  int? pendingSettingsTab;
+
   /// 卡片右侧详情面板（0.7.1，FlClash 仪表盘同款）：置非空即滑出，置 null 即收回。
   final ValueNotifier<GrDetailSpec?> detail = ValueNotifier<GrDetailSpec?>(null);
   void showDetail(GrDetailSpec spec) => detail.value = spec;
@@ -458,6 +464,30 @@ class AppState extends ChangeNotifier {
       busy = false;
       busyLabel = null;
       notifyListeners();
+    }
+  }
+
+  bool _silentRefreshing = false;
+
+  /// 0.9.0.1（可选 E）：仪表盘可见期间的后台静默刷新（每 20 秒一次，只读查询：与手动刷新同一套 _refreshInner）。
+  /// 不置 busy、不显示进度条；失败静默忽略（连接类错误只更新连接状态，不弹错）。
+  Future<void> silentRefresh() async {
+    if (!connected || busy || connecting || _silentRefreshing) return;
+    _silentRefreshing = true;
+    try {
+      await _refreshInner();
+      notifyListeners();
+    } on RouterException catch (e) {
+      if (e.kind == 'connection' || e.kind == 'auth' || e.kind == 'fingerprint') {
+        connected = false;
+        connError = e.message;
+        _clearData();
+        notifyListeners();
+      }
+    } catch (_) {
+      // 静默忽略：非连接类错误留给下一次手动刷新/操作提示。
+    } finally {
+      _silentRefreshing = false;
     }
   }
 

@@ -1,14 +1,20 @@
 // 仪表盘 v3（0.7.3）：按 FlClash + UniFi/1Panel/B 端 Dashboard 调研结论重排 ——
 // 信息零重复：Hero 只当状态总览+唯一主开关；资源三卡上移中部；低频入口全收「>」详情面板。
+// 0.9.0.1：Hero 内嵌一行结论 + 唯一「下一步」按钮（见 core/guide.dart resolveHeroStep），
+// 深澜卡未填账号时整行可点去填写，仪表盘可见期间每 20 秒静默只读刷新（不置 busy、失败静默）。
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/guide.dart';
 import '../../core/models.dart';
 import '../../core/traffic_meter.dart';
 import '../detail_panel.dart';
 import '../glyphs.dart';
+import '../guide_actions.dart';
 import '../widgets.dart';
 
 class OverviewPage extends StatefulWidget {
@@ -24,12 +30,22 @@ class OverviewPage extends StatefulWidget {
 class _OverviewPageState extends State<OverviewPage> {
   AppState get state => widget.state;
   void Function(int index) get onNavigate => widget.onNavigate;
+  Timer? _silentTimer;
 
   @override
   void initState() {
     super.initState();
     // 0.8.3.1：仪表盘可见期间才开 1Hz 流量采样；离开页面（dispose）即停，不空转 SSH。
     widget.state.traffic.watch();
+    // 0.9.0.1（可选 E）：仪表盘可见期间每 20 秒静默只读刷新一次（不置 busy、不显示进度条）。
+    _silentTimer = Timer.periodic(const Duration(seconds: 20), (_) => _silentTick());
+  }
+
+  void _silentTick() {
+    if (!mounted) return;
+    final s = widget.state;
+    if (!s.connected || s.busy || s.connecting) return;
+    unawaited(s.silentRefresh());
   }
 
   @override
@@ -43,6 +59,7 @@ class _OverviewPageState extends State<OverviewPage> {
 
   @override
   void dispose() {
+    _silentTimer?.cancel();
     widget.state.traffic.unwatch();
     super.dispose();
   }
@@ -598,6 +615,7 @@ class _HeroCard extends StatelessWidget {
     final bigIp = isRouter && wan.isNotEmpty ? wan : (lan.isNotEmpty ? lan : '—');
     final ipCaption = isRouter ? 'WAN 出口 IP（校园网）' : 'LAN 管理地址';
     final model = (caps?.model.isNotEmpty ?? false) ? caps!.model : 'OpenWrt 路由器';
+    final step = resolveHeroStep(connected: state.connected, connecting: state.connecting, st: st);
     return GrCard(
       glass: true,
       radius: 32,
@@ -609,25 +627,9 @@ class _HeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusPill(
-                      !installed ? '伪装未安装' : (running ? '伪装运行中' : '伪装已关闭'),
-                      tone: !installed ? GrTone.neutral : (running ? GrTone.ok : GrTone.warn),
-                      glyph: AppGlyphs.vpn,
-                    ),
-                    StatusPill(st.modeCn, tone: isRouter ? GrTone.ok : GrTone.info, glyph: AppGlyphs.swap),
-                    StatusPill(
-                      st.verifyOk ? '校验 ok' : '校验 ${st.verify.isEmpty ? '未知' : st.verify}',
-                      tone: st.verifyOk ? GrTone.ok : GrTone.warn,
-                      glyph: AppGlyphs.verified,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                // 0.9.0.1：一行结论 + 唯一「下一步」按钮（替换原先重复的伪装/模式/校验胶囊）。
+                _HeroConclusion(state: state, step: step),
+                const SizedBox(height: 8),
                 Text(
                   bigIp,
                   maxLines: 1,
@@ -713,6 +715,67 @@ class _HeroCard extends StatelessWidget {
               .of(context, emphasized: true)
               .copyWith(color: cs.onSurface),
         ),
+      ],
+    );
+  }
+}
+
+/// Hero 顶部的一行结论 + 唯一「下一步」按钮（0.9.0.1）。
+/// 文案/动作来自纯逻辑 resolveHeroStep（core/guide.dart）；按钮只调用既有 AppState 方法或跳页，
+/// 完成后 AppState 自身刷新状态，Hero 按最新状态自动呈现下一步（无向导页、无步骤记忆）。
+class _HeroConclusion extends StatelessWidget {
+  final AppState state;
+  final HeroStep step;
+
+  const _HeroConclusion({required this.state, required this.step});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final ok = step.tone == GuideTone.ok;
+    final tone = switch (step.tone) {
+      GuideTone.ok => GrTone.ok,
+      GuideTone.warn => GrTone.warn,
+      GuideTone.fail => GrTone.fail,
+      GuideTone.info => GrTone.info,
+      GuideTone.neutral => GrTone.neutral,
+    };
+    final fg = grToneFg(context, tone);
+    final Glyph glyph = switch (step.tone) {
+      GuideTone.ok => AppGlyphs.checkCircle,
+      GuideTone.warn => AppGlyphs.warning,
+      GuideTone.fail => AppGlyphs.error,
+      _ => AppGlyphs.info,
+    };
+    return Row(
+      children: [
+        GlyphIcon(glyph, size: 16, color: fg),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            step.text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: ok ? fg : cs.onSurface, height: 1.3),
+          ),
+        ),
+        if (step.hasAction) ...[
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            onPressed: state.busy || state.connecting
+                ? null
+                : () => runGuideAction(
+                      context,
+                      state,
+                      step.action,
+                      navigate: (i) => state.onNavigateOf?.call(i),
+                    ),
+            icon: GlyphIcon(guideActionGlyph(step.action), size: 16),
+            label: Text(step.buttonLabel),
+          ),
+        ],
       ],
     );
   }
@@ -881,41 +944,8 @@ class _SpeedPairCard extends StatelessWidget {
 
 // ---------------- 控制行与状态卡：伪装状态 / 深澜开关 tile / 模式分段条（FlClash 同构） ----------------
 
-/// AP/Router 模式切换（原 _IpCard 内部方法，0.7.5 拆为顶层供模式分段条复用）。
-Future<void> _modeAction(BuildContext context, AppState state, String action) async {
-  final s = state;
-  if (s.busy || s.connecting || !s.connected) return;
-  if (action == 'on') {
-    final ok = await confirmDialog(
-      context,
-      title: '切换到 Router 模式',
-      message: '将执行 grayrouter-owrt router on：\n\n· LAN 会变更为 192.168.168.1，本软件连接会断开；\n· 需在 180 秒内用 192.168.168.1 重新连上并点「确认模式」，否则自动回滚 AP；\n· 切换后可用「设置 → 自动探测路由器」找回。\n\n确认切换？',
-      confirmLabel: '切换 Router',
-      danger: true,
-    );
-    if (ok != true) return;
-    await s.routerOn();
-    if (context.mounted) {
-      showGrBanner(context, '已下发 router on：180 秒内用 192.168.168.1 连上后点「确认模式」');
-    }
-  } else if (action == 'off') {
-    final ok = await confirmDialog(
-      context,
-      title: '切回 AP 桥接模式',
-      message: '将执行 grayrouter-owrt router off：LAN 恢复 192.168.60.2，本软件连接会断开，可用「自动探测路由器」找回。\n\n确认切回 AP？',
-      confirmLabel: '切回 AP',
-      danger: true,
-    );
-    if (ok != true) return;
-    await s.routerOff();
-    if (context.mounted) showGrBanner(context, '已切回 AP 桥接模式');
-  } else {
-    await s.routerConfirm();
-    if (context.mounted) showGrBanner(context, '已确认网络模式（不再自动回滚）');
-  }
-}
-
 /// 网络模式分段条（FlClash OutboundModeBar 同构：span 2 × 64，纯分段控件）。
+/// 模式切换的确认弹窗与 180 秒回滚提示见 ui/guide_actions.dart 的 modeAction（0.9.0.1 起 Hero/体检共用）。
 class _ModeBarCard extends StatelessWidget {
   final AppState state;
 
@@ -936,11 +966,11 @@ class _ModeBarCard extends StatelessWidget {
             onChanged: (int v) {
               if (state.busy) return;
               if (v == 1 && isRouter) {
-                _modeAction(context, state, 'confirm');
+                modeAction(context, state, 'confirm');
               } else if (v == 1) {
-                _modeAction(context, state, 'on');
+                modeAction(context, state, 'on');
               } else if (!isRouter) {
-                _modeAction(context, state, 'off');
+                modeAction(context, state, 'off');
               }
             },
           ),
@@ -1069,6 +1099,8 @@ class _SrunTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
     final cfgOk = st.srunCfgOk;
+    // 0.9.0.1（C）：组件已装但账号没填好时整行可点 → 组件页深澜配置（自动展开）。
+    final needFill = st.srunInstalled && !cfgOk;
     final on = cfgOk && st.srunAutoOn;
     final watch = st.watchRunning;
     final caption = !st.srunInstalled
@@ -1077,6 +1109,12 @@ class _SrunTile extends StatelessWidget {
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: needFill && !state.busy
+          ? () {
+              state.pendingComponentExpand = 'srun';
+              state.onNavigateOf?.call(1);
+            }
+          : null,
       child: Row(
         children: [
           GrIconBox(AppGlyphs.sync, on ? (watch ? cs.success : cs.warning) : cs.outline, size: 36),
@@ -1096,6 +1134,10 @@ class _SrunTile extends StatelessWidget {
             caption,
             style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
           ),
+          if (needFill) ...[
+            const SizedBox(width: 4),
+            GlyphIcon(AppGlyphs.chevronForward, size: 14, color: cs.onSurfaceVariant),
+          ],
           const SizedBox(width: 12),
           GrSwitch(
             value: on,
@@ -1181,11 +1223,16 @@ GrDetailSpec _devicesDetailSpec(AppState state) => GrDetailSpec(
         final devs = state.devices;
         final wifi = devs.where((d) => d.isWifi).toList();
         final wired = devs.where((d) => !d.isWifi).toList();
-        GrDetailRow row(LanDevice d) => GrDetailRow(
-              label: d.label,
-              value: d.isWifi ? '${d.band} ${d.signal}dBm' : (d.band == '-' ? '有线/邻居' : d.band),
-              note: '${d.mac} · 接口 ${d.iface}${d.hostname != '-' ? ' · 主机 ${d.hostname}' : ''}',
-            );
+        GrDetailRow row(LanDevice d) {
+          // 0.9.0.1（F）：显示 0.8.5 路由器端 devices 已取到的连接时长（秒 → 人话；有线/邻居为 '-' 不显示）。
+          final dur = connectedDurationCn(d.connected);
+          return GrDetailRow(
+            label: d.label,
+            value: d.isWifi ? '${d.band} ${d.signal}dBm' : (d.band == '-' ? '有线/邻居' : d.band),
+            note: '${d.mac} · 接口 ${d.iface}${d.hostname != '-' ? ' · 主机 ${d.hostname}' : ''}'
+                '${dur != null ? ' · 已连接 $dur' : ''}',
+          );
+        }
         return [
           GrDetailSection(title: 'Wi-Fi 关联站点（${wifi.length}）', rows: [
             if (wifi.isEmpty)

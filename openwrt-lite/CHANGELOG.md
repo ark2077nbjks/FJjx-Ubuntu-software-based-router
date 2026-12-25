@@ -4,6 +4,18 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.0.1（纯前端版本）· 2026-12-25
+
+### 桌面端：仪表盘「下一步」引导 + 体检结果映射 + 若干去噪（桌面端）
+
+- **仪表盘 Hero 卡**（`desktop/lib/core/guide.dart`、`desktop/lib/ui/guide_actions.dart`、`desktop/lib/ui/pages/overview_page.dart`）：原「伪装 / 模式 / 校验」三颗重复胶囊改为一行结论 + 唯一「下一步」按钮，按优先级（未连接 → 基础组件未装 → AP 桥接 → 未装深澜组件 → 未填深澜账号 → 未认证 → 伪装未装 / 未开 → 正常上网）只显示当前卡住的一步；按钮只调用既有 `AppState` 方法或跳页，完成后按最新状态自动呈现下一步（不新增页面、不记忆步骤）。
+- **配置体检页**（`desktop/lib/ui/pages/check_page.dart`）：不再直出路由器端 hint；按体检项 id + 状态映射为一句人话（`guideForCheckItem`），能直接处理的项给唯一动作按钮（切换 Router 仍走既有确认弹窗与 180 秒自动回滚）；汇总改结论式（`summarizeCheck`：「N 项全部通过 · 正常」/「有 N 项需要处理」/「没有必须处理的项目」），逐项排序不足 → 警告 → 提示 → 通过（`sortCheckItems`，同级稳定）；空态 / 页脚去命令行字眼；路由器端 `check-config --json` 未改。
+- **一次性深链与折叠**：`AppState.pendingComponentExpand` / `pendingSettingsTab` 一次性跳页（深澜卡未填账号、体检「去填账号」→ 组件页自动展开深澜配置；体检「去更新」→ 设置「软件更新」页签）；设置 → 连接与信任底部原生功能长文默认折叠为 2–3 行摘要、可展开看原文；选私钥改用项目已有 `file_selector`（不再调外部文件框命令）。
+- **仪表盘后台静默刷新**（`AppState.silentRefresh`）：仅仪表盘可见、已连接、非忙碌、非连接中时每 20 秒只读刷新一次（与手动刷新同一套 `_refreshInner`），不置 busy、不显示进度条，失败静默（连接 / 认证 / 指纹类错误只更新连接状态）。
+- **设备详情**：无线设备显示「已连接 X 分钟 / 小时 / 天」（`connectedDurationCn` 解析路由器端 `devices` 已返回的 connected 秒数）。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 86 项通过（新增 `test/guide_test.dart` 34 项判定真值表 + `test/guide_ui_test.dart` 7 项界面装配测试）；路由器端脚本 / 配置零改动。
+- **版本**：`kAppVersion=0.9.0.1`（pubspec `0.9.0+9`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.8.5.1（纯前端版本）· 2026-12-25
 
 ### 设置页刷新入口去重（桌面端）

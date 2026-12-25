@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
@@ -49,10 +50,19 @@ class _SettingsPageState extends State<SettingsPage> {
   DateTime? _lastSyncSeen;
   bool _reloadQueued = false;
 
+  /// 0.9.0.1（D）：底部「OpenWrt 原生功能」长文默认折叠（2–3 行摘要），展开后显示原文。
+  bool _nativeExpanded = false;
+
   @override
   void initState() {
     super.initState();
     _tab = widget.initialTab.clamp(0, 5);
+    // 0.9.0.1：一次性深链请求（Hero / 体检的「去更新」）——直接落到目标页签后清空。
+    final pendingTab = widget.state.pendingSettingsTab;
+    if (pendingTab != null) {
+      _tab = pendingTab.clamp(0, 5);
+      widget.state.pendingSettingsTab = null;
+    }
     widget.state.uiPrefs.addListener(_onPrefs);
     widget.state.addListener(_onState);
     _lastSyncSeen = widget.state.lastSync;
@@ -124,16 +134,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _browseKey() async {
+    // 0.9.0.1（F）：改用项目已有的 file_selector（与配置导入/导出同一个文件选择框实现，不再调 PowerShell 弹框）。
     try {
-      final r = await Process.run('powershell', [
-        '-NoProfile',
-        '-STA',
-        '-Command',
-        r"Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Title = 'Select SSH private key'; $d.Filter = 'All files|*.*'; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }",
-      ]);
-      final out = '${r.stdout}'.trim();
-      if (out.isNotEmpty && mounted) {
-        setState(() => _keyPath.text = out);
+      final f = await openFile();
+      if (f != null && mounted) {
+        setState(() => _keyPath.text = f.path);
       }
     } catch (e) {
       if (mounted) showGrBanner(context, '无法打开文件选择框：$e', error: true);
@@ -842,7 +847,37 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 14),
-          MonoBox(s.nativeHelpText, maxHeight: 300),
+          // 0.9.0.1（D）：长文默认折叠为 2–3 行摘要，展开后显示原文（内容一字不删）。
+          if (!_nativeExpanded) ...[
+            Text(
+              'Wi-Fi、重启、改密码、固件升级等原生功能请在路由器网页后台（LuCI）里操作；本工具只读取、不修改。',
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            TonalButtonTheme(
+              size: TonalButtonSize.section,
+              child: TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.chevronDown,
+                label: '展开全部原生功能说明',
+                onPressed: () => setState(() => _nativeExpanded = true),
+              ),
+            ),
+          ] else ...[
+            MonoBox(s.nativeHelpText, maxHeight: 300),
+            const SizedBox(height: 10),
+            TonalButtonTheme(
+              size: TonalButtonSize.section,
+              child: TonalButton(
+                size: TonalButtonSize.section,
+                glyph: AppGlyphs.chevronUp,
+                label: '收起',
+                onPressed: () => setState(() => _nativeExpanded = false),
+              ),
+            ),
+          ],
         ],
       ),
     );

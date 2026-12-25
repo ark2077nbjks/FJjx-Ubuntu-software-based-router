@@ -48,6 +48,14 @@ class ComponentsPage extends StatelessWidget {
       );
     }
     final list = state.components;
+    // 0.9.0.1：一次性深链请求（如首页/体检的「去填账号」）——目标组件首次构建时自动展开详细配置，
+    // 读完即清空，之后再次进入组件页恢复默认折叠。
+    final wantExpand = state.pendingComponentExpand;
+    if (wantExpand != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (state.pendingComponentExpand == wantExpand) state.pendingComponentExpand = null;
+      });
+    }
     return PageScroll(
       children: [
         const InfoBanner(
@@ -67,7 +75,12 @@ class ComponentsPage extends StatelessWidget {
           for (final c in list)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: _ComponentCard(state: state, c: c, onNavigate: onNavigate),
+              child: _ComponentCard(
+                state: state,
+                c: c,
+                onNavigate: onNavigate,
+                initiallyExpanded: wantExpand == c.id,
+              ),
             ),
         const SizedBox(height: 2),
         _MaintenanceCard(state: state),
@@ -103,8 +116,14 @@ class _ComponentCard extends StatefulWidget {
   final AppState state;
   final ComponentInfo c;
   final void Function(int index) onNavigate;
+  final bool initiallyExpanded;
 
-  const _ComponentCard({required this.state, required this.c, required this.onNavigate});
+  const _ComponentCard({
+    required this.state,
+    required this.c,
+    required this.onNavigate,
+    this.initiallyExpanded = false,
+  });
 
   @override
   State<_ComponentCard> createState() => _ComponentCardState();
@@ -112,6 +131,12 @@ class _ComponentCard extends StatefulWidget {
 
 class _ComponentCardState extends State<_ComponentCard> {
   bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.initiallyExpanded;
+  }
 
   AppState get state => widget.state;
   ComponentInfo get c => widget.c;
