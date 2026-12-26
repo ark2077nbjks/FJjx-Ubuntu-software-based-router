@@ -4,6 +4,18 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.1.4（纯前端版本）· 2026-12-26
+
+### 安卓端：一键更新（App 内下载 APK + 系统安装器）（安卓/桌面端）
+
+- **安卓一键更新**：更新页查到带 `grayrouter-desk-<版本>-android.apk` 资产的新正式版时显示「安卓版 · 可一键更新」；点「下载并更新」→ 先确认「安装未知应用」权限（未授权时跳系统设置页并提示返回后重试）→ App 内下载 APK（带进度）→ sha256 校验（有 `.sha256` 资产时强制校验）→ 通过 `MethodChannel`（`com.grayrouter.grayrouter_desk/install`）调系统安装器弹安装界面，点「安装」即可覆盖更新。没带 APK 的版本仍回退「打开发布页下载」手动安装。
+- **原生侧**（`android/`）：`MainActivity.kt` 新增安装通道（canRequestInstall / openInstallSettings / installApk，FileProvider `content://` 交给 `ACTION_VIEW`）；`AndroidManifest.xml` 加 `REQUEST_INSTALL_PACKAGES` 与 FileProvider；`res/xml/file_paths.xml`（cache-path）；`app/build.gradle.kts` 加 `androidx.core` 依赖。
+- **固定发布签名**：Android release 改用仓库内公用 keystore `android/keystore/grayrouter-release.jks`（本地与 CI 共用，密码见 `android/keystore/README.md`；`android/.gitignore` 放行 keystore）。安卓覆盖安装/一键更新要求新旧包同一签名——此前 debug 签名的旧 APK 首次需卸载重装。
+- **发版资产**：`tool/pack_release.py --android` 产出 `grayrouter-desk-<ver>-android.apk` + `.sha256`（校验 APK 内嵌组件包版本）；`.github/workflows/openwrt-lite.yml` 新增 `android` job（analyze / test / build apk / 打包上传），`release` job 汇总安卓 APK 资产。
+- **测试**：`desktop/test/core_test.dart` 补 APK 资产命名与带 APK 的版本挑选用例；`flutter test` 97 项通过。
+- **验证**：`flutter analyze` 0 issues；`flutter test` 97/97；`flutter build apk --release` 成功（56.2MB，versionCode 13，apksigner 验签 `CN=GrayRouter Desk`）；`pack_release.py --android` 本地跑通。
+- **版本**：`kAppVersion=0.9.1.4`（pubspec `0.9.1+13`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.9.1.3（纯前端版本）· 2026-12-26
 
 ### 桌面端：防重复开启（单实例）（桌面端）
