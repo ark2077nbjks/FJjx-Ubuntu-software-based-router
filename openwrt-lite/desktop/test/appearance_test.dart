@@ -18,12 +18,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grayrouter_desk/core/app_state.dart';
+import 'package:grayrouter_desk/core/theme_presets.dart';
 import 'package:grayrouter_desk/core/ui_prefs.dart';
 import 'package:grayrouter_desk/main.dart';
 import 'package:grayrouter_desk/ui/page_motion.dart';
 import 'package:grayrouter_desk/ui/pages/settings_page.dart';
 import 'package:grayrouter_desk/ui/shell.dart';
+import 'package:grayrouter_desk/ui/theme.dart';
 import 'package:prism_ui/prism_ui.dart';
+import 'package:window_manager/window_manager.dart' show WindowCaptionButton;
 
 const MethodChannel _wm = MethodChannel('window_manager');
 
@@ -71,10 +74,21 @@ void main() {
   }
 
   /// 设置偏好并等真实写盘完成（FakeAsync 里要用 runAsync 跑真实 IO）。
-  Future<void> setPrefs(WidgetTester tester, AppState s, {GlassMode? glass, MotionMode? motion}) async {
+  Future<void> setPrefs(
+    WidgetTester tester,
+    AppState s, {
+    GlassMode? glass,
+    MotionMode? motion,
+    String? themeId,
+    ThemeBrightnessMode? brightness,
+    bool? pureBlack,
+  }) async {
     await tester.runAsync(() async {
       if (glass != null) await s.uiPrefs.setGlass(glass);
       if (motion != null) await s.uiPrefs.setMotion(motion);
+      if (themeId != null) await s.uiPrefs.setTheme(themeId);
+      if (brightness != null) await s.uiPrefs.setBrightnessMode(brightness);
+      if (pureBlack != null) await s.uiPrefs.setPureBlack(pureBlack);
     });
     await tester.pump();
   }
@@ -397,6 +411,156 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(find.byType(GrPageMotion), findsOneWidget);
+    await settleIo(tester);
+  });
+
+  testWidgets('设置 → 外观（0.9.1.1）：8 套主题预览、点选实时生效、明暗三档 + OLED 开关、恢复默认', (tester) async {
+    final state = await newState(tester);
+    state.connecting = true;
+    await tester.pumpWidget(GrayRouterApp(
+      state: state,
+      child: Shell(state: state, initialIndex: 3, initialSettingsTab: 5),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    PrismApp app() => tester.widget<PrismApp>(find.byType(PrismApp));
+    expect(find.text('主题'), findsOneWidget);
+    for (final p in kThemePresets) {
+      expect(find.byKey(ValueKey('gr-theme-${p.id}')), findsOneWidget, reason: p.id);
+      expect(find.text(p.name), findsOneWidget, reason: p.id);
+    }
+    expect(find.text('当前：海峡蓝 · FlClash 默认主色'), findsOneWidget);
+    expect(find.byType(SegmentedControl<ThemeBrightnessMode>), findsOneWidget);
+    // 默认：深色 = 海峡蓝（与旧版一致），浅色槽位也预置好同预设的浅色主题。
+    final defaultDark = buildGrTheme(Brightness.dark);
+    expect(app().themeMode, ThemeMode.dark);
+    expect(app().darkTheme!.colorScheme.primary.toARGB32(), defaultDark.colorScheme.primary.toARGB32());
+    expect(state.uiPrefs.isDefault, isTrue);
+
+    // 点「暮紫」：偏好变化 + PrismApp 主题立即切换 + 仍停在「外观」段 + 胶囊变已自定义。
+    await tester.tap(find.byKey(const ValueKey('gr-theme-dusk_purple')));
+    await tester.pump();
+    expect(state.uiPrefs.themeId, 'dusk_purple');
+    final dusk = buildGrTheme(Brightness.dark, preset: themePresetById('dusk_purple'));
+    expect(app().darkTheme!.colorScheme.primary.toARGB32(), dusk.colorScheme.primary.toARGB32());
+    expect(app().darkTheme!.colorScheme.primary.toARGB32(), isNot(defaultDark.colorScheme.primary.toARGB32()));
+    expect(
+      app().theme!.colorScheme.primary.toARGB32(),
+      buildGrTheme(Brightness.light, preset: themePresetById('dusk_purple')).colorScheme.primary.toARGB32(),
+    );
+    expect(find.text('当前：暮紫 · 取色自 Catppuccin Mocha Mauve（MIT）'), findsOneWidget);
+    expect(find.text('已自定义'), findsOneWidget);
+    expect(find.text('主题'), findsOneWidget);
+    expect(find.text('页面切换动画'), findsOneWidget);
+
+    // 纯黑背景（OLED）：只在深色生效（darkTheme.surface 纯黑，light theme 原样）。
+    await tester.tap(find.byKey(const ValueKey('gr-oled-switch')));
+    await tester.pump();
+    expect(state.uiPrefs.pureBlack, isTrue);
+    expect(app().darkTheme!.colorScheme.surface.toARGB32(), 0xFF000000);
+    expect(
+      app().theme!.colorScheme.surface.toARGB32(),
+      buildGrTheme(Brightness.light, preset: themePresetById('dusk_purple')).colorScheme.surface.toARGB32(),
+    );
+
+    // 明暗 → 浅色：themeMode=light，OLED 开关隐藏（浅色不生效）。
+    final brightSeg = find.byType(SegmentedControl<ThemeBrightnessMode>);
+    await tester.tap(find.descendant(of: brightSeg, matching: find.text('浅色')));
+    await tester.pump();
+    expect(state.uiPrefs.brightnessMode, ThemeBrightnessMode.light);
+    expect(app().themeMode, ThemeMode.light);
+    expect(app().theme!.brightness, Brightness.light);
+    expect(find.text('纯黑背景（OLED）'), findsNothing);
+    expect(find.textContaining('浅色：整页切换为浅色界面'), findsOneWidget);
+
+    // 明暗 → 跟随系统：themeMode=system，OLED 开关重新出现。
+    await tester.tap(find.descendant(of: brightSeg, matching: find.text('跟随系统')));
+    await tester.pump();
+    expect(state.uiPrefs.brightnessMode, ThemeBrightnessMode.system);
+    expect(app().themeMode, ThemeMode.system);
+    expect(find.text('纯黑背景（OLED）'), findsOneWidget);
+
+    // 写盘读回：主题/明暗/纯黑都落盘（ui_prefs.json version 3）。
+    await settleIo(tester);
+    final loaded = (await tester.runAsync(() => UiPrefs.load()))!;
+    addTearDown(loaded.dispose);
+    expect(loaded.themeId, 'dusk_purple');
+    expect(loaded.brightnessMode, ThemeBrightnessMode.system);
+    expect(loaded.pureBlack, isTrue);
+
+    // 恢复默认外观：海峡蓝 + 深色 + 非纯黑 + 极致玻璃 + 平滑；PrismApp 回到旧版默认观感。
+    await settleIo(tester);
+    await tester.ensureVisible(find.text('恢复默认外观'));
+    await tester.pump();
+    await tester.tap(find.text('恢复默认外观'));
+    await tester.pump();
+    expect(state.uiPrefs.isDefault, isTrue);
+    expect(app().themeMode, ThemeMode.dark);
+    expect(app().darkTheme!.colorScheme.primary.toARGB32(), defaultDark.colorScheme.primary.toARGB32());
+    expect(app().darkTheme!.colorScheme.surface.toARGB32(), defaultDark.colorScheme.surface.toARGB32());
+    expect(find.text('默认'), findsOneWidget);
+    expect(find.text('纯黑背景（OLED）'), findsOneWidget);
+    await settleIo(tester);
+  });
+
+  testWidgets('跟随系统明暗随平台亮度实时生效；动效「无」档把 disableAnimations 注入到 PrismApp 外层', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final state = await newState(tester);
+    state.connecting = true;
+    await tester.pumpWidget(GrayRouterApp(
+      state: state,
+      child: Shell(state: state, initialIndex: 3, initialSettingsTab: 5),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    ThemeData themeOfSettings() => Theme.of(tester.element(find.byType(SettingsPage)));
+
+    // 跟随系统 + 平台深色 → 界面是海峡蓝深色。
+    await setPrefs(tester, state, brightness: ThemeBrightnessMode.system);
+    expect(themeOfSettings().brightness, Brightness.dark);
+
+    // 平台切浅色（等同 Windows 应用主题改浅色）：不改偏好，界面主题实时跟到海峡蓝浅色。
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(themeOfSettings().brightness, Brightness.light);
+    expect(
+      themeOfSettings().colorScheme.primary.toARGB32(),
+      buildGrTheme(Brightness.light).colorScheme.primary.toARGB32(),
+    );
+
+    // 标题栏最小化/最大化/关闭字形跟随当前明暗（0.9.1.1 修复：原先写死 Brightness.dark，浅底上白色图标几乎看不见）。
+    final lightCaptions = tester.widgetList<WindowCaptionButton>(find.byType(WindowCaptionButton)).toList();
+    expect(lightCaptions, isNotEmpty);
+    expect(lightCaptions.every((b) => b.brightness == Brightness.light), isTrue);
+
+    // 平台切回深色：实时跟回深色。
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(themeOfSettings().brightness, Brightness.dark);
+    final darkCaptions = tester.widgetList<WindowCaptionButton>(find.byType(WindowCaptionButton)).toList();
+    expect(darkCaptions, isNotEmpty);
+    expect(darkCaptions.every((b) => b.brightness == Brightness.dark), isTrue);
+    await setPrefs(tester, state, brightness: ThemeBrightnessMode.dark);
+
+    // 动效「无」：disableAnimations 注入在 PrismApp 外层 —— PrismApp 自带的 ThemeCrossFade 读的是它自己
+    // 上下文的 MediaQuery（在 builder 之上），所以必须在 PrismApp 外层注入才能让切主题不播快照淡出。
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(PrismApp))), isFalse);
+    await setPrefs(tester, state, motion: MotionMode.none);
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(PrismApp))), isTrue);
+    expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(SettingsPage))), isTrue);
+
+    // 「无」档下切主题仍立即生效、不抛异常（仍是同一棵 PrismApp 子树 → 当前页签不丢）。
+    await setPrefs(tester, state, themeId: 'aurora_cyan');
+    final app = tester.widget<PrismApp>(find.byType(PrismApp));
+    final aurora = buildGrTheme(Brightness.dark, preset: themePresetById('aurora_cyan'));
+    expect(app.darkTheme!.colorScheme.primary.toARGB32(), aurora.colorScheme.primary.toARGB32());
+    expect(themeOfSettings().colorScheme.primary.toARGB32(), aurora.colorScheme.primary.toARGB32());
+    expect(find.text('外观'), findsWidgets);
     await settleIo(tester);
   });
 }

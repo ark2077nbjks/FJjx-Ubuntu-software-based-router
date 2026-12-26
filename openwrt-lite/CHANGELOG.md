@@ -4,6 +4,18 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.1.1（纯前端版本）· 2026-12-26
+
+### 桌面端：多主题预设 + 明暗三档 + 纯黑背景（桌面端）
+
+- **主题预设**（`desktop/lib/core/theme_presets.dart`、`desktop/lib/ui/theme.dart`）：新增 8 套内置主题（`strait_blue` 海峡蓝 / `aurora_cyan` 极光青 / `dusk_purple` 暮紫 / `sakura_pink` 樱粉 / `sunset_orange` 落日橙 / `amber` 琥珀 / `moss_green` 苔绿 / `graphite` 石墨），每套只存「种子色 + prism_ui `ColorStyle`」，角色色仍由 `seededColorScheme` 现场生成；`buildGrTheme` 改为 `buildGrTheme(brightness, {preset, pureBlack})` 并按 (种子, 风格, 亮度, 纯黑) 缓存 `ThemeData` 实例（同参数复用同一实例，避免每帧重建与 PrismApp 内置 `ThemeCrossFade` 在档位变化时误触发）；默认「海峡蓝」种子 `#007AFF` + vivid 与 0.9.0.1 完全一致。来源署名（Nord / Catppuccin Mocha / Dracula / Gruvbox，均 MIT）写入 `openwrt-lite/THIRD_PARTY.md` 新增段落。
+- **明暗与纯黑**（`desktop/lib/main.dart`、`desktop/lib/core/ui_prefs.dart`）：`UiPrefs` 新增 `ThemeBrightnessMode { dark, light, system }`、`themeId`、`pureBlack`（偏好文件 version 3：`{themeId, brightness, pureBlack, glass, motion}`），v1 / v2 旧文件自动迁移保留玻璃 / 动效档位，未知 id 与非法枚举回退默认（海峡蓝 · 深色 · 非纯黑）；`GrayRouterApp` 把 `themeMode` / `theme` / `darkTheme` 接到偏好（`pureBlack` 只作用于深色，走 prism_ui `ColorSchemeExtension.toPureBlack`）；`prismThemeMode` 映射到 prism_ui `ThemeMode`，跟随系统由 prism_ui 按 `platformBrightness` 实时切换。`UiPrefs.isDefault` 覆盖 5 项，`resetDefaults` 全量复位。
+- **动效「无」档注入位置**（`desktop/lib/main.dart`）：`MediaQuery(disableAnimations: true)` 从 `PrismApp.builder` 移到 PrismApp 外层（恒包一层 MediaQuery，结构不随档位变），使 prism_ui `ThemeCrossFade` 自身上下文的 `disableAnimations` 生效——切档位 / 切主题不再播主题交叉淡化，且切档不丢当前页签。
+- **硬编码色收起**（`desktop/lib/ui/pages/overview_page.dart`、`desktop/lib/ui/shell.dart`）：仪表盘两处强调色改为 `cs.warning` / `cs.tertiary`；侧栏背景光晕两处 `#BF5AF2` / `#5E5CE6` 改为 `cs.tertiary` / `cs.secondary` 低透明；标题栏窗口按钮（最小化 / 最大化 / 关闭，`_WindowControls`）字形改为跟随 `Theme.of(context).brightness`（原先写死 `Brightness.dark`，浅色下白图标几乎看不见，走查浅色仪表盘时发现并修复，`test/appearance_test.dart` 补断言）。其余透明 / 阴影 / 黑保留。
+- **设置 → 外观**（`desktop/lib/ui/pages/settings_page.dart`）：新增「主题」段（8 个 `_ThemeSwatch` 预览卡，`ValueKey('gr-theme-<id>')`，显示「当前：<名> · <来源>」）、「明暗」段（`SegmentedControl<ThemeBrightnessMode>` 深色 / 浅色 / 跟随系统 + 分档说明）、深色 / 跟随系统下显示「纯黑背景（OLED）」`GrSwitch`（`ValueKey('gr-oled-switch')`，浅色档隐藏）；副标题与「恢复默认外观」文案改为覆盖 5 项；玻璃 / 动画两段原样保留。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 93 项通过（新增 `test/theme_test.dart` 5 项：预设表完整性 / 默认主题与 0.9.0.1 颜色逐位一致 / 8 套暗亮主色互异 + 缓存复用 / 纯黑仅深色生效 / 8 套 × 深浅 × 纯黑 WCAG 对比度断言（正文与容器 ≥ 4.5、主色按钮 ≥ 3.0）；扩展 `test/core_test.dart` UiPrefs 用例与 `test/appearance_test.dart` 2 项界面装配测试，覆盖主题点选、明暗切换、OLED、跟随系统随平台亮度实时生效、动效「无」档注入到 PrismApp 外层）；另在 Windows 真实窗口截图走查（`main_preview.dart` 新增 `GR_PREVIEW_THEME` / `GR_PREVIEW_BRIGHTNESS` / `GR_PREVIEW_PUREBLACK` / `GR_PREVIEW_INDEX` 环境变量，只覆盖内存偏好不写盘）：仪表盘 / 组件 / 体检 / 设置各页 × 深 / 浅 / 纯黑 × 海峡蓝 / 暮紫 / 樱粉 / 极光青 / 落日橙，浅色与纯黑均通过，期间发现并修复标题栏窗口按钮写死深色字形的问题（见上）；路由器端脚本 / 配置零改动。
+- **版本**：`kAppVersion=0.9.1.1`（pubspec `0.9.1+10`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.9.0.1（纯前端版本）· 2026-12-25
 
 ### 桌面端：仪表盘「下一步」引导 + 体检结果映射 + 若干去噪（桌面端）

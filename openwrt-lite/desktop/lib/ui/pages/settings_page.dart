@@ -13,8 +13,10 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/config.dart';
+import '../../core/theme_presets.dart';
 import '../../core/ui_prefs.dart';
 import '../glyphs.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'update_page.dart';
 
@@ -337,6 +339,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// 设置 → 外观（0.8.4 起）：像 FlClash 一样把液态玻璃与切换动画做成可选档位。
   /// 0.8.4.1：切换动画改为 FlClash 同款三档「无 / 平滑 / 淡出」（平滑 = 手机同款水平翻页滑动）。
+  /// 0.9.1.1：多主题——8 套内置主题预设 + 深色/浅色/跟随系统 + 纯黑背景（OLED），点选立即生效。
   /// 只改本机界面观感（ui_prefs.json），不改路由器任何配置。
   Widget _appearanceCard(BuildContext context, AppState s) {
     final cs = context.colorScheme;
@@ -347,6 +350,11 @@ class _SettingsPageState extends State<SettingsPage> {
     final hintStyle = AppTextStyle.caption1
         .of(context)
         .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 12);
+    final brightnessHint = switch (prefs.brightnessMode) {
+      ThemeBrightnessMode.dark => '深色（默认）：与 0.9.0.1 及以前一致。',
+      ThemeBrightnessMode.light => '浅色：整页切换为浅色界面；若浅色下玻璃显得发灰，可把液态玻璃改回「标准」或「关闭」。',
+      ThemeBrightnessMode.system => '跟随系统：随 Windows 应用主题自动深浅切换，改系统主题后立即生效。',
+    };
     final glassHint = switch (prefs.glass) {
       GlassMode.off =>
         '已关闭：面板、按钮与导航改用实色填充，不再运行液态玻璃着色器——性能最省，适合低配显卡、远程桌面或流畅度优先。',
@@ -360,7 +368,14 @@ class _SettingsPageState extends State<SettingsPage> {
       MotionMode.smooth => '平滑（默认）：像手机切换页面一样整页滑动（约 300ms）——底部导航的窄窗左右滑，侧栏桌面布局上下滑，与 FlClash「滑动」同款。',
       MotionMode.fade => '淡出：旧页淡出、新页淡入（交叉淡化，约 220ms）——与 FlClash「淡入」同款时长与曲线。',
     };
-    final isDefault = prefs.glass == GlassMode.ultra && prefs.motion == MotionMode.smooth;
+    // 主题预览用的实际亮度：跟随系统时取当前系统亮度，预览与真实生效一致。
+    final effectiveDark = switch (prefs.brightnessMode) {
+      ThemeBrightnessMode.dark => true,
+      ThemeBrightnessMode.light => false,
+      ThemeBrightnessMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
+    final previewBrightness = effectiveDark ? Brightness.dark : Brightness.light;
+    final isDefault = prefs.isDefault;
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(22),
@@ -383,7 +398,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '液态玻璃与页面切换动画的可选档位，可按设备性能与个人喜好自选；改动立即生效，只保存在本机。',
+                      '主题、明暗、液态玻璃与页面切换动画的可选档位，可按个人喜好自选；改动立即生效，只保存在本机。',
                       style: AppTextStyle.footnote
                           .of(context)
                           .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
@@ -398,6 +413,72 @@ class _SettingsPageState extends State<SettingsPage> {
                 const StatusPill('已自定义', tone: GrTone.warn),
             ],
           ),
+          const SizedBox(height: 20),
+          Text('主题', style: labelStyle),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in kThemePresets)
+                _ThemeSwatch(
+                  key: ValueKey('gr-theme-${p.id}'),
+                  preset: p,
+                  selected: prefs.themeId == p.id,
+                  previewBrightness: previewBrightness,
+                  onTap: () {
+                    prefs.setTheme(p.id);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('当前：${prefs.themePreset.name} · ${prefs.themePreset.source}', style: hintStyle),
+          const SizedBox(height: 20),
+          Text('明暗', style: labelStyle),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 440,
+            child: SegmentedControl<ThemeBrightnessMode>(
+              segments: const [
+                (ThemeBrightnessMode.dark, '深色'),
+                (ThemeBrightnessMode.light, '浅色'),
+                (ThemeBrightnessMode.system, '跟随系统'),
+              ],
+              value: prefs.brightnessMode,
+              onChanged: (v) {
+                prefs.setBrightnessMode(v);
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(brightnessHint, style: hintStyle),
+          if (prefs.brightnessMode != ThemeBrightnessMode.light) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('纯黑背景（OLED）', style: labelStyle),
+                      const SizedBox(height: 4),
+                      Text('深色下把页面与卡片底色改为纯黑，更省电（OLED 屏）。', style: hintStyle),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                GrSwitch(
+                  key: const ValueKey('gr-oled-switch'),
+                  value: prefs.pureBlack,
+                  semanticLabel: '纯黑背景（OLED）',
+                  onChanged: (v) {
+                    prefs.setPureBlack(v);
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           Text('液态玻璃', style: labelStyle),
           const SizedBox(height: 8),
@@ -453,7 +534,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       : () async {
                           await prefs.resetDefaults();
                           if (context.mounted) {
-                            showGrBanner(context, '已恢复默认外观：极致液态玻璃 · 平滑切换动画');
+                            showGrBanner(context, '已恢复默认外观：海峡蓝 · 深色 · 极致液态玻璃 · 平滑切换动画');
                           }
                         },
                 ),
@@ -928,4 +1009,64 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
+
+/// 外观 → 主题 的预览小卡（0.9.1.1）：按当前实际明暗展示该预设的面板底色 + 主/第三/第二色点，
+/// 点选立即生效；选中态用当前主题的主色描边（沿用 PressSurface 的按压/焦点反馈）。
+class _ThemeSwatch extends StatelessWidget {
+  final ThemePreset preset;
+  final bool selected;
+  final Brightness previewBrightness;
+  final VoidCallback onTap;
+
+  const _ThemeSwatch({
+    super.key,
+    required this.preset,
+    required this.selected,
+    required this.previewBrightness,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final preview = buildGrTheme(previewBrightness, preset: preset).colorScheme;
+    return PressSurface(
+      fill: preview.surface,
+      shape: AppShape.all(14),
+      side: BorderSide(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 2 : 1),
+      selected: selected,
+      onPressed: onTap,
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _dot(preview.primary),
+              const SizedBox(width: 5),
+              _dot(preview.tertiary),
+              const SizedBox(width: 5),
+              _dot(preview.secondary),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            preset.name,
+            style: AppTextStyle.footnote.of(context, emphasized: selected).copyWith(
+              color: selected ? cs.primary : cs.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dot(Color color) => Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }

@@ -45,3 +45,19 @@ OpenWrt 各 APK 的源码与完整许可证信息见 OpenWrt 源码树
 
 `prism_ui` 与 FlClash 均以 GPL-3.0 授权；桌面端二进制发布物按 GPL-3.0 分发，对应源码即本仓库 `openwrt-lite/desktop/`。
 GPL-3.0 许可证全文见 <https://www.gnu.org/licenses/gpl-3.0.txt>，随桌面端放入 `assets/licenses/`。
+
+## 主题预设配色来源（0.9.1.1 起）
+
+`openwrt-lite/desktop/lib/core/theme_presets.dart` 的 8 套主题预设只存「种子色 + 调色风格」，界面实际颜色由 prism_ui 的 `seededColorScheme` 以种子色现场生成；除默认「海峡蓝」外，各预设的种子色取自以下开源配色项目，**只取用配色数值，不包含其代码或素材**，也不逐色还原原色板（界面标「取色自」，不标「还原」）：
+
+| 预设 | 种子色 | 取色来源 | 来源许可 | 项目仓库 |
+|---|---|---|---|---|
+| 极光青 `aurora_cyan` | `#88C0D0` | Nord（Frost / nord8） | MIT | <https://github.com/nordtheme/nord> |
+| 暮紫 `dusk_purple` | `#CBA6F7` | Catppuccin Mocha（Mauve） | MIT | <https://github.com/catppuccin/catppuccin> |
+| 樱粉 `sakura_pink` | `#F5C2E7` | Catppuccin Mocha（Pink） | MIT | <https://github.com/catppuccin/catppuccin> |
+| 落日橙 `sunset_orange` | `#FFB86C` | Dracula（Orange） | MIT | <https://github.com/dracula/dracula-theme> |
+| 琥珀 `amber` | `#D79921` | Gruvbox（bright yellow） | MIT/X11（仓库 README 声明，仓库未附独立 LICENSE 文件） | <https://github.com/morhetz/gruvbox> |
+| 苔绿 `moss_green` | `#A6E3A1` | Catppuccin Mocha（Green） | MIT | <https://github.com/catppuccin/catppuccin> |
+
+- 默认「海峡蓝」`#007AFF` 取自 FlClash 默认主色（见上表 FlClash 条目）；「石墨」为中性灰单色风格（种子 `#8E8E93`），无外部取色。
+- 以上许可均为宽松许可，仅取色值无需随附全文；为免疑义仍在此署名。

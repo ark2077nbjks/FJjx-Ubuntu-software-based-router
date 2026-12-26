@@ -228,7 +228,7 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// 环境光背景：深色底上两团柔和的蓝/紫光晕，液态玻璃面板会在上面产生折射与高光。
+/// 环境光背景：主色/第三色/第二色低透明光晕（随 设置 → 外观 的主题变化），液态玻璃面板会在上面产生折射与高光。
 class _GrAmbient extends StatelessWidget {
   const _GrAmbient();
 
@@ -249,8 +249,9 @@ class _GrAmbient extends StatelessWidget {
             ),
           ),
           Positioned(left: -160, top: -150, child: _blob(cs.primary.withValues(alpha: 0.13), 460)),
-          Positioned(right: -120, bottom: -170, child: _blob(const Color(0xFFBF5AF2).withValues(alpha: 0.08), 480)),
-          Positioned(right: 280, top: -180, child: _blob(const Color(0xFF5E5CE6).withValues(alpha: 0.07), 400)),
+          // 0.9.1.1：原写死的紫/靛两团光晕改走主题角色色（第三色/第二色），换主题不再残留固定色。
+          Positioned(right: -120, bottom: -170, child: _blob(cs.tertiary.withValues(alpha: 0.08), 480)),
+          Positioned(right: 280, top: -180, child: _blob(cs.secondary.withValues(alpha: 0.07), 400)),
         ],
       ),
     );
@@ -566,24 +567,27 @@ class _WindowControlsState extends State<_WindowControls> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
+    // 0.9.1.1：标题栏按钮字形跟随当前明暗（浅色主题下用深色字形；原先写死 Brightness.dark，
+    // 浅底上的白色图标几乎看不见）。
+    final captionBrightness = Theme.of(context).brightness;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         WindowCaptionButton.minimize(
-          brightness: Brightness.dark,
+          brightness: captionBrightness,
           onPressed: windowManager.minimize,
         ),
         _maximized
             ? WindowCaptionButton.unmaximize(
-                brightness: Brightness.dark,
+                brightness: captionBrightness,
                 onPressed: _toggleMaximize,
               )
             : WindowCaptionButton.maximize(
-                brightness: Brightness.dark,
+                brightness: captionBrightness,
                 onPressed: _toggleMaximize,
               ),
         WindowCaptionButton.close(
-          brightness: Brightness.dark,
+          brightness: captionBrightness,
           onPressed: windowManager.close,
         ),
       ],

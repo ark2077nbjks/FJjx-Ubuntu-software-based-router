@@ -1458,7 +1458,8 @@ class _StoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    const accent = Color(0xFFFF9F0A);
+    // 0.9.1.1：强调色随主题派生（原写死 #FF9F0A），换主题不再露馅。
+    final accent = cs.warning;
     final used = caps?.overlayUsedKb;
     final total = caps?.overlayTotalKb;
     final free = caps?.overlayFreeKb;
@@ -1665,7 +1666,8 @@ class _MemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    const accent = Color(0xFFBF5AF2);
+    // 0.9.1.1：强调色随主题派生（原写死 #BF5AF2），换主题不再露馅。
+    final accent = cs.tertiary;
     final memTotal = caps?.memTotalKb;
     final memAvail = caps?.memAvailKb;
     final memUsed = (memTotal != null && memAvail != null && memTotal >= memAvail)

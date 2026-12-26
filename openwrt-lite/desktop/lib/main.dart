@@ -43,6 +43,7 @@ class GrayRouterApp extends StatefulWidget {
 class _GrayRouterAppState extends State<GrayRouterApp> {
   /// 0.8.4 起：设置 → 外观的偏好（液态玻璃档位 / 页面切换动画档位）。
   /// 0.8.4.1 默认 = 极致液态玻璃 + 平滑（手机/FlClash 滑动同款水平切页）；改动即时生效并写 ui_prefs.json。
+  /// 0.9.1.1 起：主题预设 / 明暗（深色·浅色·跟随系统）/ 纯黑背景（OLED）也在这里，改动即时生效。
   UiPrefs get _prefs => widget.state.uiPrefs;
 
   @override
@@ -73,12 +74,15 @@ class _GrayRouterAppState extends State<GrayRouterApp> {
   @override
   Widget build(BuildContext context) {
     final prefs = _prefs;
-    return PrismApp(
+    final preset = prefs.themePreset;
+    final app = PrismApp(
       title: 'GrayRouter Desk',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      theme: buildGrTheme(Brightness.dark),
-      darkTheme: buildGrTheme(Brightness.dark),
+      // 0.9.1.1：主题/明暗来自 设置 → 外观（默认 = 海峡蓝 + 深色 + 极致玻璃 + 平滑，与 0.9.0.1 观感一致）。
+      // theme 传浅色、darkTheme 传深色（纯黑背景 OLED 只作用深色）；themeMode 由偏好决定（跟随系统交给 PrismApp）。
+      themeMode: prefs.prismThemeMode,
+      theme: buildGrTheme(Brightness.light, preset: preset),
+      darkTheme: buildGrTheme(Brightness.dark, preset: preset, pureBlack: prefs.pureBlack),
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -90,23 +94,23 @@ class _GrayRouterAppState extends State<GrayRouterApp> {
       liquidGlass: prefs.prismLiquidGlass,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
-        Widget out = ViewScope(
+        return ViewScope(
           size: size,
           isMobile: size.width < 600,
           // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区（窗口管理器官方组件）。
           child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
-        if (prefs.animationsDisabled) {
-          // 「无」档：向 prism_ui 注入 disableAnimations（其内部动效走零时长），
-          // 外壳/详情面板等自有动效同时按 UiPrefs.pageDuration / scale 归零。
-          out = MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: out,
-          );
-        }
-        return out;
       },
       home: widget.child ?? Shell(state: widget.state),
+    );
+    // 「无」档：把 disableAnimations 注入到 PrismApp 外层（不再只在其 builder 内）。
+    // 原因：PrismApp 自带的 ThemeCrossFade 读的是它自身上下文的 MediaQuery（在 builder 之上），
+    // 只注入 builder 内挡不住切主题时的快照淡出；同时 prism_ui 内部的动效也一并归零。
+    // 恒包一层 MediaQuery（结构不随档位变化，只换 data），切档位不会重建整棵树、不丢当前页签。
+    final media = MediaQuery.maybeOf(context) ?? MediaQueryData.fromView(View.of(context));
+    return MediaQuery(
+      data: prefs.animationsDisabled ? media.copyWith(disableAnimations: true) : media,
+      child: app,
     );
   }
 }

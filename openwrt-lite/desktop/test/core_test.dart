@@ -9,9 +9,10 @@ import 'package:grayrouter_desk/core/config.dart';
 import 'package:grayrouter_desk/core/models.dart';
 import 'package:grayrouter_desk/core/router_api.dart';
 import 'package:grayrouter_desk/core/router_client.dart';
+import 'package:grayrouter_desk/core/theme_presets.dart';
 import 'package:grayrouter_desk/core/traffic_meter.dart';
 import 'package:grayrouter_desk/core/ui_prefs.dart';
-import 'package:prism_ui/prism_ui.dart' show LiquidGlassQuality;
+import 'package:prism_ui/prism_ui.dart' show LiquidGlassQuality, ThemeMode;
 
 void main() {
   group('compareVersion', () {
@@ -478,11 +479,17 @@ void main() {
     });
   });
 
-  group('UiPrefs 外观偏好（0.8.4 / 0.8.4.1）', () {
-    test('默认 = 极致玻璃 + 平滑切换（300ms，手机/FlClash 滑动同款）', () {
+  group('UiPrefs 外观偏好（0.8.4 / 0.8.4.1 / 0.9.1.1 多主题）', () {
+    test('默认 = 极致玻璃 + 平滑切换 + 海峡蓝 + 深色 + 非纯黑（与 0.9.0.1 观感一致）', () {
       final p = UiPrefs();
       expect(p.glass, GlassMode.ultra);
       expect(p.motion, MotionMode.smooth);
+      expect(p.themeId, kDefaultThemeId);
+      expect(p.themePreset.name, '海峡蓝');
+      expect(p.brightnessMode, ThemeBrightnessMode.dark);
+      expect(p.pureBlack, isFalse);
+      expect(p.isDefault, isTrue);
+      expect(p.prismThemeMode, ThemeMode.dark);
       expect(p.prismLiquidGlass, LiquidGlassQuality.ultra);
       expect(p.animationsDisabled, isFalse);
       expect(p.pageDuration, const Duration(milliseconds: 300));
@@ -490,33 +497,77 @@ void main() {
       p.dispose();
     });
 
-    test('JSON 往返（version 2）；0.8.4 旧动画档位自动迁移；未知/缺省回落默认', () {
-      final j = UiPrefs(glass: GlassMode.off, motion: MotionMode.fade).toJson();
-      expect(j['version'], 2);
+    test('JSON 往返（version 3）；0.8.4 旧动画档位与 v2 旧文件自动迁移；未知/缺省回落默认', () {
+      final j = UiPrefs(
+        glass: GlassMode.off,
+        motion: MotionMode.fade,
+        themeId: 'dusk_purple',
+        brightnessMode: ThemeBrightnessMode.light,
+        pureBlack: true,
+      ).toJson();
+      expect(j['version'], 3);
+      expect(j['themeId'], 'dusk_purple');
+      expect(j['brightness'], 'light');
+      expect(j['pureBlack'], isTrue);
       expect(j['motion'], 'fade');
       final back = UiPrefs.fromJson(jsonDecode(jsonEncode(j)) as Map<String, dynamic>);
       expect(back.glass, GlassMode.off);
       expect(back.motion, MotionMode.fade);
+      expect(back.themeId, 'dusk_purple');
+      expect(back.brightnessMode, ThemeBrightnessMode.light);
+      expect(back.pureBlack, isTrue);
       for (final m in MotionMode.values) {
         expect(UiPrefs.fromJson(<String, dynamic>{'motion': m.name}).motion, m);
       }
-      // 0.8.4 旧档位迁移：off→none；subtle→fade；standard（旧默认）与 soft→smooth（新默认）。
+      for (final b in ThemeBrightnessMode.values) {
+        expect(UiPrefs.fromJson(<String, dynamic>{'brightness': b.name}).brightnessMode, b);
+      }
+      for (final t in kThemePresets) {
+        expect(UiPrefs.fromJson(<String, dynamic>{'themeId': t.id}).themeId, t.id);
+      }
+      // 0.8.4 旧动画档位迁移：off→none；subtle→fade；standard（旧默认）与 soft→smooth（新默认）。
       expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'off'}).motion, MotionMode.none);
       expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'subtle'}).motion, MotionMode.fade);
       expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'standard'}).motion, MotionMode.smooth);
       expect(UiPrefs.fromJson(<String, dynamic>{'motion': 'soft'}).motion, MotionMode.smooth);
-      final bad = UiPrefs.fromJson(<String, dynamic>{'glass': 'neon', 'motion': 3});
+      // 0.9.1.1：v2 旧文件（没有主题/明暗/纯黑字段）→ 海峡蓝 + 深色 + 非纯黑，旧用户观感不变。
+      final legacy = UiPrefs.fromJson(<String, dynamic>{'version': 2, 'glass': 'standard', 'motion': 'fade'});
+      expect(legacy.themeId, 'strait_blue');
+      expect(legacy.brightnessMode, ThemeBrightnessMode.dark);
+      expect(legacy.pureBlack, isFalse);
+      expect(legacy.glass, GlassMode.standard);
+      expect(legacy.motion, MotionMode.fade);
+      final bad = UiPrefs.fromJson(<String, dynamic>{
+        'glass': 'neon',
+        'motion': 3,
+        'themeId': 'no_such_theme',
+        'brightness': 7,
+        'pureBlack': 'yes',
+      });
       expect(bad.glass, GlassMode.ultra);
       expect(bad.motion, MotionMode.smooth);
+      expect(bad.themeId, kDefaultThemeId);
+      expect(bad.brightnessMode, ThemeBrightnessMode.dark);
+      expect(bad.pureBlack, isFalse);
       final empty = UiPrefs.fromJson(<String, dynamic>{});
       expect(empty.glass, GlassMode.ultra);
       expect(empty.motion, MotionMode.smooth);
+      expect(empty.themeId, kDefaultThemeId);
+      expect(empty.brightnessMode, ThemeBrightnessMode.dark);
+      expect(empty.pureBlack, isFalse);
+      // 构造器：未知主题 id 回退默认，合法 id 保留。
+      expect(UiPrefs(themeId: 'neon').themeId, kDefaultThemeId);
+      expect(UiPrefs(themeId: 'amber').themeId, 'amber');
     });
 
-    test('档位映射：玻璃 → PrismApp，动画 → 时长/动效开关', () {
+    test('档位映射：玻璃/明暗 → PrismApp，动画 → 时长/动效开关', () {
       expect(UiPrefs(glass: GlassMode.off).prismLiquidGlass, isNull);
       expect(UiPrefs(glass: GlassMode.standard).prismLiquidGlass, LiquidGlassQuality.standard);
       expect(UiPrefs(glass: GlassMode.ultra).prismLiquidGlass, LiquidGlassQuality.ultra);
+
+      expect(UiPrefs(brightnessMode: ThemeBrightnessMode.dark).prismThemeMode, ThemeMode.dark);
+      expect(UiPrefs(brightnessMode: ThemeBrightnessMode.light).prismThemeMode, ThemeMode.light);
+      expect(UiPrefs(brightnessMode: ThemeBrightnessMode.system).prismThemeMode, ThemeMode.system);
 
       final none = UiPrefs(motion: MotionMode.none);
       expect(none.animationsDisabled, isTrue);
@@ -534,7 +585,7 @@ void main() {
       expect(fade.scale(const Duration(milliseconds: 250)), const Duration(milliseconds: 250));
     });
 
-    test('setGlass/setMotion 通知并写盘，同值不通知，resetDefaults 回默认', () async {
+    test('setGlass/setMotion/setTheme/setBrightnessMode/setPureBlack 通知并写盘，同值不通知，resetDefaults 回默认', () async {
       final f = File(UiPrefs.filePath);
       final had = f.existsSync();
       final backup = had ? f.readAsStringSync() : null;
@@ -544,19 +595,41 @@ void main() {
       try {
         await p.setGlass(GlassMode.standard);
         await p.setMotion(MotionMode.none);
-        expect(n, 2);
+        await p.setTheme('dusk_purple');
+        await p.setBrightnessMode(ThemeBrightnessMode.light);
+        await p.setPureBlack(true);
+        expect(n, 5);
+        expect(p.isDefault, isFalse);
         final loaded = await UiPrefs.load();
         expect(loaded.glass, GlassMode.standard);
         expect(loaded.motion, MotionMode.none);
-        await p.setMotion(MotionMode.none); // 同值：不通知
-        expect(n, 2);
+        expect(loaded.themeId, 'dusk_purple');
+        expect(loaded.brightnessMode, ThemeBrightnessMode.light);
+        expect(loaded.pureBlack, isTrue);
+        // 同值：不通知。
+        await p.setMotion(MotionMode.none);
+        await p.setTheme('dusk_purple');
+        await p.setBrightnessMode(ThemeBrightnessMode.light);
+        await p.setPureBlack(true);
+        expect(n, 5);
+        // 未知主题 id：回退默认（与从「暮紫」切到默认等价，会通知一次）。
+        await p.setTheme('no_such_theme');
+        expect(p.themeId, kDefaultThemeId);
+        expect(n, 6);
         await p.resetDefaults();
-        expect(n, 3);
+        expect(n, 7);
+        expect(p.isDefault, isTrue);
         expect(p.glass, GlassMode.ultra);
         expect(p.motion, MotionMode.smooth);
+        expect(p.themeId, kDefaultThemeId);
+        expect(p.brightnessMode, ThemeBrightnessMode.dark);
+        expect(p.pureBlack, isFalse);
         final l2 = await UiPrefs.load();
         expect(l2.glass, GlassMode.ultra);
         expect(l2.motion, MotionMode.smooth);
+        expect(l2.themeId, kDefaultThemeId);
+        expect(l2.brightnessMode, ThemeBrightnessMode.dark);
+        expect(l2.pureBlack, isFalse);
         loaded.dispose();
         l2.dispose();
       } finally {
