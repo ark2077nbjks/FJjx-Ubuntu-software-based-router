@@ -17,7 +17,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 - **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `../docs/release-v1.55.2.md`。
 - **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
 
-> **Ubuntu 线（2026-12-25）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.5`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.5)**（`UbuntuSoftRouter-1.55.5-windows-x64.zip` + `GrayRouter-1.57.0.zip` + `SHA256SUMS`）：客户端 1.55.5 修复总览在线设备口径与交互四项（P0）、无线页增频段图（P1 增强），脚本包 1.57.0 新增只读 ctl `wifi-scan` 周边扫描（2026-12-25）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.5.md`](../docs/release-v1.55.5.md)。
+> **Ubuntu 线（2026-12-26）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.6`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.6)**（`UbuntuSoftRouter-1.55.6-windows-x64.zip` + `GrayRouter-1.58.0.zip` + `SHA256SUMS`）：客户端 1.55.6 新增 Docker 管理页（容器/镜像/日志/新建/拉取）以及单实例防重开、深色/浅色/跟随系统主题、版式对齐，脚本包 1.58.0 新增 Docker ctl 命令（2026-12-26）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.6.md`](../docs/release-v1.55.6.md)。
 
 
 界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。

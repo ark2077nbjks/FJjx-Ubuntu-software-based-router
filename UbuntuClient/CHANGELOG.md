@@ -4,24 +4,24 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
-## Ubuntu Soft Router 客户端 1.55.6 + GrayRouter 脚本包 1.58.0 · 2026-12-26（待发布，真机验收中）
+## Ubuntu Soft Router 客户端 1.55.6 + GrayRouter 脚本包 1.58.0 · 2026-12-26
 
-> 本版合并批次 1（单实例 / 多主题 / 版式对齐）与批次 2（Docker 管理）；客户端 1.55.6+1、脚本包 1.58.0。待真机验收通过后打 tag `v1.55.6` 并发布（脚本包预发布 `scriptpack-v1.58.0`）。
+> 本版合并批次 1（单实例 / 多主题 / 版式对齐）与批次 2（Docker 管理）；客户端 1.55.6+1、脚本包 1.58.0。已于 2026-12-26 发布：GitHub Release `v1.55.6`（脚本包预发布 `scriptpack-v1.58.0`，含签名包 `GrayRouter-1.58.0.zip`），真机脚本包已升 1.58.0；界面目视/点击验收仍待主人完成。
 
 ### 批次 2：Docker 管理（D1 + D2a + D2b；按方案 53 v2）
 
-#### 脚本包 1.58.0（未发布部署；签名包待授权）
+#### 脚本包 1.58.0（已签名发布并部署）
 
 - 新增 `Ubuntuflie/bin/grayrouter-docker.sh`（755）：bash wrapper + 内嵌 python3；子命令 `overview`、`logs <name> [lines]`、`action <name> <start|stop|restart>`、`remove <name>`、`create <base64url(JSON)>`、`image-rm <repo:tag|id>`、`pull <image>`；`docker` CLI 全部 `subprocess.run` 参数数组，不经过 shell；单行 JSON envelope `{ok,code,message,data}` ≤60000 字节。
-- `grayrouter-ctl.sh`：新增校验与分派 `docker-overview`、`docker-logs`、`docker-action`、`docker-remove`、`docker-create`（仅 `A-Za-z0-9_-`、长度 16–6000、校验失败不写结果）、`docker-image-rm`；`package-files.txt` 纳管新脚本；`VERSION` → 1.58.0；`.github/workflows/release-ubuntu.yml` 的 `SCRIPT_PACK_TAG` / `SCRIPT_PACK_VERSION` → `scriptpack-v1.58.0` / `1.58.0`（签名包 Release 待发）。
+- `grayrouter-ctl.sh`：新增校验与分派 `docker-overview`、`docker-logs`、`docker-action`、`docker-remove`、`docker-create`（仅 `A-Za-z0-9_-`、长度 16–6000、校验失败不写结果）、`docker-image-rm`；`package-files.txt` 纳管新脚本；`VERSION` → 1.58.0；`.github/workflows/release-ubuntu.yml` 的 `SCRIPT_PACK_TAG` / `SCRIPT_PACK_VERSION` → `scriptpack-v1.58.0` / `1.58.0`（已发预发布 `scriptpack-v1.58.0`）。
 - 安全/边界契约：只启停/重启/删除明确指定的容器，不重启 dockerd、不 prune、不删除数据卷；运行中容器删除返回 `E_STATE`；被使用镜像删除返回 `E_IN_USE`；新建容器只接受已本地存在镜像（不自动拉取）、仅 `v:1` 字段（不含 command override）、host 网络 + 端口映射返回 `E_BAD_ARG`、启动失败返回 `E_START_FAILED` 且保留容器；仅新建容器带 `grayrouter.managed=1` 标签（不接管既有无标签容器如 napcat/dozzle）；日志去 ANSI/NUL、尾部 ≤32KiB；overview 限制 80 容器 / 100 镜像并带 `truncated` 标记。
-- 验证：`tools/test-ctl-validate.sh` 新增 22 条 Docker 校验/分派/打包检查全部 PASS（全量 161 passed / 8 failed，8 条为既有 Windows Git Bash 资源类旧用例，与本次无关）；`tools/check_versions.py --line ubuntu --tag v1.55.6` 通过（客户端 1.55.6 / 脚本包 1.58.0）；`tools/prepare_router_candidate.py` 生成候选 ZIP。真机 192.168.60.1 以 `zy-star` 直接运行脚本自测：overview/logs/pull busybox/create/start/stop/restart/remove/image-rm 及 E_NOT_FOUND/E_BAD_ARG/E_NAME_EXISTS/E_STATE/E_IN_USE 均符合预期，临时容器/主机目录/busybox 已清理（恢复 3 容器 3 镜像）。注：`/opt/grayrouter/bin` 为 root 所有，脚本包更新安装尚未执行，旧包下 Docker ctl 命令返回 unknown（客户端会显示升级提示）。
+- 验证：`tools/test-ctl-validate.sh` 新增 22 条 Docker 校验/分派/打包检查全部 PASS（全量 161 passed / 8 failed，8 条为既有 Windows Git Bash 资源类旧用例，与本次无关）；`tools/check_versions.py --line ubuntu --tag v1.55.6` 通过（客户端 1.55.6 / 脚本包 1.58.0）；`tools/prepare_router_candidate.py` 生成候选 ZIP。真机 192.168.60.1 以 `zy-star` 直接运行脚本自测：overview/logs/pull busybox/create/start/stop/restart/remove/image-rm 及 E_NOT_FOUND/E_BAD_ARG/E_NAME_EXISTS/E_STATE/E_IN_USE 均符合预期，临时容器/主机目录/busybox 已清理（恢复 3 容器 3 镜像）。注：2026-12-26 已签名发布 `scriptpack-v1.58.0` 并经 ctl `script-update` 真机升级到 1.58.0（升级前快照 `scripts-20261226_112314_pre-update-1798284194557719998.tar.gz`，可 `script-rollback previous` 回滚；caps 含 6 条 Docker 命令，`docker-overview` / `docker-logs` 真机实测通过）。
 
 #### 桌面客户端（1.55.6+1）
 
 - 新增 `lib/core/docker.dart`（envelope 解析、overview 模型、表单校验、base64url payload 编码；原始配置 JSON 上限 4096 字节并在表单/AppState 预检，超限本地报 `E_BAD_ARG`，避免超长 token 被 ctl 校验静默拒绝后空等 30s）与 `lib/ui/pages/docker_page.dart`（Docker 页：存储占用、容器列表/详情侧栏/日志侧栏、启停重启、停止后删除、新建容器表单、镜像列表/拉取/删除；停止/重启/删除/删镜像全部确认，运行中容器禁删，旧脚本包显示 1.58.0+ 升级提示与「重新检查」）；导航在测速后新增 Docker（索引 6，连接改为 7），顶栏刷新与 15s 页内轮询只在页面挂载时运行；拉镜像走 SSH 直连脚本 `pull`（600s，超时断开并提示重连确认），其余操作走 ctl；`CtlClient.readOnlyCommands` 只加 `docker-overview`、`docker-logs`，写命令一次执行不自动重试。README 同步 8 页功能表、Docker ctl 约定与 `USR_START_PAGE=0..7`。
 - 测试/构建：`flutter analyze` 0 issues；`flutter test` 86/86 通过（新增 `test/docker_test.dart` 12 条、`test/docker_page_test.dart` 4 条，并扩展 `test/frontend_enhancements_test.dart` 只读命令断言；含 create 原始 JSON 4096 字节上限/超长表单拦截回归）；`flutter build windows --release` 成功（`UbuntuClient/build/windows/x64/runner/Release/ubuntu_soft_router.exe`）。
-- 未收口/验收：客户端 Docker 页真机 ctl 安装后的目视与点击验收、脚本包 1.58.0 签名/发布与脚本更新部署、批次 1 浅色目视/单实例真机点验均待主人；项目仓库批次 1+2 全部改动尚未提交。
+- 发布/验收：项目仓 `main` `0e4d15d`、tag `v1.55.6` 已推送；Release 流水线 run `51940450112` success（Ubuntu Client CI `51940411149` success），Release `v1.55.6` 资产含 `UbuntuSoftRouter-1.55.6-windows-x64.zip`（13,065,548 B，sha256 `c76ccc1e…5de94f4`）、`GrayRouter-1.58.0.zip`（6,629,566 B，sha256 `0a3a41e3…f22ccaf`）、`SHA256SUMS`、`release-v1.55.6.md`；脚本包 `scriptpack-v1.58.0` 已签名预发布并真机升级到 1.58.0。仍待主人：客户端 Docker 页真机目视/点击验收（含启停/删除/新建/拉取/旧脚本包提示）、批次 1 浅色目视/主题菜单/单实例真机点验。
 
 ### 批次 1：单实例 + 多主题 + 版式对齐（零网络影响）
 

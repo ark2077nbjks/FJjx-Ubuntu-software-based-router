@@ -39,7 +39,7 @@
 ## 已知限制与验收状态
 
 - **真机页面验收待完成**：客户端静态分析、86 个单测、Windows release 构建已通过；浅色主题全页目视、主题菜单真实点击、第二次启动唤醒、Docker 页真机点击（启停/删除/新建/拉取/旧脚本包提示）仍待主人点验。
-- **脚本包部署待完成**：脚本本体已在真机（192.168.60.1）以 `zy-star` 直接运行验证并通过；root 侧 `/opt/grayrouter/bin` 仍为 1.57.0，需发布 `scriptpack-v1.58.0` 并执行脚本更新后 Docker ctl 才生效。
+- **脚本包 1.58.0 已发布并部署**：已签名发布预发布 `scriptpack-v1.58.0`（`GrayRouter-1.58.0.zip`）；2026-12-26 经 ctl `script-update` 真机升级到 1.58.0（升级前快照 `scripts-20261226_112314_pre-update-1798284194557719998.tar.gz`，可 `script-rollback previous` 回滚），归属 root、755，`/usr/local/bin/grayrouter-docker.sh` 软链已建；`caps` 含 `docker-overview` 等 6 条 Docker 命令，`docker-overview` / `docker-logs` 真机 ctl 实测通过。
 - Docker 页 15s 轮询仅在页面挂载时运行；不显示实时 CPU/内存曲线，不做 Compose 栈编辑；D3（Dozzle/Dockge/Portainer 高级面板入口）本版未做。
 - 拉镜像超时（600 秒）会断开 SSH 连接；重连后以 overview 结果为准，提示确认镜像是否已到。
 - 兼容性：需要脚本包 1.58.0+；旧脚本包下 Docker ctl 命令返回 unknown，Docker 页显示升级提示。
@@ -48,4 +48,4 @@
 
 - 已自动验证：`flutter analyze` 0 issues；`flutter test` 86/86（新增 `test/docker_test.dart` 12 条、`test/docker_page_test.dart` 4 条，扩展 `test/frontend_enhancements_test.dart` 只读命令断言）；`flutter build windows --release` 成功；`tools/test-ctl-validate.sh` 161 passed / 8 failed（8 条为既有 Windows Git Bash 资源类旧用例，与本次无关，Docker 22 条全 PASS）；`python tools/check_versions.py --line ubuntu --tag v1.55.6` 通过；`tools/prepare_router_candidate.py` 候选 ZIP 含 755 的 `bin/grayrouter-docker.sh`。
 - 真机脚本自测（2026-12-26，192.168.60.1，`zy-star` 直接执行 `/tmp` 脚本）：overview 读到 napcat/dozzle/hello-world 与磁盘/镜像；logs、pull busybox、create/start/stop/restart/remove/image-rm 与 `E_NOT_FOUND/E_BAD_ARG/E_NAME_EXISTS/E_STATE/E_IN_USE` 全通过；临时容器/主机目录/busybox 已清理，恢复 3 容器 / 3 镜像。
-- 仍待完成：脚本包 1.58.0 签名与 `scriptpack-v1.58.0` 预发布、`v1.55.6` tag/Release、路由器脚本更新安装、客户端真机页面验收。
+- 发布记录（2026-12-26）：`main` `0e4d15d`、tag `v1.55.6` 已推送；GitHub Release [`v1.55.6`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.6) 已发布（`UbuntuSoftRouter-1.55.6-windows-x64.zip` 13,065,548 B sha256 `c76ccc1e83df24f5a34522d0d426bb7193d4fe610a8ba7affb020cf6b5de94f4`、`GrayRouter-1.58.0.zip` 6,629,566 B sha256 `0a3a41e3f5373a782ab8a83716b02a91256068b5132a690c1db670737f22ccaf`、`SHA256SUMS`、`release-v1.55.6.md`）；Release 流水线 run `51940450112` success，Ubuntu Client CI run `51940411149` success；脚本包 `scriptpack-v1.58.0` 预发布已上传并真机升级到 1.58.0。仍待主人完成客户端页面目视/点击验收。
