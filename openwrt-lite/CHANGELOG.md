@@ -4,6 +4,16 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.1.3（纯前端版本）· 2026-12-26
+
+### 桌面端：防重复开启（单实例）（桌面端）
+
+- 新增 `desktop/lib/core/single_instance.dart`：Windows 会话级命名互斥体 `Local\GrayRouterDesk.SingleInstance.v1`；第二次启动用 `EnumWindows` 按窗口标题 `GrayRouter Desk`（排除本进程 PID）找到已运行窗口，最小化则 `SW_RESTORE`、否则 `SW_SHOW` + `SetForegroundWindow`，然后新进程退出；FFI 失败按放行启动（fail-open）。
+- `desktop/lib/main.dart`：启动第一步先 `SingleInstance().tryAcquire()`，已有实例则 `exit(0)`；`main_preview.dart` 不变（预览可与正式版同时开）。
+- 新增 `desktop/test/single_instance_test.dart` 3 项（互斥体二次获取失败 / 释放后可再获取、不同互斥体名互不影响、默认互斥体名与窗口标题）。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 96 项通过、Windows release 构建通过。
+- **版本**：`kAppVersion=0.9.1.3`（pubspec `0.9.1+12`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.9.1.2（纯前端版本）· 2026-12-26
 
 ### 桌面端：界面文案去冗（简洁化）（桌面端）
