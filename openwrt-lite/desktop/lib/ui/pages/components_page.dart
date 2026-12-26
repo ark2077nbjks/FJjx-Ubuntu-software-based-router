@@ -27,7 +27,7 @@ class ComponentsPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.wifiOff,
             title: '尚未连接路由器',
-            desc: '连接成功后才会显示组件列表，请先到「设置」完成连接。',
+            desc: '请先到「设置」完成连接。',
           ),
         ],
       );
@@ -38,7 +38,7 @@ class ComponentsPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '基础组件未安装',
-            desc: '路由器上还没有 OpenWrt Lite 基础组件，先到「仪表盘」点「上传安装包并安装」。',
+            desc: '先到「仪表盘」安装基础组件。',
             action: FilledButton(
               onPressed: () => onNavigate(0),
               child: const Text('去仪表盘安装'),
@@ -58,18 +58,11 @@ class ComponentsPage extends StatelessWidget {
     }
     return PageScroll(
       children: [
-        const InfoBanner(
-          '伪装与深澜已并入本页：安装 / 卸载 / 开关 / 修复 / 详细配置都在对应组件卡里完成。'
-          '安装、修复时会把内置安装包上传到路由器 /tmp 临时目录，完成后自动清理；卸载某个组件不会影响其它组件与账号配置。',
-          tone: GrTone.info,
-          glyph: AppGlyphs.info,
-        ),
-        const SizedBox(height: 14),
         if (list.isEmpty)
           const EmptyHint(
             glyph: AppGlyphs.puzzle,
             title: '没有组件信息',
-            desc: '路由器端未返回组件表（可能是旧版后端），请先到「更新」页升级。',
+            desc: '路由器端未返回组件表。',
           )
         else
           for (final c in list)
@@ -231,7 +224,7 @@ class _ComponentCardState extends State<_ComponentCard> {
           if (!c.supported) ...[
             const SizedBox(height: 12),
             InfoBanner(
-              '当前设备不支持：${c.reason.isEmpty ? '不满足该组件的运行条件' : c.reason}。基础组件及体检、更新等通用功能仍可正常使用。',
+              '当前设备不支持：${c.reason.isEmpty ? '不满足运行条件' : c.reason}',
               tone: GrTone.warn,
               glyph: AppGlyphs.block,
             ),
@@ -264,7 +257,7 @@ class _ComponentCardState extends State<_ComponentCard> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        _expanded ? '收起详细配置' : '展开详细配置与说明',
+                        _expanded ? '收起详细配置' : '展开详细配置',
                         style: AppTextStyle.caption1
                             .of(context, emphasized: true)
                             .copyWith(color: cs.onSurfaceVariant),
@@ -384,7 +377,7 @@ class _ComponentCardState extends State<_ComponentCard> {
     final ok = await confirmDialog(
       context,
       title: '卸载伪装组件',
-      message: '将移除 UA2F 程序、服务、配置及 4 张伪装 nft 表，并恢复 NTP 服务开关。\n\n基础组件与深澜认证组件保留，srun 账号配置不受影响。',
+      message: '将移除 UA2F 程序、服务、配置及 4 张伪装 nft 表。\n\n深澜组件与账号配置不受影响。',
       confirmLabel: '卸载',
       danger: true,
     );
@@ -413,7 +406,7 @@ class _ComponentCardState extends State<_ComponentCard> {
             ),
           ],
           child: const Text(
-            '将移除 bitsrun 程序、值守服务与运行时日志，并关闭自动认证。\n\n账号配置 /etc/grayrouter-owrt/srun.yaml 默认保留，重装组件后可直接使用；如不再使用，可选择一并删除。',
+            '将移除 bitsrun 程序、值守服务与日志，并关闭自动认证。\n\n账号配置默认保留，重装后可直接使用；不再使用可选择一并删除。',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14),
           ),
@@ -433,10 +426,10 @@ class _BaseInfoSection extends StatelessWidget {
   const _BaseInfoSection({required this.state, required this.st});
 
   static const List<(String, String)> _items = [
-    ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新、导出导入都由它执行'),
-    ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护（procd 服务）'),
-    ('ua2f 程序', '明文 HTTP User-Agent 改写引擎（伪装核心二进制，GPL-3.0 上游）'),
-    ('/etc/grayrouter-owrt 配置', 'config 总配置、伪装开关标志、NTP 备份、深澜账号模板与 manifest 校验清单'),
+    ('grayrouter-owrt 总控脚本', '状态、伪装、深澜、体检、更新等功能的入口'),
+    ('开机规则服务', '开机自动恢复伪装规则与自动认证守护'),
+    ('ua2f 程序', '明文 HTTP User-Agent 改写引擎'),
+    ('/etc/grayrouter-owrt 配置', '总配置、伪装标志、NTP 备份、账号模板与校验清单'),
   ];
 
   @override
@@ -481,7 +474,7 @@ class _BaseInfoSection extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         Text(
-          '程序文件校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'} · 固件升级（sysupgrade）按 keep.d 自动保留本组件配置。',
+          '程序文件校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'}。',
           style: AppTextStyle.caption1
               .of(context)
               .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
@@ -512,8 +505,7 @@ class _MaintenanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '已安装程序文件按 /etc/grayrouter-owrt/manifest.sha256 校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'}。'
-            '固件升级（sysupgrade）会按 /lib/upgrade/keep.d/grayrouter-owrt 保留 /etc/grayrouter-owrt/ 与 /etc/config/ua2f。',
+            '程序文件校验：${st.verifyOk ? '全部一致（ok）' : '存在差异（${st.verify}）'}。固件升级会保留配置。',
             style: AppTextStyle.footnote
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, height: 1.55, fontSize: 13),
@@ -548,7 +540,7 @@ class _MaintenanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '导出内容为 /etc/grayrouter-owrt/ 整包（含伪装配置与深澜账号，明文保存），用于换路由器 / 重装后一键恢复；导入会用导出文件覆盖当前配置并重启相关服务。',
+            '导出含伪装配置与深澜账号（明文）；导入会覆盖当前配置。',
             style: AppTextStyle.caption1
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
@@ -578,7 +570,7 @@ class _MaintenanceCard extends StatelessWidget {
     final ok = await confirmDialog(
       context,
       title: '导入配置',
-      message: '将用 ${f.name} 覆盖路由器当前 /etc/grayrouter-owrt/ 配置（含伪装配置与深澜账号），并重启相关服务。\n\n当前配置会先自动备份到路由器。确认导入？',
+      message: '将用 ${f.name} 覆盖当前配置（含伪装与深澜账号），并重启相关服务。\n\n当前配置会先自动备份。确认导入？',
       confirmLabel: '导入',
       danger: true,
     );

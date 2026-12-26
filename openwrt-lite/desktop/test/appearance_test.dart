@@ -167,13 +167,13 @@ void main() {
     expect(find.text('默认'), findsOneWidget); // 状态胶囊：默认
     expect(find.text('已自定义'), findsNothing);
     expect(find.text('恢复默认外观'), findsOneWidget);
-    expect(find.textContaining('像手机切换页面一样'), findsOneWidget); // 平滑（默认）说明
+    expect(find.text('平滑（默认）'), findsOneWidget); // 默认档位在分段里标注
 
     final glassSeg = find.byType(SegmentedControl<GlassMode>);
     final motionSeg = find.byType(SegmentedControl<MotionMode>);
     expect(glassSeg, findsOneWidget);
     expect(motionSeg, findsOneWidget);
-    for (final label in ['无', '平滑', '淡出']) {
+    for (final label in ['无', '平滑（默认）', '淡出']) {
       expect(find.descendant(of: motionSeg, matching: find.text(label)), findsOneWidget);
     }
 
@@ -183,14 +183,12 @@ void main() {
     expect(state.uiPrefs.glass, GlassMode.standard);
     expect(find.text('已自定义'), findsOneWidget);
     expect(find.text('默认'), findsNothing);
-    expect(find.textContaining('轻量玻璃档'), findsOneWidget);
     expect(tester.widget<PrismApp>(find.byType(PrismApp)).liquidGlass, LiquidGlassQuality.standard);
 
     // 动画切「无」：偏好变化 + disableAnimations 注入 + 仍停留在「外观」段（页面子树未被重建）。
     await tester.tap(find.descendant(of: motionSeg, matching: find.text('无')));
     await tester.pump();
     expect(state.uiPrefs.motion, MotionMode.none);
-    expect(find.textContaining('页签瞬间切换'), findsOneWidget);
     expect(find.text('页面切换动画'), findsOneWidget);
     expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(SettingsPage))), isTrue);
 
@@ -198,7 +196,6 @@ void main() {
     await tester.tap(find.descendant(of: motionSeg, matching: find.text('淡出')));
     await tester.pump();
     expect(state.uiPrefs.motion, MotionMode.fade);
-    expect(find.textContaining('旧页淡出、新页淡入'), findsOneWidget);
     expect(find.text('页面切换动画'), findsOneWidget);
     expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(SettingsPage))), isFalse);
 
@@ -210,7 +207,7 @@ void main() {
     expect(state.uiPrefs.motion, MotionMode.smooth);
     expect(find.text('默认'), findsOneWidget);
     expect(find.text('已自定义'), findsNothing);
-    expect(find.textContaining('像手机切换页面一样'), findsOneWidget);
+    expect(find.text('平滑（默认）'), findsOneWidget);
     expect(find.text('页面切换动画'), findsOneWidget);
     expect(MediaQuery.disableAnimationsOf(tester.element(find.byType(SettingsPage))), isFalse);
     await settleIo(tester);
@@ -472,7 +469,6 @@ void main() {
     expect(app().themeMode, ThemeMode.light);
     expect(app().theme!.brightness, Brightness.light);
     expect(find.text('纯黑背景（OLED）'), findsNothing);
-    expect(find.textContaining('浅色：整页切换为浅色界面'), findsOneWidget);
 
     // 明暗 → 跟随系统：themeMode=system，OLED 开关重新出现。
     await tester.tap(find.descendant(of: brightSeg, matching: find.text('跟随系统')));

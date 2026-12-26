@@ -266,11 +266,10 @@ List<CheckItem> sortCheckItems(List<CheckItem> items) {
   return [for (final e in indexed) e.$2];
 }
 
-/// 体检汇总（G）：只给结论与数量（「N 项全部通过 · 正常」/「有 N 项需要处理」/「没有必须处理的项目」）。
+/// 体检汇总（G）：只给一句结论（「N 项全部通过 · 正常」/「有 N 项需要处理」/「没有必须处理的项目」），数量由界面胶囊展示。
 /// pending = 不足项 + 带动作的警告/提示项（如未认证的「立即认证」）；无动作的提醒（存储/内存）不计入。
 class CheckSummary {
   final String title;
-  final String sub;
   final GuideTone tone;
   final int pending;
   final int passCount;
@@ -281,7 +280,6 @@ class CheckSummary {
 
   const CheckSummary({
     required this.title,
-    required this.sub,
     required this.tone,
     required this.pending,
     required this.passCount,
@@ -319,7 +317,6 @@ CheckSummary summarizeCheck(CheckResult chk, {RouterState? st}) {
   if (pending > 0) {
     return CheckSummary(
       title: '有 $pending 项需要处理',
-      sub: '从下面标出的项开始，逐项处理即可。',
       tone: fail > 0 ? GuideTone.fail : GuideTone.warn,
       pending: pending,
       passCount: pass,
@@ -332,7 +329,6 @@ CheckSummary summarizeCheck(CheckResult chk, {RouterState? st}) {
   if (warn == 0 && info == 0) {
     return CheckSummary(
       title: '$total 项全部通过 · 正常',
-      sub: '体检只读，不改路由器配置。',
       tone: GuideTone.ok,
       pending: pending,
       passCount: pass,
@@ -342,13 +338,8 @@ CheckSummary summarizeCheck(CheckResult chk, {RouterState? st}) {
       total: total,
     );
   }
-  final parts = <String>[
-    if (warn > 0) '$warn 项提醒',
-    if (info > 0) '$info 项提示',
-  ];
   return CheckSummary(
     title: '没有必须处理的项目',
-    sub: '${parts.join('、')}，看一眼即可。',
     tone: warn > 0 ? GuideTone.warn : GuideTone.info,
     pending: pending,
     passCount: pass,

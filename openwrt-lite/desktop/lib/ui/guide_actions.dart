@@ -79,20 +79,20 @@ Future<void> modeAction(BuildContext context, AppState state, String action) asy
     final ok = await confirmDialog(
       context,
       title: '切换到 Router 模式',
-      message: '将执行 grayrouter-owrt router on：\n\n· LAN 会变更为 192.168.168.1，本软件连接会断开；\n· 需在 180 秒内用 192.168.168.1 重新连上并点「确认模式」，否则自动回滚 AP；\n· 切换后可用「设置 → 自动探测路由器」找回。\n\n确认切换？',
+      message: 'LAN 将变为 192.168.168.1，当前连接会断开。\n\n180 秒内用新地址重新连接并点「确认模式」，否则自动回滚 AP。',
       confirmLabel: '切换 Router',
       danger: true,
     );
     if (ok != true) return;
     await s.routerOn();
     if (context.mounted) {
-      showGrBanner(context, '已下发 router on：180 秒内用 192.168.168.1 连上后点「确认模式」');
+      showGrBanner(context, '180 秒内用 192.168.168.1 重连并点「确认模式」');
     }
   } else if (action == 'off') {
     final ok = await confirmDialog(
       context,
       title: '切回 AP 桥接模式',
-      message: '将执行 grayrouter-owrt router off：LAN 恢复 192.168.60.2，本软件连接会断开，可用「自动探测路由器」找回。\n\n确认切回 AP？',
+      message: 'LAN 将恢复 192.168.60.2，当前连接会断开。\n\n确认切回 AP？',
       confirmLabel: '切回 AP',
       danger: true,
     );
@@ -101,6 +101,6 @@ Future<void> modeAction(BuildContext context, AppState state, String action) asy
     if (context.mounted) showGrBanner(context, '已切回 AP 桥接模式');
   } else {
     await s.routerConfirm();
-    if (context.mounted) showGrBanner(context, '已确认网络模式（不再自动回滚）');
+    if (context.mounted) showGrBanner(context, '已确认模式。');
   }
 }

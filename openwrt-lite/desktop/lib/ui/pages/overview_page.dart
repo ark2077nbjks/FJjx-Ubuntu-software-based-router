@@ -74,8 +74,7 @@ class _OverviewPageState extends State<OverviewPage> {
           EmptyHint(
             glyph: state.connecting ? AppGlyphs.sync : AppGlyphs.wifiOff,
             title: state.connecting ? '正在连接路由器…' : '尚未连接路由器',
-            desc: state.connError ??
-                '请确认电脑已连接到路由器网络；也可以在「设置」里点「自动探测路由器」。',
+            desc: state.connError ?? '请确认电脑已连接到路由器网络。',
             action: TonalButtonTheme(
               size: TonalButtonSize.section,
               child: Row(
@@ -312,32 +311,32 @@ GrDetailSpec _memDetailSpec(AppState state) => GrDetailSpec(
               label: '应用',
               value: totalPct != null ? formatKb(appKb) : '—',
               percent: pct(appKb),
-              note: '进程内存合计（ua2f 等 Top 进程 RSS 之和）',
+              note: 'Top 进程 RSS 合计',
             ),
             GrDetailRow(
               label: '内核 slab',
               value: caps?.memSlabKb == null ? '—' : formatKb(caps!.memSlabKb),
               percent: pct(caps?.memSlabKb),
-              note: 'slab · 驱动与连接跟踪等内核对象',
+              note: '内核对象（驱动、连接跟踪等）',
             ),
             GrDetailRow(
               label: '缓存',
               value: caps?.memCachedKb == null ? '—' : formatKb(caps!.memCachedKb),
               percent: pct(caps?.memCachedKb),
-              note: 'Cached · 磁盘页缓存，可随时回收',
+              note: 'Cached · 磁盘页缓存（可回收）',
             ),
             GrDetailRow(
               label: '缓冲',
               value:
                   caps?.memBuffersKb == null ? '—' : formatKb(caps!.memBuffersKb),
               percent: pct(caps?.memBuffersKb),
-              note: 'Buffers · 块设备 I/O 缓冲',
+              note: '块设备 I/O 缓冲',
             ),
             GrDetailRow(
               label: '可用',
               value: caps?.memAvailKb == null ? '—' : formatKb(caps!.memAvailKb),
               percent: pct(caps?.memAvailKb),
-              note: 'MemAvailable · 无需换出即可分配给新进程',
+              note: 'MemAvailable · 可用于新进程',
             ),
           ]),
           GrDetailSection(title: '进程占用 Top', rows: [
@@ -359,7 +358,7 @@ GrDetailSpec _memDetailSpec(AppState state) => GrDetailSpec(
       },
     );
 
-const String hasDetailNote = '内存细分与进程占用需路由器端组件 0.7.1+；升级后自动出现。';
+const String hasDetailNote = '需路由器端组件 0.7.1+。';
 
 GrDetailSpec _storeDetailSpec(AppState state) => GrDetailSpec(
       title: '存储 · 详情',
@@ -377,7 +376,7 @@ GrDetailSpec _storeDetailSpec(AppState state) => GrDetailSpec(
               label: '已用',
               value: used == null ? '—' : formatKb(used),
               percent: pct(used),
-              note: '含已安装组件与配置（/overlay，可写层）',
+              note: '可写层，含已安装组件与配置',
             ),
             GrDetailRow(
               label: '可用',
@@ -404,7 +403,7 @@ GrDetailSpec _runDetailSpec(AppState state) => GrDetailSpec(
               label: 'CPU 占用',
               value: cpu == null ? '—' : '${cpu.round()}%',
               percent: cpu,
-              note: '两次刷新之间 /proc/stat 非空闲差分',
+              note: '两次刷新之间的非空闲占用',
             ),
             GrDetailRow(
               label: '负载 1 分钟',
@@ -426,7 +425,7 @@ GrDetailSpec _runDetailSpec(AppState state) => GrDetailSpec(
             GrDetailRow(
               label: '连接数',
               value: caps?.conntrack == null ? '—' : '${caps!.conntrack}',
-              note: 'nf_conntrack 跟踪的活动连接',
+              note: 'nf_conntrack 活动连接',
             ),
             GrDetailRow(
               label: '在线设备',
@@ -444,7 +443,7 @@ GrDetailSpec _runDetailSpec(AppState state) => GrDetailSpec(
             const GrDetailRow(
               label: '温度',
               value: '无传感器',
-              note: 'R4AC（MT7628）无温度传感器，可用 CPU 占用与负载代替热度判断。',
+              note: 'R4AC 无温度传感器',
             ),
             if (caps != null && caps.dns.isNotEmpty)
               GrDetailRow(label: 'DNS', value: caps.dns.join('  ·  ')),
@@ -477,12 +476,12 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
             GrDetailRow(
               label: '实时速率',
               value: _fmtSpeed(speed),
-              note: meter.revision > 0 ? '仪表盘可见时 1Hz 采样（最近 30 秒窗口）' : null,
+              note: meter.revision > 0 ? '1Hz 采样 · 最近 30 秒' : null,
             ),
             GrDetailRow(
               label: '窗口峰值',
               value: _fmtSpeed(peak),
-              note: '最近 30 秒滑动窗口内最高速率（FlClash 同款 30 点）',
+              note: '最近 30 秒最高速率',
             ),
             GrDetailRow(
               label: up ? '累计发送' : '累计接收',
@@ -491,7 +490,7 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
             GrDetailRow(
               label: '接口',
               value: caps == null || caps.netIface.isEmpty ? '-' : caps.netIface,
-              note: '按 /proc/net/dev 出口接口统计（差分得速率）',
+              note: '按出口接口 /proc/net/dev 统计',
             ),
           ]),
           GrDetailSection(title: '各接口累计', rows: [
@@ -499,7 +498,7 @@ GrDetailSpec _speedDetailSpec(AppState state, {required bool up}) =>
               const GrDetailRow(
                 label: '接口明细',
                 value: '—',
-                note: '逐接口字节数需路由器端组件 0.7.1+；升级后自动出现。',
+                note: '需路由器端组件 0.7.1+。',
               )
             else
               for (final d in devs)
@@ -529,10 +528,10 @@ GrDetailSpec _serviceDetailSpec(AppState state) => GrDetailSpec(
       build: () {
         final st = state.state;
         const baseItems = [
-          ('grayrouter-owrt 总控脚本', '所有功能命令的入口：状态、伪装、深澜、体检、更新都由它执行'),
-          ('开机规则服务', '开机自动恢复伪装规则与深澜自动认证守护'),
-          ('ua2f 程序', '明文 HTTP UA 改写引擎（伪装核心二进制）'),
-          ('/etc/grayrouter-owrt 配置', 'config、伪装开关标志、NTP 备份、深澜账号模板'),
+          ('grayrouter-owrt 总控脚本', '状态、伪装、深澜、体检、更新等功能的入口'),
+          ('开机规则服务', '开机自动恢复伪装规则与自动认证守护'),
+          ('ua2f 程序', '明文 HTTP UA 改写引擎'),
+          ('/etc/grayrouter-owrt 配置', 'config、伪装标志、NTP 备份、深澜账号模板'),
         ];
         return [
           GrDetailSection(title: '基础组件（默认随系统就绪）', rows: [
@@ -1042,11 +1041,6 @@ class _CamoStatusCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  !installed ? '未安装' : (running ? '各伪装模块已生效' : '已关闭，点上方大圆开关开启'),
-                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant, fontSize: 12),
-                ),
                 if (modules.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Wrap(
@@ -1250,7 +1244,7 @@ GrDetailSpec _devicesDetailSpec(AppState state) => GrDetailSpec(
             GrDetailRow(
               label: '数据范围',
               value: '',
-              note: 'AP 模式显示关联到本路由器 Wi-Fi 的设备与同网段 ARP 邻居（DHCP 在上级，主机名仅 Router 模式可显示）。',
+              note: 'AP 模式：关联本机 Wi-Fi 的设备 + 同网段 ARP 邻居。',
             ),
           ]),
         ];
@@ -1301,7 +1295,7 @@ class _DevicesCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (shown.isEmpty)
             Text(
-              '暂无设备记录（关联 Wi-Fi 或产生流量后出现）',
+              '暂无设备记录',
               style: AppTextStyle.caption1
                   .of(context)
                   .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
@@ -1335,13 +1329,6 @@ class _DevicesCard extends StatelessWidget {
                 ],
               ),
             ],
-          const SizedBox(height: 8),
-          Text(
-            'AP 模式：关联本机 Wi-Fi 的设备 + 同网段 ARP 邻居（DHCP 在上级）',
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: cs.outline, fontSize: 11),
-          ),
         ],
       ),
     );
@@ -1550,13 +1537,6 @@ class _ServiceCard extends StatelessWidget {
               StatusPill('组件 v${st.ver}', tone: GrTone.info, glyph: AppGlyphs.layers),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            '基础组件是这套软件运行的前提（总控脚本 / 开机规则 / ua2f / 配置），点击右上角「>」查看各项用途与体检入口。',
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.4),
-          ),
         ],
       ),
     );
@@ -1724,8 +1704,7 @@ class _NotInstalled extends StatelessWidget {
     return EmptyHint(
       glyph: AppGlyphs.cloudDownload,
       title: '路由器上还没有安装 OpenWrt Lite 基础组件',
-      desc:
-          '已连接到 ${state.config.host}，检测到 OpenWrt，但还没有 grayrouter-owrt。点击下面按钮会把桌面端内置安装包 $ver 上传到路由器，并安装基础组件与当前设备支持的组件（不支持的架构会自动跳过）。',
+      desc: '点击下面按钮上传内置安装包 $ver 并安装基础组件。',
       action: FilledButton.icon(
         onPressed: state.busy ? null : state.installFromScratch,
         icon: GlyphIcon(AppGlyphs.cloudDownload, size: 18),

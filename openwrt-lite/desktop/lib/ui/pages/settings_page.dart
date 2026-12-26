@@ -274,22 +274,10 @@ class _SettingsPageState extends State<SettingsPage> {
               : Padding(
                   padding: const EdgeInsets.all(18),
                   child: Text(
-                    s.busy ? '正在读取…' : '暂无内容，点击右上角「刷新」重新读取。',
+                    s.busy ? '正在读取…' : '暂无内容。',
                     style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(
-            _tab == 1
-                ? '认证日志来自路由器运行时文件 /tmp/grayrouter-srun.log、/tmp/grayrouter-srun.last 与守护日志（已脱敏，重启后清空）。'
-                : (_tab == 2
-                    ? '诊断信息由路由器端 grayrouter-owrt diag 生成：系统、网络、组件、nft 表与最近日志。'
-                    : '深澜体检由路由器端 grayrouter-owrt srun check 生成：模式、接口、联网探测、配置、自动认证与建议。'),
-            style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline, height: 1.55),
-          ),
         ),
       ],
     );
@@ -350,24 +338,6 @@ class _SettingsPageState extends State<SettingsPage> {
     final hintStyle = AppTextStyle.caption1
         .of(context)
         .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 12);
-    final brightnessHint = switch (prefs.brightnessMode) {
-      ThemeBrightnessMode.dark => '深色（默认）：与 0.9.0.1 及以前一致。',
-      ThemeBrightnessMode.light => '浅色：整页切换为浅色界面；若浅色下玻璃显得发灰，可把液态玻璃改回「标准」或「关闭」。',
-      ThemeBrightnessMode.system => '跟随系统：随 Windows 应用主题自动深浅切换，改系统主题后立即生效。',
-    };
-    final glassHint = switch (prefs.glass) {
-      GlassMode.off =>
-        '已关闭：面板、按钮与导航改用实色填充，不再运行液态玻璃着色器——性能最省，适合低配显卡、远程桌面或流畅度优先。',
-      GlassMode.standard =>
-        '标准：轻量玻璃档（保留高光与描边，降低折射计算）——接近 FlClash 默认观感，性能开销较低。',
-      GlassMode.ultra =>
-        '极致（默认）：完整 iOS 27 液态玻璃着色器（折射、色散与高光），与 0.8.3.1 及 FlClash 同款观感一致，GPU 占用相对更高。',
-    };
-    final motionHint = switch (prefs.motion) {
-      MotionMode.none => '无：页签瞬间切换，界面动效全部关闭（等同系统「减少动态效果」）。',
-      MotionMode.smooth => '平滑（默认）：像手机切换页面一样整页滑动（约 300ms）——底部导航的窄窗左右滑，侧栏桌面布局上下滑，与 FlClash「滑动」同款。',
-      MotionMode.fade => '淡出：旧页淡出、新页淡入（交叉淡化，约 220ms）——与 FlClash「淡入」同款时长与曲线。',
-    };
     // 主题预览用的实际亮度：跟随系统时取当前系统亮度，预览与真实生效一致。
     final effectiveDark = switch (prefs.brightnessMode) {
       ThemeBrightnessMode.dark => true,
@@ -395,13 +365,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: AppTextStyle.title3
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '主题、明暗、液态玻璃与页面切换动画的可选档位，可按个人喜好自选；改动立即生效，只保存在本机。',
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
                     ),
                   ],
                 ),
@@ -441,7 +404,7 @@ class _SettingsPageState extends State<SettingsPage> {
             width: 440,
             child: SegmentedControl<ThemeBrightnessMode>(
               segments: const [
-                (ThemeBrightnessMode.dark, '深色'),
+                (ThemeBrightnessMode.dark, '深色（默认）'),
                 (ThemeBrightnessMode.light, '浅色'),
                 (ThemeBrightnessMode.system, '跟随系统'),
               ],
@@ -451,22 +414,11 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ),
-          const SizedBox(height: 8),
-          Text(brightnessHint, style: hintStyle),
           if (prefs.brightnessMode != ThemeBrightnessMode.light) ...[
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('纯黑背景（OLED）', style: labelStyle),
-                      const SizedBox(height: 4),
-                      Text('深色下把页面与卡片底色改为纯黑，更省电（OLED 屏）。', style: hintStyle),
-                    ],
-                  ),
-                ),
+                Expanded(child: Text('纯黑背景（OLED）', style: labelStyle)),
                 const SizedBox(width: 12),
                 GrSwitch(
                   key: const ValueKey('gr-oled-switch'),
@@ -496,8 +448,6 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ),
-          const SizedBox(height: 8),
-          Text(glassHint, style: hintStyle),
           const SizedBox(height: 20),
           Text('页面切换动画', style: labelStyle),
           const SizedBox(height: 8),
@@ -506,7 +456,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: SegmentedControl<MotionMode>(
               segments: const [
                 (MotionMode.none, '无'),
-                (MotionMode.smooth, '平滑'),
+                (MotionMode.smooth, '平滑（默认）'),
                 (MotionMode.fade, '淡出'),
               ],
               value: prefs.motion,
@@ -515,35 +465,20 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ),
-          const SizedBox(height: 8),
-          Text(motionHint, style: hintStyle),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              TonalButtonTheme(
-                size: TonalButtonSize.section,
-                child: TonalButton(
-                  size: TonalButtonSize.section,
-                  glyph: AppGlyphs.refresh,
-                  label: '恢复默认外观',
-                  onPressed: isDefault
-                      ? null
-                      : () async {
-                          await prefs.resetDefaults();
-                          if (context.mounted) {
-                            showGrBanner(context, '已恢复默认外观：海峡蓝 · 深色 · 极致液态玻璃 · 平滑切换动画');
-                          }
-                        },
-                ),
-              ),
-              Text(
-                '偏好文件：%APPDATA%\\GrayRouterDesk\\ui_prefs.json（不含连接信息，不随配置导出）',
-                style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
-              ),
-            ],
+          TonalButtonTheme(
+            size: TonalButtonSize.section,
+            child: TonalButton(
+              size: TonalButtonSize.section,
+              glyph: AppGlyphs.refresh,
+              label: '恢复默认外观',
+              onPressed: isDefault
+                  ? null
+                  : () async {
+                      await prefs.resetDefaults();
+                      if (context.mounted) showGrBanner(context, '已恢复默认外观');
+                    },
+            ),
           ),
         ],
       ),
@@ -559,7 +494,6 @@ class _SettingsPageState extends State<SettingsPage> {
     bool obscure = false,
     Widget? suffix,
     bool enabled = true,
-    String? helper,
   }) {
     final cs = context.colorScheme;
     final column = Column(
@@ -579,13 +513,6 @@ class _SettingsPageState extends State<SettingsPage> {
           style: AppTextStyle.subheadline.of(context).copyWith(color: cs.onSurface),
           decoration: InputDecoration(hintText: hint, suffixIcon: suffix),
         ),
-        if (helper != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            helper,
-            style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline, height: 1.45),
-          ),
-        ],
       ],
     );
     return flex == 1 ? column : Expanded(flex: flex, child: column);
@@ -613,13 +540,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: AppTextStyle.title3
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '桌面端通过 SSH 直连路由器 grayrouter-owrt，不依赖 PowerShell / ssh.exe / tar.exe。',
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, fontSize: 13),
                     ),
                   ],
                 ),
@@ -681,15 +601,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   onPressed: busy ? null : _discover,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '按 当前配置 → 192.168.60.2（AP）→ 192.168.168.1（router）→ 本机网段 顺序探测，并验证目标为 OpenWrt；找到后写入地址并自动连接。',
-                  style: AppTextStyle.caption1
-                      .of(context)
-                      .copyWith(color: cs.onSurfaceVariant, height: 1.4),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -719,9 +630,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 Expanded(
                   child: _field(
                     context,
-                    label: '私钥文件路径（OpenSSH 格式，如 id_rsa / id_ed25519）',
+                    label: '私钥文件路径',
                     controller: _keyPath,
-                    hint: r'例如 C:\Users\你\.ssh\id_rsa',
+                    hint: r'C:\Users\你\.ssh\id_rsa',
                     enabled: !busy,
                   ),
                 ),
@@ -740,18 +651,17 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 14),
             _field(
               context,
-              label: '私钥口令（可选；没有就留空）',
+              label: '私钥口令（可选）',
               controller: _passphrase,
               obscure: true,
               enabled: !busy,
-              helper: '私钥口令只保存在本次运行内存中，不写入任何文件。',
             ),
           ] else ...[
             _field(
               context,
-              label: '路由器密码（root 密码）',
+              label: '路由器密码',
               controller: _password,
-              hint: '留空表示使用 Windows 凭据管理器里已保存的密码',
+              hint: '留空则使用已保存的密码',
               obscure: _obscure,
               enabled: !busy,
               suffix: MinIconButtonTheme(
@@ -772,7 +682,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        '记住密码（保存到 Windows 凭据管理器，不写进配置文件）',
+                        '记住密码',
                         style: AppTextStyle.subheadline
                             .of(context)
                             .copyWith(color: cs.onSurface, height: 1.4),
@@ -843,7 +753,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 12),
           Text(
-            '首次连接时会自动记住路由器 SSH 主机密钥指纹（TOFU）；之后指纹一旦变化就拒绝连接，防止中间人攻击。路由器重刷固件或换了设备后，确认安全再重置指纹。',
+            '首次连接自动记住主机指纹；指纹变化时会拒绝连接。',
             style: AppTextStyle.footnote
                 .of(context)
                 .copyWith(color: cs.onSurfaceVariant, height: 1.55, fontSize: 13),
@@ -857,7 +767,7 @@ class _SettingsPageState extends State<SettingsPage> {
               shape: AppShape.all(16),
             ),
             child: SelectableText(
-              c.hostKey.isEmpty ? '尚未信任任何主机密钥（下次连接时自动记住）' : c.hostKey,
+              c.hostKey.isEmpty ? '尚未信任任何主机密钥' : c.hostKey,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontFamilyFallback: const ['Consolas', 'Courier New'],
@@ -883,16 +793,12 @@ class _SettingsPageState extends State<SettingsPage> {
                         final ok = await confirmDialog(
                           context,
                           title: '重置信任指纹',
-                          message: '将清除已记住的主机密钥指纹，并断开当前连接。\n\n下次连接会重新信任新的主机密钥（TOFU）。只有在你确认路由器被重刷、换过设备或密钥合法变更时才这样做。',
+                          message: '将清除已记住的主机指纹并断开连接；下次连接会重新信任新指纹。',
                           confirmLabel: '重置并断开',
                           danger: true,
                         );
                         if (ok) await s.resetHostKey();
                       },
-              ),
-              Text(
-                '配置文件：%APPDATA%\\GrayRouterDesk\\config.json（不含密码）',
-                style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
               ),
             ],
           ),
@@ -915,23 +821,19 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'OpenWrt 原生功能（本工具不接管）',
+                  'OpenWrt 原生功能',
                   style: AppTextStyle.title3
                       .of(context, emphasized: true)
                       .copyWith(color: cs.onSurface),
                 ),
               ),
-              Text(
-                ' LuCI 入口见顶栏 ↗',
-                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
-              ),
             ],
           ),
           const SizedBox(height: 14),
-          // 0.9.0.1（D）：长文默认折叠为 2–3 行摘要，展开后显示原文（内容一字不删）。
+          // 0.9.0.1（D）：长文默认折叠为一行摘要，展开后显示原文（内容一字不删）。
           if (!_nativeExpanded) ...[
             Text(
-              'Wi-Fi、重启、改密码、固件升级等原生功能请在路由器网页后台（LuCI）里操作；本工具只读取、不修改。',
+              'Wi-Fi、重启、改密码、固件升级等请到 LuCI 操作。',
               style: AppTextStyle.footnote
                   .of(context)
                   .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
@@ -942,7 +844,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: TonalButton(
                 size: TonalButtonSize.section,
                 glyph: AppGlyphs.chevronDown,
-                label: '展开全部原生功能说明',
+                label: '展开全部',
                 onPressed: () => setState(() => _nativeExpanded = true),
               ),
             ),
@@ -986,21 +888,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '桌面端 v$kAppVersion · 内置安装包 $pkg · 路由器端 grayrouter-owrt v0.5.0+ · Flutter + prism_ui（FlClash 同款设计系统）+ dartssh2 直连 SSH · 原创部分以 GPL-3.0 许可发布（第三方组件见 THIRD_PARTY.md）',
+                  '桌面端 v$kAppVersion · 内置安装包 $pkg · GPL-3.0',
                   style: AppTextStyle.footnote
                       .of(context)
                       .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
-                ),
-                const SizedBox(height: 10),
-                const Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    StatusPill('密码存系统凭据管理器', tone: GrTone.ok, glyph: AppGlyphs.lock),
-                    StatusPill('主机指纹 TOFU', tone: GrTone.ok, glyph: AppGlyphs.verified),
-                    StatusPill('更新包 sha256 校验', tone: GrTone.ok, glyph: AppGlyphs.checkCircle),
-                    StatusPill('sysupgrade 保留配置', tone: GrTone.info, glyph: AppGlyphs.layers),
-                  ],
                 ),
               ],
             ),
