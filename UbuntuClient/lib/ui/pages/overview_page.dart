@@ -220,7 +220,7 @@ class _OverviewPageState extends State<OverviewPage> {
     double gap,
     double scale,
   ) {
-    final base = const EdgeInsets.fromLTRB(24, 6, 28, 24);
+    final base = const EdgeInsets.fromLTRB(24, 6, 24, 24);
     final inner = constraints.maxWidth - base.horizontal - gap * (columns - 1);
     final column = math.min(inner / columns, _kMaxColumnWidth * scale);
     final inset = (inner - column * columns) / 2;

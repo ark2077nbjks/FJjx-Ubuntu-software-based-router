@@ -17,12 +17,12 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 - **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `../docs/release-v1.55.2.md`。
 - **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
 
-> **Ubuntu 线（2026-12-24）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.4`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.4)**（`UbuntuSoftRouter-1.55.4-windows-x64.zip` + `GrayRouter-1.56.0.zip` + `SHA256SUMS`）：客户端 1.55.4 新增「测速」页、脚本包 1.56.0 新增 `comp-call` 与 `speedtest` 随包组件（2026-12-24）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.4.md`](../docs/release-v1.55.4.md)。
+> **Ubuntu 线（2026-12-25）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.5`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.5)**（`UbuntuSoftRouter-1.55.5-windows-x64.zip` + `GrayRouter-1.57.0.zip` + `SHA256SUMS`）：客户端 1.55.5 修复总览在线设备口径与交互四项（P0）、无线页增频段图（P1 增强），脚本包 1.57.0 新增只读 ctl `wifi-scan` 周边扫描（2026-12-25）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.5.md`](../docs/release-v1.55.5.md)。
 
 
 界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。
 
-## 功能（7 页）
+## 功能（8 页）
 
 | 页 | 内容 |
 |---|---|
@@ -31,8 +31,9 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 | **设备** | 顶部段控「设备｜DHCP 租约｜静态租约」+ 搜索框（名称/MAC/IP）；设备表（`dev-list`：名称/MAC/IP/接入/流量/在线/拉黑）、DHCP 租约、静态租约；拉黑 / 解黑 / 解黑全部、静态租约添加/删除、立即生效（全部先确认，危险动作红色在右） |
 | **无线** | 热点概况（SSID、频段、信道、带宽、功率、国家码、客户端数）、频段+信道切换（5G：36/40/44/48/149/153/157/161/165；2.4G：1–13）、Wi-Fi 客户端（`iw station dump`）、切换说明与变更守卫状态（默认折叠，点箭头展开） |
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`；脚本包 1.56.0 起随包带「网络测速」）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
-| **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.4」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
+| **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.6」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 | **测速** | （1.55.4+，需脚本包 1.56.0+）三板块：**网速（下载 / 上传）** 预设清华 TUNA / 腾讯云 / 华为云 / 阿里云 / Cloudflare；**网站连通性** 预设 bilibili / baidu / GitHub / ChatGPT；**游戏延迟** 预设 CS2 完美世界 / CS2 Steam / 完美平台；每类可「自定义…」（目标存本机 `speedtest_custom.json`，每类最多 5 条）；运行中显示阶段 +「取消」，结果卡展示 Mbps / HTTP 首字节 / 平均延迟·抖动·丢包；不做历史（仅本页会话内最近一次）。组件缺失 / 关闭 / 异常 / 旧脚本包都有状态卡与去处（去组件页 / 去系统页 / 重新检查） |
+| **Docker** | （批次 2 未发布，需脚本包 1.58.0+）四块：**存储占用**（docker system df 只读统计，不自动清理）、**容器**（列表 + 详情侧栏 + 日志侧栏 100/200/500 行、启动 / 停止 / 重启、删除已停止容器、新建容器）、**镜像**（列表、拉取镜像、删除指定镜像）。停止 / 重启 / 删除容器 / 删镜像都要确认；运行中容器删除按钮禁用；停容器红色 danger 确认。新建容器表单支持名称 / 本地镜像 / 重启策略 no·unless-stopped·always / 网络 bridge·host / 端口映射 / 环境变量 / 目录挂载 / 立即启动，原始配置 JSON 上限 4096 字节，不自动拉镜像、不支持 command 覆盖。拉镜像走 SSH 直连 `docker pull` 600s 超时、单并发不重试；不重启 dockerd、不自动 prune、不删数据卷。旧脚本包提示升级并可「重新检查」ctl 能力 |
 
 ## 构建（Windows）
 
@@ -41,7 +42,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 ```bash
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 51 个单测
+flutter test             # 86 个单测
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
 ```
@@ -51,17 +52,18 @@ flutter build windows --release
 exe 同目录的 `config.json`（不含密码）：
 
 ```json
-{ "host": "192.168.60.1", "port": 22, "user": "<LINUX_USER>", "keyPath": "" }
+{ "host": "192.168.60.1", "port": 22, "user": "<LINUX_USER>", "keyPath": "", "themeMode": "dark" }
 ```
 
 - `keyPath` 留空时自动尝试 `~/.ssh/id_ed25519`、`id_rsa`、`id_ecdsa`；也可以在「连接」页填私钥路径或密码（密码仅内存，不落盘）。
+- `themeMode` 为外观模式：`dark`（默认）/ `light` / `system`（跟随 Windows）；也可在标题栏调色盘菜单切换，选择后写回本文件。
 
 ### 开发 / 联调钩子（环境变量，默认不生效）
 
 | 变量 | 作用 |
 |---|---|
 | `USR_AUTOCONNECT=1` | 启动即静默连接（config.json 有用户名时） |
-| `USR_START_PAGE=0..6` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 测速 6 连接） |
+| `USR_START_PAGE=0..7` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 测速 6 Docker 7 连接） |
 | `USR_OPEN_TREND=1` | 总览加载后自动打开「流量趋势」面板（截图/验收用） |
 | `USR_TEST_MIN=1` | 联调：6s 后最小化窗口、2s 后还原，并把 connected/sampling/hidden 写到进程目录 `min_probe.txt`（验证最小化暂停采样） |
 | `USR_NO_AUTOCONNECT=1` | 联调：本次启动不自动连接（看连接页 / 自动发现候选；正常使用不设） |
@@ -72,6 +74,9 @@ exe 同目录的 `config.json`（不含密码）：
 - 初始窗口 1280×720 居中；最小 1000×640（`WindowOptions.minimumSize` + `win32_window.cpp` WM_GETMINMAXINFO 双保险）。
 - **窗口几何记忆**：exe 同目录 `window.json` `{x,y,w,h,maximized}`。`x/y/w/h` 始终记「正常状态」几何，最大化只记标志（取消最大化回到最大化前的尺寸）；最小化不写盘；启动时校验不合法（坏 JSON / 尺寸 < 最小 / 与所有显示器可视区交集 < 100×50）→ 回默认居中 1280×720。
 - 兜底：window_manager 初始化/调用异常 → catch → 退回系统标题栏（功能不受影响）。
+- **单实例（批次 1，未发布）**：再次启动不再开第二个窗口；经 Win32 命名互斥体检测后恢复并置前已有窗口（最小化则还原），第二进程直接退出；FFI 异常/非 Windows 放行启动。
+- **主题（批次 1，未发布）**：标题栏调色盘菜单切换深色 / 浅色 / 跟随系统，持久化到 `config.json` `themeMode`；深浅两套关键配色均过 WCAG AA 4.5:1 回归，浅色含独立环境光/遮罩令牌。
+- 版式：页面、总览网格与顶栏水平内边距统一 24px，卡片边缘与顶栏操作区对齐。
 - 侧栏：窗口宽 <1080 自动收起（48px 图标栏），拉宽自动展开；也可手动折叠/展开。
 - 总览：FlClash 断点（内容宽 <640 单列、<860 两列、≥860 四列；四列且宽 <1040 或高 <824 为 compact；列宽上限 440 居中）。
 - 无线 / 系统：内容宽 ≥900 两栏，否则单列；设备：卡片内容宽 ≥740 表格，否则两行卡片。
@@ -87,13 +92,14 @@ exe 同目录的 `config.json`（不含密码）：
 - **ctl 客户端**：`CtlClient.invoke` 默认超时 30s；`invoke` 互斥串行（一次只有一个 ctl 在等）；**只读**命令超时自动换新 rid 重试 1 次，写命令不重试（防重复执行）。
 - **组件动作**：客户端只做确认 + 结果提示；服务端每个写动作自带兜底（flock → comp.txn → 配置快照 → 组件备份 → 执行 → 校验 → 失败自动回滚），动作超时按 150s 等。
 - **测速页（1.55.4+）**：进入先 `comp-list` 找 `speedtest`（missing / disabled / broken / ready）→ `comp-call speedtest targets` 取预设 → `run <kind> <p:id|j:base64url(JSON)>` → 每 650ms `poll <job>` 到终态；「取消」发 `cancel <job>`（状态由下一轮 poll 读回 canceled）；90 秒无终态客户端兜底取消并报 `E_TIMEOUT`；`comp-call` 不进 `readOnlyCommands`（避免 run 超时重试重复起任务），轮询自带 3 次重试；自定义目标校验（http/https、端口 0–65535、proto auto/icmp/tcp/a2s 且 tcp/a2s 必须带端口）在客户端先拦一遍。
+- **Docker 页（批次 2，未发布，需脚本包 1.58.0+）**：只读 `docker-overview` 15s 轮询仅页面挂载时运行（操作/拉取期间暂停）；日志侧栏 `docker-logs <name> <lines>`（100/200/500 行，脚本去 ANSI/NUL、尾部 ≤32KiB 截断）；启停/重启/删除/删镜像都先确认（停止与删除 danger），运行中容器禁止删除；拉镜像 SSH 直连 `/opt/grayrouter/bin/grayrouter-docker.sh pull <image>`（600s 超时，超时断开连接并提示重连确认，单并发不重试）；新建容器 v1 payload（base64url(JSON) 去掉 padding，经 ctl 白名单）。服务端不重启 dockerd、不自动 prune、不删数据卷，只有新建容器带 `grayrouter.managed=1` 标签。客户端只把 `docker-overview`、`docker-logs` 加入只读重试表，其余 Docker ctl 命令按写命令一次执行不自动重试。
 - **详情面板（FlClash 同款右侧滑出）**：内存/存储详情、服务状态列表、物理网卡明细用 prism_ui `showSheet`（桌面端 = 右侧 `SideSheet`，宽 40% clamp 360–560）；`showSheet` 异常自动退回居中对话框。确认框 / 表单 / 命令输出仍用居中对话框。
 
 ## 与后端的约定
 
 - **SSH 只读探针**：`hostProbeCommand`（主机/内存/磁盘/温度/频段/systemd 单元/ping/邻居数）、`wirelessProbeCommand`（iw info / station dump / reg / guard status / band.env）、`systemProbeCommand`（VERSION + ctl 命令能力探测）。
 - **ctl 文件通道**：写 `/run/grayrouter/request`（`<rid> <cmd> [arg]`）→ 轮询 `/run/grayrouter/res/<rid>.json`（`state=running` 继续等，直到 `done` / `error`）。客户端侧 `invoke` 互斥串行、默认 30s 超时。
-- **只读 ctl**（`CtlClient.readOnlyCommands`，超时自动重试 1 次）：`roles-get`、`wanfail-get`、`dev-list`、`dhcp-leases`、`lease-list`、`dev-names`、`snapshot-list`、`backup-list`、`opt-status`、`sqm-get`、`sqm-stats`、`limit-list`、`traffic-now`、`traffic-summary`、`traffic-report`、`cron-get`、`comp-list`、`comp-detail`、`time-status`、`diag`、`log-sources`、`log-tail`。
+- **只读 ctl**（`CtlClient.readOnlyCommands`，超时自动重试 1 次）：`roles-get`、`wanfail-get`、`dev-list`、`dhcp-leases`、`lease-list`、`dev-names`、`snapshot-list`、`backup-list`、`opt-status`、`sqm-get`、`sqm-stats`、`limit-list`、`traffic-now`、`traffic-summary`、`traffic-report`、`cron-get`、`comp-list`、`comp-detail`、`time-status`、`diag`、`log-sources`、`log-tail`、`docker-overview`、`docker-logs`。
 - **日志/诊断 ctl（1.53.2+）**：只读 `diag`（一键体检报告）、`log-sources`、`log-tail <id>`（`file:<grayrouter-*.log>` / `unit:<unit>`，最后 200 行）。
 - **时间源可配置（1.53.3+）**：`/etc/grayrouter/time.conf` 里 `GR_TIME_SOURCES="https://... https://..."`（默认 baidu/qq/aliyun）。
 - **能力发现 ctl（1.53.3+）**：只读 `caps`（CAPS_VERSION / VERSION / `CAP=<命令名>` × N；客户端系统页能力探测首选它，旧包回退 SSH 探针）。
@@ -102,6 +108,7 @@ exe 同目录的 `config.json`（不含密码）：
 - **更新包签名（1.54.0+）**：`script-update`（preview 与 apply）在 `scriptpack.py` 里验 Ed25519 签名（zip 根 `SHA256SUMS.sig`，公钥内置 `TRUSTED_RELEASE_KEYS`）；缺签名/被改/未知 key 退出码 16，降级 17。客户端不用改，照常调 ctl。
 - **组件 ctl（1.53.0+）**：只读 `comp-list`、`comp-detail <id>`；写 `comp-enable` / `comp-disable` / `comp-reinstall` / `comp-remove` `<id>`（id 白名单 `^[a-z][a-z0-9-]{1,31}$`；base 不可卸载、core 不可关闭、usbnet 只可重装）。
 - **组件调用 ctl（1.56.0+）**：`comp-call <id> <子命令> [参数…]` → `/opt/grayrouter/components/<id>/cli.sh`（参数只许 `[A-Za-z0-9_.:@+=/-]`，无空格；入口需 root 普通文件非软链，否则 error 66）。`speedtest`：`targets` / `run <speed|web|game> <p:预设id|j:base64url(JSON)>` / `poll <job>` / `cancel <job>`；`run` 输出 `JOB=<id>`，`poll` 输出任务 JSON（`status/phase/metrics/verdict`），失败 `ERR=<码>` + `MSG=`。
+- **Docker ctl（1.58.0+）**：随包脚本 `bin/grayrouter-docker.sh`（root 执行，内嵌 python3，全部 subprocess 参数数组、无 shell）。只读 `docker-overview`、`docker-logs <name> [lines]`；写 `docker-action <name> <start|stop|restart>`、`docker-remove <name>`、`docker-create <base64url(JSON)>`、`docker-image-rm <repo:tag|id>`。`docker-create` payload 仅 v1 字段 `v,name,image,restart,network,ports,env,volumes,start`，原始 JSON ≤4096 字节、base64url token 16–6000 字符（客户端提交前同校验，超限本地报 `E_BAD_ARG`，不触发 ctl 静默拒绝）；不自动拉镜像；host 网络 + 端口映射返回 `E_BAD_ARG`；启动失败 `E_START_FAILED` 且保留容器；新建容器带 `grayrouter.managed=1` 标签。响应为单行 JSON `{ok,code,message,data}`（≤60000 字节，日志/列表在脚本侧截断）。`pull <image>` 由客户端 SSH 直连执行（不经 ctl；600s 超时，写操作不自动重试）。
 - **写 ctl（全部先弹确认框）**：`dev-block` / `dev-unblock` / `dev-unblock-all`、`lease-set` / `lease-del` / `lease-apply`、`wifi-5g` / `wifi-2g`（120 秒变更守卫：成功自动 `guard-ok`，否则回滚）、`sys-restart` / `sys-power`（`net-restart` / `reboot` / `shutdown`）、`rescue`、`snapshot-save` / `snapshot-restore` / `snapshot-restore-soft`、`backup-save`。
 - **旧机脚本差异**：2026-12-21 真机（11-23 部署）的 ctl 脚本缺 `script-update`、`script-rollback`、`scriptpack-version-set`、`panic`、`prefer`、`checkip`、`preview`、`restore-scripts` → 系统页「脚本更新 / 回滚」自动置灰并列出缺失命令；升级脚本后刷新即自动可用。
 
@@ -111,14 +118,14 @@ exe 同目录的 `config.json`（不含密码）：
 app/
 ├─ lib/
 │  ├─ main.dart              PrismApp（LiquidGlassQuality.ultra）+ 开发钩子
-│  ├─ core/                  app_state / config / ctl_client / device_type / host_stats / models / net_probe / ssh_client / speedtest / window_state
+│  ├─ core/                  app_state / config / ctl_client / device_type / docker / host_stats / models / net_probe / ssh_client / speedtest / window_state
 │  └─ ui/                    theme / l10n / glyphs / widgets / shell / breakpoints
-│     └─ pages/              connect_page / overview_page / devices_page / wireless_page / components_page / system_page / speedtest_page
+│     └─ pages/              connect_page / overview_page / devices_page / wireless_page / components_page / system_page / speedtest_page / docker_page
 ├─ assets/
 │  ├─ fonts/                 JetBrainsMono-Regular.ttf + OFL.txt
 │  └─ licenses/              GPL-3.0 全文（prism_ui / FlClash）、dartssh2 MIT、multicast_dns BSD-3-Clause、window_manager MIT、screen_retriever MIT、prism_ui NOTICE、Flutter LICENSE
 ├─ windows/runner/           窗口入口（标题 Ubuntu Soft Router、自绘图标 app_icon.ico、版本信息）
-├─ test/                     widget_test.dart（13）+ frontend_enhancements_test.dart（2）+ components_test.dart（2）+ known_hosts_test.dart（1）+ app_version_test.dart（1）+ log_source_test.dart（1）+ design_contrast_test.dart（1）+ traffic_report_test.dart（2）+ sampling_gate_test.dart（3）+ net_probe_test.dart（9）+ device_type_test.dart（9）+ speedtest_test.dart（7）= 51 个单测（含深色关键色对对比度 ≥ 4.5:1 回归）
+├─ test/                     86 个单测（含 docker_test.dart、docker_page_test.dart、主题/单实例/外观回归与 WCAG 4.5:1 对比度回归）
 ├─ THIRD_PARTY.md            第三方组件与许可
 └─ LICENSE                   GPL-3.0
 ```
@@ -136,3 +143,5 @@ app/
 - 组件页需要脚本包 1.53.0+（`comp-list`）；旧包会在页面提示「先到系统页做脚本更新」。
 - 测速页需要脚本包 1.56.0+（随包 `speedtest` 组件 + `comp-call`）。**从 ≤1.55.0 升级需跑两遍脚本更新**：旧 scriptpack 不认识随包组件，首遍只换脚本本体，第二遍才铺装 `speedtest`（1.56.0 → 1.57+ 不需要）。
 - 测速后端真机已验（2026-12-25，192.168.60.1，脚本包 1.56.0）：组件 `INSTALLED=1 ENABLED=1 VER=1.56.0`；`web-baidu` HTTP 200（首字节 30ms / TLS 78ms）；`game-cs2-pw` ICMP 10.5ms / 抖动 0.8ms / 0% 丢包；`speed-tuna` 下载 77.5Mbps。客户端测速页面目视、取消、组件关闭/重装与旧脚本包状态卡仍待主人真机点验。
+- 批次 1（单实例 + 多主题 + 版式对齐，2026-12-26）已过 `flutter analyze`、70 个单测与 Windows release 构建；浅色主题的全页目视、真实点击主题菜单与第二次启动唤醒窗口仍待主人真机点验。
+- Docker 页（批次 2，2026-12-26）需脚本包 1.58.0+（`VERSION` + `release-ubuntu.yml` 已标 1.58.0，签名包 `GrayRouter-1.58.0.zip` 与 release tag 待主人授权发布；当前路由器的 `/opt/grayrouter/bin/*` 为 root 所有，脚本包更新前 Docker ctl 命令显示升级提示）。脚本本体已在 192.168.60.1 以 `zy-star` 直接运行验证：overview / logs / pull busybox / create / start / stop / restart / remove / image-rm 与错误分支均通过，测试容器与 busybox 已清理（恢复 3 容器 / 3 镜像）。客户端已过 `flutter analyze`、86 个单测与 Windows release 构建；真机 ctl 安装后的页面目视、点击启停/删除/新建/拉取与旧脚本包提示仍待主人点验。

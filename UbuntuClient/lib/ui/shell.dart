@@ -9,9 +9,11 @@ import 'package:window_manager/window_manager.dart';
 
 import '../core/app_state.dart';
 import 'glyphs.dart';
+import 'theme.dart';
 import 'pages/components_page.dart';
 import 'pages/connect_page.dart';
 import 'pages/devices_page.dart';
+import 'pages/docker_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/speedtest_page.dart';
 import 'pages/system_page.dart';
@@ -33,6 +35,7 @@ const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.puzzle, '组件', '基础 / 认证 / 伪装 / 自定义组件的开关与卸载重装'),
   NavItem(AppGlyphs.settings, '系统', '系统操作、配置存档、脚本与诊断'),
   NavItem(AppGlyphs.speed, '测速', '网速、网站连通性与游戏延迟（在路由器上测）'),
+  NavItem(AppGlyphs.resources, 'Docker', '容器、镜像与启停管理（不重启 dockerd / 不自动 prune）'),
   NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
 ];
 
@@ -107,6 +110,8 @@ class _ShellState extends State<Shell> with WindowListener {
         return s.componentsSync;
       case 4:
         return s.systemSync;
+      case 6:
+        return s.dockerSync;
       default:
         return null;
     }
@@ -141,10 +146,10 @@ class _ShellState extends State<Shell> with WindowListener {
     setState(() => _index = i);
   }
 
-  /// 顶栏刷新：按当前页刷新对应数据（总览 / 设备；其余页暂刷新总览）。
+  /// 顶栏刷新：按当前页刷新对应数据（总览 / 设备 / 无线 / 组件 / 系统 / Docker）。
   Future<void> _refresh() async {
     final s = widget.state;
-    if (s.busy || s.connecting) return;
+    if (s.busy || s.connecting || s.dockerPullBusy) return;
     if (_index == 1) {
       await s.refreshDevices();
     } else if (_index == 2) {
@@ -153,6 +158,8 @@ class _ShellState extends State<Shell> with WindowListener {
       await s.refreshComponents();
     } else if (_index == 4) {
       await s.refreshSystem();
+    } else if (_index == 6) {
+      await s.refreshDocker();
     } else {
       await s.refreshOverview();
     }
@@ -172,6 +179,8 @@ class _ShellState extends State<Shell> with WindowListener {
         return SystemPage(state: s);
       case 5:
         return SpeedtestPage(state: s, onNavigate: _go);
+      case 6:
+        return DockerPage(state: s);
       default:
         return ConnectPage(state: s, embedded: true);
     }
@@ -192,7 +201,7 @@ class _ShellState extends State<Shell> with WindowListener {
                 const Positioned.fill(child: _GrAmbient()),
                 Column(
                   children: [
-                    const _GrTitleBar(),
+                    _GrTitleBar(state: s),
                     Expanded(child: ConnectPage(state: s)),
                   ],
                 ),
@@ -209,7 +218,7 @@ class _ShellState extends State<Shell> with WindowListener {
               const Positioned.fill(child: _GrAmbient()),
               Column(
                 children: [
-                  const _GrTitleBar(),
+                  _GrTitleBar(state: s),
                   Expanded(
                     child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -236,7 +245,7 @@ class _ShellState extends State<Shell> with WindowListener {
                               ),
                               if (busy)
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(24, 2, 28, 0),
+                                  padding: const EdgeInsets.fromLTRB(24, 2, 24, 0),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(999),
                                     child: const LinearProgressIndicator(
@@ -265,13 +274,14 @@ class _ShellState extends State<Shell> with WindowListener {
   }
 }
 
-/// 环境光背景：深色底上两团柔和的蓝/紫光晕，液态玻璃面板会在上面产生折射与高光。
+/// 环境光背景：柔和光晕（颜色按深/浅主题令牌取值），液态玻璃面板会在上面产生折射与高光。
 class _GrAmbient extends StatelessWidget {
   const _GrAmbient();
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final tokens = GrThemeTokens.of(context);
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
@@ -281,13 +291,13 @@ class _GrAmbient extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [cs.surface, Color.alphaBlend(cs.primary.withValues(alpha: 0.06), cs.surface)],
+                colors: [cs.surface, Color.alphaBlend(tokens.ambientWash, cs.surface)],
               ),
             ),
           ),
-          Positioned(left: -160, top: -150, child: _blob(cs.primary.withValues(alpha: 0.13), 460)),
-          Positioned(right: -120, bottom: -170, child: _blob(const Color(0xFFBF5AF2).withValues(alpha: 0.08), 480)),
-          Positioned(right: 280, top: -180, child: _blob(const Color(0xFF5E5CE6).withValues(alpha: 0.07), 400)),
+          Positioned(left: -160, top: -150, child: _blob(tokens.ambientPrimary, 460)),
+          Positioned(right: -120, bottom: -170, child: _blob(tokens.ambientSecondary, 480)),
+          Positioned(right: 280, top: -180, child: _blob(tokens.ambientTertiary, 400)),
         ],
       ),
     );
@@ -444,7 +454,7 @@ class _TopBar extends StatelessWidget {
     final cs = context.colorScheme;
     final busy = state.busy || state.connecting;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 18, 8),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
       child: Row(
         children: [
           Expanded(
@@ -495,9 +505,10 @@ class _TopBar extends StatelessWidget {
 }
 
 
-/// 自绘标题栏（F4 / B6 无边框窗口）：高 40；左=标题，空白处按住拖动 / 双击最大化；右=最小化·最大化/还原·关闭。
+/// 自绘标题栏（F4 / B6 无边框窗口）：高 40；左=标题，空白处按住拖动 / 双击最大化；右=主题·最小化·最大化/还原·关闭。
 class _GrTitleBar extends StatefulWidget {
-  const _GrTitleBar();
+  final AppState state;
+  const _GrTitleBar({required this.state});
 
   @override
   State<_GrTitleBar> createState() => _GrTitleBarState();
@@ -549,6 +560,7 @@ class _GrTitleBarState extends State<_GrTitleBar> with WindowListener {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final brightness = cs.brightness;
     return SizedBox(
       height: 40,
       child: Row(
@@ -568,12 +580,64 @@ class _GrTitleBarState extends State<_GrTitleBar> with WindowListener {
               child: const SizedBox.expand(),
             ),
           ),
-          WindowCaptionButton.minimize(brightness: Brightness.dark, onPressed: windowManager.minimize),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: GrThemeMenuButton(state: widget.state),
+          ),
+          WindowCaptionButton.minimize(brightness: brightness, onPressed: windowManager.minimize),
           _maximized
-              ? WindowCaptionButton.unmaximize(brightness: Brightness.dark, onPressed: _toggleMaximize)
-              : WindowCaptionButton.maximize(brightness: Brightness.dark, onPressed: _toggleMaximize),
-          WindowCaptionButton.close(brightness: Brightness.dark, onPressed: windowManager.close),
+              ? WindowCaptionButton.unmaximize(brightness: brightness, onPressed: _toggleMaximize)
+              : WindowCaptionButton.maximize(brightness: brightness, onPressed: _toggleMaximize),
+          WindowCaptionButton.close(brightness: brightness, onPressed: windowManager.close),
           const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+}
+
+/// 标题栏主题菜单：深色 / 浅色 / 跟随系统；选择立即生效并写入 config.json。
+class GrThemeMenuButton extends StatelessWidget {
+  final AppState state;
+  const GrThemeMenuButton({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final current = state.themeMode;
+    return PopupAnchor(
+      targetBuilder: (open) => IconButton(
+        tooltip: '主题外观（当前：${current.label}）',
+        padding: EdgeInsets.zero,
+        iconSize: 17,
+        style: ButtonStyle.from(
+          minimumSize: const Size.square(32),
+          fixedSize: const Size.square(32),
+          tapTargetSize: TapTargetSize.shrinkWrap,
+          foregroundColor: context.colorScheme.onSurfaceVariant,
+        ),
+        onPressed: open,
+        icon: const GlyphIcon(AppGlyphs.palette, size: 17),
+      ),
+      popupBuilder: (_) => PopupMenu(
+        items: [
+          PopupMenuItem(
+            label: '深色',
+            subtitle: '深色玻璃 · 默认',
+            checked: current == GrThemeMode.dark,
+            onPressed: () => state.setThemeMode(GrThemeMode.dark),
+          ),
+          PopupMenuItem(
+            label: '浅色',
+            subtitle: '明亮浅色 · 适合白天',
+            checked: current == GrThemeMode.light,
+            onPressed: () => state.setThemeMode(GrThemeMode.light),
+          ),
+          PopupMenuItem(
+            label: '跟随系统',
+            subtitle: '跟随 Windows 外观设置',
+            checked: current == GrThemeMode.system,
+            onPressed: () => state.setThemeMode(GrThemeMode.system),
+          ),
         ],
       ),
     );

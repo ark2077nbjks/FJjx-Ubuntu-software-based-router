@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'appearance.dart';
 import 'config.dart';
 import 'device_type.dart';
 import 'ctl_client.dart';
+import 'docker.dart';
 import 'host_stats.dart';
 import 'known_hosts.dart';
 import 'net_probe.dart';
@@ -257,6 +259,7 @@ class AppState extends ChangeNotifier {
   // 系统页数据（快照 / 备份 / 脚本版本 / ctl 能力）。
   String scriptVersion = '';
   Map<String, bool> ctlCaps = const {};
+  bool _capsProbed = false;
   List<SysSnapshot> snapshots = const [];
   List<ConfigBackup> backups = const [];
   DateTime? systemSync;
@@ -274,6 +277,17 @@ class AppState extends ChangeNotifier {
   // 日志与诊断（只读：ctl log-sources / log-tail / diag）。
   List<LogSource> logSources = const [];
   bool logsUnsupported = false; // 旧脚本包：没有 log-sources/diag
+
+  // Docker 管理（只读 overview/logs 走 ctl；写操作走 ctl 白名单；pull 走 SSH 直连）。
+  DockerOverview? dockerOverview;
+  bool dockerLoaded = false;
+  bool dockerLoading = false;
+  bool dockerUnsupported = false;
+  DateTime? dockerSync;
+  String dockerError = '';
+  bool dockerPullBusy = false;
+  String dockerPullImage = '';
+  int _dockerSeq = 0;
 
   // 流量历史（只读 ctl traffic-report；只在打开「流量趋势」面板时拉，不进轮询）。
   TrafficReport? trafficReport;
@@ -311,6 +325,17 @@ class AppState extends ChangeNotifier {
   AppState(this.config);
 
   static Future<AppState> create() async => AppState(AppConfig.load());
+
+  /// 当前外观模式（来自 config.json，缺省深色）。
+  GrThemeMode get themeMode => grThemeModeFromStorage(config.themeMode);
+
+  /// 切换并落盘主题外观（深色 / 浅色 / 跟随系统）。纯客户端偏好，不触发任何网络采样。
+  void setThemeMode(GrThemeMode mode) {
+    if (themeMode == mode) return;
+    config.themeMode = mode.storageKey;
+    config.save();
+    _notify();
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -482,6 +507,7 @@ class AppState extends ChangeNotifier {
     wifiScanError = '';
     scriptVersion = '';
     ctlCaps = const {};
+    _capsProbed = false;
     snapshots = const [];
     backups = const [];
     systemSync = null;
@@ -493,6 +519,15 @@ class AppState extends ChangeNotifier {
     timeStatus = null;
     logSources = const [];
     logsUnsupported = false;
+    _dockerSeq++;
+    dockerOverview = null;
+    dockerLoaded = false;
+    dockerLoading = false;
+    dockerUnsupported = false;
+    dockerSync = null;
+    dockerError = '';
+    dockerPullBusy = false;
+    dockerPullImage = '';
     trafficReport = null;
     trafficRangeDays = 30;
     trafficLoading = false;
@@ -527,6 +562,8 @@ class AppState extends ChangeNotifier {
           await refreshSystem(quiet: true);
         case 'components':
           await refreshComponents(quiet: true);
+        case 'docker':
+          await refreshDocker(quiet: true);
       }
     }
   }
@@ -900,18 +937,8 @@ class AppState extends ChangeNotifier {
       var gotCaps = false;
       final cp = await ctl.invoke('caps');
       if (cp.ok) {
-        final caps = <String, bool>{};
-        var ver = '';
-        for (final line in cp.msg.split('\n')) {
-          final t = line.trim();
-          if (t.startsWith('CAP=')) caps[t.substring(4).trim()] = true;
-          if (t.startsWith('VERSION=')) ver = t.substring(8).trim();
-        }
-        if (caps.isNotEmpty) {
-          ctlCaps = caps;
-          gotCaps = true;
-        }
-        if (ver.isNotEmpty) scriptVersion = ver;
+        _capsProbed = true;
+        gotCaps = _applyCtlCaps(cp.msg);
       }
       if (!gotCaps) {
         final pr = await ssh.run(systemProbeCommand, timeout: const Duration(seconds: 15));
@@ -942,6 +969,30 @@ class AppState extends ChangeNotifier {
 
   /// 某条 ctl 命令在当前真机上是否存在（探针没取到时按缺省 false 处理）。
   bool hasCtl(String cmd) => ctlCaps[cmd] == true;
+
+  /// 解析 ctl caps（CAP=... / VERSION=...）并写入状态；返回是否拿到能力表。
+  bool _applyCtlCaps(String msg) {
+    final caps = <String, bool>{};
+    var ver = '';
+    for (final line in msg.split('\n')) {
+      final t = line.trim();
+      if (t.startsWith('CAP=')) caps[t.substring(4).trim()] = true;
+      if (t.startsWith('VERSION=')) ver = t.substring(8).trim();
+    }
+    if (caps.isNotEmpty) ctlCaps = caps;
+    if (ver.isNotEmpty) scriptVersion = ver;
+    return caps.isNotEmpty;
+  }
+
+  /// Docker 页自己探一次 ctl 能力（旧脚本包没有 caps / docker-overview → dockerUnsupported）。
+  Future<bool> _ensureDockerCaps() async {
+    if (hasCtl('docker-overview')) return true;
+    if (_capsProbed) return false;
+    _capsProbed = true;
+    final cp = await ctl.invoke('caps');
+    if (cp.ok) _applyCtlCaps(cp.msg);
+    return hasCtl('docker-overview');
+  }
 
   /// 重新拉日志源列表（只读）。
   Future<void> refreshLogSources() async {
@@ -1103,6 +1154,205 @@ class AppState extends ChangeNotifier {
       _notify();
       _runDeferred();
     }
+  }
+
+  // ---------- Docker 页 ----------
+
+  /// Docker 页刷新：只读 ctl `docker-overview`。旧脚本包（缺 caps / docker-overview）
+  /// 置 dockerUnsupported，页面提示升级；不会改动路由器任何容器。
+  Future<void> refreshDocker({bool quiet = false}) async {
+    if (!connected) return;
+    if (busy || connecting) {
+      if (quiet) _deferredRefresh.add('docker');
+      return;
+    }
+    final seq = ++_dockerSeq;
+    if (!quiet) {
+      busy = true;
+      dockerLoading = true;
+      dockerError = '';
+      _notify();
+    }
+    try {
+      final capsOk = await _ensureDockerCaps();
+      if (seq != _dockerSeq) return;
+      if (!capsOk) {
+        dockerUnsupported = true;
+        dockerLoaded = true;
+        dockerOverview = null;
+        dockerError = '';
+        dockerSync = DateTime.now();
+        return;
+      }
+      final r = await ctl.invoke('docker-overview');
+      if (seq != _dockerSeq) return;
+      if (r.state == 'unknown') {
+        dockerUnsupported = true;
+        dockerLoaded = true;
+        dockerOverview = null;
+        dockerError = '';
+        dockerSync = DateTime.now();
+        return;
+      }
+      final rep = DockerApiResult.fromCtl(r);
+      if (rep.ok) {
+        dockerOverview = DockerOverview.fromData(rep.data);
+        dockerUnsupported = false;
+        dockerLoaded = true;
+        dockerError = '';
+        dockerSync = DateTime.now();
+      } else {
+        dockerLoaded = true;
+        if (rep.code == 'E_UNSUPPORTED') {
+          dockerUnsupported = true;
+          dockerOverview = null;
+          dockerError = '';
+        } else {
+          dockerError = rep.message.isNotEmpty ? rep.message : '刷新 Docker 失败（${rep.code}）';
+          if (!quiet) toast('刷新 Docker 失败：$dockerError');
+        }
+      }
+    } on SshException catch (e) {
+      if (!ssh.connected) {
+        _lost(e.message);
+      } else if (!quiet) {
+        toast('刷新 Docker 失败：${e.message}');
+      }
+      if (seq == _dockerSeq) {
+        dockerError = e.message;
+        dockerLoaded = true;
+      }
+    } catch (e) {
+      if (seq == _dockerSeq) {
+        dockerError = '$e';
+        dockerLoaded = true;
+      }
+      if (!quiet) toast('刷新 Docker 失败：$e');
+    } finally {
+      if (seq == _dockerSeq) {
+        if (!quiet) busy = false;
+        dockerLoading = false;
+        _notify();
+      }
+      _runDeferred();
+    }
+  }
+
+  /// 重新探测 ctl 能力（主人刚做完脚本更新时用，不必先离开 Docker 页）。
+  Future<void> recheckDockerCaps() async {
+    if (!connected) return;
+    _capsProbed = false;
+    await refreshDocker();
+  }
+
+  /// Docker 写/读命令统一走 ctl：设置 busy、不自动重试（写操作由 ctl 执行一次）。
+  /// 只读命令的重试由 CtlClient.readOnlyCommands 决定（docker-logs 已加入）。
+  Future<DockerApiResult> _runDockerCtl(
+    String command, {
+    Duration timeout = const Duration(seconds: 45),
+  }) async {
+    if (!connected) return DockerApiResult.fail('E_OFFLINE', '还没连上软路由');
+    busy = true;
+    _notify();
+    try {
+      final r = await ctl.invoke(command, timeout: timeout);
+      return DockerApiResult.fromCtl(r);
+    } on SshException catch (e) {
+      lastError = e.message;
+      if (!ssh.connected) _lost(e.message);
+      final code = e.kind == 'timeout' ? 'E_TIMEOUT' : 'E_SSH';
+      return DockerApiResult.fail(code, e.message);
+    } catch (e) {
+      lastError = '$e';
+      return DockerApiResult.fail('E_DOCKER', '$e');
+    } finally {
+      busy = false;
+      _notify();
+      _runDeferred();
+    }
+  }
+
+  /// 容器日志（只读 ctl `docker-logs <name> <lines>`；脚本已消毒 ANSI/NUL 并取尾部 ≤32KiB）。
+  Future<DockerApiResult> dockerLogs(String name, {int lines = 200}) {
+    return _runDockerCtl('docker-logs $name $lines', timeout: const Duration(seconds: 25));
+  }
+
+  /// 生命周期操作：start / stop / restart（ctl `docker-action`）。写命令不自动重试。
+  Future<DockerApiResult> dockerAction(String name, String action) async {
+    final rep = await _runDockerCtl(
+      'docker-action $name $action',
+      timeout: const Duration(seconds: 45),
+    );
+    if (connected) await refreshDocker(quiet: true);
+    return rep;
+  }
+
+  /// 删除已停止容器（ctl `docker-remove`；运行中由脚本返回 E_STATE）。
+  Future<DockerApiResult> dockerRemove(String name) async {
+    final rep = await _runDockerCtl('docker-remove $name', timeout: const Duration(seconds: 40));
+    if (connected) await refreshDocker(quiet: true);
+    return rep;
+  }
+
+  /// 新建容器（ctl `docker-create <base64url>`；脚本不自动拉镜像；启动失败返回 E_START_FAILED 且保留容器）。
+  Future<DockerApiResult> dockerCreate(DockerCreateSpec spec) async {
+    if (spec.payloadBytes > 4096) {
+      return DockerApiResult.fail(
+        'E_BAD_ARG',
+        '新建配置超过 4096 字节（${spec.payloadBytes} 字节），请精简环境变量或挂载路径',
+      );
+    }
+    final rep = await _runDockerCtl(
+      'docker-create ${spec.encodeToken()}',
+      timeout: const Duration(seconds: 70),
+    );
+    if (connected) await refreshDocker(quiet: true);
+    return rep;
+  }
+
+  /// 删除镜像（ctl `docker-image-rm`；被使用 / 多标签由脚本返回 E_IN_USE，不强制 prune）。
+  Future<DockerApiResult> dockerImageRemove(String ref) async {
+    final rep = await _runDockerCtl('docker-image-rm $ref', timeout: const Duration(seconds: 40));
+    if (connected) await refreshDocker(quiet: true);
+    return rep;
+  }
+
+  /// 拉取镜像：SSH 直连 `/opt/grayrouter/bin/grayrouter-docker.sh pull <image>`（不经 ctl，
+  /// 600s 超时；单并发、不重试）。成功/失败都会刷新 overview；超时由 SshClient 断开连接并提示重连确认。
+  Future<DockerApiResult> dockerPull(String image) async {
+    final img = image.trim();
+    if (!connected) return DockerApiResult.fail('E_OFFLINE', '还没连上软路由');
+    final invalid = validateDockerImage(img);
+    if (invalid != null) return DockerApiResult.fail('E_BAD_ARG', invalid);
+    if (dockerPullBusy) return DockerApiResult.fail('E_BUSY', '已有镜像正在拉取：$dockerPullImage');
+    dockerPullBusy = true;
+    dockerPullImage = img;
+    _notify();
+    DockerApiResult rep;
+    try {
+      final r = await ssh.run(
+        '/opt/grayrouter/bin/grayrouter-docker.sh pull ${shellQuote(img)}',
+        timeout: const Duration(seconds: 600),
+      );
+      rep = DockerApiResult.fromSsh(r, fallbackCode: 'E_PULL_FAILED');
+    } on SshException catch (e) {
+      if (e.kind == 'timeout') {
+        rep = DockerApiResult.fail('E_TIMEOUT', '镜像拉取超时，连接已断开；重新连接后请刷新确认镜像是否已到');
+      } else {
+        rep = DockerApiResult.fail('E_SSH', '镜像拉取失败：${e.message}');
+      }
+      if (!ssh.connected) {
+        _lost(e.kind == 'timeout' ? '镜像拉取超时，连接已断开' : e.message);
+      }
+    } catch (e) {
+      rep = DockerApiResult.fail('E_PULL_FAILED', '镜像拉取失败：$e');
+    } finally {
+      dockerPullBusy = false;
+      dockerPullImage = '';
+      _notify();
+    }
+    if (connected) await refreshDocker(quiet: true);
+    return rep;
   }
 
   // ---------- 总览采样（页面挂载时启动，卸载时停止） ----------

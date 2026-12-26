@@ -33,7 +33,7 @@ class CtlClient {
     'roles-get', 'wanfail-get', 'dev-list', 'dhcp-leases', 'lease-list', 'dev-names', 'wifi-scan',
     'snapshot-list', 'backup-list', 'opt-status', 'sqm-get', 'sqm-stats', 'limit-list',
     'traffic-now', 'traffic-summary', 'traffic-report', 'cron-get', 'comp-list', 'comp-detail',
-    'time-status', 'diag', 'log-sources', 'log-tail', 'caps',
+    'time-status', 'diag', 'log-sources', 'log-tail', 'caps', 'docker-overview', 'docker-logs',
   };
 
   Future<void> _tail = Future<void>.value();

@@ -859,6 +859,30 @@ expect_reject "log-tail 空" "r log-tail"
 expect_contains "ctl 分派 diag" "$CTL" 'diag\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
 expect_contains "ctl 分派 log-tail" "$CTL" 'log-tail\)[[:space:]]+SCRIPT=/usr/local/bin/grayrouter-diagnose.sh'
 
+# ---- Docker 管理（docker-*）----
+expect_accept "docker-overview" "r docker-overview"
+expect_reject "docker-overview 多参数" "r docker-overview x"
+expect_accept "docker-logs 默认行数" "r docker-logs napcat"
+expect_accept "docker-logs 指定行数" "r docker-logs napcat 200"
+expect_reject "docker-logs 行数非法" "r docker-logs napcat 12a"
+expect_reject "docker-logs 路径穿越" "r docker-logs ../napcat"
+expect_reject "docker-logs 多参数" "r docker-logs napcat 100 extra"
+expect_accept "docker-action start" "r docker-action gr-test start"
+expect_accept "docker-action restart" "r docker-action gr-test restart"
+expect_reject "docker-action 非法动作" "r docker-action gr-test kill"
+expect_reject "docker-action 缺动作" "r docker-action gr-test"
+expect_accept "docker-remove" "r docker-remove gr-test"
+expect_reject "docker-remove 多参数" "r docker-remove gr-test --force"
+expect_accept "docker-create token" "r docker-create eyJ2IjoxLCJuYW1lIjoiZ3ItdGVzdCJ9"
+expect_reject "docker-create 带等号" "r docker-create eyJ2IjoxfQ=="
+expect_accept "docker-image-rm tag" "r docker-image-rm busybox:latest"
+expect_accept "docker-image-rm id" "r docker-image-rm 5b3a7e9d0c1f"
+expect_reject "docker-image-rm 路径穿越" "r docker-image-rm ../busybox"
+expect_contains "ctl 分派 docker-overview" "$CTL" 'docker-overview\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh'
+expect_contains "ctl 分派 docker-create" "$CTL" 'docker-create\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh'
+expect_contains "ctl 分派 docker-image-rm" "$CTL" 'docker-image-rm\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh'
+expect_contains "package-files 含 docker 脚本" "$ROOT/Ubuntuflie/package-files.txt" '^bin/grayrouter-docker\.sh$'
+
 # ---- 能力发现 caps ----
 expect_accept "caps" "r caps"
 expect_reject "caps 多参数" "r caps x"

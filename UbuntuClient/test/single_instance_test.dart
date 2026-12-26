@@ -1,0 +1,42 @@
+// 单实例互斥体：Windows 下同名第二次获取失败，释放后可重新获取；非 Windows 放行。
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ubuntu_soft_router/core/single_instance.dart';
+
+void main() {
+  test('命名互斥体阻止第二次获取，释放后可再次获取', () async {
+    if (!Platform.isWindows) return;
+    final name =
+        r'Local\UsrSingleInstanceTest-' '$pid-${DateTime.now().microsecondsSinceEpoch}';
+    final first = SingleInstance(mutexName: name, waitForWindow: false);
+    final second = SingleInstance(mutexName: name, waitForWindow: false);
+    try {
+      expect(await first.tryAcquire(), isTrue);
+      expect(first.held, isTrue);
+      expect(await second.tryAcquire(), isFalse);
+      expect(second.held, isFalse);
+      first.release();
+      expect(first.held, isFalse);
+      expect(await second.tryAcquire(), isTrue);
+      expect(second.held, isTrue);
+    } finally {
+      first.release();
+      second.release();
+    }
+  });
+
+  test('不同互斥体名互不影响', () async {
+    if (!Platform.isWindows) return;
+    final base = '$pid-${DateTime.now().microsecondsSinceEpoch}';
+    final a = SingleInstance(mutexName: r'Local\UsrSingleInstanceTest-A-' + base, waitForWindow: false);
+    final b = SingleInstance(mutexName: r'Local\UsrSingleInstanceTest-B-' + base, waitForWindow: false);
+    try {
+      expect(await a.tryAcquire(), isTrue);
+      expect(await b.tryAcquire(), isTrue);
+    } finally {
+      a.release();
+      b.release();
+    }
+  });
+}

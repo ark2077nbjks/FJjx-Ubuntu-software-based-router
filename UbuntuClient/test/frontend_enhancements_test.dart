@@ -11,6 +11,14 @@ void main() {
     expect(CtlClient.isReadOnly('dev-block aa:bb:cc:dd:ee:ff'), isFalse);
     expect(CtlClient.isReadOnly('lease-apply'), isFalse);
     expect(CtlClient.isReadOnly('guard-ok'), isFalse);
+
+    // Docker（批次 2）：只读 overview/logs 可重试；写操作首 token 不匹配只读表，绝不自动重试。
+    expect(CtlClient.isReadOnly('docker-overview'), isTrue);
+    expect(CtlClient.isReadOnly('docker-logs napcat 200'), isTrue);
+    expect(CtlClient.isReadOnly('docker-action napcat restart'), isFalse);
+    expect(CtlClient.isReadOnly('docker-remove gr-test'), isFalse);
+    expect(CtlClient.isReadOnly('docker-create eyJ2IjoxfQ'), isFalse);
+    expect(CtlClient.isReadOnly('docker-image-rm busybox:latest'), isFalse);
   });
 
   test('GrWindowGeometry.fromJson：合法几何通过、坏数据/过小被拒', () {

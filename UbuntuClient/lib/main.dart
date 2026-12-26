@@ -1,12 +1,13 @@
 // Ubuntu Soft Router 入口：加载配置 → prism_ui（FlClash 同款液态玻璃）外壳。
 import 'dart:async';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File, Platform, exit;
 
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/app_state.dart';
+import 'core/single_instance.dart';
 import 'core/window_state.dart';
 import 'ui/l10n.dart';
 import 'ui/shell.dart';
@@ -14,6 +15,11 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 单实例：已在运行则唤醒已有窗口并退出，避免重复打开。
+  final singleInstance = SingleInstance();
+  if (!await singleInstance.tryAcquire()) {
+    exit(0);
+  }
   // F4（B6）：无边框窗口 + 恢复上次窗口几何（失败自退系统标题栏）。
   await initGrWindow();
   final state = await AppState.create();
@@ -63,19 +69,64 @@ Future<void> _minimizeProbe(AppState state) async {
   } catch (_) {}
 }
 
-class UsrApp extends StatelessWidget {
+ThemeMode _flutterThemeMode(GrThemeMode mode) => switch (mode) {
+      GrThemeMode.dark => ThemeMode.dark,
+      GrThemeMode.light => ThemeMode.light,
+      GrThemeMode.system => ThemeMode.system,
+    };
+
+class UsrApp extends StatefulWidget {
   final AppState state;
   final int initialPage;
   const UsrApp({super.key, required this.state, this.initialPage = 0});
+
+  @override
+  State<UsrApp> createState() => _UsrAppState();
+}
+
+class _UsrAppState extends State<UsrApp> {
+  static final ThemeData _lightTheme = buildGrTheme(Brightness.light);
+  static final ThemeData _darkTheme = buildGrTheme(Brightness.dark);
+
+  late GrThemeMode _themeMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeMode = widget.state.themeMode;
+    widget.state.addListener(_onStateChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant UsrApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.state != widget.state) {
+      oldWidget.state.removeListener(_onStateChanged);
+      widget.state.addListener(_onStateChanged);
+      _themeMode = widget.state.themeMode;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  /// 只有主题模式变化才重建 PrismApp；采样/刷新等数据通知不牵动根应用。
+  void _onStateChanged() {
+    final mode = widget.state.themeMode;
+    if (mode != _themeMode && mounted) setState(() => _themeMode = mode);
+  }
 
   @override
   Widget build(BuildContext context) {
     return PrismApp(
       title: 'Ubuntu Soft Router',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      theme: buildGrTheme(Brightness.dark),
-      darkTheme: buildGrTheme(Brightness.dark),
+      themeMode: _flutterThemeMode(_themeMode),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -93,7 +144,7 @@ class UsrApp extends StatelessWidget {
           child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
         );
       },
-      home: Shell(state: state, initialIndex: initialPage),
+      home: Shell(state: widget.state, initialIndex: widget.initialPage),
     );
   }
 }

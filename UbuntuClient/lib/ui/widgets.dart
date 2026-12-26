@@ -7,6 +7,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'glyphs.dart';
+import 'theme.dart';
 
 /// 语义色调：成功 / 警告 / 失败 / 信息 / 中性 / 主色。
 enum GrTone { ok, warn, fail, info, neutral, primary }
@@ -222,7 +223,7 @@ class PageScroll extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       key: storageKey == null ? null : PageStorageKey<String>(storageKey!),
-      padding: const EdgeInsets.fromLTRB(24, 6, 28, 34),
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 34),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
@@ -556,7 +557,7 @@ class _SideSheetHostState extends State<SideSheetHost> {
                   child: ModalBarrier(
                     dismissible: true,
                     onDismiss: close,
-                    color: const Color(0x66000000),
+                    color: GrThemeTokens.of(context).sheetBarrier,
                     semanticsLabel: '关闭详情面板',
                   ),
                 ),

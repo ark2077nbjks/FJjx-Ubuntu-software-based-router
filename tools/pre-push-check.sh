@@ -44,7 +44,8 @@ fi
 
 # ---------- 2. 无关项目 ----------
 sec "2/6 无关项目提及"
-HITS=$(git grep -inE "(mybot|napcat|qq[._-]?bot|灰风|onebot|go-cqhttp)" -- . "$SELF" 2>/dev/null | grep -v "^Binary" | head -8)
+# napcat 是路由器上既有 Docker 容器之一（Docker 页会举例/测试引用），不再视为无关项目。
+HITS=$(git grep -inE "(mybot|qq[._-]?bot|灰风|onebot|go-cqhttp)" -- . "$SELF" 2>/dev/null | grep -v "^Binary" | head -8)
 if [ -n "$HITS" ]; then
     fail "发现无关项目提及（QQ bot 属独立项目）："
     echo "$HITS" | sed 's/^/         /'

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'appearance.dart';
+
 /// 连接配置（落盘到 exe 同目录 config.json；密码不落盘）。
 class AppConfig {
   String host;
@@ -8,6 +10,7 @@ class AppConfig {
   String user;
   String keyPath;
   bool autoConnect; // 启动时自动连接（config.json 的 autoConnect）
+  String themeMode; // 外观模式：dark / light / system（缺省 dark，保持旧界面）
 
   /// 仅内存，不写进 config.json。
   String password;
@@ -18,6 +21,7 @@ class AppConfig {
     this.user = '',
     this.keyPath = '',
     this.autoConnect = false,
+    this.themeMode = 'dark',
     this.password = '',
   });
 
@@ -27,6 +31,7 @@ class AppConfig {
         'user': user,
         'keyPath': keyPath,
         'autoConnect': autoConnect,
+        'themeMode': grThemeModeFromStorage(themeMode).storageKey,
       };
 
   factory AppConfig.fromJson(Map<String, dynamic> m) => AppConfig(
@@ -35,6 +40,7 @@ class AppConfig {
         user: (m['user'] ?? '').toString(),
         keyPath: (m['keyPath'] ?? '').toString(),
         autoConnect: m['autoConnect'] == true,
+        themeMode: grThemeModeFromStorage(m['themeMode']).storageKey,
       );
 
   static File get _file =>

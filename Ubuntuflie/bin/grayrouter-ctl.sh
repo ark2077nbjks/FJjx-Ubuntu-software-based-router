@@ -102,6 +102,22 @@ validate_request() {
     comp-detail|comp-enable|comp-disable|comp-reinstall|comp-remove)
       [[ "$rest" =~ ^[a-z][a-z0-9-]{1,31}$ ]] ;;
     comp-call) valid_comp_call "$rest" ;;
+    docker-overview) [ -z "$rest" ] ;;
+    docker-logs)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -z "${extra:-}" ] && [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$ ]] &&
+        { [ -z "${b:-}" ] || [[ "$b" =~ ^[0-9]{1,3}$ ]]; } ;;
+    docker-action)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        [[ "$a" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$ ]] &&
+        [[ "$b" =~ ^(start|stop|restart)$ ]] ;;
+    docker-remove)
+      [[ "$rest" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$ ]] ;;
+    docker-create)
+      [ "${#rest}" -ge 16 ] && [ "${#rest}" -le 6000 ] && [[ "$rest" =~ ^[A-Za-z0-9_-]+$ ]] ;;
+    docker-image-rm)
+      [[ "$rest" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,200}$ ]] ;;
     backup-export|backup-restore)
       [[ "$rest" =~ ^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$ ]] ;;
     script-update)
@@ -398,6 +414,13 @@ case "$cmd" in
     cid=${rest%% *}
     cargs=${rest#* }
     SCRIPT="/opt/grayrouter/components/$cid/cli.sh"; ARGS="$cargs"; DEVCAP=1 ;;
+  # ---- Docker 管理（grayrouter-docker.sh：不重启 dockerd、不自动 prune、不删 volume）----
+  docker-overview) SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="overview"; DEVCAP=1 ;;
+  docker-logs)     SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="logs $rest"; DEVCAP=1 ;;
+  docker-action)   SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="action $rest"; DEVCAP=1 ;;
+  docker-remove)   SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="remove $rest"; DEVCAP=1 ;;
+  docker-create)   SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="create $rest"; DEVCAP=1 ;;
+  docker-image-rm) SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="image-rm $rest"; DEVCAP=1 ;;
   *)
     write_res "unknown" 64 "不认识的命令：$cmd"
     log "拒绝：$cmd"
