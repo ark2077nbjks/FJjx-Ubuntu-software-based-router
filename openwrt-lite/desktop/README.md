@@ -216,8 +216,9 @@ flutter build apk --release          # 产物 build\app\outputs\flutter-apk\app-
 ```
 
 - **Flutter SDK 路径必须是 ASCII**：Android 的 Flutter Gradle 插件用 ISO-8859-1 读 `local.properties`，SDK 路径含中文/全角字符时 Gradle 报 `native_plugin_loader.gradle.kts ... does not exist`。用 `subst X: "<Flutter SDK 路径>"` 后用 `X:\bin\flutter.bat build apk --release` 即可（`android/settings.gradle.kts` 已按 UTF-8 读 `local.properties`；`android/gradle.properties` 已关 Kotlin 增量编译，避开 Windows 上 `Could not close incremental caches`）。
-- Android 端与 Windows 的差异：配置/偏好/凭据在应用私有目录（`path_provider`，凭据存私有 `credentials.json`）；私钥用系统文件选择器选后复制到私有目录；导出配置写到应用外部目录 `Android/data/<包名>/files/export/`（`file_selector_android` 未实现保存对话框）；「软件更新」只打开发布页，APK 由用户手动安装；窗口相关（`window_manager`）在 Android 上全部跳过。
-- `android/app/build.gradle.kts` 的 release 暂用 debug 签名（Flutter 模板默认），正式发布前换成自己的签名。
+- Android 端与 Windows 的差异：配置/偏好/凭据在应用私有目录（`path_provider`，凭据存私有 `credentials.json`）；私钥用系统文件选择器选后复制到私有目录；导出配置写到应用外部目录 `Android/data/<包名>/files/export/`（`file_selector_android` 未实现保存对话框）；窗口相关（`window_manager`）在 Android 上全部跳过。
+- 安卓一键更新：Release 带 `grayrouter-desk-<版本>-android.apk`（及其 `.sha256`）时，更新页查到新版后点「下载并更新」→ App 下载 APK、sha256 校验、调系统安装器弹安装界面（首次需允许「安装未知应用」，会先跳系统设置）；没带 APK 的版本仍走「打开发布页下载」手动安装。CI 的 `android` job 负责出 APK 资产（`python tool/pack_release.py --android`）。
+- 发布签名固定为仓库内公用 keystore（`android/keystore/grayrouter-release.jks`，本地与 CI 共用，密码见该目录 README）：安卓一键更新要求新旧 APK 同一签名，**不要替换它**，否则已装旧版无法覆盖升级。
 
 注意：
 

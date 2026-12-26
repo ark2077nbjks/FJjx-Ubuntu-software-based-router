@@ -337,6 +337,28 @@ void main() {
     test('资产命名约定（与发版脚本一致）', () {
       expect(setupAssetName('0.8.0'), 'grayrouter-desk-0.8.0-windows-x64-setup.exe');
       expect(setupShaAssetName('0.8.0'), 'grayrouter-desk-0.8.0-windows-x64-setup.exe.sha256');
+      expect(apkAssetName('0.9.1.3'), 'grayrouter-desk-0.9.1.3-android.apk');
+      expect(apkShaAssetName('0.9.1.3'), 'grayrouter-desk-0.9.1.3-android.apk.sha256');
+    });
+
+    test('挑选逻辑：带安卓 APK 资产的正式版会带出 apk/apkSha256（安卓一键更新用）', () {
+      final list = [
+        rel(tag: 'openwrt-lite-v0.9.1.3', assets: [setupAssetName('0.9.1.3'), setupShaAssetName('0.9.1.3')]),
+        rel(tag: 'openwrt-lite-v0.9.1.4', assets: [
+          setupAssetName('0.9.1.4'),
+          setupShaAssetName('0.9.1.4'),
+          apkAssetName('0.9.1.4'),
+          apkShaAssetName('0.9.1.4'),
+        ]),
+      ];
+      final pick = pickLatestDesktopRelease(list)!;
+      expect(pick.version, '0.9.1.4');
+      expect(pick.apk?.name, 'grayrouter-desk-0.9.1.4-android.apk');
+      expect(pick.apkSha256?.name, 'grayrouter-desk-0.9.1.4-android.apk.sha256');
+      // 旧版本没带 APK：字段为 null（安卓端退回「打开发布页下载」）
+      final old = pickLatestDesktopRelease(list.take(1).toList())!;
+      expect(old.apk, isNull);
+      expect(old.apkSha256, isNull);
     });
 
     test('解析 .sha256 文件', () {

@@ -390,7 +390,7 @@ class DeskUpdateCard extends StatelessWidget {
                   ),
                   StatusPill(
                     d.canSelfUpdate
-                        ? '安装版 · 可一键更新'
+                        ? (Platform.isAndroid ? '安卓版 · 可一键更新' : '安装版 · 可一键更新')
                         : (Platform.isAndroid ? '安卓版 · 打开发布页' : '便携版 · 打开发布页'),
                     tone: d.canSelfUpdate ? GrTone.ok : GrTone.info,
                   ),
@@ -471,7 +471,7 @@ class DeskUpdateCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               Platform.isAndroid
-                  ? '安卓版需手动下载安装；点「打开发布页下载」获取新版 APK。'
+                  ? '这个版本没有发布安卓安装包：点「打开发布页下载」手动安装。'
                   : '便携版需手动下载安装；使用安装版后即可一键更新。',
               style: bodyStyle,
             ),
@@ -532,7 +532,7 @@ class DeskUpdateCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '正在安装，完成后会自动重启。',
+                  Platform.isAndroid ? '已弹出系统安装界面：点「安装」完成更新。' : '正在安装，完成后会自动重启。',
                   style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: cs.onSurface),
                 ),
               ),
