@@ -6,7 +6,7 @@
 
 ## Ubuntu Soft Router 客户端 1.55.7 + GrayRouter 脚本包 1.59.0 · 2026-12-27
 
-> 批次 3：QQBot 管理（复用成熟开源 AstrBot 容器 + NapCat OneBot 接线；不自研 bot 引擎）。客户端 1.55.7+1、脚本包 1.59.0；新增第 9 页「QQBot」。本条目发布后由 Release 流水线补充资产哈希与 run 记录。
+> 批次 3：QQBot 管理（复用成熟开源 AstrBot 容器 + NapCat OneBot 接线；不自研 bot 引擎）。客户端 1.55.7+1、脚本包 1.59.0；新增第 9 页「QQBot」。已发布（2026-12-27）：GitHub Release `v1.55.7`（全局 Latest，tag `b053e26`；Release 流水线 run `52054312985` success，Ubuntu Client CI run `52054306666` success；资产 `UbuntuSoftRouter-1.55.7-windows-x64.zip` 13,494,670 B sha256 `0e0642c1179e4d71218eea248614dac471a78f0b8004c7fa9db3da6938b76bba`、`GrayRouter-1.59.0.zip` 6,650,767 B sha256 `5da15076f19fd0e454f0baacb6fb4ad4c396d201fafecf2f8d0115fd1d27756a`、`SHA256SUMS`、`release-v1.55.7.md`；预发布 `scriptpack-v1.59.0` 资产同哈希）。仍待主人：AstrBot 面板改密并创建/启用 OneBot v11 适配器、NapCat 扫码登录、点「连接 OneBot」完成真实收发链路，以及客户端 QQBot 页目视/点击验收。
 
 ### 脚本包 1.59.0（已签名并真机部署）
 
@@ -14,7 +14,7 @@
 - 事务与安全：install 预检（实例名/端口/镜像已存在/磁盘 ≥3GiB）→ 生成实例 compose（`no-new-privileges`、内存上限、绑定 `0.0.0.0:<WebUI>`、独立 bridge 网络、数据卷挂载，`docker compose up -d --pull never --no-build` 快速返回）→ state 原子写（`.bak` 保留最近合法状态）；`qqbot-install` 的 base64url JSON 16–6000 字符、`backend-control` 仅 start/stop/restart、`restore` 备份名严格正则；AstrBot 摘要只读白名单，不返回 API Key；NapCat 仅维护受管条目 `grayrouter-astrbot`（保留 `nb2`/未知字段、写入前备份、原子写；连接前 `curl` 预检 `AstrBot:6199/ws`，失败不改配置；重启 NapCat 一次失败恢复备份并报错）；备份保留最近 5 份并支持恢复失败自动回滚；卸载默认保留数据（可选 purge 由 CLI 支持）。
 - 兼容/修复：脚本包部署映射补齐 `lib/qqbot/manifests/*.json`，`_installed_targets`/快照/恢复覆盖嵌套 `lib/qqbot`（旧快照兼容）；`_atomic_write` 与更新创建目录保持 755（面板账号直连自测可读）；`install.sh` 全新安装复制 `lib/qqbot`；`tools/sign_release.py` 加纯标准库 Ed25519 签名回退（无 `cryptography` 环境也可签名，与内置纯标准库验签同源）；AstrBot 4.30.x 带 UTF-8 BOM 的 `cmd_config.json` 摘要解析兼容；直连 `logs` 在读不到 root 0600 state 时跳过状态校验。
 - **升级注意**：从 ≤1.58.0 升级到 1.59.0 需执行两遍脚本更新——旧 scriptpack 不认识 `lib/qqbot/manifests/*.json` 且目录会建成 0700，第一遍先换 scriptpack 自身，第二遍才铺清单并修正目录为 755；1.59.0 起一次即可。
-- 真机（2026-12-27，192.168.60.1）：经 ctl `script-update preview` → `apply --dry-run` 升级到 1.59.0（自动快照 `scripts-20261227_034744_pre-update-1798343264474874356.tar.gz`，可 `script-rollback previous` 回滚）；caps 103 条含 13 条 qqbot；`qqbot-catalog` 返回 astrbot 清单，`qqbot-status` 返回 NapCat/实例状态；镜像 `soulter/astrbot:v4.30.5` 直连拉取成功（2.91 GB，主源 85.5s，未用镜像站）；`qqbot-install` 成功，容器 `grayrouter-qqbot-astrbot` 运行中、`0.0.0.0:6185` 可达（HTTP 200），状态摘要可读；`qqbot-onebot-connect` 预检失败路径返回 `E_ONEBOT_UNREACHABLE` 且未改 NapCat 配置（等待在 AstrBot 面板创建 OneBot v11 适配器后连真实链路）。初始用户名 `astrbot`，初始密码由 AstrBot 首次启动日志打印（本机 2026-12-27 为 `8426GcrQ05zq2ZwLbMnhi8ov`，登录后请修改）；NapCat QQ 登录待主人扫码（WebUI `http://192.168.60.1:6099/webui/`，token 在 QQBot 页可复制）。
+- 真机（2026-12-27，192.168.60.1）：经 ctl `script-update preview` → `apply --dry-run` 升级到 1.59.0（自动快照 `scripts-20261227_034744_pre-update-1798343264474874356.tar.gz`，可 `script-rollback previous` 回滚）；caps 103 条含 13 条 qqbot；`qqbot-catalog` 返回 astrbot 清单，`qqbot-status` 返回 NapCat/实例状态；镜像 `soulter/astrbot:v4.30.5` 直连拉取成功（2.91 GB，主源 85.5s，未用镜像站）；`qqbot-install` 成功，容器 `grayrouter-qqbot-astrbot` 运行中、`0.0.0.0:6185` 可达（HTTP 200），状态摘要可读；`qqbot-backend-backup` / `qqbot-backend-restore` 真机实测通过（`astrbot-20261227-120953.tar.gz` 21,122 B，恢复后 WebUI 仍 HTTP 200）；`qqbot-onebot-connect` 预检失败路径返回 `E_ONEBOT_UNREACHABLE` 且未改 NapCat 配置（等待在 AstrBot 面板创建 OneBot v11 适配器后连真实链路）。初始用户名 `astrbot`，初始密码由 AstrBot 首次启动日志打印（本机 2026-12-27 为 `8426GcrQ05zq2ZwLbMnhi8ov`，登录后请修改）；NapCat QQ 登录待主人扫码（WebUI `http://192.168.60.1:6099/webui/`，token 在 QQBot 页可复制）。
 
 ### 桌面客户端（1.55.7+1）
 
