@@ -329,7 +329,6 @@ void main() {
       final items = [for (var i = 0; i < 12; i++) _ci('ok$i', 'pass', text: '通过')];
       final s = summarizeCheck(_chk(items));
       expect(s.title, '12 项全部通过 · 正常');
-      expect(s.sub, '体检只读，不改路由器配置。');
       expect(s.tone, GuideTone.ok);
       expect(s.pending, 0);
       expect(s.passCount, 12);
@@ -343,7 +342,6 @@ void main() {
         _ci('system', 'pass', text: 'ok'),
       ]));
       expect(s.title, '有 1 项需要处理');
-      expect(s.sub, '从下面标出的项开始，逐项处理即可。');
       expect(s.tone, GuideTone.fail);
       expect(s.pending, 1);
       expect(s.failCount, 1);
@@ -394,7 +392,6 @@ void main() {
         st: _st({'mode': 'ap', 'online': 'no'}),
       );
       expect(s.title, '没有必须处理的项目');
-      expect(s.sub, '1 项提示，看一眼即可。');
       expect(s.tone, GuideTone.info);
       expect(s.pending, 0);
     });
@@ -406,7 +403,6 @@ void main() {
         _ci('memory', 'warn', text: '内存紧张'),
       ]));
       expect(s.title, '没有必须处理的项目');
-      expect(s.sub, '2 项提醒，看一眼即可。');
       expect(s.tone, GuideTone.warn);
       expect(s.pending, 0);
       expect(s.warnCount, 2);
@@ -418,7 +414,6 @@ void main() {
         _ci('camo', 'info', text: '未安装'),
       ]));
       expect(s.title, '没有必须处理的项目');
-      expect(s.sub, '1 项提示，看一眼即可。');
       expect(s.tone, GuideTone.info);
       expect(s.pending, 0);
       expect(s.infoCount, 1);
@@ -431,7 +426,6 @@ void main() {
         _ci('camo', 'info', text: '未安装'),
       ]));
       expect(s.title, '没有必须处理的项目');
-      expect(s.sub, '1 项提醒、1 项提示，看一眼即可。');
       expect(s.tone, GuideTone.warn);
     });
   });

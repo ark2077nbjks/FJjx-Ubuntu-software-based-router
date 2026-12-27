@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 暴露的目录：App 缓存目录（下载的更新 APK 放在 getTemporaryDirectory() 即 cacheDir 下）。 -->
+<paths>
+    <cache-path name="cache" path="." />
+</paths>

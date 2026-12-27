@@ -1,10 +1,12 @@
-// Windows 凭据管理器（Credential Manager）薄封装：密码不落明文配置文件。
-// 仅 Windows 生效；其它平台返回 false/null（由界面提示仅本次有效）。
+// 凭据存储薄封装：Windows 用凭据管理器（Credential Manager）；Android 用应用私有目录文件
+// （应用沙箱内，仅本应用可读）。其它平台返回 false/null（由界面提示仅本次有效）。
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+
+import 'config.dart';
 
 final class _CredentialW extends Struct {
   @Uint32()
@@ -46,7 +48,36 @@ class CredStore {
   static _CredFreeDart? _free;
   static bool _tried = false;
 
-  static bool get supported => Platform.isWindows;
+  static bool get supported => Platform.isWindows || Platform.isAndroid;
+
+  // ---------------- Android：应用私有目录文件（/data/.../files/credentials.json） ----------------
+
+  static File _androidFile() => File('${AppConfig.dirPath}${Platform.pathSeparator}credentials.json');
+
+  static Map<String, String> _androidLoad() {
+    try {
+      final f = _androidFile();
+      if (!f.existsSync()) return {};
+      final j = jsonDecode(f.readAsStringSync());
+      if (j is Map) {
+        return {for (final e in j.entries) '${e.key}': '${e.value}'};
+      }
+    } catch (_) {
+      // 文件损坏时当空表（下次写入重建）
+    }
+    return {};
+  }
+
+  static bool _androidSave(Map<String, String> m) {
+    try {
+      final f = _androidFile();
+      if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
+      f.writeAsStringSync(jsonEncode(m));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static bool _ensure() {
     if (Platform.isWindows == false) return false;
@@ -69,6 +100,11 @@ class CredStore {
 
   /// 写入/更新一条通用凭据；成功返回 true。
   static bool write(String target, String secret) {
+    if (Platform.isAndroid) {
+      final m = _androidLoad();
+      m[target] = secret;
+      return _androidSave(m);
+    }
     if (!_ensure()) return false;
     final targetPtr = target.toNativeUtf16();
     final userPtr = 'GrayRouterDesk'.toNativeUtf16();
@@ -105,6 +141,7 @@ class CredStore {
 
   /// 读取凭据；不存在或失败返回 null。
   static String? read(String target) {
+    if (Platform.isAndroid) return _androidLoad()[target];
     if (!_ensure()) return null;
     final targetPtr = target.toNativeUtf16();
     final credPtrPtr = calloc<Pointer<_CredentialW>>();
@@ -133,6 +170,11 @@ class CredStore {
   }
 
   static void delete(String target) {
+    if (Platform.isAndroid) {
+      final m = _androidLoad();
+      if (m.remove(target) != null) _androidSave(m);
+      return;
+    }
     if (!_ensure()) return;
     final targetPtr = target.toNativeUtf16();
     try {

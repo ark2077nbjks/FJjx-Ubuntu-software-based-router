@@ -22,7 +22,7 @@ class CheckPage extends StatelessWidget {
     if (!state.connected) {
       return const PageScroll(
         children: [
-          EmptyHint(glyph: AppGlyphs.wifiOff, title: '尚未连接路由器', desc: '连接成功后才会显示配置体检结果。'),
+          EmptyHint(glyph: AppGlyphs.wifiOff, title: '尚未连接路由器', desc: '连接成功后才会显示体检结果。'),
         ],
       );
     }
@@ -33,7 +33,7 @@ class CheckPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '基础组件未安装',
-            desc: '请先到「仪表盘」上传安装包并安装 OpenWrt Lite，再回来体检。',
+            desc: '请先到「仪表盘」安装基础组件。',
             action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去仪表盘安装')),
           ),
         ],
@@ -47,7 +47,7 @@ class CheckPage extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.verified,
             title: '暂无体检结果',
-            desc: '体检只读，不改路由器配置。点下面按钮在路由器上执行一次体检。',
+            desc: '点下面按钮执行一次体检。',
             action: FilledButton.icon(
               onPressed: state.busy ? null : state.refresh,
               icon: GlyphIcon(AppGlyphs.refresh, size: 17),
@@ -93,13 +93,6 @@ class CheckPage extends StatelessWidget {
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      summary.sub,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
-                    ),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
@@ -144,16 +137,6 @@ class CheckPage extends StatelessWidget {
               onAction: (a) => runGuideAction(context, state, a, navigate: onNavigate),
             ),
           ),
-        const SizedBox(height: 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(
-            '体检只读，不改路由器配置；「不足」会让结论变成配置不够用，「警告」只做提醒。',
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: cs.outline, height: 1.55),
-          ),
-        ),
       ],
     );
   }

@@ -1,6 +1,8 @@
 // 软件更新面板（0.7.7 并入日志页；0.8.0 加桌面端在线更新）：
 //   1) 桌面端在线更新（GrayRouter Desk 自身，经 GitHub Releases，不依赖路由器连接）
 //   2) 路由器端更新（版本对比 → 上传内置包 → component update，保留配置）
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -41,7 +43,7 @@ class UpdatePanel extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '尚未连接路由器',
-            desc: state.connError ?? '更新需要先连接路由器：请确认电脑已连到路由器网络，并在「设置」里填好地址与凭据。',
+            desc: state.connError ?? '请先连接路由器。',
             action: FilledButton.icon(
               onPressed: state.connecting ? null : () => state.connect(),
               icon: GlyphIcon(AppGlyphs.link, size: 18),
@@ -58,7 +60,7 @@ class UpdatePanel extends StatelessWidget {
           EmptyHint(
             glyph: AppGlyphs.cloudDownload,
             title: '路由器端尚未安装 OpenWrt Lite',
-            desc: '先到「仪表盘」点「上传安装包并安装」，把内置安装包装到路由器上；之后就可以在这里做版本更新。',
+            desc: '先到「仪表盘」安装基础组件。',
             action: FilledButton(onPressed: () => onNavigate(0), child: const Text('去仪表盘安装')),
           ),
         ],
@@ -80,25 +82,25 @@ class UpdatePanel extends StatelessWidget {
       tone = GrTone.warn;
     } else if (routerVer == pkgVer) {
       title = '版本一致：v$pkgVer';
-      desc = '路由器端已经是最新版本，无需更新。若程序文件需要修复，可用「强制重装 / 修复」。';
+      desc = '';
       tone = GrTone.ok;
     } else if (routerVer.isEmpty || routerVer == 'unknown' || routerVer == 'na') {
       title = '路由器端版本未知 → v$pkgVer';
-      desc = '可直接上传内置安装包并安装。';
+      desc = '';
       tone = GrTone.info;
     } else {
       final cmp = compareVersion(pkgVer, routerVer);
       if (cmp != null && cmp > 0) {
         title = '可更新：v$routerVer → v$pkgVer';
-        desc = '上传内置安装包并更新，深澜账号与基础配置全部保留。';
+        desc = '';
         tone = GrTone.info;
       } else if (cmp != null && cmp < 0) {
         title = '安装包比路由器端旧：v$pkgVer < v$routerVer';
-        desc = '通常说明桌面端比路由器端旧。确认要降级覆盖请用「强制重装 / 修复」。';
+        desc = '桌面端比路由器端旧，可用「强制重装 / 修复」覆盖。';
         tone = GrTone.warn;
       } else {
         title = '版本不一致：路由器端 v$routerVer，安装包 v$pkgVer';
-        desc = '可直接上传更新（版本守卫会校验安装包版本）。';
+        desc = '';
         tone = GrTone.info;
       }
     }
@@ -152,13 +154,15 @@ class UpdatePanel extends StatelessWidget {
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      desc,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
-                    ),
+                    if (desc.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        desc,
+                        style: AppTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -194,18 +198,6 @@ class UpdatePanel extends StatelessWidget {
           const SizedBox(height: 16),
           InfoBanner(state.lastUpdateError!, tone: GrTone.fail, glyph: AppGlyphs.error),
         ],
-        const SizedBox(height: 18),
-        const SectionTitle('更新流程（全部由路由器端执行）', glyph: AppGlyphs.layers),
-        const _FlowCard(
-          steps: [
-            (AppGlyphs.cloudDownload, '上传内置安装包', '桌面端把内置的 openwrt-lite.tar.gz 通过 SSH 传到 /tmp/gr-pkg 并解包，完成后自动清理。'),
-            (AppGlyphs.verified, '版本守卫', 'component update 校验安装包 VERSION 与 --expect-version 是否一致；错误版本、降级会被拒绝（--force 可覆盖）。'),
-            (AppGlyphs.memory, 'overlay 空间预检', '按组件表估算所需空间，不足时直接拒绝，避免装到一半失败。'),
-            (AppGlyphs.layers, '逐组件安装', '按已安装组件逐个执行 install.sh；保留 srun.yaml 账号配置与 config，旧程序备份到 backup-install-*。'),
-            (AppGlyphs.sync, '恢复服务', '更新后自动恢复伪装层（camo on）与自动认证守护（grayrouter-srun 服务）。'),
-            (AppGlyphs.checkCircle, 'sha256 校验', '按 /etc/grayrouter-owrt/manifest.sha256 校验 6 个程序文件，结果随更新结果一起返回。'),
-          ],
-        ),
       ],
     );
   }
@@ -216,8 +208,8 @@ class UpdatePanel extends StatelessWidget {
       context,
       title: force ? '强制重装 / 修复' : '上传并更新',
       message: force
-          ? '将把内置安装包 v$pkgVer 重新覆盖安装到路由器（保留配置与账号），用于修复程序文件损坏或同版本重装。\n\n过程中请不要断电或关闭程序。'
-          : '将把内置安装包 v$pkgVer 上传到路由器并执行 component update：\n\n· 保留深澜账号配置 srun.yaml 与基础配置 config\n· 旧程序文件备份到 /etc/grayrouter-owrt/backup-install-*\n· 不修改网络 / IP / Wi-Fi / 运行模式\n· 更新后自动恢复伪装层与自动认证守护\n\n过程中请不要断电或关闭程序。',
+          ? '将用内置安装包 v$pkgVer 覆盖安装到路由器（保留配置与账号）。\n\n期间请不要断电或关闭程序。'
+          : '将上传内置安装包 v$pkgVer 并更新：保留账号与配置，不改动网络设置，完成后自动恢复服务。\n\n期间请不要断电或关闭程序。',
       confirmLabel: force ? '开始修复' : '开始更新',
     );
     if (ok) await state.updatePackage(force: force);
@@ -348,71 +340,6 @@ class _ResultCard extends StatelessWidget {
   }
 }
 
-class _FlowCard extends StatelessWidget {
-  final List<(Glyph, String, String)> steps;
-  const _FlowCard({required this.steps});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return GrCard(
-      radius: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      child: Column(
-        children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            if (i > 0) Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: AppTextStyle.caption1
-                          .of(context, emphasized: true)
-                          .copyWith(color: cs.primary),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          steps[i].$2,
-                          style: AppTextStyle.subheadline
-                              .of(context, emphasized: true)
-                              .copyWith(color: cs.onSurface),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          steps[i].$3,
-                          style: AppTextStyle.footnote
-                              .of(context)
-                              .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 12.8),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 // ---------------- 桌面端在线更新（0.8.0，FlClash 同款「安装版 + 静默接替」方案） ----------------
 
 String _fmtBytes(int b) {
@@ -442,7 +369,7 @@ class DeskUpdateCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('桌面端在线更新（GrayRouter Desk 本机）', glyph: AppGlyphs.cloudDownload),
+        const SectionTitle('桌面端更新', glyph: AppGlyphs.cloudDownload),
         GrCard(
           radius: 30,
           padding: const EdgeInsets.all(20),
@@ -454,39 +381,19 @@ class DeskUpdateCard extends StatelessWidget {
                   GrIconBox(AppGlyphs.cloudDownload, cs.primary, size: 50),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'GrayRouter Desk v${d.currentVersion}',
-                          style: AppTextStyle.title3
-                              .of(context, emphasized: true)
-                              .copyWith(color: cs.onSurface),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '从 GitHub Releases 检查最新正式版：安装版下载并校验 sha256 后一键静默更新、自动重启；便携版改为打开发布页。',
-                          style: AppTextStyle.footnote
-                              .of(context)
-                              .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
-                        ),
-                      ],
+                    child: Text(
+                      'GrayRouter Desk v${d.currentVersion}',
+                      style: AppTextStyle.title3
+                          .of(context, emphasized: true)
+                          .copyWith(color: cs.onSurface),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
                   StatusPill(
-                    d.canSelfUpdate ? '安装版 · 可一键更新' : '便携版 · 打开发布页',
+                    d.canSelfUpdate
+                        ? (Platform.isAndroid ? '安卓版 · 可一键更新' : '安装版 · 可一键更新')
+                        : (Platform.isAndroid ? '安卓版 · 打开发布页' : '便携版 · 打开发布页'),
                     tone: d.canSelfUpdate ? GrTone.ok : GrTone.info,
-                    glyph: d.canSelfUpdate ? AppGlyphs.checkCircle : AppGlyphs.info,
                   ),
-                  const StatusPill('手动检查（启动不联网）', tone: GrTone.neutral, glyph: AppGlyphs.cloudDownload),
-                  const StatusPill('更新包 sha256 校验', tone: GrTone.ok, glyph: AppGlyphs.verified),
                 ],
               ),
               const SizedBox(height: 16),
@@ -507,8 +414,6 @@ class DeskUpdateCard extends StatelessWidget {
     switch (d.phase) {
       case DeskUpdatePhase.idle:
         return [
-          Text('点击「检查更新」查询 GitHub 上的最新正式版（需要能访问外网）。', style: bodyStyle),
-          const SizedBox(height: 12),
           _actionRow([
             FilledButton.icon(
               onPressed: d.check,
@@ -521,7 +426,7 @@ class DeskUpdateCard extends StatelessWidget {
         return [
           const LinearProgressIndicator(),
           const SizedBox(height: 10),
-          Text('正在查询 GitHub 最新版本…', style: bodyStyle),
+          Text('正在检查更新…', style: bodyStyle),
         ];
       case DeskUpdatePhase.upToDate:
         return [
@@ -536,13 +441,6 @@ class DeskUpdateCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            rel == null
-                ? 'GitHub 上暂无可在线更新的正式版（需要带安装包资产的 openwrt-lite-v* 发布）。'
-                : 'GitHub 最新正式版为 v${rel.version}（${rel.tag}），没有比本机更新的版本。',
-            style: bodyStyle,
           ),
           const SizedBox(height: 12),
           _actionRow([
@@ -572,8 +470,9 @@ class DeskUpdateCard extends StatelessWidget {
           if (!d.canSelfUpdate) ...[
             const SizedBox(height: 8),
             Text(
-              '当前是便携版（exe 旁没有 unins000.exe，没经过安装器），不会自动替换文件：点「打开发布页下载」获取新版 zip。'
-              '用一次安装版（setup.exe）装好后，以后就能一键静默更新。',
+              Platform.isAndroid
+                  ? '这个版本没有发布安卓安装包：点「打开发布页下载」手动安装。'
+                  : '便携版需手动下载安装；使用安装版后即可一键更新。',
               style: bodyStyle,
             ),
           ],
@@ -615,7 +514,7 @@ class DeskUpdateCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${_fmtBytes(d.received)} / ${d.total > 0 ? _fmtBytes(d.total) : '大小未知'} · 下载完成后自动做 sha256 校验，再启动安装器',
+            '${_fmtBytes(d.received)} / ${d.total > 0 ? _fmtBytes(d.total) : '大小未知'}',
             style: bodyStyle.copyWith(fontSize: 12.5),
           ),
         ];
@@ -633,7 +532,7 @@ class DeskUpdateCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '安装器已启动：应用即将退出，安装完成后会自动重启为新版本。',
+                  Platform.isAndroid ? '已弹出系统安装界面：点「安装」完成更新。' : '正在安装，完成后会自动重启。',
                   style: AppTextStyle.subheadline.of(context, emphasized: true).copyWith(color: cs.onSurface),
                 ),
               ),

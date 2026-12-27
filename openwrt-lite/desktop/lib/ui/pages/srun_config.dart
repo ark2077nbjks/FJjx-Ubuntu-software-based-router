@@ -18,7 +18,7 @@ String operatorCn(String t) {
     case 'ctcc':
       return '中国电信 (ctcc)';
     case '':
-      return '校园网（默认，user_type 空）';
+      return '校园网（默认）';
     default:
       return '$t（学校自定义）';
   }
@@ -40,7 +40,7 @@ class SrunConfigSection extends StatelessWidget {
       children: [
         if (st != null && !st.isRouter) ...[
           const InfoBanner(
-            '当前是 AP 桥接模式：可以保存账号配置，但真正登录校园网需要现场把校园网线插原 WAN 口并切到 router 模式（180 秒内确认，见仪表盘模式切换）。',
+            'AP 桥接模式下仅能保存配置，登录校园网需切换到 Router 模式。',
             tone: GrTone.warn,
           ),
           const SizedBox(height: 14),
@@ -88,14 +88,6 @@ class _AutoCard extends StatelessWidget {
     final cs = context.colorScheme;
     final on = st.srunAutoOn;
     final watch = st.watchRunning;
-    final String sub;
-    if (on && watch) {
-      sub = '已开启：开机自动登录 + 掉线重登，守护进程运行中（每 60 秒检查）。';
-    } else if (on) {
-      sub = '已开启，但守护进程未运行：可先关闭再重新开启（或查看深澜体检/日志）。';
-    } else {
-      sub = '未开启：断线后不会自动重登。确认能登录校园网后建议开启。';
-    }
     return GrCard(
       radius: 28,
       padding: const EdgeInsets.all(20),
@@ -131,16 +123,9 @@ class _AutoCard extends StatelessWidget {
                           .of(context, emphasized: true)
                           .copyWith(color: cs.onSurface),
                     ),
-                    StatusPill(on ? 'auto=on' : 'auto=off', tone: on ? GrTone.ok : GrTone.neutral),
+                    StatusPill(on ? '已开启' : '未开启', tone: on ? GrTone.ok : GrTone.neutral),
                     StatusPill(watch ? '守护运行中' : '守护未运行', tone: watch ? GrTone.ok : GrTone.neutral),
                   ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  sub,
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
                 ),
               ],
             ),
@@ -227,15 +212,15 @@ class _SrunFormState extends State<_SrunForm> {
     final p = _password.text;
     final t = _userType;
     if (d.isEmpty || u.isEmpty) {
-      setState(() => _error = '门户域名（或 IP）和学号 / 账号不能为空');
+      setState(() => _error = '请填写门户域名和学号 / 账号');
       return;
     }
     if (_op == 'custom' && t.isEmpty) {
-      setState(() => _error = '请填写学校自定义的 user_type，或改选其他运营商');
+      setState(() => _error = '请填写自定义类型');
       return;
     }
     if (p.isEmpty) {
-      setState(() => _error = '请填写校园网密码（保存时会一并写入 srun.yaml）');
+      setState(() => _error = '请填写校园网密码');
       return;
     }
     if (p.contains('\n') || p.contains('\r')) {
@@ -309,7 +294,7 @@ class _SrunFormState extends State<_SrunForm> {
                 )
               else
                 const InfoBanner(
-                  '尚未填完整：需要 门户域名 + 学号 + 运营商 + 密码。填好点「保存账号」即可写入路由器。',
+                  '尚未保存账号。',
                   tone: GrTone.info,
                   glyph: AppGlyphs.info,
                 ),
@@ -319,14 +304,14 @@ class _SrunFormState extends State<_SrunForm> {
                   final domain = _input(
                     context,
                     controller: _domain,
-                    label: '门户域名 / IP（domain）',
-                    hint: '全校相同，如 portal.xxx.edu.cn',
+                    label: '门户域名 / IP',
+                    hint: 'portal.xxx.edu.cn',
                   );
                   final username = _input(
                     context,
                     controller: _username,
-                    label: '学号 / 上网账号（username）',
-                    hint: '你的学号或账号',
+                    label: '学号 / 上网账号',
+                    hint: '学号或账号',
                   );
                   if (c.maxWidth >= 520) {
                     return Row(
@@ -342,28 +327,14 @@ class _SrunFormState extends State<_SrunForm> {
                 },
               ),
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TonalButtonTheme(
-                    size: TonalButtonSize.section,
-                    child: TonalButton(
-                      size: TonalButtonSize.section,
-                      glyph: AppGlyphs.search,
-                      label: '自动检测门户',
-                      onPressed: widget.state.busy ? null : _detectPortal,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      '在路由器默认路由接口上探测 generate_204：204=已直连；3xx 重定向自动填入门户地址。AP 模式下走上级网络，结果仅作参考。',
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, height: 1.4),
-                    ),
-                  ),
-                ],
+              TonalButtonTheme(
+                size: TonalButtonSize.section,
+                child: TonalButton(
+                  size: TonalButtonSize.section,
+                  glyph: AppGlyphs.search,
+                  label: '自动检测门户',
+                  onPressed: widget.state.busy ? null : _detectPortal,
+                ),
               ),
               if (_detectMsg != null) ...[
                 const SizedBox(height: 10),
@@ -371,7 +342,7 @@ class _SrunFormState extends State<_SrunForm> {
               ],
               const SizedBox(height: 16),
               Text(
-                '运营商（user_type）',
+                '运营商',
                 style: AppTextStyle.footnote
                     .of(context, emphasized: true)
                     .copyWith(color: cs.onSurfaceVariant),
@@ -393,8 +364,8 @@ class _SrunFormState extends State<_SrunForm> {
                 _input(
                   context,
                   controller: _customType,
-                  label: '自定义 user_type',
-                  hint: '按学校要求填，例如 cmcc@xyw',
+                  label: '自定义类型',
+                  hint: '例如 cmcc@xyw',
                 ),
               ],
               const SizedBox(height: 16),
@@ -402,7 +373,6 @@ class _SrunFormState extends State<_SrunForm> {
                 context,
                 controller: _password,
                 label: '校园网密码',
-                hint: '保存时经 SSH 标准输入传给路由器，不出现在命令行',
                 obscure: _obscure,
                 suffix: MinIconButtonTheme(
                   child: IconButton(
@@ -414,7 +384,7 @@ class _SrunFormState extends State<_SrunForm> {
               ),
               const SizedBox(height: 8),
               Text(
-                '出于安全，已保存的密码不会回显：修改门户、学号或运营商时，也需要重新填写密码一起保存。',
+                '已保存的密码不会回显，修改配置时需重新输入。',
                 style: AppTextStyle.caption1
                     .of(context)
                     .copyWith(color: cs.outline, height: 1.5),
@@ -447,13 +417,6 @@ class _SrunFormState extends State<_SrunForm> {
                   ],
                 ),
               ),
-              if (!widget.isRouter) ...[
-                const SizedBox(height: 10),
-                Text(
-                  '测试登录只会在 router 模式下真正登录校园网；AP 模式下仅能保存配置。',
-                  style: AppTextStyle.caption1.of(context).copyWith(color: cs.outline),
-                ),
-              ],
             ],
           ),
         ),

@@ -4,7 +4,7 @@ import 'dart:io';
 
 /// 桌面端版本（0.8.3.1 起与路由器端组件包版本解耦：组件包版本见 openwrt-lite/VERSION，
 /// 纯前端改动只升这里；pubspec.yaml 的 version 按 pub 规范只能是三段+构建号，写 <前三段>+N）。
-const String kAppVersion = '0.9.1.1';
+const String kAppVersion = '0.9.1.4';
 
 class AppConfig {
   String host;
@@ -51,7 +51,12 @@ class AppConfig {
     return cfg;
   }
 
+  /// Android 等移动平台没有 %APPDATA%：由 main() 启动时用 path_provider 取应用私有目录后写入这里。
+  static String? dirOverride;
+
   static String get dirPath {
+    final o = dirOverride;
+    if (o != null && o.isNotEmpty) return o;
     final env = Platform.environment;
     final appData = env['APPDATA'];
     if (appData != null && appData.isNotEmpty) {

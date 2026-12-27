@@ -54,6 +54,9 @@ ISS_DIR = os.path.join(DESKTOP, 'windows', 'packaging', 'exe')
 # 路由器端组件包版本（openwrt-lite/VERSION，三段）；纯前端版本时保持不变。
 PKG_VER = open(os.path.join(OL, 'VERSION'), encoding='utf-8').read().strip()
 DESKTOP_ONLY_FLAG = '--desktop-only' in sys.argv[1:]
+# --android：只把构建好的 APK 打成安卓 Release 资产（grayrouter-desk-<ver>-android.apk + .sha256），
+# 不碰 Windows 资产（CI android job 没有 Windows 构建，也没有 ISCC）。
+ANDROID_ONLY = '--android' in sys.argv[1:]
 
 
 def die(msg):
@@ -82,12 +85,13 @@ pkg_ver_path = os.path.join(DESKTOP, 'assets', 'pkg', 'VERSION')
 pkg_ver = open(pkg_ver_path, encoding='utf-8').read().strip() if os.path.isfile(pkg_ver_path) else ''
 if pkg_ver != PKG_VER:
     die(f'assets/pkg/VERSION 是 {pkg_ver!r}，应为路由器端组件包版本 {PKG_VER}（全量版本先运行 python tool/build_pkg_asset.py）')
-if not os.path.isfile(os.path.join(BUILD, 'grayrouter_desk.exe')):
-    die('缺 Release 构建，先 flutter build windows --release')
-built_ver = open(os.path.join(BUILD, 'data', 'flutter_assets', 'assets', 'pkg', 'VERSION'), encoding='utf-8').read().strip()
-if built_ver != PKG_VER:
-    die(f'Release 构建里内嵌的组件包是 {built_ver!r}，应为 {PKG_VER}，先重新 flutter build windows --release')
-print(f'mode: {"desktop-only（纯前端 " + DESK_VER + "，组件包保持 " + PKG_VER + "）" if desktop_only else "full（桌面端 " + DESK_VER + " + 组件包 " + PKG_VER + "）"}')
+if not ANDROID_ONLY:
+    if not os.path.isfile(os.path.join(BUILD, 'grayrouter_desk.exe')):
+        die('缺 Release 构建，先 flutter build windows --release')
+    built_ver = open(os.path.join(BUILD, 'data', 'flutter_assets', 'assets', 'pkg', 'VERSION'), encoding='utf-8').read().strip()
+    if built_ver != PKG_VER:
+        die(f'Release 构建里内嵌的组件包是 {built_ver!r}，应为 {PKG_VER}，先重新 flutter build windows --release')
+print(f'mode: {"android（APK " + DESK_VER + "）" if ANDROID_ONLY else ("desktop-only（纯前端 " + DESK_VER + "，组件包保持 " + PKG_VER + "）" if desktop_only else "full（桌面端 " + DESK_VER + " + 组件包 " + PKG_VER + "）")}')
 
 os.makedirs(REL, exist_ok=True)
 for f in sorted(os.listdir(REL)):
@@ -115,6 +119,28 @@ def write_sha(p):
     print('sha256', os.path.basename(p), h[:16], '...')
     return h
 
+
+# ---------------- 0. 安卓 APK（--android 专用；不碰 Windows 资产） ----------------
+if ANDROID_ONLY:
+    apk_src = os.path.join(DESKTOP, 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk')
+    if not os.path.isfile(apk_src):
+        die('缺 APK 构建，先 flutter build apk --release')
+    with zipfile.ZipFile(apk_src) as z:
+        av = z.read('assets/flutter_assets/assets/pkg/VERSION').decode().strip()
+    if av != PKG_VER:
+        die(f'APK 内嵌组件包是 {av!r}，应为 {PKG_VER}（先 python tool/build_pkg_asset.py 再 flutter build apk --release）')
+    apk_dst = os.path.join(REL, f'grayrouter-desk-{DESK_VER}-android.apk')
+    if os.path.isfile(apk_dst):
+        os.remove(apk_dst)
+    shutil.copyfile(apk_src, apk_dst)
+    print('apk', os.path.getsize(apk_dst), 'bytes')
+    write_sha(apk_dst)
+    print('\n=== release assets (android) ===')
+    for f in sorted(os.listdir(REL)):
+        if f.startswith(f'grayrouter-desk-{DESK_VER}-android.apk'):
+            p = os.path.join(REL, f)
+            print(f'{os.path.getsize(p):>12,}  {f}')
+    sys.exit(0)
 
 # ---------------- 1. 便携版 zip ----------------
 zip_path = os.path.join(REL, f'grayrouter-desk-{DESK_VER}-windows-x64.zip')

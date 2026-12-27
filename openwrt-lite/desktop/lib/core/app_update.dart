@@ -13,6 +13,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'config.dart';
@@ -26,6 +29,11 @@ const String kReleasesHtmlUrl = 'https://github.com/$kRepoSlug/releases';
 /// 发版资产命名（必须与 tool/pack_release.py 一致）。
 String setupAssetName(String version) => 'grayrouter-desk-$version-windows-x64-setup.exe';
 String setupShaAssetName(String version) => '${setupAssetName(version)}.sha256';
+
+/// 安卓版安装包资产命名（必须与 tool/pack_release.py --android 一致）：
+/// Android 端「下载并更新」下载它 → sha256 校验 → 交系统安装器弹安装界面。
+String apkAssetName(String version) => 'grayrouter-desk-$version-android.apk';
+String apkShaAssetName(String version) => '${apkAssetName(version)}.sha256';
 
 String _join(String dir, String name) {
   final sep = Platform.pathSeparator;
@@ -57,6 +65,8 @@ DeskRelease? pickLatestDesktopRelease(List<dynamic> releases) {
     if (assets is! List) continue;
     DeskAsset? setup;
     DeskAsset? sha;
+    DeskAsset? apk;
+    DeskAsset? apkSha;
     for (final a in assets) {
       if (a is! Map) continue;
       final name = '${a['name'] ?? ''}';
@@ -65,6 +75,8 @@ DeskRelease? pickLatestDesktopRelease(List<dynamic> releases) {
       final size = a['size'] is int ? a['size'] as int : 0;
       if (name == setupAssetName(ver)) setup = DeskAsset(name: name, url: url, size: size);
       if (name == setupShaAssetName(ver)) sha = DeskAsset(name: name, url: url, size: size);
+      if (name == apkAssetName(ver)) apk = DeskAsset(name: name, url: url, size: size);
+      if (name == apkShaAssetName(ver)) apkSha = DeskAsset(name: name, url: url, size: size);
     }
     if (setup == null) continue;
     if (best == null || (compareVersion(ver, best.version) ?? 0) > 0) {
@@ -75,6 +87,8 @@ DeskRelease? pickLatestDesktopRelease(List<dynamic> releases) {
         htmlUrl: '${raw['html_url'] ?? kReleasesHtmlUrl}',
         setup: setup,
         sha256: sha,
+        apk: apk,
+        apkSha256: apkSha,
       );
     }
   }
@@ -135,10 +149,12 @@ void updateTrace(String msg) {
   } catch (_) {}
 }
 
-/// 用系统默认方式打开外链（Windows: cmd start；与 AppState.openWeb 同法）。
+/// 用系统默认方式打开外链（Windows: cmd start；Android: url_launcher；与 AppState.openWeb 同法）。
 Future<void> openExternalUrl(String url) async {
   try {
-    if (Platform.isWindows) {
+    if (Platform.isAndroid) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } else if (Platform.isWindows) {
       await Process.run('cmd', ['/c', 'start', '', url]);
     } else if (Platform.isMacOS) {
       await Process.run('open', [url]);
@@ -169,6 +185,10 @@ class DeskRelease {
   final DeskAsset setup;
   final DeskAsset? sha256;
 
+  /// 安卓安装包（该版本发布了安卓包才有；Android 端一键更新用）。
+  final DeskAsset? apk;
+  final DeskAsset? apkSha256;
+
   const DeskRelease({
     required this.tag,
     required this.version,
@@ -176,6 +196,8 @@ class DeskRelease {
     required this.htmlUrl,
     required this.setup,
     this.sha256,
+    this.apk,
+    this.apkSha256,
   });
 }
 
@@ -190,6 +212,10 @@ class DeskUpdateException implements Exception {
 // ---------------- 网络 / 校验（IO） ----------------
 
 const String _ua = 'GrayRouterDesk/$kAppVersion';
+
+/// 安卓原生安装通道（android/app/src/main/kotlin/.../MainActivity.kt）：
+/// canRequestInstall / openInstallSettings / installApk。
+const MethodChannel _installApkChannel = MethodChannel('com.grayrouter.grayrouter_desk/install');
 
 String _friendlyError(Object? e) {
   if (e is DeskUpdateException) return e.message;
@@ -330,8 +356,9 @@ class DeskUpdateController extends ChangeNotifier {
       phase == DeskUpdatePhase.verifying ||
       phase == DeskUpdatePhase.launching;
 
-  /// 安装版才能一键静默更新；便携 zip 版改为打开发布页。
-  bool get canSelfUpdate => isInstalledWindowsBuild;
+  /// Android 版查到的新正式版带了 APK 资产可一键更新；Windows 安装版可一键静默更新；
+  /// 其余（便携 zip / 没带 APK 的版本）改为打开发布页。
+  bool get canSelfUpdate => isInstalledWindowsBuild || (Platform.isAndroid && release?.apk != null);
 
   /// 查到的正式版是否比当前版本新。
   bool get hasUpdate {
@@ -382,6 +409,10 @@ class DeskUpdateController extends ChangeNotifier {
     total = rel.setup.size > 0 ? rel.setup.size : 0;
     phase = DeskUpdatePhase.downloading;
     notifyListeners();
+    if (Platform.isAndroid) {
+      await _downloadAndInstallApk(rel);
+      return;
+    }
     try {
       final dir = Directory(updateDownloadDir);
       await dir.create(recursive: true);
@@ -444,6 +475,80 @@ class DeskUpdateController extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       updateTrace('update: error $e');
+      error = '下载更新失败：${_friendlyError(e)}';
+      phase = DeskUpdatePhase.failed;
+      notifyListeners();
+    }
+  }
+
+  /// Android 一键更新：确认「安装未知应用」权限 → 下载 APK → sha256 校验 →
+  /// 调系统安装器弹安装界面（用户点「安装」，系统覆盖安装后重启应用）。
+  Future<void> _downloadAndInstallApk(DeskRelease rel) async {
+    final apk = rel.apk;
+    try {
+      if (apk == null) {
+        throw const DeskUpdateException('这个版本没有发布安卓安装包，请点「打开发布页」下载');
+      }
+      total = apk.size > 0 ? apk.size : 0;
+      received = 0;
+      final allowed = await _installApkChannel.invokeMethod<bool>('canRequestInstall') ?? true;
+      if (!allowed) {
+        // Android 8+ 首次更新需先允许「安装未知应用」：跳到系统设置页，回来后重试。
+        await _installApkChannel.invokeMethod<void>('openInstallSettings');
+        throw const DeskUpdateException('请先允许本应用「安装未知应用」，返回后再点「下载并更新」');
+      }
+      final tmp = await getTemporaryDirectory();
+      await tmp.create(recursive: true);
+      final apkPath = _join(tmp.path, 'grayrouter-desk-update.apk');
+      updateTrace(
+        'android update: begin ver=${rel.version} asset=${apk.name} size=${apk.size} url=${apk.url}',
+      );
+      await _downloadTo(apk.url, apkPath, onProgress: (r, t) {
+        received = r;
+        if (t > 0) total = t;
+        final now = DateTime.now();
+        if (now.difference(_lastTick) > const Duration(milliseconds: 150)) {
+          _lastTick = now;
+          notifyListeners();
+        }
+      });
+      updateTrace('android update: download finished received=$received total=$total');
+
+      final shaAsset = rel.apkSha256;
+      if (shaAsset != null) {
+        phase = DeskUpdatePhase.verifying;
+        notifyListeners();
+        final shaText = await _getText(shaAsset.url);
+        final expect = parseSha256File(shaText, expectName: apk.name);
+        if (expect == null) {
+          throw DeskUpdateException('sha256 校验文件内容不正确（${shaAsset.name}），已中止更新');
+        }
+        final actual = await sha256OfFile(apkPath);
+        updateTrace('android update: sha expect=${expect.substring(0, 12)} actual=${actual.substring(0, 12)} match=${actual == expect}');
+        if (actual != expect) {
+          try {
+            await File(apkPath).delete();
+          } catch (_) {}
+          throw const DeskUpdateException('sha256 校验失败：安装包可能下载不完整，已删除，请重试');
+        }
+      }
+
+      phase = DeskUpdatePhase.launching;
+      notifyListeners();
+      updateTrace('android update: launching installer apk=$apkPath');
+      await _installApkChannel.invokeMethod<bool>('installApk', {'path': apkPath});
+    } on DeskUpdateException catch (e) {
+      updateTrace('android update: failed $e');
+      error = e.message;
+      phase = DeskUpdatePhase.failed;
+      notifyListeners();
+    } on PlatformException catch (e) {
+      updateTrace('android update: platform error $e');
+      error = '调起系统安装器失败：${e.message ?? e.code}';
+      phase = DeskUpdatePhase.failed;
+      notifyListeners();
+    } catch (e) {
+      updateTrace('android update: error $e');
       error = '下载更新失败：${_friendlyError(e)}';
       phase = DeskUpdatePhase.failed;
       notifyListeners();

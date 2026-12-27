@@ -53,15 +53,6 @@ class CamoConfigSection extends StatelessWidget {
                         StatusPill(running ? '运行中' : '已关闭', tone: running ? GrTone.ok : GrTone.warn),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      running
-                          ? '已开启：UA2F / TTL 统一 / IPID 随机化 / NTP 服务器与 123 劫持正在生效。'
-                          : '已关闭：伪装程序已安装但未开启，当前没有伪装规则生效。',
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13),
-                    ),
                   ],
                 ),
               ),
@@ -106,13 +97,13 @@ class CamoConfigSection extends StatelessWidget {
               : MonoBox(state.camoText!, maxHeight: 240),
         ),
         const SizedBox(height: 18),
-        const SectionTitle('四层原理', glyph: AppGlyphs.layers),
+        const SectionTitle('模块说明', glyph: AppGlyphs.layers),
         _LayerCard(
           rows: [
-            (AppGlyphs.wrap, 'UA2F（明文 HTTP UA）', '只改写明文 HTTP 请求的 User-Agent；HTTPS 不解密、不装证书。原 UA 短于自定义 UA 时会被截断/空格补齐。'),
-            (AppGlyphs.clock, 'TTL 统一', '把出站 IP 包的 TTL 设为统一值，避免不同系统（Windows 128 / Linux 64）TTL 差异被识别。'),
-            (AppGlyphs.shuffle, 'IPID 随机化', '用 nftables 原生随机 IPID（仅未分片包），替代 rkp-ipid 内核模块。'),
-            (AppGlyphs.target, 'NTP 服务器 / 123 劫持', '局域网 UDP 123 重定向到路由器，统一时间戳；同时打开 OpenWrt 的 NTP 服务开关。'),
+            (AppGlyphs.wrap, 'UA2F（明文 HTTP UA）', '改写明文 HTTP 请求的 User-Agent；HTTPS 不解密。'),
+            (AppGlyphs.clock, 'TTL 统一', '统一出站 TTL，避免系统差异被识别。'),
+            (AppGlyphs.shuffle, 'IPID 随机化', 'nftables 随机 IPID（仅未分片包）。'),
+            (AppGlyphs.target, 'NTP 服务器 / 123 劫持', 'UDP 123 重定向到路由器，统一时间戳。'),
           ],
         ),
       ],

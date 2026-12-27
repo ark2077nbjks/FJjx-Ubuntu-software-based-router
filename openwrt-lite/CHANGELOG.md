@@ -4,6 +4,48 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.1.4（纯前端版本）· 2026-12-26
+
+### 安卓端：一键更新（App 内下载 APK + 系统安装器）（安卓/桌面端）
+
+- **安卓一键更新**：更新页查到带 `grayrouter-desk-<版本>-android.apk` 资产的新正式版时显示「安卓版 · 可一键更新」；点「下载并更新」→ 先确认「安装未知应用」权限（未授权时跳系统设置页并提示返回后重试）→ App 内下载 APK（带进度）→ sha256 校验（有 `.sha256` 资产时强制校验）→ 通过 `MethodChannel`（`com.grayrouter.grayrouter_desk/install`）调系统安装器弹安装界面，点「安装」即可覆盖更新。没带 APK 的版本仍回退「打开发布页下载」手动安装。
+- **原生侧**（`android/`）：`MainActivity.kt` 新增安装通道（canRequestInstall / openInstallSettings / installApk，FileProvider `content://` 交给 `ACTION_VIEW`）；`AndroidManifest.xml` 加 `REQUEST_INSTALL_PACKAGES` 与 FileProvider；`res/xml/file_paths.xml`（cache-path）；`app/build.gradle.kts` 加 `androidx.core` 依赖。
+- **固定发布签名**：Android release 改用仓库内公用 keystore `android/keystore/grayrouter-release.jks`（本地与 CI 共用，密码见 `android/keystore/README.md`；`android/.gitignore` 放行 keystore）。安卓覆盖安装/一键更新要求新旧包同一签名——此前 debug 签名的旧 APK 首次需卸载重装。
+- **发版资产**：`tool/pack_release.py --android` 产出 `grayrouter-desk-<ver>-android.apk` + `.sha256`（校验 APK 内嵌组件包版本）；`.github/workflows/openwrt-lite.yml` 新增 `android` job（analyze / test / build apk / 打包上传），`release` job 汇总安卓 APK 资产。
+- **测试**：`desktop/test/core_test.dart` 补 APK 资产命名与带 APK 的版本挑选用例；`flutter test` 97 项通过。
+- **验证**：`flutter analyze` 0 issues；`flutter test` 97/97；`flutter build apk --release` 成功（56.2MB，versionCode 13，apksigner 验签 `CN=GrayRouter Desk`）；`pack_release.py --android` 本地跑通。
+- **版本**：`kAppVersion=0.9.1.4`（pubspec `0.9.1+13`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
+## 0.9.1.3（纯前端版本）· 2026-12-26
+
+### 桌面端：防重复开启（单实例）（桌面端）
+
+- 新增 `desktop/lib/core/single_instance.dart`：Windows 会话级命名互斥体 `Local\GrayRouterDesk.SingleInstance.v1`；第二次启动用 `EnumWindows` 按窗口标题 `GrayRouter Desk`（排除本进程 PID）找到已运行窗口，最小化则 `SW_RESTORE`、否则 `SW_SHOW` + `SetForegroundWindow`，然后新进程退出；FFI 失败按放行启动（fail-open）。
+- `desktop/lib/main.dart`：启动第一步先 `SingleInstance().tryAcquire()`，已有实例则 `exit(0)`；`main_preview.dart` 不变（预览可与正式版同时开）。
+- 新增 `desktop/test/single_instance_test.dart` 3 项（互斥体二次获取失败 / 释放后可再获取、不同互斥体名互不影响、默认互斥体名与窗口标题）。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 96 项通过、Windows release 构建通过。
+- **版本**：`kAppVersion=0.9.1.3`（pubspec `0.9.1+12`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
+## 0.9.1.2（纯前端版本）· 2026-12-26
+
+### 桌面端：界面文案去冗（简洁化）（桌面端）
+
+- **总体**：删掉解释原理、列文件路径、讲实现细节、重复描述状态的字；每个控件只留标题 / 状态 / 动作，必要提示压到一行以内。功能与入口不变，折叠层（`GrDetailRow` 详情面板、展开后的原生功能长文）与确认对话框只压缩不删除。10 个界面源文件净减约 330 行说明性文案。
+- **仪表盘**（`desktop/lib/ui/pages/overview_page.dart`）：伪装卡删除状态副文（「各伪装模块已生效 / 已关闭，点上方大圆开关开启」）；设备卡、服务卡删除底部脚注；内存 / 存储 / 运行 / 速率 / 服务 / 设备详情面板的说明改为短语；未连接 / 未安装空态引导压成一句。
+- **组件页**（`desktop/lib/ui/pages/components_page.dart`）：删除页首说明 InfoBanner；空态、不支持横幅、卸载伪装 / 卸载深澜 / 导入确认框、基础组件四项说明与「校验与维护」文案压短；「展开详细配置与说明」改为「展开详细配置」。
+- **伪装配置**（`desktop/lib/ui/pages/camo_config.dart`）：删除总开关卡三态状态副文；「四层原理」改为「模块说明」，四项各留一句用途。
+- **深澜配置**（`desktop/lib/ui/pages/srun_config.dart`）：删除自动认证卡三态长句（保留「已开启 / 未开启」胶囊与守护胶囊）；删除密码 / 自定义类型 / 门户域名等字段的常驻帮助与「自动检测门户」旁 generate_204 说明，密码只留一行「已保存的密码不会回显」；删除底部测试登录脚注；`operatorCn('')` 改为「校园网（默认）」；保存校验提示压短。
+- **体检**（`desktop/lib/ui/pages/check_page.dart`、`desktop/lib/core/guide.dart`）：`CheckSummary` 删除 `sub` 字段，汇总卡只留结论 + 数量胶囊 + 「重新体检」；删除页底脚注；空态引导压成一句。
+- **设置 → 外观**（`desktop/lib/ui/pages/settings_page.dart`）：删除主题 / 明暗 / 液态玻璃 / 页面切换动画四段的档位解释长句与卡片副标题（「（默认）」仍标在对应档位）；删除偏好文件路径脚注，「恢复默认外观」只留按钮；深色标签改「深色（默认）」、动画平滑改「平滑（默认）」、OLED 行只留标题 + 开关。
+- **设置 → 连接与信任**（`desktop/lib/ui/pages/settings_page.dart`）：删除连接卡副标题、`_field` 的 helper 参数及各字段常驻帮助、自动探测旁长说明，删除配置文件路径脚注；私钥 / 密码 label / hint 压短；「安全与信任」正文压成一句；「OpenWrt 原生功能」折叠摘要压成一行（「展开全部」后仍完整显示原文）；「关于」压成一行版本信息并去掉 4 个技术胶囊。
+- **设置 → 日志**（`desktop/lib/ui/pages/settings_page.dart`）：删除日志 / 诊断 / 深澜体检三页签底部的来源与命令脚注；空态为「暂无内容。」。
+- **设置 → 软件更新**（`desktop/lib/ui/pages/update_page.dart`）：删除「更新流程（全部由路由器端执行）」SectionTitle 与 `_FlowCard`（6 条步骤）；删除桌面端更新副标题与 3 个技术胶囊，仅保留「安装版 · 可一键更新 / 便携版 · 打开发布页」状态；状态描述为空时不再占行；确认框保留关键后果与「期间请不要断电或关闭程序」。
+- **切换模式与导航**（`desktop/lib/ui/guide_actions.dart`、`desktop/lib/ui/shell.dart`）：切 Router / 切回 AP 确认框与横幅压短（保留断开连接、180 秒重连并确认、否则自动回滚等关键后果）；侧栏导航副标题压短。
+- **预览入口**（`desktop/lib/main_preview.dart`）：新增仅预览用的 `GR_PREVIEW_EXPAND`（base / camo / srun，自动展开对应组件详细配置），不影响正式入口。
+- **测试**（`desktop/test/appearance_test.dart`、`guide_test.dart`、`guide_ui_test.dart`）：同步更新硬编码旧文案断言（`CheckSummary.sub` 删除后移除对应 6 条断言）。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 93 项全部通过；Windows 真实窗口截图走查（深 / 浅外观、连接与信任、仪表盘、体检、组件含伪装 / 深澜展开配置、软件更新、认证日志）无溢出 / 截断；路由器端脚本 / 配置零改动。
+- **版本**：`kAppVersion=0.9.1.2`（pubspec `0.9.1+11`），纯前端版本，路由器端组件包保持 0.8.5 不变。
+
 ## 0.9.1.1（纯前端版本）· 2026-12-26
 
 ### 桌面端：多主题预设 + 明暗三档 + 纯黑背景（桌面端）

@@ -1,5 +1,6 @@
 // 外壳：FlClash 同款 prism_ui NavigationSidebar（展开/收起）+ 页面标题栏（液态玻璃按钮）+ 环境光背景 + iOS 通知横幅。
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
@@ -26,10 +27,10 @@ class NavItem {
 
 // 0.7.2：伪装页与深澜页并入组件页（8→6）；0.7.7：更新页并入日志页（6→5）；0.7.8：日志页并入设置页（5→4）。
 const List<NavItem> kNavItems = [
-  NavItem(AppGlyphs.dashboard, '仪表盘', '设备运行状态一屏总览'),
-  NavItem(AppGlyphs.puzzle, '组件', '安装卸载、开关修复与详细配置'),
-  NavItem(AppGlyphs.verified, '体检', '配置是否够用（12 项逐项检查）'),
-  NavItem(AppGlyphs.settings, '设置', '连接、安全信任、日志与软件更新'),
+  NavItem(AppGlyphs.dashboard, '仪表盘', '设备状态总览'),
+  NavItem(AppGlyphs.puzzle, '组件', '安装与配置'),
+  NavItem(AppGlyphs.verified, '体检', '配置检查'),
+  NavItem(AppGlyphs.settings, '设置', '连接、日志与更新'),
 ];
 
 class Shell extends StatefulWidget {
@@ -439,8 +440,9 @@ class _TopBar extends StatelessWidget {
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => windowManager.startDragging(),
+              onPanStart: Platform.isAndroid ? null : (_) => windowManager.startDragging(),
               onDoubleTap: () async {
+                if (Platform.isAndroid) return;
                 if (await windowManager.isMaximized()) {
                   await windowManager.unmaximize();
                 } else {
@@ -507,9 +509,11 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          // FlClash 同款自绘窗口控制：最小化 / 最大化·还原 / 关闭（原生 Windows 风格）。
-          const SizedBox(width: 10),
-          const _WindowControls(),
+          // FlClash 同款自绘窗口控制：最小化 / 最大化·还原 / 关闭（原生 Windows 风格；Android 无窗口边框，不显示）。
+          if (!Platform.isAndroid) ...[
+            const SizedBox(width: 10),
+            const _WindowControls(),
+          ],
         ],
       ),
     );

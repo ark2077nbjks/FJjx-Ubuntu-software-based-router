@@ -124,7 +124,6 @@ void main() {
 
     // 结论式汇总：srun_account 不足 + online 提示（可登录）→ 2 项需要处理
     expect(find.text('有 2 项需要处理'), findsOneWidget);
-    expect(find.text('从下面标出的项开始，逐项处理即可。'), findsOneWidget);
     expect(find.text('通过 1'), findsOneWidget);
     expect(find.text('警告 1'), findsOneWidget);
     expect(find.text('不足 1'), findsOneWidget);
@@ -247,7 +246,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('深澜账号配置'), findsNothing);
-    expect(find.text('展开详细配置与说明'), findsOneWidget);
+    expect(find.text('展开详细配置'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -280,20 +279,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     // 默认折叠：只显示 2–3 行摘要 + 展开按钮，不显示长文原文
-    expect(find.textContaining('Wi-Fi、重启、改密码、固件升级等原生功能'), findsOneWidget);
+    expect(find.text('Wi-Fi、重启、改密码、固件升级等请到 LuCI 操作。'), findsOneWidget);
     expect(find.textContaining('================ OpenWrt 原生功能'), findsNothing);
-    expect(find.text('展开全部原生功能说明'), findsOneWidget);
+    expect(find.text('展开全部'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('展开全部原生功能说明'));
+    await tester.ensureVisible(find.text('展开全部'));
     await tester.pump();
-    await tester.tap(find.text('展开全部原生功能说明'));
+    await tester.tap(find.text('展开全部'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     // 展开后显示原文（内容不删）与收起按钮
     expect(find.textContaining('================ OpenWrt 原生功能'), findsOneWidget);
     expect(find.text('收起'), findsOneWidget);
-    expect(find.text('展开全部原生功能说明'), findsNothing);
+    expect(find.text('展开全部'), findsNothing);
 
     await tester.ensureVisible(find.text('收起'));
     await tester.pump();
@@ -301,7 +300,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('================ OpenWrt 原生功能'), findsNothing);
-    expect(find.text('展开全部原生功能说明'), findsOneWidget);
+    expect(find.text('展开全部'), findsOneWidget);
   });
 
   testWidgets('Hero 下一步：正常状态给绿字结论且无动作按钮；桌面宽度不溢出', (tester) async {

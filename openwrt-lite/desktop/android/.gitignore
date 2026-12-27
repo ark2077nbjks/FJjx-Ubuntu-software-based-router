@@ -1,0 +1,17 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+
+# Remember to never publicly share your keystore.
+# See https://flutter.dev/to/reference-keystore
+key.properties
+**/*.keystore
+**/*.jks
+# 例外：仓库内公用的发布 keystore（安卓一键更新要求新旧包同一签名，本地与 CI 共用，见 keystore/README.md）
+!keystore/
+!keystore/*.jks

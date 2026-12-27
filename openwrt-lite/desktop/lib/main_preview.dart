@@ -51,6 +51,9 @@ Future<void> main() async {
   }
   final tab = int.tryParse(Platform.environment['GR_PREVIEW_TAB'] ?? '') ?? 4;
   final index = int.tryParse(Platform.environment['GR_PREVIEW_INDEX'] ?? '') ?? 3;
+  // 截图/走查：自动展开指定组件的「详细配置」（base / camo / srun）。
+  final expand = Platform.environment['GR_PREVIEW_EXPAND'];
+  if (expand != null && expand.isNotEmpty) state.pendingComponentExpand = expand;
   if (Platform.environment['GR_PREVIEW_CHECK'] == '1') {
     // 截图用：等界面起来后自动点一次「检查更新」（真实访问 GitHub API）。
     Future<void>.delayed(const Duration(seconds: 3), state.deskUpdate.check);
