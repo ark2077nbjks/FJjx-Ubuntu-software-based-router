@@ -4,6 +4,32 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.8 + GrayRouter 脚本包 1.59.1 · 2026-12-27
+
+> QQBot 全自动管理：一键安装并接入、NapCat 登录后自动检测当前 QQ 并自动接入/切换、名单直接填 QQ/群号（保存后自动重启 AstrBot 一次生效）、技术细节统一折叠到「高级详情」；脚本包 1.59.1 新增后端驱动与 NapCat 账号迁移/回滚。客户端 1.55.8+1、脚本包 1.59.1。发布记录：待发布后补（详见 `docs/release-v1.55.8.md`）。真机（192.168.60.1）已升级脚本包并完成 `onebot-connect` 实测：自动创建并启用 `grayrouter-onebot` 适配器、把受管条目迁入现有 `onebot11_3033363202.json`（保留 `nb2` 与未知字段、写前备份）、NapCat 重启成功、预检通过、AstrBot WebUI 200；NapCat 当前 `isLogin=false / waiting_qrcode`，待主人扫码后验证真实收发。
+
+### 脚本包 1.59.1（已签名并真机部署）
+
+- 新增框架驱动 `Ubuntuflie/lib/qqbot/astrbot_driver.py`（`ensure_adapter` 自动创建/复用 aiocqhttp 适配器，修正停用/loopback/空 token/非法端口，网关模式强制端口；`build_access`/`apply_access` 名单 QQ↔UMO 映射，保留其他平台/未知名单条目、管理员占位 `astrbot`、空名单不限制；`summary_from_config` 通用 sections 不含 Key/token）；`manifests/astrbot.json` 增加 `"driver": "astrbot"`，`catalog.py` 校验 driver；`package-files.txt` 纳管驱动文件；`VERSION` → 1.59.1；`release-ubuntu.yml` 的 `SCRIPT_PACK_TAG` / `SCRIPT_PACK_VERSION` → `scriptpack-v1.59.1` / `1.59.1`。
+- 自动化接入：`onebot-connect` 改为先确保适配器就绪（AstrBot 配置停容器→备份→原子写 BOM→启动等 WebUI→失败回滚；无需改动时快速路径不重启），再预检（改动后最长重试 ~12s），按「NapCat 当前登录 QQ > 已绑定 QQ > 唯一历史配置」选目标账号，把受管条目 `grayrouter-astrbot` 迁入 `onebot11_<QQ>.json`（无配置文件则按默认结构创建空网络；逐文件备份；清理其他账号文件里的受管条目；保留 `nb2` 等原条目与未知字段），重启 NapCat 失败逐文件回滚并恢复服务；成功写回实例绑定，返回通俗中文结果。旧状态（无 `account` 字段）自动兼容。
+- NapCat：新增只读登录状态探测（WebUI token → `sha256(token+".napcat")` 登录 → `CheckLoginStatus`/`GetQQLoginInfo`，2FA/不可达自动降级）、账号列表/QQ 解析、`ensure_account_file`、`migrate_entry`、`rollback_changes`；`webui_info` 兼容 UTF-8 BOM。
+- 名单管理：ctl 新增写命令 `qqbot-access-save <实例> <base64url(JSON)>`（校验 16–6000、id 小写正则；服务端仅接受驱动声明的字段并校验 4–15 位数字、去重、每名单 ≤200、未知字段报错；保存走安全配置写入，失败回滚）。`tools/test-qqbot.sh` 扩展驱动/名单/迁移回滚用例。
+- 审查加固：`napcat.rollback_changes` 逐项尝试恢复、单文件失败不阻断其余回滚；AstrBot 配置回滚不再强制 `chmod 0644`；新增 `autoPausedFor` 断连暂停状态（`onebot_connect` 清除、`onebot_disconnect` 记录、状态接口返回）；安装卡片显示清单通俗描述（驱动清单文案改为白话）。
+
+### 桌面客户端（1.55.8+1）
+
+- 重写 `qqbot_page.dart` 为大白话一键页：单个状态卡+主动作（未安装=「一键安装并启动」；已登录且已接入=「已接入 QQ … 正在工作」；发现新 QQ=「发现新 QQ … / 切换到 QQ …」；等待扫码=「等待手机 QQ 扫码登录」+「打开扫码登录页」；未登录=「一键接入 QQ」）；NapCat 登录页 URL 自动带上 token 直接打开，无需复制；通俗错误文案。
+- 自动流程：`installAndConnect` 串联拉镜像→安装→轮询就绪→自动连接；页面自动只读检测（等待扫码/未接入 3 秒，稳定连接后 12 秒），发现 NapCat 已登录的新 QQ 且未绑定/未连接时自动调 `onebot-connect` 完成接入/切号；自动接入失败后显示失败提示并 45 秒冷却后重试（可手动点按钮），成功/切号后自动复位；「断开 QQ 连接」记录当前 QQ 的暂停状态（`autoPausedFor`），不会被自动接入立刻重连，手动「一键接入」或新 QQ 登录后自动流程恢复；切换前有确认；所有重启类动作先确认。
+- 旧脚本包门槛：要求 `caps` 同时含 `qqbot-catalog` 与 `qqbot-access-save`（1.59.1+），1.59.0 会显示升级脚本包提示而不是空等名单表单；NapCat 登录信息不可读（如开启两步验证）时连接卡注明以 NapCat 面板为准。
+- 名单表单：只暴露「管理员 QQ 号 / 允许私聊的 QQ 号 / 允许的 QQ 群号」三栏，纯 QQ/群号输入（换行/逗号/顿号/空格/分号分隔、去重、前端即时校验并给通俗提示），不含 UMO/OneBot 术语；保存后自动重启 AstrBot 一次并提示结果；空名单=不限制。表单与摘要由后端通用 `access`/`sections` 契约驱动，未来新增框架无需改客户端。
+- 高级详情折叠：容器/HTTP/镜像/网络、QQ 接入目标与预检、适配器、token 掩码+复制、NapCat 状态与 token 复制、重启/启停/日志/诊断/备份/恢复/断开/卸载、通用摘要 sections、脱敏日志与诊断。`qqbot.dart` 新增 `plainError`、`parseQqList`、`refreshStatusOnly`、`installAndConnect`、`saveAccess`、轻量状态轮询互斥；`test/qqbot_test.dart` 扩到 6 条。
+
+### 验证
+
+- `flutter analyze --no-pub` 0 issues；`flutter test --no-pub` 92/92 通过（本机 Flutter SDK 路径含全角括号会使 shader `#include` 失败，使用 ASCII 目录联接 `D:\flutter_ascii` 运行通过；`flutter build windows --release` 成功）；`tools/test-qqbot.sh` 通过（新增驱动适配器补齐/复用/强制端口/id 冲突、名单映射/保留未知条目/占位/校验、NapCat 迁移/新账号创建/回滚/`nb2` 保留、summary sections 不含密钥）；`tools/test-ctl-validate.sh` 200 passed / 8 failed（8 条为既有 Windows Git Bash 资源类旧用例；本轮新增 `qqbot-access-save` 5 条与分派/驱动清单断言全 PASS）；签名包 `GrayRouter-1.59.1.zip` 6,660,746 B sha256 `2711b895b797ab8f14d6729b09d7c76ec65bd16e3b5a64164908cb915b70afd2` 通过 `sign_release.py verify` 与 `prepare_router_candidate.py --validate`。
+- 真机（192.168.60.1，2026-12-27）：`script-update preview` → `apply --dry-run` 升级到 1.59.1（快照 `scripts-20261227_055306_pre-update-1798350786575188925.tar.gz`，可 `script-rollback previous`）；`caps` 104 条含 `qqbot-access-save`；`qqbot-status` 返回 `access` 三字段、通用 sections、NapCat 登录态（`isLogin=false, waiting_qrcode`）；`qqbot-onebot-connect astrbot` 成功（`adapterCreated=true`、`adapterId=grayrouter-onebot`、`port=6199`、`account=3033363202`、`accountCreated=false`、`preflight.reachable=true`、备份 `onebot11_3033363202.json.bak_qqbot_20261227-135432`）；回读：AstrBot `summary.platforms=[grayrouter-onebot/aiocqhttp/enabled]`、WebUI 200、NapCat 配置 `clients=[nb2(保留 debug), grayrouter-astrbot(新 url/token, enable)]`；`qqbot-access-save` 空名单无变化路径返回 `changed=false` 且不重启（`lastOperation` 仍为 onebot-connect）；审查修复后同版本覆盖部署，`onebot-disconnect` 返回 `removed=true/autoPausedFor=3033363202`，`onebot-connect` 重新接入返回 `adapterChanged=false/account=3033363202`，状态 `connected=true/autoPausedFor=""`。
+- 待主人：打开 QQBot 页「打开扫码登录页」用手机 QQ 扫码（或浏览器打开 NapCat 面板），登录后页面自动接入/切换；再在名单里填自己的管理员 QQ 号并保存；模型服务商/API Key 仍在 AstrBot 面板配置；客户端 QQBot 页目视/点击验收待主人完成。
+
 ## Ubuntu Soft Router 客户端 1.55.7 + GrayRouter 脚本包 1.59.0 · 2026-12-27
 
 > 批次 3：QQBot 管理（复用成熟开源 AstrBot 容器 + NapCat OneBot 接线；不自研 bot 引擎）。客户端 1.55.7+1、脚本包 1.59.0；新增第 9 页「QQBot」。已发布（2026-12-27）：GitHub Release `v1.55.7`（全局 Latest，tag `b053e26`；Release 流水线 run `52054312985` success，Ubuntu Client CI run `52054306666` success；资产 `UbuntuSoftRouter-1.55.7-windows-x64.zip` 13,494,670 B sha256 `0e0642c1179e4d71218eea248614dac471a78f0b8004c7fa9db3da6938b76bba`、`GrayRouter-1.59.0.zip` 6,650,767 B sha256 `5da15076f19fd0e454f0baacb6fb4ad4c396d201fafecf2f8d0115fd1d27756a`、`SHA256SUMS`、`release-v1.55.7.md`；预发布 `scriptpack-v1.59.0` 资产同哈希）。仍待主人：AstrBot 面板改密并创建/启用 OneBot v11 适配器、NapCat 扫码登录、点「连接 OneBot」完成真实收发链路，以及客户端 QQBot 页目视/点击验收。

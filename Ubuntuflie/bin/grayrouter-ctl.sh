@@ -127,6 +127,11 @@ validate_request() {
         { [ -z "${b:-}" ] || [[ "$b" =~ ^[0-9]{1,3}$ ]]; } ;;
     qqbot-install)
       [ "${#rest}" -ge 16 ] && [ "${#rest}" -le 6000 ] && [[ "$rest" =~ ^[A-Za-z0-9_-]+$ ]] ;;
+    qqbot-access-save)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        [[ "$a" =~ ^[a-z][a-z0-9-]{1,23}$ ]] &&
+        [ "${#b}" -ge 16 ] && [ "${#b}" -le 6000 ] && [[ "$b" =~ ^[A-Za-z0-9_-]+$ ]] ;;
     qqbot-backend-control)
       read -r a b extra <<< "$rest"
       [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
@@ -457,6 +462,7 @@ case "$cmd" in
   qqbot-backend-restore) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="restore $rest"; DEVCAP=1 ;;
   qqbot-onebot-connect) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="onebot-connect $rest"; DEVCAP=1 ;;
   qqbot-onebot-disconnect) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="onebot-disconnect $rest"; DEVCAP=1 ;;
+  qqbot-access-save) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="access-save $rest"; DEVCAP=1 ;;
   qqbot-backend-remove) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="remove $rest"; DEVCAP=1 ;;
   *)
     write_res "unknown" 64 "不认识的命令：$cmd"

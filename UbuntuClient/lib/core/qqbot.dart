@@ -1,4 +1,4 @@
-// QQBot 控制平面客户端：caps 门禁、纯 JSON 信封解析、超时表与两段安装（SSH 直连拉镜像 + ctl 快速安装 + 轮询）。
+// QQBot 控制平面客户端：通用信封解析、一键安装并接入、状态轮询、名单保存、通俗错误提示。
 import 'dart:async';
 import 'dart:convert';
 
@@ -39,7 +39,48 @@ QqbotResult parseQqbotText(String raw) {
 
 String b64urlJson(Map<String, dynamic> obj) => base64Url.encode(utf8.encode(jsonEncode(obj))).replaceAll('=', '');
 
-/// 只读/写命令分层超时（契约见方案 59 §3.2）。
+/// 把后端错误转成一眼能看懂的提示；未知错误回退到服务端文案。
+String plainError(String code, String msg) {
+  const map = <String, String>{
+    'E_IMAGE': '下载机器人程序失败，请检查网络后再试一次。',
+    'E_ONEBOT_UNREACHABLE': '机器人程序还没准备好，请稍等几秒再试一次。',
+    'E_NAPCAT_MULTI': '检测到多个 QQ 的历史记录：请先用手机 QQ 扫码登录要用的 QQ 号。',
+    'E_TIMEOUT': '连接路由器超时，请确认已连上路由器后再试。',
+    'E_SSH': '连接路由器超时，请确认已连上路由器后再试。',
+    'E_COMPOSE': '启动机器人程序时出了点小问题，请稍后再试一次。',
+    'E_NAPCAT': 'QQ 连接服务重启时出了点小问题，设置已还原，请稍后再试一次。',
+    'E_PORT_CONFLICT': '管理端口被占用了，请在高级设置里换一个端口再安装。',
+    'E_DISK': '路由器磁盘空间不够了，清理一些文件后再试。',
+    'E_STATE': '机器人程序还在启动中，请稍等几秒再试。',
+  };
+  final mapped = map[code];
+  if (mapped != null) return mapped;
+  final m = msg.trim();
+  if (m.isNotEmpty) return m;
+  return '操作没有成功，请稍后再试一次。';
+}
+
+class QqListParse {
+  final List<String> values;
+  final String error;
+  const QqListParse(this.values, this.error);
+}
+
+/// 解析页面输入的 QQ/群号：一行一个，也支持逗号、顿号、空格或分号分隔。
+QqListParse parseQqList(String raw) {
+  final out = <String>[];
+  for (final part in raw.split(RegExp(r'[\s,，、;；]+'))) {
+    final t = part.trim();
+    if (t.isEmpty) continue;
+    if (!RegExp(r'^\d{4,15}$').hasMatch(t)) {
+      return QqListParse(const [], '“$t”不是正确的 QQ 号或群号（只能填数字）');
+    }
+    if (!out.contains(t)) out.add(t);
+  }
+  return QqListParse(out, '');
+}
+
+/// 只读/写命令分层超时。
 const Duration _tRead = Duration(seconds: 20);
 const Duration _tInstall = Duration(seconds: 45);
 const Duration _tWrite = Duration(seconds: 60);
@@ -53,6 +94,7 @@ class QqbotController extends ChangeNotifier {
   bool supported = false;
   bool loading = false;
   bool busy = false;
+  bool _polling = false;
   String busyText = '';
   String error = '';
   String notice = '';
@@ -74,13 +116,16 @@ class QqbotController extends ChangeNotifier {
     return n is Map ? Map<String, dynamic>.from(n) : null;
   }
 
+  bool get _capsReady => _caps.contains('qqbot-catalog') && _caps.contains('qqbot-access-save');
+
   Future<bool> ensureCaps() async {
-    if (_caps.contains('qqbot-catalog')) {
+    if (_capsReady) {
       supported = true;
       return true;
     }
-    if (state.hasCtl('qqbot-catalog')) {
+    if (state.hasCtl('qqbot-catalog') && state.hasCtl('qqbot-access-save')) {
       _caps.add('qqbot-catalog');
+      _caps.add('qqbot-access-save');
       supported = true;
       return true;
     }
@@ -95,7 +140,7 @@ class QqbotController extends ChangeNotifier {
         }
       }
     } catch (_) {}
-    supported = _caps.contains('qqbot-catalog');
+    supported = _capsReady;
     checking = false;
     notifyListeners();
     return supported;
@@ -130,7 +175,7 @@ class QqbotController extends ChangeNotifier {
         status = st.data;
         error = '';
       } else if (st.code != 'E_EMPTY') {
-        error = '${st.code} ${st.msg}'.trim();
+        error = plainError(st.code, st.msg);
       }
       final bk = await _ctl('qqbot-backups');
       if (bk.ok && bk.data['backups'] is List) {
@@ -139,6 +184,22 @@ class QqbotController extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  /// 仅拉状态（定时自动检测登录/连接用，轻量，不刷目录与备份）。
+  Future<void> refreshStatusOnly() async {
+    if (!state.connected || _polling || busy || loading) return;
+    _polling = true;
+    try {
+      if (!await ensureCaps()) return;
+      final st = await _ctl('qqbot-status');
+      if (st.ok) {
+        status = st.data;
+        notifyListeners();
+      }
+    } finally {
+      _polling = false;
     }
   }
 
@@ -162,10 +223,10 @@ class QqbotController extends ChangeNotifier {
           await refresh(quiet: true);
         }
       } else {
-        error = '${r.code} ${r.msg}'.trim();
+        error = plainError(r.code, r.msg);
       }
     } catch (e) {
-      error = '$e';
+      error = '连接路由器时出了点问题，请稍后再试：$e';
     } finally {
       busy = false;
       busyText = '';
@@ -174,35 +235,38 @@ class QqbotController extends ChangeNotifier {
     return ok;
   }
 
-  Future<bool> install(Map<String, dynamic> params) async {
+  /// 一键安装并启动 QQ 机器人：拉镜像 → 建容器 → 自动补齐对接 → 绑定 QQ → 迁移配置 → 重启验证。
+  Future<bool> installAndConnect(Map<String, dynamic> params) async {
     if (busy) return false;
     busy = true;
-    busyText = '预检并拉取 AstrBot 镜像（最长约 10 分钟，可看日志）…';
+    busyText = '正在下载机器人程序（约 2–5 分钟，只做一次）…';
     error = '';
     notice = '';
     notifyListeners();
     try {
       if (!await ensureCaps()) {
-        error = '脚本包过旧，需要 1.59.0+';
+        error = '路由器脚本包版本偏旧，请先升级脚本包后再试。';
         return false;
       }
+      final backendId = '${params['backendId'] ?? 'astrbot'}';
       final tag = '${params['imageTag'] ?? 'v4.30.5'}';
-      final pr = await state.ssh.run('/opt/grayrouter/bin/grayrouter-qqbot.sh pull-image astrbot $tag',
+      final pr = await state.ssh.run('/opt/grayrouter/bin/grayrouter-qqbot.sh pull-image $backendId $tag',
           timeout: const Duration(seconds: 620));
       final pull = parseQqbotText(pr.out);
       if (!pull.ok) {
-        error = '拉镜像失败：${pull.code} ${pull.msg}'.trim();
+        error = plainError(pull.code, pull.msg);
         return false;
       }
-      busyText = '创建并启动 AstrBot 容器（本地镜像，不等待健康）…';
+      busyText = '正在安装并启动机器人程序…';
       notifyListeners();
       final ins = await _ctl('qqbot-install ${b64urlJson(params)}', timeout: _tInstall);
       if (!ins.ok) {
-        error = '${ins.code} ${ins.msg}'.trim();
+        error = plainError(ins.code, ins.msg);
         return false;
       }
-      busyText = '等待 AstrBot 启动并探测 WebUI（最多 60 秒）…';
+      busyText = '正在等待机器人程序启动（最多 60 秒）…';
       notifyListeners();
+      var ready = false;
       for (var i = 0; i < 30; i++) {
         await Future<void>.delayed(const Duration(seconds: 2));
         final st = await _ctl('qqbot-status');
@@ -212,17 +276,35 @@ class QqbotController extends ChangeNotifier {
           if (list.isNotEmpty) {
             final w = list.first['webui'];
             final health = (w is Map) ? '${w['health']}' : '';
-            if (health == 'ok' || health == 'degraded' || health == 'exited') break;
-            if (health == 'missing' && i >= 3) break;
+            if (health == 'ok' || health == 'degraded') {
+              ready = true;
+              break;
+            }
+            if (health == 'exited') break;
           }
           notifyListeners();
         }
       }
-      notice = 'AstrBot 已启动；请打开管理面板用日志初始密码登录并配置模型，再创建 OneBot v11 适配器。';
+      if (!ready) {
+        await refreshStatusOnly();
+        error = '机器人程序启动得比平时久，请稍等片刻后点【一键连接】再试一次。';
+        return false;
+      }
+      busyText = '正在自动接入 QQ（会短暂重启相关服务一次）…';
+      notifyListeners();
+      final iid = '${params['instanceId'] ?? 'astrbot'}';
+      final con = await _ctl('qqbot-onebot-connect $iid', timeout: _tWrite);
+      if (!con.ok) {
+        error = plainError(con.code, con.msg);
+        return false;
+      }
+      final m = con.data['message'];
+      notice = (m is String && m.isNotEmpty) ? m : 'QQ 机器人已经装好。';
+      busy = false;
       await refresh(quiet: true);
       return true;
     } catch (e) {
-      error = '$e';
+      error = '连接路由器时出了点问题，请稍后再试：$e';
       return false;
     } finally {
       busy = false;
@@ -232,22 +314,26 @@ class QqbotController extends ChangeNotifier {
   }
 
   Future<bool> control(String id, String action) =>
-      _runBusy(action == 'restart' ? '重启 AstrBot…' : action == 'stop' ? '停止 AstrBot…' : '启动 AstrBot…',
+      _runBusy(action == 'restart' ? '正在重启机器人程序…' : action == 'stop' ? '正在停止机器人程序…' : '正在启动机器人程序…',
           () => _ctl('qqbot-backend-control $id $action', timeout: _tInstall));
 
-  Future<bool> connectOneBot(String id) => _runBusy('预检并连接 NapCat（会重启 NapCat 一次）…',
-      () => _ctl('qqbot-onebot-connect $id', timeout: _tInstall));
+  Future<bool> connectOneBot(String id, {bool auto = false}) => _runBusy(
+      auto ? '检测到 QQ 已登录，正在自动接入（会短暂重启相关服务一次）…' : '正在自动连接 QQ（会短暂重启相关服务一次）…',
+      () => _ctl('qqbot-onebot-connect $id', timeout: _tWrite));
 
-  Future<bool> disconnectOneBot(String id) => _runBusy('断开 OneBot 并重启 NapCat 一次…',
+  Future<bool> disconnectOneBot(String id) => _runBusy('正在断开 QQ 连接（会短暂重启 QQ 服务一次）…',
       () => _ctl('qqbot-onebot-disconnect $id', timeout: _tInstall));
 
-  Future<bool> backup(String id) => _runBusy('备份 AstrBot 数据（短暂停止并恢复）…',
+  Future<bool> saveAccess(String id, Map<String, dynamic> values) => _runBusy('正在保存设置并重启机器人程序（约几秒）…',
+      () => _ctl('qqbot-access-save $id ${b64urlJson(values)}', timeout: _tInstall));
+
+  Future<bool> backup(String id) => _runBusy('正在备份机器人数据（短暂停止并恢复）…',
       () => _ctl('qqbot-backend-backup $id', timeout: const Duration(seconds: 90)));
 
-  Future<bool> restore(String id, String name) => _runBusy('恢复备份（将重启相关容器）…',
+  Future<bool> restore(String id, String name) => _runBusy('正在恢复备份（会自动重启相关服务）…',
       () => _ctl('qqbot-backend-restore $id $name', timeout: const Duration(seconds: 90)));
 
-  Future<bool> remove(String id, {bool purge = false}) => _runBusy(purge ? '卸载容器并删除数据…' : '卸载容器（保留数据）…',
+  Future<bool> remove(String id, {bool purge = false}) => _runBusy(purge ? '正在卸载并删除数据…' : '正在卸载（保留数据）…',
       () => _ctl('qqbot-backend-remove $id${purge ? ' purge' : ''}', timeout: _tWrite));
 
   Future<void> loadLogs(String id) async {
@@ -255,7 +341,7 @@ class QqbotController extends ChangeNotifier {
     if (r.ok) {
       logs = '${r.data['logs'] ?? ''}';
     } else {
-      error = '${r.code} ${r.msg}';
+      error = plainError(r.code, r.msg);
     }
     notifyListeners();
   }
@@ -265,7 +351,7 @@ class QqbotController extends ChangeNotifier {
     if (r.ok) {
       diag = const JsonEncoder.withIndent('  ').convert(r.data);
     } else {
-      error = '${r.code} ${r.msg}';
+      error = plainError(r.code, r.msg);
     }
     notifyListeners();
   }

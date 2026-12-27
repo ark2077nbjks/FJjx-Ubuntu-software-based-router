@@ -923,6 +923,11 @@ expect_accept "qqbot-backend-backup" "r qqbot-backend-backup astrbot"
 expect_accept "qqbot-onebot-connect" "r qqbot-onebot-connect astrbot"
 expect_accept "qqbot-onebot-disconnect" "r qqbot-onebot-disconnect astrbot"
 expect_reject "qqbot-onebot-connect 大写" "r qqbot-onebot-connect AstrBot"
+expect_accept "qqbot-access-save" "r qqbot-access-save astrbot eyJhZG1pbnMiOlsiMTIzNDU2Nzg5Il0sInByaXZhdGVXaGl0ZWxpc3QiOltdLCJncm91cFdoaXRlbGlzdCI6W119"
+expect_reject "qqbot-access-save 缺参数" "r qqbot-access-save astrbot"
+expect_reject "qqbot-access-save 带等号" "r qqbot-access-save astrbot eyJhZG1pbnMiOltdfQ=="
+expect_reject "qqbot-access-save 大写 id" "r qqbot-access-save AstrBot eyJhZG1pbnMiOltdfQ"
+expect_reject "qqbot-access-save 三参数" "r qqbot-access-save astrbot eyJhZG1pbnMiOltdfQ extra"
 expect_accept "qqbot-backend-restore" "r qqbot-backend-restore astrbot astrbot-20261227-120000.tar.gz"
 expect_reject "qqbot-backend-restore 坏文件名" "r qqbot-backend-restore astrbot backup.tar.gz"
 expect_accept "qqbot-backend-remove 保留数据" "r qqbot-backend-remove astrbot"
@@ -931,8 +936,10 @@ expect_reject "qqbot-backend-remove 坏标记" "r qqbot-backend-remove astrbot d
 expect_contains "ctl 分派 qqbot-catalog" "$CTL" 'qqbot-catalog\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
 expect_contains "ctl 分派 qqbot-install" "$CTL" 'qqbot-install\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
 expect_contains "ctl 分派 qqbot-onebot-connect" "$CTL" 'qqbot-onebot-connect\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
+expect_contains "ctl 分派 qqbot-access-save" "$CTL" 'qqbot-access-save\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
 expect_contains "package-files 含 qqbot 脚本" "$ROOT/Ubuntuflie/package-files.txt" '^bin/grayrouter-qqbot\.sh$'
 expect_contains "package-files 含 qqbot 库" "$ROOT/Ubuntuflie/package-files.txt" '^lib/qqbot/cli\.py$'
+expect_contains "package-files 含 astrbot 驱动" "$ROOT/Ubuntuflie/package-files.txt" '^lib/qqbot/astrbot_driver\.py$'
 expect_contains "package-files 含 astrbot 清单" "$ROOT/Ubuntuflie/package-files.txt" '^lib/qqbot/manifests/astrbot\.json$'
 
 if [ "$fail" -ne 0 ]; then

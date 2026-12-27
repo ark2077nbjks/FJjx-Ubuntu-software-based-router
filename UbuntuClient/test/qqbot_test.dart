@@ -34,6 +34,26 @@ void main() {
     expect(back['instanceId'], 'astrbot');
   });
 
+  test('名单输入：支持换行/逗号/顿号/空格/分号，去重，拒绝非数字', () {
+    final p = parseQqList('123456789\n987654321, 123456789，55555、666666;777777');
+    expect(p.error, isEmpty);
+    expect(p.values, ['123456789', '987654321', '55555', '666666', '777777']);
+    final blank = parseQqList('  \n ， ');
+    expect(blank.error, isEmpty);
+    expect(blank.values, isEmpty);
+    final bad = parseQqList('123456789\nabc');
+    expect(bad.error, contains('abc'));
+    final short = parseQqList('123');
+    expect(short.error, contains('123'));
+  });
+
+  test('plainError 给出通俗文案并保留未知错误的服务端说明', () {
+    expect(plainError('E_ONEBOT_UNREACHABLE', 'raw detail'), contains('稍等几秒'));
+    expect(plainError('E_NAPCAT_MULTI', 'raw detail'), contains('扫码登录'));
+    expect(plainError('E_CUSTOM', '服务器说的一句话'), '服务器说的一句话');
+    expect(plainError('E_CUSTOM', ''), contains('稍后再试'));
+  });
+
   test('CtlClient 只读白名单：6 条 qqbot 只读可重试，写命令不重试', () {
     for (final c in ['qqbot-catalog', 'qqbot-status', 'qqbot-backends', 'qqbot-backend-logs', 'qqbot-backups', 'qqbot-diag']) {
       expect(CtlClient.readOnlyCommands.contains(c), isTrue, reason: c);
@@ -42,13 +62,15 @@ void main() {
     expect(CtlClient.isReadOnly('qqbot-install eyJpbnN0YW5jZUlkIjoiYXN0cmJvdCJ9'), isFalse);
     expect(CtlClient.isReadOnly('qqbot-backend-control astrbot restart'), isFalse);
     expect(CtlClient.isReadOnly('qqbot-onebot-connect astrbot'), isFalse);
+    expect(CtlClient.isReadOnly('qqbot-access-save astrbot eyJhZG1pbnMiOltdfQ'), isFalse);
   });
 
-  testWidgets('QQBot 页：未连接时展示提示且不发起 ctl', (tester) async {
+  testWidgets('QQ 机器人页：未连接时展示提示且不发起 ctl', (tester) async {
     final state = AppState(AppConfig());
     await tester.pumpWidget(MaterialApp(home: QqbotPage(state: state)));
     await tester.pump();
-    expect(find.textContaining('QQBot'), findsWidgets);
-    expect(find.textContaining('未连接路由器'), findsOneWidget);
+    expect(find.textContaining('QQ 机器人'), findsWidgets);
+    expect(find.textContaining('还没连上路由器'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

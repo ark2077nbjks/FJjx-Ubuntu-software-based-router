@@ -139,6 +139,7 @@ lib/qqbot/util.py
 lib/qqbot/store.py
 lib/qqbot/catalog.py
 lib/qqbot/napcat.py
+lib/qqbot/astrbot_driver.py
 lib/qqbot/backends.py
 lib/qqbot/cli.py
 lib/qqbot/manifests/astrbot.json

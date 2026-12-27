@@ -1,14 +1,28 @@
-"""NapCat 适配：动态发现容器/配置、读写 network.websocketClients、网络接入与预检。"""
+"""NapCat 适配：动态发现容器/配置、账号识别与读取、受管条目迁移、网络接入与预检。"""
+import copy
 import glob
+import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import time
+import urllib.request
 
 from util import QqError, now_stamp, run
 
 NAPCAT_CONTAINER = os.environ.get("GR_QQBOT_NAPCAT", "napcat")
+QQ_FILE_RE = re.compile(r"^onebot11_(\d{4,15})\.json$")
+QQ_RE = re.compile(r"^\d{4,15}$")
+DEFAULT_OPTIONS = {
+    "musicSignUrl": "",
+    "enableLocalFile2Url": False,
+    "parseMultMsg": False,
+    "imageDownloadProxy": "",
+    "timeout": {"baseTimeout": 10000, "uploadSpeedKBps": 256, "downloadSpeedKBps": 256, "maxTimeout": 1800000},
+}
+NETWORK_KEYS = ("httpServers", "httpSseServers", "httpClients", "websocketServers", "websocketClients", "plugins")
 ENTRY_TEMPLATE = {
     "enable": True,
     "name": "",
@@ -49,6 +63,66 @@ def discover(container=None):
     if not files:
         raise QqError("E_NAPCAT", f"NapCat 配置目录无 onebot11_*.json：{cfg_dir}")
     return {"container": cname, "configDir": cfg_dir, "files": files, "info": info}
+
+
+def account_qq(path):
+    m = QQ_FILE_RE.match(os.path.basename(path or ""))
+    return m.group(1) if m else ""
+
+
+def account_list(disc):
+    out = []
+    for f in disc.get("files") or []:
+        qq = account_qq(f)
+        if qq:
+            out.append({"qq": qq, "file": os.path.basename(f)})
+    return out
+
+
+def _write_new_json(path, data):
+    raw = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    tmp = os.path.join(os.path.dirname(path), f".qqbot.{os.path.basename(path)}.new.{os.getpid()}")
+    fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o644)
+    try:
+        os.write(fd, raw)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def ensure_account_file(disc, qq):
+    """定位指定 QQ 的 onebot11_<QQ>.json；NapCat 还没生成时按当前默认结构创建一个空配置。"""
+    qq = str(qq or "").strip()
+    if not QQ_RE.match(qq):
+        raise QqError("E_NAPCAT", f"QQ 号不合法：{qq}")
+    cfg_dir = disc["configDir"]
+    target = os.path.join(cfg_dir, f"onebot11_{qq}.json")
+    if os.path.isfile(target):
+        if target not in disc["files"]:
+            disc["files"] = sorted(list(disc["files"]) + [target])
+        return target, False
+    src = None
+    for cand in [os.path.join(cfg_dir, "onebot11.json")] + list(disc.get("files") or []):
+        if os.path.isfile(cand):
+            try:
+                src = _load(cand)
+                break
+            except QqError:
+                pass
+    data = {"network": {k: [] for k in NETWORK_KEYS}}
+    if isinstance(src, dict):
+        for k, v in src.items():
+            if k != "network":
+                data[k] = copy.deepcopy(v)
+    else:
+        data.update(copy.deepcopy(DEFAULT_OPTIONS))
+    for k in NETWORK_KEYS:
+        data["network"].setdefault(k, [])
+    _write_new_json(target, data)
+    disc["files"] = sorted(list(disc["files"]) + [target])
+    return target, True
 
 
 def select_file(disc, account=None):
@@ -180,6 +254,37 @@ def remove_entry(path, instance_id):
     return {"backup": bak, "removed": removed}
 
 
+def migrate_entry(disc, target_qq, instance_id, url, token):
+    """把受管条目迁到目标 QQ 配置：只改 grayrouter-<实例>，逐文件备份并保留 nb2 等原条目。"""
+    target, created = ensure_account_file(disc, target_qq)
+    changes = []
+    res = put_entry(target, instance_id, url, token)
+    changes.append({"path": target, "backup": res["backup"]})
+    for f in list(disc.get("files") or []):
+        if os.path.abspath(f) == os.path.abspath(target):
+            continue
+        if status_entry(f, instance_id).get("present"):
+            rr = remove_entry(f, instance_id)
+            changes.append({"path": f, "backup": rr["backup"]})
+    return {"target": target, "qq": target_qq, "created": created, "replaced": res["replaced"], "changes": changes}
+
+
+def rollback_changes(changes):
+    errors = []
+    for ch in reversed(changes or []):
+        try:
+            restore_backup(ch.get("backup"), ch.get("path"))
+        except Exception as exc:
+            errors.append(str(exc))
+            continue
+        try:
+            os.remove(ch.get("backup"))
+        except OSError:
+            pass
+    if errors:
+        raise QqError("E_NAPCAT", "部分设置回滚失败：" + "；".join(errors[:2]))
+
+
 def restore_backup(backup_path, target_path):
     if not backup_path or not os.path.exists(backup_path):
         raise QqError("E_NAPCAT", "缺少可回滚的 NapCat 备份")
@@ -200,10 +305,55 @@ def restore_backup(backup_path, target_path):
     os.replace(tmp, target_path)
 
 
+def _http_json(opener, url, payload=None, headers=None, timeout=3.0):
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    hdrs = {"Content-Type": "application/json"}
+    hdrs.update(headers or {})
+    req = urllib.request.Request(url, data=body, headers=hdrs, method="POST" if payload is not None else "GET")
+    with opener.open(req, timeout=timeout) as r:
+        return json.loads(r.read(200 * 1024).decode("utf-8"))
+
+
+def login_status(config_dir):
+    """只读 NapCat WebUI：当前 QQ 登录状态与 qq/nick（2FA/接口失败自动降级，不抛异常）。"""
+    res = {"available": False, "isLogin": False, "qq": "", "nick": "", "phase": "", "error": "", "qrUrl": ""}
+    w = webui_info(config_dir)
+    if not w or not w.get("tokenSet"):
+        res["error"] = "缺少 WebUI token"
+        return res
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base = f"http://127.0.0.1:{w['port']}"
+    try:
+        hash_value = hashlib.sha256((str(w["token"]) + ".napcat").encode("utf-8")).hexdigest()
+        login = _http_json(opener, base + "/api/auth/login", {"hash": hash_value})
+        data = login.get("data") if isinstance(login, dict) else None
+        cred = data.get("Credential") if isinstance(data, dict) else ""
+        if not cred:
+            res["error"] = "已开启两步验证或无法自动读取，以 NapCat 面板为准"
+            return res
+        headers = {"Authorization": "Bearer " + cred}
+        st = _http_json(opener, base + "/api/QQLogin/CheckLoginStatus", {}, headers)
+        sd = st.get("data") if isinstance(st, dict) and isinstance(st.get("data"), dict) else {}
+        res["available"] = True
+        res["isLogin"] = bool(sd.get("isLogin"))
+        res["phase"] = str(sd.get("loginPhase") or "")
+        res["error"] = str(sd.get("loginError") or "")
+        res["qrUrl"] = str(sd.get("qrcodeurl") or "")
+        if res["isLogin"]:
+            info = _http_json(opener, base + "/api/QQLogin/GetQQLoginInfo", {}, headers)
+            idata = info.get("data") if isinstance(info, dict) and isinstance(info.get("data"), dict) else {}
+            res["qq"] = str(idata.get("uin") or "")
+            res["nick"] = str(idata.get("nick") or "")
+        return res
+    except Exception as e:
+        res["error"] = clean(str(e))[:120] or "NapCat 状态读取失败"
+        return res
+
+
 def webui_info(config_dir):
     path = os.path.join(config_dir, "webui.json")
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             d = json.load(f)
     except Exception:
         return None

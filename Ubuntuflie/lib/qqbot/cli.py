@@ -42,7 +42,7 @@ def main(argv):
     cmd = argv[1]
     args = argv[2:]
     if cmd == "--version":
-        return {"version": "1.59.0"}
+        return {"version": "1.59.1"}
     if cmd == "catalog":
         if args:
             raise QqError("E_BAD_ARG", "catalog 无参数")
@@ -89,6 +89,10 @@ def main(argv):
         if len(args) != 1:
             raise QqError("E_BAD_ARG", "用法：onebot-connect <实例>")
         return backends.onebot_connect(iid(args[0]))
+    if cmd == "access-save":
+        if len(args) != 2:
+            raise QqError("E_BAD_ARG", "用法：access-save <实例> <base64url(JSON)>")
+        return backends.save_access(iid(args[0]), b64json(args[1]))
     if cmd == "onebot-disconnect":
         if len(args) != 1:
             raise QqError("E_BAD_ARG", "用法：onebot-disconnect <实例>")

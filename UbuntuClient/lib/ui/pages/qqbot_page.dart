@@ -1,5 +1,5 @@
-// QQBot 页（P1）：只读看板 + 当前配置摘要 + 浏览器 WebUI 入口 + 必要运维（安装/连接/备份/卸载等）。
-// 项目统一使用 prism_ui；Flutter 3.47+ 将 flutter/material.dart 标为 deprecated，暂保留以复用 Material 对话框/输入组件。
+// QQ 机器人页：大白话一键管理（自动安装/接入/切号/名单），技术细节收进「高级详情」。
+// 项目统一使用 prism_ui；Flutter 3.47+ 将 flutter/material.dart 标为 deprecated，暂保留以复用 Material 组件。
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 
@@ -23,7 +23,12 @@ class _QqbotPageState extends State<QqbotPage> {
   final _port = TextEditingController(text: '6185');
   final _tag = TextEditingController(text: 'v4.30.5');
   final _mem = TextEditingController(text: '1024');
+  Timer? _timer;
   String _selectedBackup = '';
+  String _autoTriedKey = '';
+  DateTime _autoTriedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  String _autoFailedKey = '';
+  DateTime _nextPollAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _wasConnected = false;
 
   @override
@@ -31,19 +36,26 @@ class _QqbotPageState extends State<QqbotPage> {
     super.initState();
     widget.state.addListener(_onState);
     _wasConnected = widget.state.connected;
-    if (_wasConnected) unawaited(c.refresh());
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
+    if (_wasConnected) unawaited(_loadAndAuto());
+  }
+
+  Future<void> _loadAndAuto() async {
+    await c.refresh(quiet: true);
+    if (mounted) _maybeAuto();
   }
 
   void _onState() {
     if (!mounted) return;
     final nowConnected = widget.state.connected;
-    if (nowConnected && !_wasConnected) unawaited(c.refresh());
+    if (nowConnected && !_wasConnected) unawaited(_loadAndAuto());
     _wasConnected = nowConnected;
     setState(() {});
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     widget.state.removeListener(_onState);
     for (final x in [_iid, _port, _tag, _mem]) {
       x.dispose();
@@ -51,6 +63,94 @@ class _QqbotPageState extends State<QqbotPage> {
     c.dispose();
     super.dispose();
   }
+
+  Future<void> _tick() async {
+    if (!mounted || !widget.state.connected || c.busy || c.loading || c.checking) return;
+    final now = DateTime.now();
+    if (now.isBefore(_nextPollAt)) return;
+    _nextPollAt = now.add(Duration(seconds: _pollSeconds()));
+    await c.refreshStatusOnly();
+    if (!mounted) return;
+    _maybeAuto();
+  }
+
+  int _pollSeconds() {
+    if (!c.supported || c.instances.length != 1) return 8;
+    final inst = c.instances.first;
+    final login = _asMap(c.napcat?['login']);
+    final loginQq = login['available'] == true && login['isLogin'] == true ? '${login['qq'] ?? ''}' : '';
+    final ob = _asMap(inst['onebot']);
+    final bound = '${inst['account'] ?? ''}';
+    if (ob['connected'] == true && bound == loginQq) return 12;
+    if (login['available'] == true && loginQq.isEmpty) return 3;
+    return login['available'] == true ? 3 : 10;
+  }
+
+  Map<String, dynamic> _asMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+  String _autoKeyFor(Map<String, dynamic> instKey) {
+    final n = c.napcat;
+    final login = _asMap(n?['login']);
+    final qq = login['isLogin'] == true ? '${login['qq'] ?? ''}' : '';
+    final ob = _asMap(instKey['onebot']);
+    return '$qq|${instKey['account'] ?? ''}|${ob['connected'] == true}';
+  }
+
+  String _currentAutoKey() {
+    if (c.instances.length != 1) return '';
+    return _autoKeyFor(c.instances.first);
+  }
+
+  Future<void> _autoConnect(String iid, String key) async {
+    final ok = await c.connectOneBot(iid, auto: true);
+    if (!mounted) return;
+    setState(() {
+      _autoFailedKey = ok ? '' : key;
+    });
+    if (ok) _maybeAuto();
+  }
+
+  void _maybeAuto() {
+    if (!mounted || c.busy || c.loading || c.checking || !c.supported) return;
+    final list = c.instances;
+    if (list.length != 1) return;
+    final inst = list.first;
+    final login = _asMap(c.napcat?['login']);
+    if (login['available'] != true || login['isLogin'] != true) {
+      _autoTriedKey = '';
+      return;
+    }
+    final qq = '${login['qq'] ?? ''}';
+    if (qq.isEmpty) return;
+    final ob = _asMap(inst['onebot']);
+    final bound = '${inst['account'] ?? ''}';
+    if ('${inst['autoPausedFor'] ?? ''}' == qq) return;
+    if (ob['connected'] == true && bound == qq) return;
+    final key = _autoKeyFor(inst);
+    final now = DateTime.now();
+    if (_autoTriedKey == key && now.difference(_autoTriedAt) < const Duration(seconds: 45)) return;
+    _autoTriedKey = key;
+    _autoTriedAt = now;
+    _autoFailedKey = '';
+    final iid = '${inst['instanceId'] ?? ''}';
+    if (iid.isNotEmpty) unawaited(_autoConnect(iid, key));
+  }
+
+  String? _napcatLoginUrl() {
+    final n = c.napcat;
+    if (n == null) return null;
+    final w = _asMap(n['webui']);
+    if (w.isEmpty) return null;
+    final port = w['port'] ?? 6099;
+    final path = '${w['path'] ?? '/webui/'}';
+    var url = 'http://${c.host}:$port$path';
+    final token = '${w['token'] ?? ''}';
+    if (token.isNotEmpty) url = Uri.parse(url).replace(queryParameters: {'token': token}).toString();
+    return url;
+  }
+
+  String _panelUrl(Map<String, dynamic> inst) =>
+      'http://${c.host}:${inst['webuiPort'] ?? 6185}${inst['webuiUrlPath'] ?? '/'}';
 
   Future<void> _copy(String label, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -61,6 +161,9 @@ class _QqbotPageState extends State<QqbotPage> {
   Future<void> _open(String url) async {
     if (!await openExternalUrl(url) && mounted) {
       await _copy('地址', url);
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('没有自动打开浏览器，地址已复制：$url')));
+      }
     }
   }
 
@@ -85,15 +188,39 @@ class _QqbotPageState extends State<QqbotPage> {
   }
 
   Future<void> _doInstall() async {
-    final ok = await _confirm('安装 AstrBot', '将拉取镜像（最长约 10 分钟，占用外网带宽与磁盘），然后以内存限额创建容器并发布 WebUI 端口。不重启 dockerd，不改路由器网络。');
+    final ok = await _confirm(
+      '一键安装并启动',
+      '将下载并启动 QQ 机器人程序（约 2–5 分钟，只做一次），随后自动完成 QQ 对接并短暂重启相关服务一次，期间 QQ 可能短暂离线。请保持已连接路由器。',
+    );
     if (!ok) return;
-    await c.install({
+    _autoTriedKey = '';
+    _autoFailedKey = '';
+    _autoTriedAt = DateTime.fromMillisecondsSinceEpoch(0);
+    await c.installAndConnect({
       'backendId': _nextManifest()['id'] ?? 'astrbot',
       'instanceId': _iid.text.trim(),
       'webuiPort': int.tryParse(_port.text.trim()) ?? 6185,
       'imageTag': _tag.text.trim(),
       'memoryMb': int.tryParse(_mem.text.trim()) ?? 1024,
     });
+    if (mounted) _maybeAuto();
+  }
+
+  Future<void> _manualConnect(Map<String, dynamic> inst, String title) async {
+    final iid = '${inst['instanceId'] ?? ''}';
+    if (iid.isEmpty) return;
+    final ok = await _confirm(title, '会自动完成连接设置，并短暂重启相关服务一次（QQ 可能短暂离线），完成后会出现在这里。');
+    if (!ok) return;
+    _autoTriedKey = _autoKeyFor(inst);
+    _autoTriedAt = DateTime.now();
+    _autoFailedKey = '';
+    final done = await c.connectOneBot(iid);
+    if (mounted) {
+      setState(() {
+        _autoFailedKey = done ? '' : _currentAutoKey();
+      });
+      _maybeAuto();
+    }
   }
 
   @override
@@ -104,41 +231,35 @@ class _QqbotPageState extends State<QqbotPage> {
         animation: c,
         builder: (context, _) {
           return RefreshIndicator(
-            onRefresh: () => c.refresh(),
+            onRefresh: () async {
+              await c.refresh(quiet: true);
+              _maybeAuto();
+            },
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
                 Row(children: [
-                  Expanded(child: Text('QQBot', style: Theme.of(context).textTheme.headlineSmall)),
-                  IconButton(onPressed: c.busy || c.loading ? null : () => c.refresh(), icon: const Icon(Icons.refresh)),
+                  Expanded(child: Text('QQ 机器人', style: Theme.of(context).textTheme.headlineSmall)),
+                  IconButton(onPressed: c.busy || c.loading ? null : () => c.refresh(), icon: const Icon(Icons.refresh), tooltip: '刷新'),
                 ]),
                 const SizedBox(height: 4),
-                Text('QQ 机器人控制平面（AstrBot + 现有 NapCat）。客户端只读看板；详细配置跳浏览器 WebUI。',
-                    style: Theme.of(context).textTheme.bodySmall),
+                Text('一键安装、连接、换号；电脑或手机扫一下码就行。', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 12),
-                if (!widget.state.connected) _banner('未连接路由器', error: true),
+                if (!widget.state.connected) _banner('还没连上路由器，请先在上方连接路由器。', error: true),
                 if (c.checking) const LinearProgressIndicator(),
                 if (c.loading && !c.busy) const LinearProgressIndicator(),
                 if (c.busy) _busyCard(context),
                 if (c.error.isNotEmpty) _banner(c.error, error: true),
                 if (c.notice.isNotEmpty) _banner(c.notice),
-                if (!c.supported && !c.checking && !c.loading)
+                if (!c.supported && !c.checking && !c.loading && widget.state.connected)
                   _card(context, '需要升级脚本包', [
-                    Text('QQBot 功能需要脚本包 1.59.0+（当前 ${widget.state.scriptVersion.isEmpty ? '未知' : widget.state.scriptVersion}）。旧包不会收到 qqbot-* 请求，避免 30 秒空等。'),
+                    Text('QQBot 功能需要脚本包 1.59.1 以上（当前 ${widget.state.scriptVersion.isEmpty ? '未知' : widget.state.scriptVersion}）。升级后再点刷新即可。'),
                     const SizedBox(height: 8),
-                    OutlinedButton(onPressed: () => c.refresh(), child: const Text('重新探测')),
+                    OutlinedButton(onPressed: () => c.refresh(), child: const Text('重新检查')),
                   ]),
                 if (c.supported) ...[
-                  if (c.instances.isEmpty) _installCard(context) else ...[
-                    for (final inst in c.instances) _instanceCard(context, inst),
-                  ],
-                  _napcatCard(context),
-                  if (c.logs.isNotEmpty) _card(context, 'AstrBot 日志（脱敏尾部）', [
-                    SelectableText(c.logs, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
-                  ]),
-                  if (c.diag.isNotEmpty) _card(context, '诊断（脱敏）', [
-                    SelectableText(c.diag, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
-                  ]),
+                  if (c.instances.isEmpty) _installCard(context),
+                  for (final inst in c.instances) _instanceMainCard(context, inst),
                 ],
                 const SizedBox(height: 24),
               ],
@@ -182,148 +303,419 @@ class _QqbotPageState extends State<QqbotPage> {
         ),
       );
 
+  Widget _statusHero({required IconData icon, required String title, required String subtitle, bool good = false}) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = good ? cs.primaryContainer : cs.secondaryContainer;
+    final fg = good ? cs.onPrimaryContainer : cs.onSecondaryContainer;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: fg, size: 30),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: fg, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(color: fg)),
+        ])),
+      ]),
+    );
+  }
+
   Widget _installCard(BuildContext context) {
     final m = _nextManifest();
-    return _card(context, '安装 ${m['name'] ?? 'AstrBot'}', [
-      Text('${m['description'] ?? ''}\n固定镜像 tag 与官方安全/时区/日志轮转；先 SSH 直连拉镜像（不进 ctl 队列），再快速创建容器并轮询启动。', style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        SizedBox(width: 160, child: TextField(controller: _iid, decoration: const InputDecoration(labelText: '实例名'))),
-        SizedBox(width: 140, child: TextField(controller: _port, decoration: const InputDecoration(labelText: 'WebUI 端口'))),
-        SizedBox(width: 170, child: TextField(controller: _tag, decoration: const InputDecoration(labelText: '镜像 tag'))),
-        SizedBox(width: 130, child: TextField(controller: _mem, decoration: const InputDecoration(labelText: '内存 MiB'))),
-      ]),
+    final desc = '${m['description'] ?? ''}'.trim();
+    return _card(context, 'QQ 机器人还没安装', [
+      Text(desc.isEmpty ? '点一下就会自动装好并接上 QQ。' : desc),
+      const SizedBox(height: 4),
+      const Text('首次需要下载程序，约 2–5 分钟，只做一次。'),
       const SizedBox(height: 10),
       FilledButton.icon(
         onPressed: c.busy || c.checking ? null : _doInstall,
         icon: const Icon(Icons.download),
-        label: const Text('安装 QQBot 后端'),
+        label: const Text('一键安装并启动'),
       ),
-      const SizedBox(height: 6),
-      const Text('共享 Docker 内部网络连接 NapCat；6199 不暴露到 LAN，仅 6185 管理面板在 LAN。', style: TextStyle(fontSize: 12)),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: const Text('高级设置（不用懂，保持默认即可）'),
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            SizedBox(width: 150, child: TextField(controller: _iid, decoration: const InputDecoration(labelText: '名字'))),
+            SizedBox(width: 130, child: TextField(controller: _port, decoration: const InputDecoration(labelText: '管理端口'))),
+            SizedBox(width: 150, child: TextField(controller: _tag, decoration: const InputDecoration(labelText: '程序版本'))),
+            SizedBox(width: 120, child: TextField(controller: _mem, decoration: const InputDecoration(labelText: '内存上限'))),
+          ]),
+        ],
+      ),
     ]);
   }
 
-  Widget _instanceCard(BuildContext context, Map<String, dynamic> inst) {
+  String _accessSignature(dynamic access) {
+    if (access is! Map) return '';
+    final fs = access['fields'];
+    if (fs is! List) return '';
+    return fs.whereType<Map>().map((f) {
+      final vals = f['value'] is List ? (f['value'] as List).join(',') : '${f['value'] ?? ''}';
+      return '${f['key']}=$vals';
+    }).join(';');
+  }
+
+  Widget _instanceMainCard(BuildContext context, Map<String, dynamic> inst) {
+    final cs = Theme.of(context).colorScheme;
     final iid = '${inst['instanceId'] ?? ''}';
-    final web = inst['webui'] is Map ? Map<String, dynamic>.from(inst['webui'] as Map) : <String, dynamic>{};
-    final cont = inst['container'] is Map ? Map<String, dynamic>.from(inst['container'] as Map) : <String, dynamic>{};
-    final ob = inst['onebot'] is Map ? Map<String, dynamic>.from(inst['onebot'] as Map) : <String, dynamic>{};
-    final net = inst['network'] is Map ? Map<String, dynamic>.from(inst['network'] as Map) : <String, dynamic>{};
-    final sum = inst['summary'] is Map ? Map<String, dynamic>.from(inst['summary'] as Map) : null;
-    final token = '${inst['onebotToken'] ?? ''}';
-    final port = inst['webuiPort'] ?? 6185;
-    final path = '${inst['webuiUrlPath'] ?? '/'}';
-    final baseUrl = 'http://${c.host}:$port$path';
+    final web = _asMap(inst['webui']);
+    final cont = _asMap(inst['container']);
+    final ob = _asMap(inst['onebot']);
+    final cn = c.napcat;
+    final login = _asMap(cn?['login']);
+    final nw = _asMap(cn?['webui']);
+    final bound = '${inst['account'] ?? ''}';
     final running = cont['running'] == true;
-    final health = '${web['health'] ?? 'unknown'}';
     final connected = ob['connected'] == true;
-    final confirmed = ob['confirmed'] == true;
-    return _card(context, 'AstrBot 实例 $iid', [
-      Text('状态：$health｜容器：${cont['status'] ?? 'missing'}｜HTTP：${web['httpCode'] ?? 0}｜镜像：${inst['image'] ?? ''}'),
-      if ((web['hint'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${web['hint']}', style: TextStyle(color: Theme.of(context).colorScheme.error))),
-      Text('管理面板：$baseUrl｜网络：${inst['networkName'] ?? ''} 已接入=${net['attached'] == true}｜模式：${inst['hostMode'] ?? ''}'),
-      if ((inst['summaryNote'] ?? '').toString().isNotEmpty) Text('摘要：${inst['summaryNote']}', style: Theme.of(context).textTheme.bodySmall),
+    final loginAvailable = login['available'] == true;
+    final loggedIn = loginAvailable && login['isLogin'] == true;
+    final loginQq = loggedIn ? '${login['qq'] ?? ''}' : '';
+    final nick = loggedIn ? '${login['nick'] ?? ''}' : '';
+    final scanUrl = _napcatLoginUrl();
+    final panelUrl = _panelUrl(inst);
+    final token = '${inst['onebotToken'] ?? ''}';
+    final btnDisabled = c.busy || c.loading || c.checking;
+    final autoFailed = _autoFailedKey.isNotEmpty && _autoFailedKey == _autoKeyFor(inst);
+    var scanIsPrimary = false;
+    Widget hero;
+    final actions = <Widget>[];
+
+    if (!running) {
+      hero = _statusHero(icon: Icons.power_settings_new, title: 'QQ 机器人已停止', subtitle: '点一下启动并自动接好 QQ。');
+      actions.add(FilledButton.icon(
+        onPressed: btnDisabled ? null : () => _manualConnect(inst, '启动并接入 QQ'),
+        icon: const Icon(Icons.play_arrow),
+        label: const Text('一键启动并接入'),
+      ));
+    } else if (loggedIn && loginQq.isNotEmpty) {
+      if (bound == loginQq && connected) {
+        hero = _statusHero(
+          icon: Icons.check_circle,
+          good: true,
+          title: '已接入 QQ $loginQq · 正在工作',
+          subtitle: nick.isEmpty ? '可以开始聊天了。' : '登录账号：$nick；可以开始聊天了。',
+        );
+        actions.add(OutlinedButton.icon(
+          onPressed: btnDisabled ? null : () => _manualConnect(inst, '重新连接 QQ $loginQq'),
+          icon: const Icon(Icons.sync),
+          label: const Text('重新连接'),
+        ));
+      } else if (bound == loginQq) {
+        final paused = '${inst['autoPausedFor'] ?? ''}' == loginQq;
+        hero = paused
+            ? _statusHero(icon: Icons.link_off, title: '已断开 QQ 连接', subtitle: '需要时点一下重新接入。')
+            : autoFailed
+                ? _statusHero(icon: Icons.sync_problem, title: '还没接入 QQ $loginQq', subtitle: '自动接入没成功，点下面按钮重试；稍后也会自动再试。')
+                : _statusHero(icon: Icons.sync, title: '正在接入 QQ $loginQq', subtitle: '稍等几秒会自动完成；也可以点下面按钮重试。');
+        actions.add(FilledButton.icon(
+          onPressed: btnDisabled ? null : () => _manualConnect(inst, '接入 QQ $loginQq'),
+          icon: const Icon(Icons.link),
+          label: Text('一键接入 QQ $loginQq'),
+        ));
+      } else {
+        hero = _statusHero(
+          icon: Icons.swap_horiz,
+          title: '发现新 QQ $loginQq',
+          subtitle: autoFailed
+              ? (bound.isEmpty ? '自动接入没成功，点下面按钮重试；稍后也会自动再试。' : '自动切换没成功，点下面按钮重试；稍后也会自动再试。')
+              : (bound.isEmpty ? '正在自动接入…' : '正在从 QQ $bound 自动切换过来…'),
+        );
+        actions.add(FilledButton.icon(
+          onPressed: btnDisabled ? null : () => _manualConnect(inst, bound.isEmpty ? '接入 QQ $loginQq' : '切换到 QQ $loginQq'),
+          icon: const Icon(Icons.swap_horiz),
+          label: Text(bound.isEmpty ? '一键接入 QQ $loginQq' : '切换到 QQ $loginQq'),
+        ));
+      }
+    } else if (loginAvailable && !loggedIn) {
+      hero = _statusHero(icon: Icons.qr_code_scanner, title: '等待手机 QQ 扫码登录', subtitle: '用手机 QQ 扫码登录后，会自动接好，不用再点。');
+      if (scanUrl != null) {
+        scanIsPrimary = true;
+        actions.add(FilledButton.icon(
+          onPressed: () => _open(scanUrl),
+          icon: const Icon(Icons.open_in_browser),
+          label: const Text('打开扫码登录页'),
+        ));
+      }
+      actions.add(OutlinedButton(
+        onPressed: btnDisabled ? null : () => _manualConnect(inst, '连接 QQ'),
+        child: const Text('我已扫码，立即连接'),
+      ));
+    } else if (connected && bound.isNotEmpty) {
+      hero = _statusHero(
+        icon: Icons.check_circle,
+        good: true,
+        title: '已接入 QQ $bound · 正在工作',
+        subtitle: loginAvailable ? '连接正常。' : '连接已就绪；读不到 NapCat 登录信息（可能开了两步验证），实际以 NapCat 面板为准。',
+      );
+      actions.add(OutlinedButton.icon(
+        onPressed: btnDisabled ? null : () => _manualConnect(inst, '重新连接 QQ $bound'),
+        icon: const Icon(Icons.sync),
+        label: const Text('重新连接'),
+      ));
+    } else {
+      hero = _statusHero(icon: Icons.link, title: '还没接入 QQ', subtitle: '点一下自动完成全部设置；还没登录 QQ 时会提示扫码。');
+      actions.add(FilledButton.icon(
+        onPressed: btnDisabled ? null : () => _manualConnect(inst, '连接 QQ'),
+        icon: const Icon(Icons.link),
+        label: const Text('一键接入 QQ'),
+      ));
+    }
+
+    final ad = _asMap(ob['adapter']);
+    final pre = _asMap(ob['preflight']);
+    final sum = inst['summary'] is Map ? Map<String, dynamic>.from(inst['summary'] as Map) : null;
+    final access = inst['access'];
+    return _card(context, 'QQ 机器人', [
+      hero,
+      if ((c.napcat?['loginHint'] ?? '').toString().isNotEmpty && loginAvailable)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text('${c.napcat?['loginHint']}', style: Theme.of(context).textTheme.bodySmall)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(onPressed: () => _open(baseUrl), icon: const Icon(Icons.open_in_browser), label: const Text('打开 AstrBot 管理面板')),
-        OutlinedButton.icon(
-          onPressed: c.busy ? null : () async {
-            if (await _confirm('重启 AstrBot', '将短暂断开机器人，完成后再自动恢复。')) await c.control(iid, 'restart');
-          },
-          icon: const Icon(Icons.restart_alt),
-          label: const Text('重启'),
-        ),
-        OutlinedButton(onPressed: c.busy ? null : () => c.control(iid, running ? 'stop' : 'start'), child: Text(running ? '停止' : '启动')),
-        OutlinedButton(onPressed: c.busy ? null : () => c.loadLogs(iid), child: const Text('查看日志')),
-        OutlinedButton(onPressed: c.busy ? null : () => c.loadDiag(iid), child: const Text('诊断')),
+        ...actions,
+        if (scanUrl != null && !scanIsPrimary)
+          OutlinedButton.icon(onPressed: () => _open(scanUrl), icon: const Icon(Icons.qr_code), label: const Text('打开扫码登录页')),
+        OutlinedButton.icon(onPressed: () => _open(panelUrl), icon: const Icon(Icons.settings), label: const Text('模型/高级设置')),
       ]),
-      const Divider(height: 24),
-      Text('OneBot 连接（NapCat）', style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 6),
-      Text('受管条目：${ob['configured'] == true ? '已写入' : '未写入'}｜已连接=$connected｜日志确认=$confirmed｜预检=${ob['preflight'] is Map ? (ob['preflight'] as Map)['detail'] : '-'}'),
-      if ((ob['target'] ?? '').toString().isNotEmpty) Text('目标：${ob['target']}', style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
-      const SizedBox(height: 6),
-      SelectableText('OneBot v11 参数（先在 AstrBot 管理面板「机器人」创建并启用）：主机 0.0.0.0，端口 6199，路径 /ws，token 如下（页面掩码，按钮可复制）',
-          style: Theme.of(context).textTheme.bodySmall),
-      Row(children: [
-        Expanded(child: SelectableText(token.isEmpty ? '（无 token）' : '${token.substring(0, 4)}••••${token.substring(token.length - 4)}', style: const TextStyle(fontFamily: 'JetBrainsMono'))),
-        IconButton(onPressed: token.isEmpty ? null : () => _copy('OneBot token', token), icon: const Icon(Icons.copy), tooltip: '复制 token'),
-      ]),
-      const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.tonal(
-          onPressed: c.busy ? null : () async {
-            if (await _confirm('连接 NapCat', '将把 NapCat 接入专用 Docker 网络、写入受管条目并重启 NapCat 一次（QQ 短暂离线）。写前自动备份，失败回滚；现有 nb2 条目原样保留。')) {
-              await c.connectOneBot(iid);
-            }
-          },
-          child: const Text('连接 NapCat'),
+      if (access is Map && access['fields'] is List && (access['fields'] as List).isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _AccessFormCard(
+          key: ValueKey('access-$iid-${_accessSignature(access)}'),
+          access: Map<String, dynamic>.from(access),
+          busy: c.busy,
+          onSave: (vals) => c.saveAccess(iid, vals),
         ),
-        OutlinedButton(
-          onPressed: c.busy || ob['configured'] != true ? null : () async {
-            if (await _confirm('断开 NapCat', '将移除受管条目并重启 NapCat 一次；nb2 不动。')) await c.disconnectOneBot(iid);
-          },
-          child: const Text('断开连接'),
-        ),
-      ]),
-      if (sum != null) ...[
-        const Divider(height: 24),
-        Text('AstrBot 当前配置摘要（白名单，无 API Key）', style: Theme.of(context).textTheme.titleSmall),
+      ] else ...[
+        const SizedBox(height: 14),
+        Text('谁可以和机器人聊天', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
-        Text('模型服务商：${(sum['providers'] as List?)?.length ?? 0} 个｜机器人平台：${(sum['platforms'] as List?)?.length ?? 0} 个｜白名单 ${sum['enableIdWhiteList'] == true ? '启用(${sum['whiteListCount'] ?? 0}人)' : '未启用'}'),
-        for (final p in (sum['providers'] as List?) ?? const []) if (p is Map) Text('· ${p['id'] ?? ''}｜${p['type'] ?? ''}｜${p['model'] ?? ''}｜${p['api_base'] ?? ''}', style: const TextStyle(fontSize: 12)),
-        for (final p in (sum['platforms'] as List?) ?? const []) if (p is Map) Text('· 平台 ${p['id'] ?? ''}｜${p['type'] ?? ''}｜${p['enable'] == true ? '启用' : '停用'}', style: const TextStyle(fontSize: 12)),
+        const Text('机器人程序首次启动后，这里会出现 QQ 号名单，直接填号码即可。', style: TextStyle(fontSize: 12)),
       ],
-      const Divider(height: 24),
-      Text('更多操作', style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton(onPressed: c.busy ? null : () => c.backup(iid), child: const Text('备份数据')),
-        OutlinedButton(onPressed: c.busy || c.backups.isEmpty ? null : () async {
-          if (await _confirm('恢复备份', '将停止 AstrBot、替换 data（必要时恢复 NapCat 受管配置并重启 NapCat）。失败自动回滚当前数据。')) {
-            await c.restore(iid, _selectedBackup.isEmpty ? '${c.backups.first['name']}' : _selectedBackup);
-          }
-        }, child: const Text('恢复最近备份')),
-        OutlinedButton(onPressed: c.busy ? null : () async {
-          if (await _confirm('卸载 QQBot 容器', '删除 AstrBot 容器并断开共享网络；默认保留 data 与备份。')) await c.remove(iid);
-        }, child: const Text('卸载（保留数据）')),
-      ]),
-      if (c.backups.isNotEmpty) ...[
-        const SizedBox(height: 6),
-        DropdownButton<String>(
-          isExpanded: true,
-          value: c.backups.any((b) => '${b['name']}' == _selectedBackup) ? _selectedBackup : null,
-          hint: Text('备份：共 ${c.backups.length} 份（可选指定恢复）'),
-          items: [
-            for (final b in c.backups)
-              DropdownMenuItem(value: '${b['name']}', child: Text('${b['name']}  (${((b['size'] ?? 0) / 1024).round()} KiB)')),
+      const SizedBox(height: 10),
+      Card(
+        margin: EdgeInsets.zero,
+        child: ExpansionTile(
+          title: const Text('高级详情（给懂的人看）'),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SelectableText('容器：${cont['status'] ?? 'missing'}｜HTTP：${web['httpCode'] ?? 0}｜镜像：${inst['image'] ?? ''}｜网络已接入：${_asMap(inst['network'])['attached'] == true}'),
+                SelectableText('QQ 接入目标：${(ob['target'] ?? '').toString().isEmpty ? '尚未写入' : ob['target']}｜预检：${pre.isEmpty ? '-' : '${pre['reachable']} ${pre['detail'] ?? ''}'}'),
+                SelectableText('适配器：${ad['found'] == true ? '${ad['adapterId']}（${ad['enabled'] == true ? '启用' : '停用'}）端口 ${ad['port'] ?? '-'}' : '尚未创建'}｜已重启：${cont['restartCount'] ?? 0} 次'),
+                if ((web['hint'] ?? '').toString().isNotEmpty) Text('${web['hint']}', style: TextStyle(color: cs.error)),
+                const SizedBox(height: 6),
+                if (token.isNotEmpty)
+                  Row(children: [
+                    Expanded(child: SelectableText(token.length <= 8 ? '••••••••' : '${token.substring(0, 4)}••••${token.substring(token.length - 4)}', style: const TextStyle(fontFamily: 'JetBrainsMono'))),
+                    IconButton(onPressed: () => _copy('连接密钥', token), icon: const Icon(Icons.copy), tooltip: '复制连接密钥'),
+                  ]),
+                if (nw.isNotEmpty)
+                  Wrap(spacing: 8, runSpacing: 4, children: [
+                    Text('NapCat：${cn?['container'] ?? 'napcat'}｜运行=${cn?['running'] == true}｜${cn?['loginHint'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                    TextButton(onPressed: () => _copy('NapCat 登录 token', '${nw['token'] ?? ''}'), child: const Text('复制 NapCat token')),
+                  ]),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton(
+                    onPressed: btnDisabled ? null : () async {
+                      if (await _confirm('重启机器人程序', '会短暂断开机器人，完成后自动恢复。')) await c.control(iid, 'restart');
+                    },
+                    child: const Text('重启程序'),
+                  ),
+                  OutlinedButton(onPressed: btnDisabled ? null : () => c.control(iid, running ? 'stop' : 'start'), child: Text(running ? '停止' : '启动')),
+                  OutlinedButton(onPressed: btnDisabled ? null : () => c.loadLogs(iid), child: const Text('查看日志')),
+                  OutlinedButton(onPressed: btnDisabled ? null : () => c.loadDiag(iid), child: const Text('诊断')),
+                  OutlinedButton(onPressed: btnDisabled ? null : () => c.backup(iid), child: const Text('备份数据')),
+                  OutlinedButton(
+                    onPressed: btnDisabled || c.backups.isEmpty ? null : () async {
+                      if (await _confirm('恢复备份', '会短暂停止机器人程序，恢复备份数据后会重新启动。')) {
+                        await c.restore(iid, _selectedBackup.isEmpty ? '${c.backups.first['name']}' : _selectedBackup);
+                      }
+                    },
+                    child: const Text('恢复最近备份'),
+                  ),
+                  OutlinedButton(
+                    onPressed: btnDisabled || ob['configured'] != true ? null : () async {
+                      if (await _confirm('断开 QQ 连接', '会移除本页的 QQ 连接设置并短暂重启 QQ 服务一次；其他连接不受影响，需要时可在上方点一键接入重新连接。')) await c.disconnectOneBot(iid);
+                    },
+                    child: const Text('断开 QQ 连接'),
+                  ),
+                  OutlinedButton(
+                    onPressed: btnDisabled ? null : () async {
+                      if (await _confirm('卸载机器人程序', '会删除机器人程序容器并断开连接，默认保留数据和备份。')) await c.remove(iid);
+                    },
+                    child: const Text('卸载（保留数据）'),
+                  ),
+                ]),
+                if (c.backups.isNotEmpty)
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: c.backups.any((b) => '${b['name']}' == _selectedBackup) ? _selectedBackup : null,
+                    hint: Text('备份：共 ${c.backups.length} 份（可选指定恢复）'),
+                    items: [
+                      for (final b in c.backups)
+                        DropdownMenuItem(value: '${b['name']}', child: Text('${b['name']}  (${((b['size'] ?? 0) / 1024).round()} KiB)')),
+                    ],
+                    onChanged: (v) => setState(() => _selectedBackup = v ?? ''),
+                  ),
+                if (sum != null) ...[
+                  const Divider(height: 20),
+                  ..._summaryWidgets(context, sum),
+                ],
+                if (c.logs.isNotEmpty) ...[
+                  const Divider(height: 20),
+                  Text('运行日志（脱敏尾部）', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  SelectableText(c.logs, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
+                ],
+                if (c.diag.isNotEmpty) ...[
+                  const Divider(height: 20),
+                  Text('诊断信息（脱敏）', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  SelectableText(c.diag, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
+                ],
+              ]),
+            ),
           ],
-          onChanged: (v) => setState(() => _selectedBackup = v ?? ''),
         ),
-      ],
+      ),
     ]);
   }
 
-  Widget _napcatCard(BuildContext context) {
-    final n = c.napcat;
-    if (n == null) return _card(context, 'NapCat', [const Text('正在探测 NapCat…（旧脚本包/探测失败时看诊断）')]);
-    final w = n['webui'] is Map ? Map<String, dynamic>.from(n['webui'] as Map) : null;
-    final port = w?['port'] ?? 6099;
-    final path = w?['path'] ?? '/webui/';
-    final url = 'http://${c.host}:$port$path';
-    final token = '${w?['token'] ?? ''}';
-    return _card(context, 'NapCat（现有容器，不重建）', [
-      Text('容器：${n['container'] ?? 'napcat'}｜运行=${n['running'] == true}｜状态=${n['status'] ?? '-'}｜账号配置：${(n['accounts'] as List?)?.join(', ') ?? '-'}'),
-      if ((n['error'] ?? '').toString().isNotEmpty) Text('${n['error']}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      if ((n['loginHint'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${n['loginHint']}')),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.tonalIcon(onPressed: w == null ? null : () => _open(url), icon: const Icon(Icons.open_in_browser), label: const Text('打开 NapCat 面板')),
-        OutlinedButton(onPressed: token.isEmpty ? null : () => _copy('NapCat WebUI token', token), child: const Text('复制 NapCat 登录 token')),
-      ]),
-      const SizedBox(height: 4),
-      Text('面板地址：$url${w?['enable2FA'] == true ? '（已开 2FA，需输验证器码）' : ''}', style: Theme.of(context).textTheme.bodySmall),
-    ]);
+  List<Widget> _summaryWidgets(BuildContext context, Map<String, dynamic> sum) {
+    final out = <Widget>[];
+    final sections = sum['sections'];
+    if (sections is List) {
+      for (final sec in sections.whereType<Map>()) {
+        out.add(Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('${sec['title'] ?? ''}', style: Theme.of(context).textTheme.titleSmall),
+        ));
+        for (final item in (sec['items'] is List ? sec['items'] as List : const []).whereType<Map>()) {
+          final kind = '${item['kind'] ?? ''}';
+          if (kind == 'list') {
+            out.add(Text('${item['label'] ?? ''}：', style: const TextStyle(fontSize: 12)));
+            for (final v in (item['values'] is List ? item['values'] as List : const [])) {
+              out.add(Text('· $v', style: const TextStyle(fontSize: 12)));
+            }
+          } else {
+            out.add(Text('${item['label'] ?? ''}：${item['value'] ?? ''}', style: const TextStyle(fontSize: 12)));
+          }
+        }
+      }
+      return out;
+    }
+    out.add(Text('模型服务商：${(sum['providers'] as List?)?.length ?? 0} 个｜机器人平台：${(sum['platforms'] as List?)?.length ?? 0} 个｜白名单 ${sum['enableIdWhiteList'] == true ? '已开启（${sum['whiteListCount'] ?? 0} 项）' : '未开启'}', style: const TextStyle(fontSize: 12)));
+    for (final p in (sum['providers'] as List?) ?? const []) {
+      if (p is Map) out.add(Text('· ${p['id'] ?? ''}｜${p['type'] ?? ''}｜${p['model'] ?? ''}｜${p['api_base'] ?? ''}', style: const TextStyle(fontSize: 12)));
+    }
+    for (final p in (sum['platforms'] as List?) ?? const []) {
+      if (p is Map) out.add(Text('· 平台 ${p['id'] ?? ''}｜${p['type'] ?? ''}｜${p['enable'] == true ? '启用' : '停用'}', style: const TextStyle(fontSize: 12)));
+    }
+    return out;
+  }
+}
+
+class _AccessFormCard extends StatefulWidget {
+  final Map<String, dynamic> access;
+  final bool busy;
+  final Future<bool> Function(Map<String, dynamic>) onSave;
+  const _AccessFormCard({super.key, required this.access, required this.busy, required this.onSave});
+
+  @override
+  State<_AccessFormCard> createState() => _AccessFormCardState();
+}
+
+class _AccessFormCardState extends State<_AccessFormCard> {
+  final List<Map<String, String>> _meta = [];
+  final Map<String, TextEditingController> _ctrls = {};
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final fields = widget.access['fields'];
+    if (fields is List) {
+      for (final f in fields.whereType<Map>()) {
+        final key = '${f['key'] ?? ''}';
+        if (key.isEmpty) continue;
+        final value = f['value'] is List ? (f['value'] as List).join('\n') : '${f['value'] ?? ''}';
+        _meta.add({
+          'key': key,
+          'label': '${f['label'] ?? key}',
+          'hint': '${f['hint'] ?? ''}',
+          'placeholder': '${f['placeholder'] ?? ''}',
+        });
+        _ctrls[key] = TextEditingController(text: value);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final ctrl in _ctrls.values) {
+      ctrl.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final values = <String, dynamic>{};
+    for (final m in _meta) {
+      final parsed = parseQqList(_ctrls[m['key']!]!.text);
+      if (parsed.error.isNotEmpty) {
+        setState(() => _error = '${m['label']}：${parsed.error}');
+        return;
+      }
+      values[m['key']!] = parsed.values;
+    }
+    setState(() => _error = '');
+    await widget.onSave(values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final desc = '${widget.access['description'] ?? ''}';
+    final saveLabel = '${widget.access['saveLabel'] ?? '保存并生效'}';
+    final saveHint = '${widget.access['saveHint'] ?? ''}';
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${widget.access['title'] ?? '谁可以和机器人聊天'}', style: Theme.of(context).textTheme.titleMedium),
+          if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(desc, style: Theme.of(context).textTheme.bodySmall)),
+          const SizedBox(height: 8),
+          for (final m in _meta)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(
+                controller: _ctrls[m['key']],
+                maxLines: 2,
+                minLines: 1,
+                decoration: InputDecoration(
+                  labelText: m['label'],
+                  helperText: (m['hint'] ?? '').isEmpty ? null : m['hint'],
+                  hintText: (m['placeholder'] ?? '').isEmpty ? null : m['placeholder'],
+                ),
+              ),
+            ),
+          if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(_error, style: TextStyle(color: cs.error))),
+          Row(children: [
+            FilledButton(onPressed: widget.busy ? null : _save, child: Text(saveLabel)),
+            const SizedBox(width: 10),
+            if (saveHint.isNotEmpty) Expanded(child: Text(saveHint, style: Theme.of(context).textTheme.bodySmall)),
+          ]),
+        ]),
+      ),
+    );
   }
 }

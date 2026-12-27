@@ -20,6 +20,9 @@ def validate_manifest(m):
         raise QqError("E_MANIFEST", f"清单 id 不合法：{bid}")
     if not isinstance(m.get("name"), str) or not m["name"].strip():
         raise QqError("E_MANIFEST", "清单缺少 name")
+    drv = m.get("driver")
+    if drv is not None and (not isinstance(drv, str) or not re.match(r"^[a-z][a-z0-9_]{1,23}$", drv)):
+        raise QqError("E_MANIFEST", f"清单 driver 不合法：{drv}")
     img = m.get("image")
     if not isinstance(img, dict):
         raise QqError("E_MANIFEST", "清单缺少 image")

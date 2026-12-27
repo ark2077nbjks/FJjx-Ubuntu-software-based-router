@@ -1,4 +1,7 @@
-"""AstrBot 后端生命周期、状态、备份恢复、OneBot 接线；Compose 是唯一编排引擎。"""
+"""QQBot 通用控制核心：实例生命周期、账号绑定与迁移、一键接入、备份恢复。
+框架差异由 drivers（<driver>_driver.py）提供；协议端差异由 napcat.py 提供。"""
+import copy
+import importlib
 import json
 import os
 import re
@@ -157,60 +160,175 @@ def _http_probe(port):
         return 0, str(e)[:120]
 
 
-def summary_astrbot(data_dir):
-    p = os.path.join(data_dir, "cmd_config.json")
+def _driver_for(backend, manifest):
+    """manifest.driver（默认=backend）→ 动态加载 <driver>_driver.py，核心不硬编码框架字段。"""
+    name = str((manifest or {}).get("driver") or backend or "")
+    if not re.match(r"^[a-z][a-z0-9_]{1,23}$", name):
+        raise QqError("E_MANIFEST", f"后端驱动名不合法：{name}")
     try:
-        if not os.path.isfile(p) or os.path.getsize(p) > 2 * 1024 * 1024:
-            return None
-        # AstrBot 4.30.x 的 cmd_config.json 带 UTF-8 BOM。
-        with open(p, "r", encoding="utf-8-sig") as f:
-            d = json.load(f)
-        if not isinstance(d, dict):
-            return None
-        providers = []
-        for x in d.get("provider") or []:
-            if isinstance(x, dict):
-                providers.append({
-                    "id": str(x.get("id") or ""),
-                    "type": str(x.get("type") or ""),
-                    "provider_type": str(x.get("provider_type") or ""),
-                    "api_base": str(x.get("api_base") or ""),
-                    "model": str(x.get("model") or x.get("model_name") or ""),
-                })
-        platforms = []
-        for x in d.get("platform") or []:
-            if isinstance(x, dict):
-                platforms.append({
-                    "id": str(x.get("id") or ""),
-                    "type": str(x.get("type") or ""),
-                    "enable": bool(x.get("enable")),
-                })
-        ps = d.get("provider_settings") if isinstance(d.get("provider_settings"), dict) else {}
-        pls = d.get("platform_settings") if isinstance(d.get("platform_settings"), dict) else {}
-        wl = pls.get("id_whitelist") if isinstance(pls.get("id_whitelist"), list) else []
-        return {
-            "kind": "astrbot-config",
-            "configVersion": d.get("config_version"),
-            "providers": providers[:20],
-            "platforms": platforms[:20],
-            "providerEnabled": bool(ps.get("enable", True)),
-            "enableIdWhiteList": bool(pls.get("enable_id_white_list")),
-            "whiteListCount": len(wl),
-        }
+        return importlib.import_module(name + "_driver")
+    except ImportError:
+        raise QqError("E_MANIFEST", f"后端驱动未安装：{name}_driver")
+
+
+def summary_astrbot(data_dir):
+    return _driver_for("astrbot", {}).summary_from_config(_driver_for("astrbot", {}).read_config(data_dir))
+
+
+def _log_connected_hint(iid, seconds=0):
+    deadline = time.time() + max(0, seconds)
+    while True:
+        rc, out, _ = run(["docker", "logs", "--tail", "160", container(iid)], timeout=8)
+        if rc == 0 and ONEBOT_URL_RE.search(clean_text(out)):
+            return True
+        if time.time() >= deadline:
+            return False
+        time.sleep(1.0)
+
+
+def _resolve_account(disc, inst, login=None):
+    """当前 NapCat 登录 QQ 优先，其次已绑定账号，再次唯一账号；只选已有配置文件。"""
+    files = {}
+    for f in disc.get("files") or []:
+        qq = napcat.account_qq(f)
+        if qq:
+            files[qq] = f
+    login = login or {}
+    cur = str(login.get("qq") or "") if login.get("isLogin") else ""
+    bound = str(inst.get("account") or "")
+    if cur and cur in files:
+        return cur, files[cur]
+    if bound and bound in files:
+        return bound, files[bound]
+    if len(files) == 1:
+        qq = next(iter(files))
+        return qq, files[qq]
+    return cur or bound, None
+
+
+def _backup_file(path):
+    bak = f"{path}.bak_qqbot_{now_stamp()}"
+    shutil.copy2(path, bak)
+    os.chmod(bak, 0o600)
+    return bak
+
+
+def _atomic_write_config(path, cfg):
+    st = os.stat(path)
+    raw = (json.dumps(cfg, ensure_ascii=False, indent=2) + "\n").encode("utf-8-sig")
+    tmp = os.path.join(os.path.dirname(path), f".qqbot.{os.path.basename(path)}.tmp.{os.getpid()}")
+    fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, stat.S_IMODE(st.st_mode))
+    try:
+        os.write(fd, raw)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    try:
+        os.chmod(tmp, stat.S_IMODE(st.st_mode))
+        if hasattr(os, "chown") and getattr(os, "geteuid", lambda: 1)() == 0:
+            os.chown(tmp, st.st_uid, st.st_gid)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+    try:
+        dfd = os.open(os.path.dirname(path), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
+def _wait_webui_ready(port, seconds=20):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        code, _ = _http_probe(port)
+        if code in (200, 301, 302, 401):
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def _edit_instance_config(iid, m, edit_fn, ensure_running=True):
+    """框架配置安全写法：先停（避免内存配置回写覆盖）→ 备份 → 改 → 启动并等就绪；失败回滚。
+    edit_fn(cfg) 需返回 {config, changed, ...}。调用方必须已持有实例锁。"""
+    drv = _driver_for(m["id"], m)
+    info = _inspect(container(iid))
+    if not info:
+        raise QqError("E_NOT_FOUND", f"实例容器不存在：{container(iid)}")
+    was_running = bool((info.get("State") or {}).get("Running"))
+    webui_port = int(((load_state().get("instances") or {}).get(iid) or {}).get("webuiPort") or m["webui"]["port"])
+    cfg_path = getattr(drv, "config_path", lambda d: os.path.join(d, "cmd_config.json"))(data_path(iid))
+    # 快速路径：配置无需改动时保持运行状态，只按需启动容器，避免无谓重启。
+    pre_cfg = drv.read_config(data_path(iid))
+    if isinstance(pre_cfg, dict):
+        pre = edit_fn(copy.deepcopy(pre_cfg))
+        if not pre.get("changed"):
+            if ensure_running and not was_running:
+                rc, out, err = _compose(iid, ["start"], timeout=25)
+                if rc != 0:
+                    raise QqError("E_COMPOSE", f"启动机器人程序失败：{(err or out).strip()[:200]}")
+                if not _wait_webui_ready(webui_port, 20):
+                    raise QqError("E_COMPOSE", "机器人程序启动后尚未就绪，请稍后重试")
+            pre = dict(pre)
+            pre.update({"changed": False, "backup": "", "was_running": was_running})
+            return pre
+    if was_running:
+        rc, out, err = _compose(iid, ["stop"], timeout=20)
+        if rc != 0:
+            raise QqError("E_COMPOSE", f"暂停机器人程序失败：{(err or out).strip()[:200]}")
+    backup = ""
+    changed = False
+    try:
+        cfg = drv.read_config(data_path(iid))
+        if not isinstance(cfg, dict):
+            raise QqError("E_STATE", "机器人程序配置文件尚未生成，请稍后再试")
+        res = edit_fn(cfg)
+        changed = bool(res.get("changed"))
+        if changed:
+            backup = _backup_file(cfg_path)
+            _atomic_write_config(cfg_path, res["config"])
+        if ensure_running or was_running:
+            rc, out, err = _compose(iid, ["start"], timeout=25)
+            if rc != 0:
+                raise QqError("E_COMPOSE", f"启动机器人程序失败：{(err or out).strip()[:200]}")
+            if not _wait_webui_ready(webui_port, 20):
+                raise QqError("E_COMPOSE", "机器人程序启动后尚未就绪，请稍后重试")
+        res = dict(res)
+        res.update({"changed": changed, "backup": os.path.basename(backup) if backup else "", "was_running": was_running})
+        return res
     except Exception:
-        return None
+        if changed and backup and os.path.exists(backup):
+            try:
+                shutil.copy2(backup, cfg_path)
+            except OSError:
+                pass
+        if was_running or ensure_running:
+            try:
+                _compose(iid, ["start"], timeout=25)
+            except Exception:
+                pass
+        raise
 
 
-def _log_connected_hint(iid):
-    rc, out, _ = run(["docker", "logs", "--tail", "120", container(iid)], timeout=8)
-    if rc != 0:
-        return False
-    return bool(ONEBOT_URL_RE.search(clean_text(out)))
+def _adapter_public(ad):
+    return {
+        "adapterId": ad.get("adapterId") or "",
+        "found": bool(ad.get("found")),
+        "enabled": bool(ad.get("enabled")),
+        "host": ad.get("host") or "",
+        "port": ad.get("port"),
+        "hostOK": bool(ad.get("hostOK")),
+        "validId": bool(ad.get("validId", True)),
+        "multiple": int(ad.get("multiple") or 0),
+    }
 
 
-def probe_instance(st, iid):
+def probe_instance(st, iid, napcat_ctx=None):
     inst = _state_instance(st, iid)
     m = catalog.get_manifest(inst["backend"])
+    drv = _driver_for(inst["backend"], m)
     info = _inspect(container(iid))
     running = bool(info and ((info.get("State") or {}).get("Running")))
     status = str(((info or {}).get("State") or {}).get("Status") or "missing")
@@ -236,20 +354,45 @@ def probe_instance(st, iid):
     except Exception:
         pass
     token = _token(iid)
-    onebot = {"configured": False, "connected": False, "confirmed": False, "target": "", "tokenSet": bool(token)}
+    cfg = drv.read_config(data_path(iid))
+    summary = drv.summary_from_config(cfg) if isinstance(cfg, dict) else None
+    access = drv.build_access(cfg) if isinstance(cfg, dict) and hasattr(drv, "build_access") else None
+    if isinstance(cfg, dict):
+        ad = drv.find_adapter(cfg)
+    else:
+        ad = {"found": False, "adapterId": "", "host": "", "port": None, "token": "", "enabled": False,
+              "hostOK": False, "validId": False, "multiple": 0}
+    effective_token = ad["token"] if (ad.get("found") and ad.get("token")) else token
+    port = ad["port"] if (ad.get("found") and ad.get("port")) else int(m["onebot"]["containerPort"])
+    path = m["onebot"].get("path", "/ws")
+    target_host = container(iid) if inst.get("hostMode", "shared") == "shared" else HOST_GATEWAY
+    bound = str(inst.get("account") or "")
+    ctx = napcat_ctx if isinstance(napcat_ctx, dict) else _napcat_global()
+    login = ctx.get("login") if isinstance(ctx.get("login"), dict) else {}
+    login_qq = str(login.get("qq") or "") if login.get("isLogin") else ""
+    adapter_ready = bool(ad.get("found") and ad.get("enabled") and ad.get("hostOK") and ad.get("validId", True))
+    onebot = {
+        "configured": False, "connected": False, "confirmed": False, "target": "",
+        "tokenSet": bool(effective_token), "enabled": False, "adapterReady": adapter_ready,
+        "boundAccount": bound, "loginQq": login_qq, "targetAccount": "", "networkAttached": False,
+        "adapter": _adapter_public(ad), "preflight": None,
+    }
     try:
         disc = napcat.discover(inst.get("napcatContainer"))
-        f = napcat.select_file(disc, inst.get("account"))
-        entry = napcat.status_entry(f, iid)
-        onebot.update({
-            "configured": entry["present"],
-            "target": entry["target"],
-            "enabled": entry.get("enabled", False),
-            "connected": bool(entry["present"] and entry.get("enabled") and napcat.network_has(disc["container"], network(iid))),
-        })
-        target_host = container(iid) if inst.get("hostMode") == "shared" else HOST_GATEWAY
-        pre, code = napcat.preflight_ws(disc["container"], target_host, m["onebot"]["containerPort"], m["onebot"].get("path", "/ws"))
-        onebot["preflight"] = {"reachable": pre, "detail": code}
+        qq, f = _resolve_account(disc, inst, login)
+        onebot["targetAccount"] = qq
+        net_attached = napcat.network_has(disc["container"], network(iid))
+        onebot["networkAttached"] = net_attached
+        if f:
+            entry = napcat.status_entry(f, iid)
+            onebot.update({
+                "configured": entry["present"],
+                "target": entry["target"],
+                "enabled": entry.get("enabled", False),
+                "connected": bool(entry["present"] and entry.get("enabled") and net_attached and adapter_ready),
+            })
+        pre, detail = napcat.preflight_ws(disc["container"], target_host, port, path)
+        onebot["preflight"] = {"reachable": pre, "detail": detail, "port": port}
     except QqError:
         onebot["preflight"] = None
     if onebot.get("connected"):
@@ -266,6 +409,8 @@ def probe_instance(st, iid):
         "networkName": network(iid),
         "containerName": container(iid),
         "createdAt": inst.get("createdAt"),
+        "account": bound,
+        "autoPausedFor": str(inst.get("autoPausedFor") or ""),
         "container": {
             "exists": bool(info),
             "running": running,
@@ -283,10 +428,15 @@ def probe_instance(st, iid):
         },
         "network": {"name": network(iid), "attached": net_ok},
         "onebot": onebot,
-        "onebotToken": token,
-        "summary": summary_astrbot(data_path(iid)),
-        "summaryNote": "" if summary_astrbot(data_path(iid)) else "配置摘要待首次启动后生成；详细配置请在 AstrBot 面板查看",
+        "onebotToken": effective_token,
+        "summary": summary,
+        "access": access,
+        "summaryNote": "" if summary else "机器人程序首次启动后会生成配置；详细配置可打开管理面板查看",
     }
+
+
+def _empty_login():
+    return {"available": False, "isLogin": False, "qq": "", "nick": "", "phase": "", "error": "", "qrUrl": ""}
 
 
 def _napcat_global():
@@ -294,28 +444,43 @@ def _napcat_global():
         disc = napcat.discover()
         info = disc["info"]
         w = napcat.webui_info(disc["configDir"])
+        running = bool((info.get("State") or {}).get("Running"))
+        login = napcat.login_status(disc["configDir"]) if w else _empty_login()
+        if not running:
+            hint = "NapCat 服务当前未运行"
+        elif login.get("available") and login.get("isLogin"):
+            nick = login.get("nick") or ""
+            hint = f"NapCat 当前已登录 QQ {login.get('qq') or '（未知号码）'}" + (f"（{nick}）" if nick else "")
+        elif login.get("available"):
+            hint = "等待手机 QQ 扫码登录"
+        else:
+            hint = "请在 NapCat 面板确认 QQ 登录状态" + (f"：{login.get('error')}" if login.get("error") else "")
         return {
             "container": disc["container"],
-            "running": bool(((info.get("State") or {}).get("Running"))),
+            "running": running,
             "status": ((info.get("State") or {}).get("Status")) or "",
             "webui": {"port": w["port"], "path": w["path"], "tokenSet": w["tokenSet"], "token": w["token"], "enable2FA": w["enable2FA"]} if w else None,
             "configDir": disc["configDir"],
             "accounts": [os.path.basename(x) for x in disc["files"]],
-            "loginHint": "QQ 登录/扫码请在 NapCat 面板确认（当前日志曾提示待扫码）。",
+            "accountList": napcat.account_list(disc),
+            "login": login,
+            "loginHint": hint,
         }
     except QqError as e:
-        return {"container": "napcat", "running": False, "error": e.message}
+        return {"container": napcat.NAPCAT_CONTAINER, "running": False, "error": e.message,
+                "accounts": [], "accountList": [], "login": _empty_login(), "loginHint": "未找到 NapCat 容器或配置"}
 
 
 def status(instance_id=None):
     st = load_state()
+    np = _napcat_global()
     if instance_id:
-        insts = [probe_instance(st, instance_id)]
+        insts = [probe_instance(st, instance_id, np)]
     else:
-        insts = [probe_instance(st, i) for i in st["instances"].keys()]
+        insts = [probe_instance(st, i, np) for i in st["instances"].keys()]
     return {
         "instances": insts,
-        "napcat": _napcat_global(),
+        "napcat": np,
         "stateRevision": int(st.get("revision", 0)),
         "lastOperation": st.get("lastOperation"),
     }
@@ -450,8 +615,10 @@ def backup(iid):
                     tf.add(compose_path(iid), arcname="compose.yaml")
                 try:
                     disc = napcat.discover(inst.get("napcatContainer"))
-                    nf = napcat.select_file(disc, inst.get("account"))
-                    tf.add(nf, arcname="napcat/" + os.path.basename(nf))
+                    login = napcat.login_status(disc["configDir"])
+                    qq, nf = _resolve_account(disc, inst, login)
+                    if nf and os.path.isfile(nf):
+                        tf.add(nf, arcname="napcat/" + os.path.basename(nf))
                 except QqError:
                     pass
                 for arc, obj in (("meta.json", meta), ("secret.json", secret)):
@@ -523,8 +690,9 @@ def restore(iid, name):
             if nb:
                 try:
                     disc = napcat.discover(inst.get("napcatContainer"))
-                    target_file = napcat.select_file(disc, inst.get("account"))
-                    if os.path.basename(target_file) == nb[0]:
+                    login = napcat.login_status(disc["configDir"])
+                    qq, target_file = _resolve_account(disc, inst, login)
+                    if target_file and os.path.basename(target_file) == nb[0]:
                         napcat_prev = f"{target_file}.bak_qqbot_restore_{now_stamp()}"
                         shutil.copy2(target_file, napcat_prev)
                         os.chmod(napcat_prev, 0o600)
@@ -622,53 +790,163 @@ def pull_image(manifest_id="astrbot", tag=None):
     raise QqError("E_IMAGE", "镜像拉取失败：" + " | ".join(errors)[-400:])
 
 
+ACCESS_LIMIT = 200
+
+
+def _normalize_access_params(drv, params):
+    if not isinstance(params, dict):
+        raise QqError("E_BAD_ARG", "名单参数需要 JSON 对象")
+    schema = drv.build_access({})
+    allowed = [str(f.get("key")) for f in (schema.get("fields") or []) if isinstance(f, dict) and f.get("key")]
+    unknown = [k for k in params if k not in allowed]
+    if unknown:
+        raise QqError("E_BAD_ARG", "未知名单字段：" + ",".join(unknown))
+    out = {}
+    for key in allowed:
+        raw = params.get(key, [])
+        items = raw if isinstance(raw, list) else [raw]
+        vals = []
+        for it in items:
+            for part in re.split(r"[\s,，、;；]+", str(it if it is not None else "")):
+                part = part.strip()
+                if not part:
+                    continue
+                if not re.match(r"^\d{4,15}$", part):
+                    raise QqError("E_BAD_ARG", f"QQ 号/群号只能填 4-15 位数字：{part[:24]}")
+                if part not in vals:
+                    vals.append(part)
+        if len(vals) > ACCESS_LIMIT:
+            raise QqError("E_BAD_ARG", f"每个名单最多 {ACCESS_LIMIT} 个号码")
+        out[key] = vals
+    return out
+
+
+def save_access(iid, params):
+    with locked():
+        st = load_state()
+        inst = _state_instance(st, iid)
+        m = catalog.get_manifest(inst["backend"])
+        drv = _driver_for(inst["backend"], m)
+        if not hasattr(drv, "apply_access"):
+            raise QqError("E_MANIFEST", f"后端 {inst['backend']} 未提供名单管理")
+        values = _normalize_access_params(drv, params)
+        res = _edit_instance_config(iid, m, lambda cfg: drv.apply_access(cfg, values), ensure_running=True)
+        new_cfg = drv.read_config(data_path(iid)) or {}
+        ad = drv.find_adapter(new_cfg)
+        save_state(st, "access-save", "ok", "changed" if res.get("changed") else "same")
+        return {
+            "instanceId": iid,
+            "changed": bool(res.get("changed")),
+            "adapterId": ad.get("adapterId", ""),
+            "message": "已保存并生效" if res.get("changed") else "设置没有变化",
+        }
+
+
 def onebot_connect(iid):
     with locked():
         st = load_state()
         inst = _state_instance(st, iid)
         m = catalog.get_manifest(inst["backend"])
+        drv = _driver_for(inst["backend"], m)
         token = _token(iid)
         if not token:
-            raise QqError("E_SECRET", "实例缺少 OneBot token，请重新安装或生成")
+            raise QqError("E_SECRET", "实例缺少连接密钥，请重新安装或生成")
         disc = napcat.discover(inst.get("napcatContainer"))
-        cfg_file = napcat.select_file(disc, inst.get("account"))
+        login = napcat.login_status(disc["configDir"])
+        desired_port = int(m["onebot"]["containerPort"])
+        force_port = inst.get("hostMode", "shared") == "gateway"
+
+        def edit(cfg):
+            return drv.ensure_adapter(
+                cfg, desired_host="0.0.0.0", desired_port=desired_port,
+                desired_token=token, force_port=force_port,
+            )
+
+        ensured = _edit_instance_config(iid, m, edit, ensure_running=True)
+        ingress = ensured.get("ingress") or {}
+        port = int(ingress.get("port") or desired_port)
+        effective_token = str(ingress.get("token") or token)
+        path = m["onebot"].get("path", "/ws")
         cname = disc["container"]
         if inst.get("hostMode", "shared") == "shared":
             napcat.network_connect(network(iid), cname)
             target_host = container(iid)
         else:
             target_host = HOST_GATEWAY
-        port = m["onebot"]["containerPort"]
-        path = m["onebot"].get("path", "/ws")
-        pre, detail = napcat.preflight_ws(cname, target_host, port, path)
+        wait_until = time.time() + (12 if ensured.get("changed") or not ensured.get("was_running") else 3)
+        while True:
+            pre, detail = napcat.preflight_ws(cname, target_host, port, path)
+            if pre is not False or time.time() >= wait_until:
+                break
+            time.sleep(1.0)
         if pre is False:
             raise QqError(
                 "E_ONEBOT_UNREACHABLE",
-                f"从 NapCat 探测 AstrBot {target_host}:{port}{path} 未通（{detail}）。请先在 AstrBot 面板创建并启用 OneBot v11 机器人（主机 0.0.0.0、端口 {port}、token 与页面一致），再点连接；本次未修改 NapCat 配置。",
+                f"机器人程序还没准备好接收连接（{target_host}:{port}{path} 未通：{detail}）。请稍等几秒再试；如果仍失败，可在高级详情看日志。",
                 {"preflight": detail, "target": f"ws://{target_host}:{port}{path}"},
             )
         url = f"ws://{target_host}:{port}{path}"
-        res = napcat.put_entry(cfg_file, iid, url, token)
+        bound = str(inst.get("account") or "")
+        login_qq = str(login.get("qq") or "") if login.get("isLogin") else ""
+        if login_qq:
+            target_qq = login_qq
+        elif bound:
+            target_qq = bound
+        else:
+            qqs = [napcat.account_qq(f) for f in disc.get("files") or [] if napcat.account_qq(f)]
+            if len(qqs) == 1:
+                target_qq = qqs[0]
+            else:
+                raise QqError(
+                    "E_NAPCAT_MULTI",
+                    "检测到多个 QQ 的历史配置，请先用手机 QQ 扫码登录要用的 QQ 号，再点一键连接。",
+                    {"accounts": qqs},
+                )
+        mig = napcat.migrate_entry(disc, target_qq, iid, url, effective_token)
         try:
             ok = napcat.restart(cname)
             if not ok:
-                raise QqError("E_NAPCAT", "NapCat 重启后未在 20 秒内恢复运行")
+                raise QqError("E_NAPCAT", "QQ 连接服务重启后未在 20 秒内恢复运行")
         except Exception as e:
-            napcat.restore_backup(res["backup"], cfg_file)
+            try:
+                napcat.rollback_changes(mig["changes"])
+            except Exception:
+                pass
             try:
                 napcat.restart(cname)
             except Exception:
                 pass
-            raise QqError("E_NAPCAT", f"NapCat 重启失败，已回滚配置：{e}")
-        confirmed = _log_connected_hint(iid)
-        save_state(st, "onebot-connect", "ok", iid)
+            raise QqError("E_NAPCAT", f"QQ 连接服务重启失败，已回滚设置：{e}")
+        logged_in = bool(login.get("isLogin"))
+        confirmed = _log_connected_hint(iid, seconds=6 if logged_in else 0)
+        switched = bool(bound and bound != target_qq)
+        inst["account"] = target_qq
+        inst["autoPausedFor"] = ""
+        migrated = len([c for c in mig["changes"] if os.path.basename(c["path"]) != f"onebot11_{target_qq}.json"])
+        if logged_in:
+            msg = (f"已接入 QQ {target_qq}，可以开始聊天了。" if confirmed
+                   else f"已接入 QQ {target_qq}，正在等待连接建立（通常几秒内完成）。")
+        else:
+            msg = f"已配置好 QQ {target_qq}；请打开 NapCat 面板，用手机 QQ 扫码登录，登录后会自动接入。"
+        save_state(st, "onebot-connect", "ok", target_qq)
         return {
             "instanceId": iid,
+            "account": target_qq,
+            "previousAccount": bound,
+            "switched": switched,
             "url": url,
-            "backup": os.path.basename(res["backup"]),
+            "port": port,
+            "adapterId": ingress.get("adapterId", ""),
+            "adapterCreated": bool(ingress.get("created")),
+            "adapterChanged": bool(ensured.get("changed")),
+            "adapterNotes": ensured.get("notes") or [],
+            "accountCreated": bool(mig.get("created")),
+            "migratedEntries": migrated,
+            "backup": os.path.basename(mig["changes"][0]["backup"]) if mig["changes"] else "",
             "preflight": {"reachable": pre, "detail": detail},
             "confirmed": confirmed,
-            "message": "已写入受管条目并重启 NapCat；" + ("AstrBot 日志已见适配器连接" if confirmed else "待 AstrBot 日志确认连接（请核对 token 与适配器是否启用）"),
+            "loggedIn": logged_in,
+            "message": msg,
         }
 
 
@@ -677,14 +955,36 @@ def onebot_disconnect(iid):
         st = load_state()
         inst = _state_instance(st, iid)
         disc = napcat.discover(inst.get("napcatContainer"))
-        cfg_file = napcat.select_file(disc, inst.get("account"))
+        login = napcat.login_status(disc["configDir"])
+        qq, cfg_file = _resolve_account(disc, inst, login)
+        if not cfg_file:
+            if bound := str(inst.get("account") or ""):
+                cfg_file, _ = napcat.ensure_account_file(disc, bound)
+            else:
+                raise QqError("E_NAPCAT_MULTI", "有多个 QQ 的历史配置且尚未绑定，请先扫码登录要用的 QQ 号后再断开。")
         res = napcat.remove_entry(cfg_file, iid)
         if res["removed"]:
-            ok = napcat.restart(disc["container"])
-            if not ok:
-                raise QqError("E_NAPCAT", "NapCat 重启后未恢复；配置备份：" + os.path.basename(res["backup"]))
+            try:
+                ok = napcat.restart(disc["container"])
+                if not ok:
+                    raise QqError("E_NAPCAT", "QQ 连接服务重启后未恢复运行")
+            except Exception as e:
+                try:
+                    napcat.restore_backup(res["backup"], cfg_file)
+                except Exception:
+                    pass
+                try:
+                    napcat.restart(disc["container"])
+                except Exception:
+                    pass
+                raise QqError("E_NAPCAT", f"QQ 连接服务重启失败，已还原设置：{e}")
+        paused_for = (str(login.get("qq") or "") if login.get("isLogin") else "") or str(inst.get("account") or "")
+        inst["autoPausedFor"] = paused_for
         save_state(st, "onebot-disconnect", "ok", iid)
-        return {"instanceId": iid, "removed": res["removed"], "backup": os.path.basename(res["backup"])}
+        return {
+            "instanceId": iid, "removed": res["removed"], "backup": os.path.basename(res["backup"]),
+            "autoPausedFor": paused_for, "message": "已断开 QQ 连接；需要时可点一键接入重新连接。",
+        }
 
 
 def diag(instance_id=None):
@@ -702,15 +1002,19 @@ def diag(instance_id=None):
     for iid, inst in st["instances"].items():
         out["images"][iid] = {"image": inst.get("image"), "present": image_exists(inst.get("image")), "id": image_id(inst.get("image"))[:24]}
     if instance_id:
-        out["instance"] = probe_instance(st, instance_id)
+        np = out.get("napcat") if isinstance(out.get("napcat"), dict) else _napcat_global()
+        out["instance"] = probe_instance(st, instance_id, np)
         out["napcat_entry"] = None
         try:
-            disc = napcat.discover(st["instances"][instance_id].get("napcatContainer"))
-            f = napcat.select_file(disc, st["instances"][instance_id].get("account"))
-            data = napcat._load(f)
-            ent = next((c for c in (data.get("network", {}).get("websocketClients") or []) if isinstance(c, dict) and c.get("name") == napcat.entry_name(instance_id)), None)
-            if ent:
-                out["napcat_entry"] = {k: (("***" if k == "token" and v else v)) for k, v in ent.items()}
+            inst = st["instances"][instance_id]
+            disc = napcat.discover(inst.get("napcatContainer"))
+            login = napcat.login_status(disc["configDir"])
+            qq, f = _resolve_account(disc, inst, login)
+            if f:
+                data = napcat._load(f)
+                ent = next((c for c in (data.get("network", {}).get("websocketClients") or []) if isinstance(c, dict) and c.get("name") == napcat.entry_name(instance_id)), None)
+                if ent:
+                    out["napcat_entry"] = {k: (("***" if k == "token" and v else v)) for k, v in ent.items()}
         except QqError:
             pass
     return out

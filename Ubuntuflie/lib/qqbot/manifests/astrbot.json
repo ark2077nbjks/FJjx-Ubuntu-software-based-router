@@ -1,8 +1,9 @@
 {
   "manifestVersion": 1,
   "id": "astrbot",
+  "driver": "astrbot",
   "name": "AstrBot",
-  "description": "成熟 QQ Bot 框架（OneBot v11 反向 WS）；详细配置在 AstrBot WebUI 完成。",
+  "description": "会自动装好并接上 QQ 的机器人程序；模型等高级设置可打开管理面板调整。",
   "image": {
     "repository": "soulter/astrbot",
     "tag": "v4.30.5",
@@ -28,5 +29,5 @@
   },
   "capabilities": ["status", "logs", "backup", "onebot", "webui"],
   "license": "AGPL-3.0（原版容器未修改）",
-  "webuiHint": "首次登录：用户名通常 astrbot，随机初始密码见 AstrBot 启动日志的 Initial password；登录后按提示改密。OneBot v11：主机 0.0.0.0、端口 6199、路径 /ws、token 与本页复制值一致。"
+  "webuiHint": "模型服务商等高级设置可打开 AstrBot 管理面板完成（首次登录用户名通常 astrbot，随机初始密码见启动日志）；OneBot 对接与聊天名单由本页自动管理。"
 }

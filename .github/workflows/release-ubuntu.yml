@@ -18,10 +18,10 @@ permissions:
   contents: write
 
 env:
-  # 脚本包 1.59.0（新增 QQBot 控制平面 qqbot-* + SSH 直连 pull-image + AstrBot 清单）：签名包托管在 Release `scriptpack-v1.59.0`。
+  # 脚本包 1.59.1（QQBot 自动化：一键安装接入、自动建适配器、换号迁移、名单管理）：签名包托管在 Release `scriptpack-v1.59.1`。
   # 换脚本包版本时改这两项 + 同步 docs/release 说明里的资产表。
-  SCRIPT_PACK_TAG: scriptpack-v1.59.0
-  SCRIPT_PACK_VERSION: '1.59.0'
+  SCRIPT_PACK_TAG: scriptpack-v1.59.1
+  SCRIPT_PACK_VERSION: '1.59.1'
 
 jobs:
   release:
