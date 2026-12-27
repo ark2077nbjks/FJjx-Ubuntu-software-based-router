@@ -1,0 +1,32 @@
+{
+  "manifestVersion": 1,
+  "id": "astrbot",
+  "name": "AstrBot",
+  "description": "成熟 QQ Bot 框架（OneBot v11 反向 WS）；详细配置在 AstrBot WebUI 完成。",
+  "image": {
+    "repository": "soulter/astrbot",
+    "tag": "v4.30.5",
+    "fallbackRegistryPrefix": "m.daocloud.io/docker.io"
+  },
+  "webui": {
+    "port": 6185,
+    "path": "/",
+    "healthStatuses": [200, 301, 302, 401]
+  },
+  "onebot": {
+    "hostMode": "shared",
+    "containerPort": 6199,
+    "path": "/ws",
+    "tokenBytes": 24
+  },
+  "resources": {
+    "memoryMb": 1024,
+    "minDiskBytes": 3221225472
+  },
+  "summary": {
+    "kind": "astrbot-config"
+  },
+  "capabilities": ["status", "logs", "backup", "onebot", "webui"],
+  "license": "AGPL-3.0（原版容器未修改）",
+  "webuiHint": "首次登录：用户名通常 astrbot，随机初始密码见 AstrBot 启动日志的 Initial password；登录后按提示改密。OneBot v11：主机 0.0.0.0、端口 6199、路径 /ws、token 与本页复制值一致。"
+}

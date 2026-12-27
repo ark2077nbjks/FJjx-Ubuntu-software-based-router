@@ -4,6 +4,28 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.7 + GrayRouter 脚本包 1.59.0 · 2026-12-27
+
+> 批次 3：QQBot 管理（复用成熟开源 AstrBot 容器 + NapCat OneBot 接线；不自研 bot 引擎）。客户端 1.55.7+1、脚本包 1.59.0；新增第 9 页「QQBot」。本条目发布后由 Release 流水线补充资产哈希与 run 记录。
+
+### 脚本包 1.59.0（已签名并真机部署）
+
+- 新增 `Ubuntuflie/lib/qqbot/`（`util.py` / `store.py` / `catalog.py` / `napcat.py` / `backends.py` / `cli.py` + `manifests/astrbot.json`）与 `Ubuntuflie/bin/grayrouter-qqbot.sh`（SSH 直连只用于 `pull-image`，其余经 ctl root 调用）；`grayrouter-ctl.sh` 新增校验与分派 13 条：只读 `qqbot-catalog` / `qqbot-status` / `qqbot-backends` / `qqbot-backend-logs` / `qqbot-backups` / `qqbot-diag`，写 `qqbot-install` / `qqbot-backend-control` / `qqbot-backend-backup` / `qqbot-backend-restore` / `qqbot-onebot-connect` / `qqbot-onebot-disconnect` / `qqbot-backend-remove`；`package-files.txt` 纳管 8 个文件；`VERSION` → 1.59.0；`release-ubuntu.yml` 的 `SCRIPT_PACK_TAG` / `SCRIPT_PACK_VERSION` → `scriptpack-v1.59.0` / `1.59.0`。
+- 事务与安全：install 预检（实例名/端口/镜像已存在/磁盘 ≥3GiB）→ 生成实例 compose（`no-new-privileges`、内存上限、绑定 `0.0.0.0:<WebUI>`、独立 bridge 网络、数据卷挂载，`docker compose up -d --pull never --no-build` 快速返回）→ state 原子写（`.bak` 保留最近合法状态）；`qqbot-install` 的 base64url JSON 16–6000 字符、`backend-control` 仅 start/stop/restart、`restore` 备份名严格正则；AstrBot 摘要只读白名单，不返回 API Key；NapCat 仅维护受管条目 `grayrouter-astrbot`（保留 `nb2`/未知字段、写入前备份、原子写；连接前 `curl` 预检 `AstrBot:6199/ws`，失败不改配置；重启 NapCat 一次失败恢复备份并报错）；备份保留最近 5 份并支持恢复失败自动回滚；卸载默认保留数据（可选 purge 由 CLI 支持）。
+- 兼容/修复：脚本包部署映射补齐 `lib/qqbot/manifests/*.json`，`_installed_targets`/快照/恢复覆盖嵌套 `lib/qqbot`（旧快照兼容）；`_atomic_write` 与更新创建目录保持 755（面板账号直连自测可读）；`install.sh` 全新安装复制 `lib/qqbot`；`tools/sign_release.py` 加纯标准库 Ed25519 签名回退（无 `cryptography` 环境也可签名，与内置纯标准库验签同源）；AstrBot 4.30.x 带 UTF-8 BOM 的 `cmd_config.json` 摘要解析兼容；直连 `logs` 在读不到 root 0600 state 时跳过状态校验。
+- **升级注意**：从 ≤1.58.0 升级到 1.59.0 需执行两遍脚本更新——旧 scriptpack 不认识 `lib/qqbot/manifests/*.json` 且目录会建成 0700，第一遍先换 scriptpack 自身，第二遍才铺清单并修正目录为 755；1.59.0 起一次即可。
+- 真机（2026-12-27，192.168.60.1）：经 ctl `script-update preview` → `apply --dry-run` 升级到 1.59.0（自动快照 `scripts-20261227_034744_pre-update-1798343264474874356.tar.gz`，可 `script-rollback previous` 回滚）；caps 103 条含 13 条 qqbot；`qqbot-catalog` 返回 astrbot 清单，`qqbot-status` 返回 NapCat/实例状态；镜像 `soulter/astrbot:v4.30.5` 直连拉取成功（2.91 GB，主源 85.5s，未用镜像站）；`qqbot-install` 成功，容器 `grayrouter-qqbot-astrbot` 运行中、`0.0.0.0:6185` 可达（HTTP 200），状态摘要可读；`qqbot-onebot-connect` 预检失败路径返回 `E_ONEBOT_UNREACHABLE` 且未改 NapCat 配置（等待在 AstrBot 面板创建 OneBot v11 适配器后连真实链路）。初始用户名 `astrbot`，初始密码由 AstrBot 首次启动日志打印（本机 2026-12-27 为 `8426GcrQ05zq2ZwLbMnhi8ov`，登录后请修改）；NapCat QQ 登录待主人扫码（WebUI `http://192.168.60.1:6099/webui/`，token 在 QQBot 页可复制）。
+
+### 桌面客户端（1.55.7+1）
+
+- 新增 `UbuntuClient/lib/core/qqbot.dart`（JSON 信封解析、base64url 编码、只读/写命令分层超时 20/45/60s、安装两段式：SSH 直连 `pull-image` 最长 620s → ctl `qqbot-install` → 轮询状态到 WebUI 就绪；失败/超时提示保留已有状态）与 `lib/core/url_opener.dart`（Windows 打开系统浏览器，失败回退复制地址）；新增 `lib/ui/pages/qqbot_page.dart`（QQBot 页：鱼缸式概览 + 实例状态/WebUI 入口/初始密码引导、安装/启动/停止/重启/备份/恢复/卸载（保留数据）、OneBot 连接参数与受管条目/预检/日志确认状态、NapCat 状态与 WebUI 入口、6 条只读命令的诊断/日志/备份列表）；`shell.dart` 导航在 Docker 后新增 QQBot（索引 7，连接顺延 8，共 9 页）；`ctl_client.dart` 只读白名单加 6 条 qqbot 只读命令（写命令不自动重试）；`pubspec.yaml` → 1.55.7+1；`app_version.dart` → 1.55.7；README 同步 9 页、索引 0..8 与 QQBot 说明。
+- 旧脚本包门禁：进入页面先探 `caps`，缺 `qqbot-catalog` 显示升级到 1.59.0+ 提示并可刷新重探；未连接时显示未连接引导，不发起 ctl。
+
+### 验证
+
+- 已自动验证：`flutter test` 90/90 通过（新增 `test/qqbot_test.dart` 4 条：信封解析/base64url/只读白名单/未连接页面；`docker_page_test.dart` 导航断言更新为 9 页索引 7/8）；`flutter analyze lib test` 0 error、2 info（`qqbot_page.dart`/`qqbot_test.dart` 的 `flutter/material.dart` 在 Flutter 3.47+ 标记 deprecated，项目未引入 `material_ui`）；`flutter build windows --release` 成功（`UbuntuClient/build/windows/x64/runner/Release/ubuntu_soft_router.exe`）；`tools/test-qqbot.sh` 通过（清单校验、compose 渲染、NapCat 配置保留/回滚、state 原子写与 .bak 恢复、摘要白名单、payload 判定）；`tools/test-ctl-validate.sh` 193 passed / 8 failed（8 条为既有 Windows Git Bash 资源类旧用例；QQBot 相关 32 条全 PASS）；`tools/test_version_format.py` 8/8；`python tools/check_versions.py --line ubuntu --tag v1.55.7` 通过；签名包 `GrayRouter-1.59.0.zip`（6650767 B，sha256 `5da15076f19fd0e454f0baacb6fb4ad4c396d201fafecf2f8d0115fd1d27756a`）已过 `sign_release.py verify` 与 `prepare_router_candidate.py --validate`。
+- 真机状态：脚本包 1.59.0 + AstrBot 已部署运行（见上）；待主人：① 浏览器打开 `http://192.168.60.1:6185`（用户名 `astrbot`，初始密码见上/日志）改密，在 AstrBot 面板新增并启用 OneBot v11 适配器（host `0.0.0.0`、port `6199`、path `/ws`、token 用 QQBot 页复制），② 打开 NapCat WebUI 扫码登录 QQ（如需），③ 客户端 QQBot 页点「连接 OneBot」完成真实链路验证，并目视验收 QQBot 页；AstrBot 的 API Key/模型/权限配置在 AstrBot WebUI 完成。
+
 ## Ubuntu Soft Router 客户端 1.55.6 + GrayRouter 脚本包 1.58.0 · 2026-12-26
 
 > 本版合并批次 1（单实例 / 多主题 / 版式对齐）与批次 2（Docker 管理）；客户端 1.55.6+1、脚本包 1.58.0。已于 2026-12-26 发布：GitHub Release `v1.55.6`（脚本包预发布 `scriptpack-v1.58.0`，含签名包 `GrayRouter-1.58.0.zip`），真机脚本包已升 1.58.0；界面目视/点击验收仍待主人完成。

@@ -14,6 +14,7 @@ import 'pages/components_page.dart';
 import 'pages/connect_page.dart';
 import 'pages/devices_page.dart';
 import 'pages/docker_page.dart';
+import 'pages/qqbot_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/speedtest_page.dart';
 import 'pages/system_page.dart';
@@ -36,6 +37,7 @@ const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.settings, '系统', '系统操作、配置存档、脚本与诊断'),
   NavItem(AppGlyphs.speed, '测速', '网速、网站连通性与游戏延迟（在路由器上测）'),
   NavItem(AppGlyphs.resources, 'Docker', '容器、镜像与启停管理（不重启 dockerd / 不自动 prune）'),
+  NavItem(AppGlyphs.puzzle, 'QQBot', 'QQ 机器人：只读看板、浏览器 WebUI 与必要运维'),
   NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
 ];
 
@@ -160,6 +162,8 @@ class _ShellState extends State<Shell> with WindowListener {
       await s.refreshSystem();
     } else if (_index == 6) {
       await s.refreshDocker();
+    } else if (_index == 7) {
+      // QQBot 页自行刷新只读看板。
     } else {
       await s.refreshOverview();
     }
@@ -181,6 +185,8 @@ class _ShellState extends State<Shell> with WindowListener {
         return SpeedtestPage(state: s, onNavigate: _go);
       case 6:
         return DockerPage(state: s);
+      case 7:
+        return QqbotPage(state: s);
       default:
         return ConnectPage(state: s, embedded: true);
     }

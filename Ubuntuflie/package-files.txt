@@ -134,3 +134,11 @@ uninstall-gui.sh
 uninstall.sh
 准备.sh
 方案-一键部署软路由.md
+bin/grayrouter-qqbot.sh
+lib/qqbot/util.py
+lib/qqbot/store.py
+lib/qqbot/catalog.py
+lib/qqbot/napcat.py
+lib/qqbot/backends.py
+lib/qqbot/cli.py
+lib/qqbot/manifests/astrbot.json

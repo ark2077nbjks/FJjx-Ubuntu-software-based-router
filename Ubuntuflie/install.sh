@@ -419,6 +419,13 @@ for f in "$HERE"/bin/*.sh "$HERE"/bin/*.py; do
   [ -e "$f" ] || continue
   install -m 755 "$f" "$GR_OPT/bin/$(basename "$f")" || die "安装脚本失败：$(basename "$f")"
 done
+# QQBot 控制平面库（AstrBot 后端/OneBot 接线；脚本更新后续由 scriptpack 托管）
+if [ -d "$HERE/lib/qqbot" ]; then
+  mkdir -p "$GR_OPT/lib/qqbot/manifests"
+  chmod 755 "$GR_OPT/lib" "$GR_OPT/lib/qqbot" "$GR_OPT/lib/qqbot/manifests"
+  install -m 644 "$HERE"/lib/qqbot/*.py "$GR_OPT/lib/qqbot/" || die "安装 QQBot 库失败"
+  install -m 644 "$HERE"/lib/qqbot/manifests/*.json "$GR_OPT/lib/qqbot/manifests/" || die "安装 QQBot 清单失败"
+fi
 if [ ! -d "$GR_OPT/etc" ]; then
   mkdir -p "$GR_OPT/etc"
   track_dir "$GR_OPT/etc"

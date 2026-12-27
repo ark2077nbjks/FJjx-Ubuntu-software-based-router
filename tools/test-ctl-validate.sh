@@ -901,6 +901,40 @@ expect_reject "comp-call 参数带分号" "r comp-call speedtest run speed p:spe
 expect_contains "ctl 分派 comp-call" "$CTL" 'comp-call\)'
 expect_contains "ctl 校验组件入口所有权" "$CTL" '组件入口脚本不合法'
 
+# ---- QQBot 控制平面（1.59.0）----
+expect_accept "qqbot-catalog" "r qqbot-catalog"
+expect_reject "qqbot-catalog 多参数" "r qqbot-catalog x"
+expect_accept "qqbot-backends" "r qqbot-backends"
+expect_reject "qqbot-backends 多参数" "r qqbot-backends x"
+expect_accept "qqbot-status 无参" "r qqbot-status"
+expect_accept "qqbot-status id" "r qqbot-status astrbot"
+expect_reject "qqbot-status 大写 id" "r qqbot-status AstrBot"
+expect_accept "qqbot-diag" "r qqbot-diag"
+expect_accept "qqbot-backups id" "r qqbot-backups astrbot"
+expect_accept "qqbot-backend-logs" "r qqbot-backend-logs astrbot 200"
+expect_reject "qqbot-backend-logs 多参" "r qqbot-backend-logs astrbot 200 x"
+expect_reject "qqbot-backend-logs 行数超长" "r qqbot-backend-logs astrbot 1000"
+expect_accept "qqbot-install base64url" "r qqbot-install eyJpbnN0YW5jZUlkIjoiYXN0cmJvdCJ9"
+expect_reject "qqbot-install 带等号" "r qqbot-install eyJpbnN0YW5jZUlkIjoiYXN0cmJvdCJ9=="
+expect_reject "qqbot-install 过短" "r qqbot-install abc"
+expect_accept "qqbot-backend-control restart" "r qqbot-backend-control astrbot restart"
+expect_reject "qqbot-backend-control 坏动作" "r qqbot-backend-control astrbot pause"
+expect_accept "qqbot-backend-backup" "r qqbot-backend-backup astrbot"
+expect_accept "qqbot-onebot-connect" "r qqbot-onebot-connect astrbot"
+expect_accept "qqbot-onebot-disconnect" "r qqbot-onebot-disconnect astrbot"
+expect_reject "qqbot-onebot-connect 大写" "r qqbot-onebot-connect AstrBot"
+expect_accept "qqbot-backend-restore" "r qqbot-backend-restore astrbot astrbot-20261227-120000.tar.gz"
+expect_reject "qqbot-backend-restore 坏文件名" "r qqbot-backend-restore astrbot backup.tar.gz"
+expect_accept "qqbot-backend-remove 保留数据" "r qqbot-backend-remove astrbot"
+expect_accept "qqbot-backend-remove purge" "r qqbot-backend-remove astrbot purge"
+expect_reject "qqbot-backend-remove 坏标记" "r qqbot-backend-remove astrbot delete"
+expect_contains "ctl 分派 qqbot-catalog" "$CTL" 'qqbot-catalog\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
+expect_contains "ctl 分派 qqbot-install" "$CTL" 'qqbot-install\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
+expect_contains "ctl 分派 qqbot-onebot-connect" "$CTL" 'qqbot-onebot-connect\)[[:space:]]+SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot\.sh'
+expect_contains "package-files 含 qqbot 脚本" "$ROOT/Ubuntuflie/package-files.txt" '^bin/grayrouter-qqbot\.sh$'
+expect_contains "package-files 含 qqbot 库" "$ROOT/Ubuntuflie/package-files.txt" '^lib/qqbot/cli\.py$'
+expect_contains "package-files 含 astrbot 清单" "$ROOT/Ubuntuflie/package-files.txt" '^lib/qqbot/manifests/astrbot\.json$'
+
 if [ "$fail" -ne 0 ]; then
   printf '%s checks failed, %s passed\n' "$fail" "$pass" >&2
   exit 1

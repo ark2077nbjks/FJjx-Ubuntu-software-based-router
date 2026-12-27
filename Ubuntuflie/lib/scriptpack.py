@@ -236,10 +236,19 @@ def validate_package(root: Path) -> tuple[Path, str, dict[str, Path]]:
     return source, version, files
 
 
+def _is_lib_payload(path: PurePosixPath) -> bool:
+    if path.parts[:1] != ("lib",):
+        return False
+    if path.suffix in {".py", ".sh"}:
+        return True
+    # QQBot 后端清单随脚本包部署（lib/qqbot/manifests/*.json）；只允许这一处 JSON。
+    return path.suffix == ".json" and len(path.parts) == 4 and path.parts[1:3] == ("qqbot", "manifests")
+
+
 def _is_deployed_payload(name: str) -> bool:
     path = PurePosixPath(name)
     if path.parts[0] == "lib":
-        return path.suffix in {".py", ".sh"}
+        return _is_lib_payload(path)
     if path.parts[0] == "components":
         # 随包组件：components/<id>/<文件>（_ 开头是模板，不部署）
         return len(path.parts) >= 3 and not path.parts[1].startswith("_")
@@ -277,9 +286,11 @@ def _installed_targets(root: Path) -> list[tuple[str, Path]]:
     for directory in (root / "opt/grayrouter/bin", root / "opt/grayrouter/lib"):
         if not directory.is_dir():
             continue
-        for path in directory.iterdir():
+        for path in (directory.rglob("*") if directory.name == "lib" else directory.iterdir()):
             if path.is_file() and not path.is_symlink() and (
-                    directory.name == "lib" and path.suffix in {".py", ".sh"}
+                    directory.name == "lib" and (path.suffix in {".py", ".sh"}
+                        or (path.suffix == ".json" and path.parent.name == "manifests"
+                            and path.parent.parent.name == "qqbot"))
                     or directory.name == "bin" and (path.suffix in {".sh", ".py"} or path.name == "ua3f")):
                 found[path.relative_to(root).as_posix()] = path
     components = root / "opt/grayrouter/components"
@@ -390,7 +401,9 @@ def _safe_snapshot_members(snapshot: Path) -> dict[str, tarfile.TarInfo]:
                     path.parts[:3] == ("opt", "grayrouter", "bin")
                     and (path.suffix in {".sh", ".py"} or path.name == "ua3f")
                     or path.parts[:3] == ("opt", "grayrouter", "lib")
-                    and path.suffix in {".py", ".sh"}
+                    and (path.suffix in {".py", ".sh"}
+                         or (path.suffix == ".json" and len(path.parts) >= 6
+                             and path.parts[3:5] == ("qqbot", "manifests")))
                     or path.parts[:3] == ("opt", "grayrouter", "components")
                     and len(path.parts) >= 4
                     or path.parts[:3] == ("etc", "grayrouter", "components.d")
@@ -415,6 +428,14 @@ def _safe_snapshot_members(snapshot: Path) -> dict[str, tarfile.TarInfo]:
 
 def _atomic_write(path: Path, data: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    # 保持目录对其他账号可穿越（面板账号直连自检需要读 /opt/grayrouter/lib/qqbot）。
+    parent_dir = path.parent
+    while parent_dir != parent_dir.parent:
+        try:
+            os.chmod(parent_dir, 0o755)
+        except OSError:
+            pass
+        parent_dir = parent_dir.parent
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
     try:
         with temporary.open("xb") as stream:
@@ -509,6 +530,15 @@ def _write_update(root: Path, files: dict[str, Path], version: str) -> None:
     for relative, source in sorted(destinations.items()):
         destination = root.joinpath(*PurePosixPath(relative).parts)
         mode = 0o755 if source.name.endswith((".sh", ".py")) or source.name == "ua3f" else 0o644
+        # 目录默认受 root umask(077) 影响成 0700；面板账号直连自检脚本需要能读包（lib/qqbot 等）。
+        parent = destination.parent
+        parent.mkdir(parents=True, exist_ok=True)
+        while parent != root and parent != parent.parent:
+            try:
+                os.chmod(parent, 0o755)
+            except OSError:
+                pass
+            parent = parent.parent
         _atomic_write(destination, source.read_bytes(), mode)
     local_bin = root / "usr/local/bin"
     for relative in sorted(destinations):

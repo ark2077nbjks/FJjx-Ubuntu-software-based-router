@@ -165,11 +165,12 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
-  test('导航索引：Docker 在测速之后（6），连接保持默认页索引 7', () {
-    expect(kNavItems.length, 8);
+  test('导航索引：Docker 在测速之后（6），QQBot 7，连接保持默认页索引 8', () {
+    expect(kNavItems.length, 9);
     expect(kNavItems[5].label, '测速');
     expect(kNavItems[6].label, 'Docker');
-    expect(kNavItems[7].label, '连接');
+    expect(kNavItems[7].label, 'QQBot');
+    expect(kNavItems[8].label, '连接');
     expect(kNavItems[6].desc, contains('不重启 dockerd'));
   });
 

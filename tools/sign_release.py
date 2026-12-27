@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import os
 import sys
 import zipfile
@@ -119,12 +120,61 @@ def _cmd_keygen(args: argparse.Namespace) -> int:
     return 0
 
 
-def _load_private_key(path: Path):
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+class _PureEd25519Key:
+    """RFC 8032 Ed25519 签名（纯标准库；无 cryptography 环境也能签名，与内置验签同源）。"""
 
+    def __init__(self, seed: bytes):
+        self.seed = seed
+
+    def sign(self, message: bytes) -> bytes:
+        p, L, B = scriptpack._ED_P, scriptpack._ED_L, scriptpack._ED_B
+        h = hashlib.sha512(self.seed).digest()
+        a = int.from_bytes(h[:32], "little")
+        a &= (1 << 254) - 8
+        a |= 1 << 254
+        prefix = h[32:]
+
+        def encode(point):
+            x, y = point
+            return (y | ((x & 1) << 255)).to_bytes(32, "little")
+
+        r = int.from_bytes(hashlib.sha512(prefix + message).digest(), "little") % L
+        R = scriptpack._ed_mul(B, r)
+        A = scriptpack._ed_mul(B, a)
+        k = int.from_bytes(hashlib.sha512(encode(R) + encode(A) + message).digest(), "little") % L
+        S = (r + k * a) % L
+        return encode(R) + S.to_bytes(32, "little")
+
+
+_ED25519_PKCS8_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
+
+
+def _load_pure_private_key(path: Path):
+    """解析 Ed25519 PKCS8 PEM（固定 48 字节 DER 前缀 + 32 字节 seed）。"""
+    body = []
+    in_body = False
+    for line in path.read_text(encoding="ascii").splitlines():
+        if line.startswith("-----BEGIN PRIVATE KEY-----"):
+            in_body = True
+            continue
+        if line.startswith("-----END PRIVATE KEY-----"):
+            break
+        if in_body:
+            body.append(line.strip())
+    raw = base64.b64decode("".join(body))
+    if len(raw) != 48 or not raw.startswith(_ED25519_PKCS8_PREFIX):
+        raise SystemExit("私钥不是 Ed25519 PKCS8 PEM（纯标准库解析失败）")
+    return _PureEd25519Key(raw[16:])
+
+
+def _load_private_key(path: Path):
     if not path.is_file():
         raise SystemExit(f"私钥文件不存在：{path}")
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    except ImportError:
+        return _load_pure_private_key(path)
     key = serialization.load_pem_private_key(path.read_bytes(), password=None)
     if not isinstance(key, Ed25519PrivateKey):
         raise SystemExit("私钥不是 Ed25519 PKCS8 PEM")

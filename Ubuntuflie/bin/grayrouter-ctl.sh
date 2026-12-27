@@ -118,6 +118,29 @@ validate_request() {
       [ "${#rest}" -ge 16 ] && [ "${#rest}" -le 6000 ] && [[ "$rest" =~ ^[A-Za-z0-9_-]+$ ]] ;;
     docker-image-rm)
       [[ "$rest" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,200}$ ]] ;;
+    qqbot-catalog|qqbot-backends) [ -z "$rest" ] ;;
+    qqbot-status|qqbot-diag|qqbot-backups)
+      [ -z "$rest" ] || [[ "$rest" =~ ^[a-z][a-z0-9-]{1,23}$ ]] ;;
+    qqbot-backend-logs)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -z "${extra:-}" ] && [[ "$a" =~ ^[a-z][a-z0-9-]{1,23}$ ]] &&
+        { [ -z "${b:-}" ] || [[ "$b" =~ ^[0-9]{1,3}$ ]]; } ;;
+    qqbot-install)
+      [ "${#rest}" -ge 16 ] && [ "${#rest}" -le 6000 ] && [[ "$rest" =~ ^[A-Za-z0-9_-]+$ ]] ;;
+    qqbot-backend-control)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        [[ "$a" =~ ^[a-z][a-z0-9-]{1,23}$ ]] && [[ "$b" =~ ^(start|stop|restart)$ ]] ;;
+    qqbot-backend-backup|qqbot-onebot-connect|qqbot-onebot-disconnect)
+      [[ "$rest" =~ ^[a-z][a-z0-9-]{1,23}$ ]] ;;
+    qqbot-backend-restore)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -n "$b" ] && [ -z "${extra:-}" ] &&
+        [[ "$a" =~ ^[a-z][a-z0-9-]{1,23}$ ]] && [[ "$b" =~ ^[a-z][a-z0-9-]{1,23}-[0-9]{8}-[0-9]{6}\.tar\.gz$ ]] ;;
+    qqbot-backend-remove)
+      read -r a b extra <<< "$rest"
+      [ -n "$a" ] && [ -z "${extra:-}" ] && [[ "$a" =~ ^[a-z][a-z0-9-]{1,23}$ ]] &&
+        { [ -z "${b:-}" ] || [ "$b" = purge ]; } ;;
     backup-export|backup-restore)
       [[ "$rest" =~ ^grayrouter-config-[0-9]{8}-[0-9]{6}(-[0-9]{2})?$ ]] ;;
     script-update)
@@ -421,6 +444,20 @@ case "$cmd" in
   docker-remove)   SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="remove $rest"; DEVCAP=1 ;;
   docker-create)   SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="create $rest"; DEVCAP=1 ;;
   docker-image-rm) SCRIPT=/opt/grayrouter/bin/grayrouter-docker.sh; ARGS="image-rm $rest"; DEVCAP=1 ;;
+  # ---- QQBot 控制平面（grayrouter-qqbot.sh；pull-image 走 SSH 直连不进 ctl）----
+  qqbot-catalog)   SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="catalog"; DEVCAP=1 ;;
+  qqbot-status)    SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="status $rest"; DEVCAP=1 ;;
+  qqbot-backends)  SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="backends"; DEVCAP=1 ;;
+  qqbot-diag)      SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="diag $rest"; DEVCAP=1 ;;
+  qqbot-backend-logs) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="logs $rest"; DEVCAP=1 ;;
+  qqbot-backups)   SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="backups $rest"; DEVCAP=1 ;;
+  qqbot-install)   SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="install $rest"; DEVCAP=1 ;;
+  qqbot-backend-control) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="control $rest"; DEVCAP=1 ;;
+  qqbot-backend-backup) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="backup $rest"; DEVCAP=1 ;;
+  qqbot-backend-restore) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="restore $rest"; DEVCAP=1 ;;
+  qqbot-onebot-connect) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="onebot-connect $rest"; DEVCAP=1 ;;
+  qqbot-onebot-disconnect) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="onebot-disconnect $rest"; DEVCAP=1 ;;
+  qqbot-backend-remove) SCRIPT=/opt/grayrouter/bin/grayrouter-qqbot.sh; ARGS="remove $rest"; DEVCAP=1 ;;
   *)
     write_res "unknown" 64 "不认识的命令：$cmd"
     log "拒绝：$cmd"

@@ -7,7 +7,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 
 | 东西 | 版本 | Release 资产 | 说明 |
 |---|---|---|---|
-| Windows 客户端 **Ubuntu Soft Router** | 1.55.4 | `UbuntuSoftRouter-1.55.4-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 `UbuntuClient/`（Flutter，7 页：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / 连接） |
+| Windows 客户端 **Ubuntu Soft Router** | 1.55.7 | `UbuntuSoftRouter-1.55.7-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 `UbuntuClient/`（Flutter，9 页：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / Docker / QQBot / 连接） |
 | Ubuntu 脚本包 **GrayRouter** | 1.56.0 | `GrayRouter-1.56.0.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](../Ubuntuflie/) |
 
 - Release 页：[`v1.55.4`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.4) · 发布说明 [`docs/release-v1.55.4.md`](../docs/release-v1.55.4.md)（上一版 [`docs/release-v1.55.3.md`](../docs/release-v1.55.3.md)）· 校验 `SHA256SUMS`。
@@ -17,12 +17,12 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 - **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `../docs/release-v1.55.2.md`。
 - **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
 
-> **Ubuntu 线（2026-12-26）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.6`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.6)**（`UbuntuSoftRouter-1.55.6-windows-x64.zip` + `GrayRouter-1.58.0.zip` + `SHA256SUMS`）：客户端 1.55.6 新增 Docker 管理页（容器/镜像/日志/新建/拉取）以及单实例防重开、深色/浅色/跟随系统主题、版式对齐，脚本包 1.58.0 新增 Docker ctl 命令（2026-12-26）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.6.md`](../docs/release-v1.55.6.md)。
+> **Ubuntu 线（2026-12-27）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.7`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.7)**（`UbuntuSoftRouter-1.55.7-windows-x64.zip` + `GrayRouter-1.59.0.zip` + `SHA256SUMS`）：客户端 1.55.7 新增 QQBot 管理页（AstrBot 容器 + NapCat OneBot 接线，需脚本包 1.59.0+）；脚本包 1.59.0 新增 QQBot 控制平面。上一版 `v1.55.6`：Docker 管理页、单实例/多主题/版式对齐（脚本包 1.58.0）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.7.md`](../docs/release-v1.55.7.md)。
 
 
 界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。
 
-## 功能（8 页）
+## 功能（9 页）
 
 | 页 | 内容 |
 |---|---|
@@ -33,6 +33,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`；脚本包 1.56.0 起随包带「网络测速」）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
 | **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.6」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 | **测速** | （1.55.4+，需脚本包 1.56.0+）三板块：**网速（下载 / 上传）** 预设清华 TUNA / 腾讯云 / 华为云 / 阿里云 / Cloudflare；**网站连通性** 预设 bilibili / baidu / GitHub / ChatGPT；**游戏延迟** 预设 CS2 完美世界 / CS2 Steam / 完美平台；每类可「自定义…」（目标存本机 `speedtest_custom.json`，每类最多 5 条）；运行中显示阶段 +「取消」，结果卡展示 Mbps / HTTP 首字节 / 平均延迟·抖动·丢包；不做历史（仅本页会话内最近一次）。组件缺失 / 关闭 / 异常 / 旧脚本包都有状态卡与去处（去组件页 / 去系统页 / 重新检查） |
+| **QQBot** | （批次 3，需脚本包 1.59.0+）内置 AstrBot 容器与 NapCat OneBot 接线控制平面：后端概览、容器状态/WebUI 入口（密码见安装引导，API 配置在 AstrBot 浏览器管理面板完成）、OneBot 连接（预检后写入受管条目并重启 NapCat 一次，失败回退）、备份/恢复（保留最近 5 份）、卸载（保留数据）；养鱼/泛化后端为后续版本 |
 | **Docker** | （批次 2 未发布，需脚本包 1.58.0+）四块：**存储占用**（docker system df 只读统计，不自动清理）、**容器**（列表 + 详情侧栏 + 日志侧栏 100/200/500 行、启动 / 停止 / 重启、删除已停止容器、新建容器）、**镜像**（列表、拉取镜像、删除指定镜像）。停止 / 重启 / 删除容器 / 删镜像都要确认；运行中容器删除按钮禁用；停容器红色 danger 确认。新建容器表单支持名称 / 本地镜像 / 重启策略 no·unless-stopped·always / 网络 bridge·host / 端口映射 / 环境变量 / 目录挂载 / 立即启动，原始配置 JSON 上限 4096 字节，不自动拉镜像、不支持 command 覆盖。拉镜像走 SSH 直连 `docker pull` 600s 超时、单并发不重试；不重启 dockerd、不自动 prune、不删数据卷。旧脚本包提示升级并可「重新检查」ctl 能力 |
 
 ## 构建（Windows）
@@ -63,7 +64,7 @@ exe 同目录的 `config.json`（不含密码）：
 | 变量 | 作用 |
 |---|---|
 | `USR_AUTOCONNECT=1` | 启动即静默连接（config.json 有用户名时） |
-| `USR_START_PAGE=0..7` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 测速 6 Docker 7 连接） |
+| `USR_START_PAGE=0..8` | 启动直接进入某页（0 总览 1 设备 2 无线 3 组件 4 系统 5 测速 6 Docker 7 QQBot 8 连接） |
 | `USR_OPEN_TREND=1` | 总览加载后自动打开「流量趋势」面板（截图/验收用） |
 | `USR_TEST_MIN=1` | 联调：6s 后最小化窗口、2s 后还原，并把 connected/sampling/hidden 写到进程目录 `min_probe.txt`（验证最小化暂停采样） |
 | `USR_NO_AUTOCONNECT=1` | 联调：本次启动不自动连接（看连接页 / 自动发现候选；正常使用不设） |
@@ -142,6 +143,9 @@ app/
 - 未做（有意）：全局轮询（仅总览页）；断点再细分（FlClash 同款 640 / 860 / 1040）。
 - 组件页需要脚本包 1.53.0+（`comp-list`）；旧包会在页面提示「先到系统页做脚本更新」。
 - 测速页需要脚本包 1.56.0+（随包 `speedtest` 组件 + `comp-call`）。**从 ≤1.55.0 升级需跑两遍脚本更新**：旧 scriptpack 不认识随包组件，首遍只换脚本本体，第二遍才铺装 `speedtest`（1.56.0 → 1.57+ 不需要）。
+- QQBot 页需要脚本包 1.59.0+（`qqbot-*` 13 条 ctl + `lib/qqbot`）。**从 ≤1.58.0 升级到 1.59.0 需跑两遍脚本更新**：旧 scriptpack 不识别 `lib/qqbot/manifests/*.json` 且会把新目录建成 0700，首遍只换 scriptpack 自身，第二遍才铺清单并修正权限（1.59.0 起一次即可）。
 - 测速后端真机已验（2026-12-25，192.168.60.1，脚本包 1.56.0）：组件 `INSTALLED=1 ENABLED=1 VER=1.56.0`；`web-baidu` HTTP 200（首字节 30ms / TLS 78ms）；`game-cs2-pw` ICMP 10.5ms / 抖动 0.8ms / 0% 丢包；`speed-tuna` 下载 77.5Mbps。客户端测速页面目视、取消、组件关闭/重装与旧脚本包状态卡仍待主人真机点验。
 - 批次 1（单实例 + 多主题 + 版式对齐，2026-12-26）已过 `flutter analyze`、70 个单测与 Windows release 构建；浅色主题的全页目视、真实点击主题菜单与第二次启动唤醒窗口仍待主人真机点验。
 - Docker 页（批次 2，2026-12-26）需脚本包 1.58.0+（`VERSION` + `release-ubuntu.yml` 已标 1.58.0，签名包 `GrayRouter-1.58.0.zip` 与 release tag 待主人授权发布；当前路由器的 `/opt/grayrouter/bin/*` 为 root 所有，脚本包更新前 Docker ctl 命令显示升级提示）。脚本本体已在 192.168.60.1 以 `zy-star` 直接运行验证：overview / logs / pull busybox / create / start / stop / restart / remove / image-rm 与错误分支均通过，测试容器与 busybox 已清理（恢复 3 容器 / 3 镜像）。客户端已过 `flutter analyze`、86 个单测与 Windows release 构建；真机 ctl 安装后的页面目视、点击启停/删除/新建/拉取与旧脚本包提示仍待主人点验。
+
+- QQBot 页（批次 3，2026-12-27，客户端 1.55.7 + 脚本包 1.59.0）：需脚本包 1.59.0+（`caps` 含 `qqbot-catalog`）。客户端提供 AstrBot 后端安装/启停/备份恢复、NapCat OneBot 接线/断开、只读诊断与 WebUI 入口（默认 `http://192.168.60.1:6185`，初始密码从安装后日志获取）；API Key、模型服务商、聊天权限等配置在 AstrBot 浏览器管理面板完成。安装分两段：SSH 直连 `grayrouter-qqbot.sh pull-image astrbot v4.30.5`（最长约 10 分钟，超时提示重连确认）→ ctl `qqbot-install`（Compose 只启容器，最长 45 秒）→ 页面轮询状态到 WebUI 就绪。OneBot 连接需先在 AstrBot 面板创建并启用 `OneBot v11` 适配器（`0.0.0.0:6199/ws`），再点「连接 OneBot」；NapCat 原 `nb2` 条目保留，仅维护受管条目 `grayrouter-astrbot`（重启 NapCat 一次，失败回退，需确认）。

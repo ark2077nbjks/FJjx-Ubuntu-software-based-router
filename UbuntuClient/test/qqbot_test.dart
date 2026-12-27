@@ -1,0 +1,52 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ubuntu_soft_router/core/app_state.dart';
+import 'package:ubuntu_soft_router/core/config.dart';
+import 'package:ubuntu_soft_router/core/ctl_client.dart';
+import 'package:ubuntu_soft_router/core/qqbot.dart';
+import 'package:ubuntu_soft_router/ui/pages/qqbot_page.dart';
+
+void main() {
+  test('parseQqbotText 解析 OK/错误信封与坏响应', () {
+    final ok = parseQqbotText('{"schemaVersion":1,"protocol":"qqbot-v1","ok":true,"code":"","msg":"","data":{"a":1},"revision":7}\n');
+    expect(ok.ok, isTrue);
+    expect(ok.revision, 7);
+    expect(ok.data['a'], 1);
+    final bad = parseQqbotText('{"schemaVersion":1,"protocol":"qqbot-v1","ok":false,"code":"E_PORT","msg":"端口被占用","data":{},"revision":0}');
+    expect(bad.ok, isFalse);
+    expect(bad.code, 'E_PORT');
+    expect(parseQqbotText('').code, 'E_EMPTY');
+    final garbage = parseQqbotText('not json at all');
+    expect(garbage.code, 'E_BAD_RESP');
+  });
+
+  test('b64urlJson 编码为无填充 base64url 且可还原', () {
+    final s = b64urlJson({'instanceId': 'astrbot', 'webuiPort': 6185});
+    expect(s.contains('='), isFalse);
+    expect(s.contains('+'), isFalse);
+    expect(s.contains('/'), isFalse);
+    final back = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(s)))) as Map<String, dynamic>;
+    expect(back['webuiPort'], 6185);
+    expect(back['instanceId'], 'astrbot');
+  });
+
+  test('CtlClient 只读白名单：6 条 qqbot 只读可重试，写命令不重试', () {
+    for (final c in ['qqbot-catalog', 'qqbot-status', 'qqbot-backends', 'qqbot-backend-logs', 'qqbot-backups', 'qqbot-diag']) {
+      expect(CtlClient.readOnlyCommands.contains(c), isTrue, reason: c);
+    }
+    expect(CtlClient.isReadOnly('qqbot-status astrbot'), isTrue);
+    expect(CtlClient.isReadOnly('qqbot-install eyJpbnN0YW5jZUlkIjoiYXN0cmJvdCJ9'), isFalse);
+    expect(CtlClient.isReadOnly('qqbot-backend-control astrbot restart'), isFalse);
+    expect(CtlClient.isReadOnly('qqbot-onebot-connect astrbot'), isFalse);
+  });
+
+  testWidgets('QQBot 页：未连接时展示提示且不发起 ctl', (tester) async {
+    final state = AppState(AppConfig());
+    await tester.pumpWidget(MaterialApp(home: QqbotPage(state: state)));
+    await tester.pump();
+    expect(find.textContaining('QQBot'), findsWidgets);
+    expect(find.textContaining('未连接路由器'), findsOneWidget);
+  });
+}
