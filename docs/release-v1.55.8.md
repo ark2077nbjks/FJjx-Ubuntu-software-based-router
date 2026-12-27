@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `UbuntuSoftRouter-1.55.8-windows-x64.zip` | 客户端 1.55.8（白名单打包，不含本机配置）；解压后双击 `ubuntu_soft_router.exe`（哈希见 Release `SHA256SUMS`） |
+| `UbuntuSoftRouter-1.55.8-windows-x64.zip` | 客户端 1.55.8（白名单打包，不含本机配置）；解压后双击 `ubuntu_soft_router.exe`；13,525,938 B，sha256 `b61ee752772735bf746ef3aadd377d16f9307abd83abfd22475e836cdb789712` |
 | `GrayRouter-1.59.1.zip` | 脚本包 1.59.1（已签名；`GrayRouter-1.59.1/SHA256SUMS`，Ed25519 k1；另托管在预发布 `scriptpack-v1.59.1`；6,660,746 B，sha256 `2711b895b797ab8f14d6729b09d7c76ec65bd16e3b5a64164908cb915b70afd2`） |
 | `SHA256SUMS` | 客户端与脚本包 zip 的 SHA256 |
 
@@ -47,9 +47,17 @@
 - 签名包 `GrayRouter-1.59.1.zip` 通过 `tools/sign_release.py verify` 与 `tools/prepare_router_candidate.py --validate`。
 - 说明：本机 Flutter SDK 路径含全角括号会导致 impellerc 找不到 `flutter/runtime_effect.glsl`，本次测试/构建通过 ASCII 目录联接 `D:\flutter_ascii` 运行（产品与 CI 不受影响）。
 
+## 发布记录（2026-12-27）
+
+- GitHub Release：`v1.55.8`（全局 Latest，非 draft/非 prerelease），tag `v1.55.8` → 提交 `778b282`；发布说明即本文件；预发布 `scriptpack-v1.59.1` 托管同哈希签名脚本包。
+- 流水线：Ubuntu Client Release run `52068585566` success（客户端打包发布全部步骤通过）；Ubuntu Client CI run `52068546808` success。
+- 资产（API digest 与本地/预发布一致）：`UbuntuSoftRouter-1.55.8-windows-x64.zip` 13,525,938 B sha256 `b61ee752772735bf746ef3aadd377d16f9307abd83abfd22475e836cdb789712`、`GrayRouter-1.59.1.zip` 6,660,746 B sha256 `2711b895b797ab8f14d6729b09d7c76ec65bd16e3b5a64164908cb915b70afd2`、`SHA256SUMS` 196 B、`release-v1.55.8.md`（发布时快照 7,628 B）。
+- 代码审查：`glm-5.3` 只读审查 diff 无高危；已修中 1–3（轮询降频：等待扫码/未接入 3 秒、稳定连接 12 秒；自动接入失败 45 秒冷却重试与失败文案；1.59.1 能力门槛）及低 1–4（回滚权限、NapCat 逐项回滚、清单描述展示、2FA 降级提示）；审查待验证项「AstrBot 空 `id_whitelist` 不限制」沿用前期源码核对结论（whitelist 为空提前返回）。
+- 发布后状态：真机脚本包 1.59.1 已就位，NapCat 等待扫码，AstrBot WebUI 200；后续补丁/文档记录提交不改本 Release 资产。
+
 ## 已知限制与待主人
 
 - NapCat 当前仍停在扫码等待（`isLogin=false`）：请打开 QQBot 页「打开扫码登录页」用手机 QQ 扫码登录；登录后页面会自动接入/切换 QQ，真实消息收发待扫码后确认。
 - 名单当前为空（管理员未设置）：请在 QQBot 页填自己的管理员 QQ 号并保存（会自动重启 AstrBot 一次）。
 - 模型服务商/API Key 等仍在 AstrBot 管理面板配置（QQBot 页「模型/高级设置」可打开）。
-- 客户端 QQBot 页目视/点击验收待主人完成；发布记录与最终资产哈希见 CHANGELOG 更新提交。
+- 客户端 QQBot 页目视/点击验收待主人完成（本地 Windows release 构建成功；GUI 未自动弹出）。

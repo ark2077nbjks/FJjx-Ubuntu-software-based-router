@@ -6,7 +6,7 @@
 
 ## Ubuntu Soft Router 客户端 1.55.8 + GrayRouter 脚本包 1.59.1 · 2026-12-27
 
-> QQBot 全自动管理：一键安装并接入、NapCat 登录后自动检测当前 QQ 并自动接入/切换、名单直接填 QQ/群号（保存后自动重启 AstrBot 一次生效）、技术细节统一折叠到「高级详情」；脚本包 1.59.1 新增后端驱动与 NapCat 账号迁移/回滚。客户端 1.55.8+1、脚本包 1.59.1。发布记录：待发布后补（详见 `docs/release-v1.55.8.md`）。真机（192.168.60.1）已升级脚本包并完成 `onebot-connect` 实测：自动创建并启用 `grayrouter-onebot` 适配器、把受管条目迁入现有 `onebot11_3033363202.json`（保留 `nb2` 与未知字段、写前备份）、NapCat 重启成功、预检通过、AstrBot WebUI 200；NapCat 当前 `isLogin=false / waiting_qrcode`，待主人扫码后验证真实收发。
+> QQBot 全自动管理：一键安装并接入、NapCat 登录后自动检测当前 QQ 并自动接入/切换、名单直接填 QQ/群号（保存后自动重启 AstrBot 一次生效）、技术细节统一折叠到「高级详情」；脚本包 1.59.1 新增后端驱动与 NapCat 账号迁移/回滚。客户端 1.55.8+1、脚本包 1.59.1。已发布（2026-12-27）：GitHub Release `v1.55.8`（全局 Latest，tag `778b282`；Release 流水线 run `52068585566` success，Ubuntu Client CI run `52068546808` success；资产 `UbuntuSoftRouter-1.55.8-windows-x64.zip` 13,525,938 B sha256 `b61ee752772735bf746ef3aadd377d16f9307abd83abfd22475e836cdb789712`、`GrayRouter-1.59.1.zip` 6,660,746 B sha256 `2711b895b797ab8f14d6729b09d7c76ec65bd16e3b5a64164908cb915b70afd2`、`SHA256SUMS`、`release-v1.55.8.md`；预发布 `scriptpack-v1.59.1` 资产同哈希）。真机（192.168.60.1）已升级脚本包并完成 `onebot-connect` 实测：自动创建并启用 `grayrouter-onebot` 适配器、把受管条目迁入现有 `onebot11_3033363202.json`（保留 `nb2` 与未知字段、写前备份）、NapCat 重启成功、预检通过、AstrBot WebUI 200；NapCat 当前 `isLogin=false / waiting_qrcode`，待主人扫码后验证真实收发。
 
 ### 脚本包 1.59.1（已签名并真机部署）
 
