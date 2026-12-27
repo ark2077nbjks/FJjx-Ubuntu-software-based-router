@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:ubuntu_soft_router/core/app_state.dart';
 import 'package:ubuntu_soft_router/core/config.dart';
 import 'package:ubuntu_soft_router/core/ctl_client.dart';
@@ -71,6 +72,22 @@ void main() {
     await tester.pump();
     expect(find.textContaining('QQ 机器人'), findsWidgets);
     expect(find.textContaining('还没连上路由器'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('QQ 登录二维码面板：本地渲染二维码与扫码提示', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: QqLoginQrPanel(data: 'https://txz.qq.com/p?k=demo&f=demo')),
+    ));
+    await tester.pump();
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(tester.widget<QrImageView>(find.byType(QrImageView)).semanticsLabel, 'QQ 登录二维码');
+    expect(find.textContaining('手机 QQ 扫一扫'), findsOneWidget);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: QqLoginQrPanel(data: 'https://txz.qq.com/p?k=demo', accepted: true)),
+    ));
+    await tester.pump();
+    expect(find.textContaining('请在手机上确认'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

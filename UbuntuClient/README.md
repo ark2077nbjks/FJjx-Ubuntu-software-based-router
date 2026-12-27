@@ -7,8 +7,8 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 
 | 东西 | 版本 | Release 资产 | 说明 |
 |---|---|---|---|
-| Windows 客户端 **Ubuntu Soft Router** | 1.55.8 | `UbuntuSoftRouter-1.55.8-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 `UbuntuClient/`（Flutter，9 页：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / Docker / QQBot / 连接） |
-| Ubuntu 脚本包 **GrayRouter** | 1.59.1 | `GrayRouter-1.59.1.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](../Ubuntuflie/) |
+| Windows 客户端 **Ubuntu Soft Router** | 1.55.9 | `UbuntuSoftRouter-1.55.9-windows-x64.zip` | 解压后双击 `ubuntu_soft_router.exe`；源码 `UbuntuClient/`（Flutter，9 页：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / Docker / QQBot / 连接） |
+| Ubuntu 脚本包 **GrayRouter** | 1.59.2 | `GrayRouter-1.59.2.zip` | 已签名（`SHA256SUMS.sig`，Ed25519）；解压后双击 `GrayRouter-安装.desktop` 或 `sudo bash install.sh`；源码 [`Ubuntuflie/`](../Ubuntuflie/) |
 
 - Release 页：[`v1.55.4`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.4) · 发布说明 [`docs/release-v1.55.4.md`](../docs/release-v1.55.4.md)（上一版 [`docs/release-v1.55.3.md`](../docs/release-v1.55.3.md)）· 校验 `SHA256SUMS`。
 - 客户端首次连上要核对 SSH 主机指纹（TOFU）；脚本包更新会验签并拒绝降级。
@@ -17,7 +17,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 - **1.55.2**：设备类型识别 +「只连 Ubuntu」门禁（连接前 banner 预检 → 认证后 `/etc/os-release` 判定；非 Ubuntu 默认拦下，可「仍然连接（不推荐）」）。详见 `../docs/release-v1.55.2.md`。
 - **历史（1.52.x 及以前）**：Windows 面板是 `Windowsfile/` 的 NetPanel（.NET 10）；下面「快速开始（Ubuntu）」「从 Windows 面板部署」「Windows 面板」等段落是那一时期的说明，保留供参考（当时的压缩包版本号停在 1.51.x）。
 
-> **Ubuntu 线（2026-12-27）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.8`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.8)**（`UbuntuSoftRouter-1.55.8-windows-x64.zip` + `GrayRouter-1.59.1.zip` + `SHA256SUMS`）：1.55.8 把 QQBot 做成全自动一键管理（一键安装接入、扫码后自动接号/切号、客户端直接填 QQ 号名单保存自动生效，需脚本包 1.59.1+）；脚本包 1.59.1 新增 AstrBot 驱动与 NapCat 账号迁移/回滚。上一版 `v1.55.7`：QQBot 管理页（脚本包 1.59.0）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.8.md`](../docs/release-v1.55.8.md)。
+> **Ubuntu 线（2026-12-27）**：Windows 客户端是新版 **Ubuntu Soft Router**（`UbuntuClient/`，Flutter）——**当前 Release [`v1.55.9`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.9)**（`UbuntuSoftRouter-1.55.9-windows-x64.zip` + `GrayRouter-1.59.2.zip` + `SHA256SUMS`）：1.55.9 修 QQBot 登录探测限流来回跳、切号后自动登录不匹配、AstrBot 面板密码自动托管，并在 QQBot 页直接显示二维码与一键复制面板密码（需脚本包 1.59.2+）；脚本包 1.59.2 新增 NapCat 凭证缓存/限流回退、autoLogin 对齐与 AstrBot 面板凭据管理。上一版 `v1.55.8`：QQBot 全自动一键接入/切号/名单管理（脚本包 1.59.1）。旧的 `Windowsfile/` NetPanel（.NET，1.52.x 及以前）是历史客户端，**保留不删**；**根 README 下方 1.52 时代的 NetPanel 说明为历史**，新客户端用法看本文、发布说明看 [`../docs/release-v1.55.9.md`](../docs/release-v1.55.9.md)。
 
 
 界面观感与 **FlClash v0.9.3** 同源（prism_ui 0.1.3 设计系统、自绘描边图标、深色环境光背景、液态玻璃面板/按钮）。
@@ -33,7 +33,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 | **组件** | 组件分区（脚本包 1.53.0+）：**基础**（14 项：core / watch / wanfail / beacon / audit / traffic / sqm / opt / band / boot / limit / devices / lan2 / usbnet）/ **认证**（深澜）/ **伪装**（UA3F）/ **自定义**（`/etc/grayrouter/components.d/<id>.json`；脚本包 1.56.0 起随包带「网络测速」）4 组卡片；状态点（运行中 / 已停止 / 未安装 / 异常）+ 版本 + 说明；「细项」展开（unit 状态 / 文件 / 最近操作）；**开启 / 关闭 / 重装 / 卸载**（确认框写影响说明，卸载红色 danger）。旧脚本包（无 comp-list）提示升级 |
 | **系统** | 分 4 节：**系统**（信息卡·含「客户端 v1.55.6」+ 系统操作：重启网络 / 重启设备 / 关机 / 一键救援 / 重启服务）→ **配置与恢复**（配置快照：保存 / 软恢复 / 恢复；配置备份：查看 / 保存）→ **软件与时间**（脚本更新回滚、**时间校准**：HTTP Date 对时 + 「校准时间」「启用每小时对时」）→ **诊断**（**日志与诊断**：只读一键体检 + 日志右侧侧栏——45 个日志源 / tail 200 行 / journalctl） |
 | **测速** | （1.55.4+，需脚本包 1.56.0+）三板块：**网速（下载 / 上传）** 预设清华 TUNA / 腾讯云 / 华为云 / 阿里云 / Cloudflare；**网站连通性** 预设 bilibili / baidu / GitHub / ChatGPT；**游戏延迟** 预设 CS2 完美世界 / CS2 Steam / 完美平台；每类可「自定义…」（目标存本机 `speedtest_custom.json`，每类最多 5 条）；运行中显示阶段 +「取消」，结果卡展示 Mbps / HTTP 首字节 / 平均延迟·抖动·丢包；不做历史（仅本页会话内最近一次）。组件缺失 / 关闭 / 异常 / 旧脚本包都有状态卡与去处（去组件页 / 去系统页 / 重新检查） |
-| **QQBot** | （1.55.8+，需脚本包 1.59.1+）全自动大白话管理：一个按状态变化的大按钮（一键安装并启动 / 一键接入 / 打开扫码登录页 / 切换到新 QQ）；自动补齐 AstrBot OneBot 适配器与 token、自动把受管条目迁入当前 QQ 的 NapCat 配置（保留 nb2、失败回滚、备份）；NapCat 扫码登录后自动检测当前 QQ 并接入/切换；「管理员 QQ 号 / 允许私聊的 QQ 号 / 允许的 QQ 群号」三栏纯 QQ 号名单保存自动重启 AstrBot 一次生效（空=不限制）；重启类操作先确认；日志/诊断/备份恢复/卸载/适配器与 token/通用摘要全部折叠在「高级详情」；模型服务商/API Key 仍在 AstrBot 面板配置 |
+| **QQBot** | （1.55.9+，需脚本包 1.59.2+）全自动大白话管理：一个按状态变化的大按钮（一键安装并启动 / 一键接入 / 页面内二维码 / 切换到新 QQ）；页面内直接显示可自动刷新的 QQ 登录二维码（打不开时再回退浏览器）；自动补齐 AstrBot OneBot 适配器与 token、自动把受管条目迁入当前 QQ 的 NapCat 配置并同步自动登录账号（保留 nb2、失败回滚、备份）；NapCat 扫码登录后自动检测当前 QQ 并接入/切换；「管理员 QQ 号 / 允许私聊的 QQ 号 / 允许的 QQ 群号」三栏纯 QQ 号名单保存自动重启 AstrBot 一次生效（空=不限制）；AstrBot 面板强密码自动托管，点「模型/高级设置」自动复制密码并打开面板；重启类操作先确认；日志/诊断/备份恢复/卸载/适配器与 token/通用摘要全部折叠在「高级详情」；模型服务商/API Key 仍在 AstrBot 面板配置 |
 | **Docker** | （批次 2 未发布，需脚本包 1.58.0+）四块：**存储占用**（docker system df 只读统计，不自动清理）、**容器**（列表 + 详情侧栏 + 日志侧栏 100/200/500 行、启动 / 停止 / 重启、删除已停止容器、新建容器）、**镜像**（列表、拉取镜像、删除指定镜像）。停止 / 重启 / 删除容器 / 删镜像都要确认；运行中容器删除按钮禁用；停容器红色 danger 确认。新建容器表单支持名称 / 本地镜像 / 重启策略 no·unless-stopped·always / 网络 bridge·host / 端口映射 / 环境变量 / 目录挂载 / 立即启动，原始配置 JSON 上限 4096 字节，不自动拉镜像、不支持 command 覆盖。拉镜像走 SSH 直连 `docker pull` 600s 超时、单并发不重试；不重启 dockerd、不自动 prune、不删数据卷。旧脚本包提示升级并可「重新检查」ctl 能力 |
 
 ## 构建（Windows）
@@ -43,7 +43,7 @@ Flutter + **prism_ui**（FlClash 同款液态玻璃）桌面客户端：用来�
 ```bash
 flutter pub get
 flutter analyze          # 0 issues
-flutter test             # 86 个单测
+flutter test             # 93 个单测
 flutter build windows --release
 # 产物：build\windows\x64\runner\Release\ubuntu_soft_router.exe
 ```

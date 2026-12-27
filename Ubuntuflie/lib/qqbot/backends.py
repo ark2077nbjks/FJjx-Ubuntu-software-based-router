@@ -5,6 +5,7 @@ import importlib
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import stat
@@ -70,8 +71,58 @@ def _token(iid):
 
 def _set_token(iid, token):
     sec = load_secrets()
-    sec[iid] = {"onebotToken": token}
+    ent = dict(sec.get(iid) or {})
+    ent["onebotToken"] = token
+    sec[iid] = ent
     save_secrets(sec)
+
+
+def _panel_secret(iid):
+    ent = (load_secrets().get(iid) or {}).get("panelAuth")
+    return ent if isinstance(ent, dict) else None
+
+
+def _save_panel_secret(iid, username, password, digest):
+    sec = load_secrets()
+    ent = dict(sec.get(iid) or {})
+    ent["panelAuth"] = {"username": str(username or ""), "password": str(password or ""), "hash": str(digest or "")}
+    sec[iid] = ent
+    save_secrets(sec)
+
+
+def _panel_needs_provision(drv, cfg, stored):
+    """仅当还没有托管密码、且面板未由主人自设密码时才自动生成（AstrBot 强制改密/无密码视为未设置）。"""
+    if not callable(getattr(drv, "set_panel_password", None)):
+        return False
+    if stored and stored.get("password"):
+        return False
+    info_fn = getattr(drv, "panel_info", None)
+    if callable(info_fn):
+        try:
+            info = info_fn(cfg) or {}
+        except Exception:
+            info = {}
+        if info.get("hasPassword") and not info.get("changeRequired"):
+            return False
+    return True
+
+
+def _panel_auth_view(iid, drv, cfg):
+    fn = getattr(drv, "panel_info", None)
+    if not isinstance(cfg, dict) or not callable(fn):
+        return None
+    try:
+        info = fn(cfg) or {}
+    except Exception:
+        return None
+    stored = _panel_secret(iid) or {}
+    password = str(stored.get("password") or "")
+    managed = bool(password and stored.get("hash") and stored.get("hash") == info.get("hash"))
+    return {
+        "username": str(info.get("username") or stored.get("username") or ""),
+        "password": password if managed else "",
+        "managed": managed,
+    }
 
 
 def image_exists(image):
@@ -431,12 +482,13 @@ def probe_instance(st, iid, napcat_ctx=None):
         "onebotToken": effective_token,
         "summary": summary,
         "access": access,
+        "panelAuth": _panel_auth_view(iid, drv, cfg),
         "summaryNote": "" if summary else "机器人程序首次启动后会生成配置；详细配置可打开管理面板查看",
     }
 
 
 def _empty_login():
-    return {"available": False, "isLogin": False, "qq": "", "nick": "", "phase": "", "error": "", "qrUrl": ""}
+    return {"available": False, "isLogin": False, "qq": "", "nick": "", "phase": "", "error": "", "qrUrl": "", "qrAccepted": False, "stale": False}
 
 
 def _napcat_global():
@@ -452,7 +504,7 @@ def _napcat_global():
             nick = login.get("nick") or ""
             hint = f"NapCat 当前已登录 QQ {login.get('qq') or '（未知号码）'}" + (f"（{nick}）" if nick else "")
         elif login.get("available"):
-            hint = "等待手机 QQ 扫码登录"
+            hint = "手机 QQ 已扫码，请在手机上确认" if login.get("qrAccepted") else "等待手机 QQ 扫码登录"
         else:
             hint = "请在 NapCat 面板确认 QQ 登录状态" + (f"：{login.get('error')}" if login.get("error") else "")
         return {
@@ -855,14 +907,36 @@ def onebot_connect(iid):
         login = napcat.login_status(disc["configDir"])
         desired_port = int(m["onebot"]["containerPort"])
         force_port = inst.get("hostMode", "shared") == "gateway"
+        panel_set = getattr(drv, "set_panel_password", None)
+        panel_stored = _panel_secret(iid)
+        panel_password = ""
+        panel_provisioned = False
+        adapter_changed = False
 
         def edit(cfg):
-            return drv.ensure_adapter(
+            nonlocal adapter_changed, panel_password, panel_provisioned
+            res = drv.ensure_adapter(
                 cfg, desired_host="0.0.0.0", desired_port=desired_port,
                 desired_token=token, force_port=force_port,
             )
+            adapter_changed = bool(res.get("changed"))
+            if callable(panel_set) and _panel_needs_provision(drv, res["config"], panel_stored):
+                if not panel_password:
+                    gen = getattr(drv, "generate_panel_password", None)
+                    panel_password = gen() if callable(gen) else secrets.token_urlsafe(18)
+                pr = drv.set_panel_password(res["config"], panel_password)
+                merged = dict(res)
+                merged["config"] = pr["config"]
+                merged["changed"] = bool(res.get("changed") or pr.get("changed"))
+                merged["panelUsername"] = pr.get("username") or "astrbot"
+                merged["panelPasswordHash"] = pr.get("hash") or ""
+                panel_provisioned = True
+                return merged
+            return res
 
         ensured = _edit_instance_config(iid, m, edit, ensure_running=True)
+        if panel_provisioned and ensured.get("panelPasswordHash"):
+            _save_panel_secret(iid, ensured.get("panelUsername"), panel_password, ensured.get("panelPasswordHash"))
         ingress = ensured.get("ingress") or {}
         port = int(ingress.get("port") or desired_port)
         effective_token = str(ingress.get("token") or token)
@@ -904,19 +978,33 @@ def onebot_connect(iid):
                 )
         mig = napcat.migrate_entry(disc, target_qq, iid, url, effective_token)
         try:
-            ok = napcat.restart(cname)
-            if not ok:
-                raise QqError("E_NAPCAT", "QQ 连接服务重启后未在 20 秒内恢复运行")
-        except Exception as e:
+            auto = napcat.set_auto_login(disc["configDir"], target_qq)
+        except Exception:
             try:
-                napcat.rollback_changes(mig["changes"])
+                napcat.rollback_changes(mig.get("changes") or [])
             except Exception:
                 pass
+            raise
+        changes = list(mig.get("changes") or [])
+        if auto.get("changed"):
+            changes.append({"path": auto["path"], "backup": auto["backup"]})
+        napcat_was_running = bool(((disc.get("info") or {}).get("State") or {}).get("Running"))
+        need_restart = bool(mig.get("changed")) or not napcat_was_running
+        if need_restart:
             try:
-                napcat.restart(cname)
-            except Exception:
-                pass
-            raise QqError("E_NAPCAT", f"QQ 连接服务重启失败，已回滚设置：{e}")
+                ok = napcat.restart(cname)
+                if not ok:
+                    raise QqError("E_NAPCAT", "QQ 连接服务重启后未在 20 秒内恢复运行")
+            except Exception as e:
+                try:
+                    napcat.rollback_changes(changes)
+                except Exception:
+                    pass
+                try:
+                    napcat.restart(cname)
+                except Exception:
+                    pass
+                raise QqError("E_NAPCAT", f"QQ 连接服务重启失败，已回滚设置：{e}")
         logged_in = bool(login.get("isLogin"))
         confirmed = _log_connected_hint(iid, seconds=6 if logged_in else 0)
         switched = bool(bound and bound != target_qq)
@@ -938,11 +1026,13 @@ def onebot_connect(iid):
             "port": port,
             "adapterId": ingress.get("adapterId", ""),
             "adapterCreated": bool(ingress.get("created")),
-            "adapterChanged": bool(ensured.get("changed")),
+            "adapterChanged": bool(adapter_changed),
             "adapterNotes": ensured.get("notes") or [],
             "accountCreated": bool(mig.get("created")),
             "migratedEntries": migrated,
-            "backup": os.path.basename(mig["changes"][0]["backup"]) if mig["changes"] else "",
+            "autoLoginChanged": bool(auto.get("changed")),
+            "napcatRestarted": bool(need_restart),
+            "backup": os.path.basename(changes[0]["backup"]) if changes else "",
             "preflight": {"reachable": pre, "detail": detail},
             "confirmed": confirmed,
             "loggedIn": logged_in,

@@ -42,7 +42,7 @@ def main(argv):
     cmd = argv[1]
     args = argv[2:]
     if cmd == "--version":
-        return {"version": "1.59.1"}
+        return {"version": "1.59.2"}
     if cmd == "catalog":
         if args:
             raise QqError("E_BAD_ARG", "catalog 无参数")

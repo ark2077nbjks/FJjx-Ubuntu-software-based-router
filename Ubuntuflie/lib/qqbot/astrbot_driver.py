@@ -1,13 +1,17 @@
 """AstrBot 后端驱动：OneBot 入口补齐/复用、名单（QQ/群号）映射、通用摘要 sections。
 核心不出现 AstrBot 字段；未来新增框架只需同级新增 <driver>_driver.py 并在清单写 driver。"""
 import copy
+import hashlib
 import json
 import os
+import secrets
+import string
 
 QUAL_PLATFORM = "aiocqhttp"
 DEFAULT_ADAPTER_ID = "grayrouter-onebot"
 ADMIN_PLACEHOLDER = "astrbot"
 LOCAL_HOSTS = ("0.0.0.0", "::", "[::]")
+PBKDF2_ITERATIONS = 600000
 
 
 def config_path(data_dir):
@@ -25,6 +29,51 @@ def read_config(data_dir):
         return d if isinstance(d, dict) else None
     except Exception:
         return None
+
+
+def generate_panel_password():
+    """按 AstrBot 面板密码策略生成 24 位强密码（含大小写字母与数字）。"""
+    alphabet = string.ascii_letters + string.digits
+    chars = [
+        secrets.choice(string.ascii_uppercase),
+        secrets.choice(string.ascii_lowercase),
+        secrets.choice(string.digits),
+        *(secrets.choice(alphabet) for _ in range(21)),
+    ]
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+def panel_info(cfg):
+    """只读面板账号与当前口令摘要（不读明文）；摘要用于确认本机保存的密码是否仍有效。"""
+    dash = cfg.get("dashboard") if isinstance(cfg, dict) and isinstance(cfg.get("dashboard"), dict) else {}
+    pbkdf2 = str(dash.get("pbkdf2_password") or "")
+    legacy = str(dash.get("password") or "")
+    return {
+        "username": str(dash.get("username") or ADMIN_PLACEHOLDER),
+        "hash": pbkdf2 or legacy,
+        "hasPassword": bool(pbkdf2 or legacy),
+        "changeRequired": bool(dash.get("password_change_required")),
+    }
+
+
+def set_panel_password(cfg, raw_password):
+    """写入 AstrBot PBKDF2 主口令与旧版 MD5 兼容值，关闭首次强制改密标记。"""
+    if not isinstance(raw_password, str) or len(raw_password) < 8:
+        raise ValueError("panel password must be at least 8 characters")
+    new = copy.deepcopy(cfg)
+    dash = new.get("dashboard") if isinstance(new.get("dashboard"), dict) else {}
+    dash = dict(dash)
+    salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac("sha256", raw_password.encode("utf-8"), bytes.fromhex(salt), PBKDF2_ITERATIONS).hex()
+    pbkdf2 = f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk}"
+    dash["password"] = hashlib.md5(raw_password.encode("utf-8")).hexdigest()
+    dash["pbkdf2_password"] = pbkdf2
+    dash["password_storage_upgraded"] = True
+    dash["password_change_required"] = False
+    dash["username"] = str(dash.get("username") or ADMIN_PLACEHOLDER)
+    new["dashboard"] = dash
+    return {"config": new, "changed": new != cfg, "username": dash["username"], "hash": pbkdf2}
 
 
 def _platforms(cfg):

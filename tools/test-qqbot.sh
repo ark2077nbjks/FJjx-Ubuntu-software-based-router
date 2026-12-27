@@ -12,7 +12,7 @@ export GR_QQBOT_ETC_ROOT="$TMP/etc"
 export GR_QQBOT_LOG_DIR="$TMP/log"
 export PYTHONPATH="$ROOT/Ubuntuflie/lib/qqbot"
 "$PY" - <<'PY'
-import json, os, sys
+import glob, hashlib, json, os, sys, time
 import catalog, store, backends, napcat
 
 # --- catalog / compose ---
@@ -46,6 +46,9 @@ d = json.load(open(f)); cl = d['network']['websocketClients']
 assert len(cl) == 2 and cl[0]['name'] == 'nb2' and cl[0]['debug'] is True and cl[1]['token'] == 'tok123'
 assert d['network']['httpServers'][0]['port'] == 3000 and d['enableLocalFile2Url'] is False
 assert napcat.status_entry(f, 'astrbot')['present'] is True
+assert napcat.put_entry(f, 'astrbot', 'ws://grayrouter-qqbot-astrbot:6199/ws', 'tok123')['changed'] is False
+r_same = napcat.put_entry(f, 'astrbot', 'ws://grayrouter-qqbot-astrbot:6199/ws', 'tok123')
+assert r_same['changed'] is False and r_same['replaced'] is True and r_same['backup'] == ''
 assert napcat.put_entry(f, 'astrbot', 'ws://grayrouter-qqbot-astrbot:6199/ws', 'tok456')['replaced'] is True
 assert len(json.load(open(f))['network']['websocketClients']) == 2
 assert napcat.remove_entry(f, 'astrbot')['removed'] and len(json.load(open(f))['network']['websocketClients']) == 1
@@ -149,6 +152,37 @@ sm = drv.summary_from_config(sum_cfg)
 assert 'sk-SECRET' not in json.dumps(sm) and 'keep' not in json.dumps(sm)
 assert sm['sections'] and any(x['id'] == 'access' for x in sm['sections'])
 
+# --- AstrBot 面板密码：格式、策略与已存凭据校验 ---
+pre_panel = {'dashboard': {'username': 'astrbot', 'password': 'x' * 32, 'password_change_required': True, 'onboarding_pending': True}}
+assert drv.panel_info(pre_panel)['hash'] == 'x' * 32
+pw = drv.generate_panel_password()
+assert len(pw) == 24 and any(c.isupper() for c in pw) and any(c.islower() for c in pw) and any(c.isdigit() for c in pw)
+pr2 = drv.set_panel_password(pre_panel, pw)
+d2 = pr2['config']['dashboard']
+assert pr2['changed'] and d2['username'] == 'astrbot' and d2['onboarding_pending'] is True
+assert d2['password_change_required'] is False and d2['password_storage_upgraded'] is True
+parts = d2['pbkdf2_password'].split('$')
+assert parts[0] == 'pbkdf2_sha256' and parts[1] == '600000' and len(parts[2]) == 32 and len(parts[3]) == 64
+assert hashlib.pbkdf2_hmac('sha256', pw.encode(), bytes.fromhex(parts[2]), 600000).hex() == parts[3]
+assert hashlib.md5(pw.encode()).hexdigest() == d2['password']
+assert drv.panel_info(pr2['config'])['hash'] == d2['pbkdf2_password']
+assert pre_panel['dashboard']['password_change_required'] is True and 'pbkdf2_password' not in pre_panel['dashboard']
+sec = store.load_secrets(); sec['astrbot'] = {'panelAuth': {'username': 'astrbot', 'password': pw, 'hash': d2['pbkdf2_password']}}
+store.save_secrets(sec)
+backends._set_token('astrbot', 'tok-keep-panel')
+sec2 = store.load_secrets()['astrbot']
+assert sec2['onebotToken'] == 'tok-keep-panel' and sec2['panelAuth']['password'] == pw
+view = backends._panel_auth_view('astrbot', drv, pr2['config'])
+assert view['managed'] is True and view['password'] == pw and view['username'] == 'astrbot'
+changed_cfg = json.loads(json.dumps(pr2['config'])); changed_cfg['dashboard']['pbkdf2_password'] = 'changed'
+view2 = backends._panel_auth_view('astrbot', drv, changed_cfg)
+assert view2['managed'] is False and view2['password'] == '' and view2['username'] == 'astrbot'
+owner_cfg = {'dashboard': {'username': 'astrbot', 'pbkdf2_password': 'owner-hash', 'password_change_required': False}}
+assert drv.panel_info(owner_cfg)['changeRequired'] is False
+assert backends._panel_needs_provision(drv, pre_panel, None) is True
+assert backends._panel_needs_provision(drv, owner_cfg, None) is False
+assert backends._panel_needs_provision(drv, owner_cfg, {'password': pw, 'hash': 'old'}) is False
+
 # --- NapCat 账号解析与受管条目迁移/回滚（保留 nb2/其他配置）---
 import glob
 migdir = os.path.join(os.environ['GR_QQBOT_DATA_ROOT'], 'mig'); os.makedirs(migdir, exist_ok=True)
@@ -179,6 +213,76 @@ napcat.rollback_changes(mig2['changes'])
 assert [c['name'] for c in json.load(open(f222))['network']['websocketClients']] == ['nb2', 'grayrouter-astrbot']
 assert json.load(open(f333))['network']['websocketClients'] == []
 assert json.load(open(f222))['network']['websocketClients'][1]['token'] == 'newtok'
+# 目标账号已一致且无其他残留条目 → 真 no-op（不写盘、无备份）
+mig_same = napcat.migrate_entry(mdisc, '22222', 'astrbot', 'ws://new/ws', 'newtok')
+assert mig_same['changed'] is False and mig_same['changes'] == []
+
+# NapCat autoLoginAccount：写前备份、无变化不写、可回滚
+wdir = os.path.join(os.environ['GR_QQBOT_DATA_ROOT'], 'webuicfg'); os.makedirs(wdir, exist_ok=True)
+wp = os.path.join(wdir, 'webui.json')
+json.dump({'port': 6099, 'token': 'tok', 'autoLoginAccount': '11111', 'keep': 1}, open(wp, 'w'))
+a1 = napcat.set_auto_login(wdir, '22222')
+assert a1['changed'] is True and os.path.exists(a1['backup'])
+da = json.load(open(wp)); assert da['autoLoginAccount'] == '22222' and da['keep'] == 1
+assert napcat.set_auto_login(wdir, '22222')['changed'] is False
+napcat.rollback_changes([{'path': wp, 'backup': a1['backup']}])
+assert json.load(open(wp))['autoLoginAccount'] == '11111'
+
+# NapCat 登录状态：凭证缓存、失效重登、限流回退上次快照、qrAccepted 透传
+webdir = os.path.join(os.environ['GR_QQBOT_DATA_ROOT'], 'npwebui'); os.makedirs(webdir, exist_ok=True)
+json.dump({'port': 6099, 'token': 'nptok'}, open(os.path.join(webdir, 'webui.json'), 'w'))
+calls = {'login': 0, 'status': 0}
+fstate = {'mode': 'ok', 'cred_seq': 0, 'qrAccepted': False}
+def fake_http(opener, url, payload=None, headers=None, timeout=3.0):
+    if url.endswith('/api/auth/login'):
+        calls['login'] += 1
+        if fstate['mode'] == 'rate':
+            return {'code': -1, 'message': 'login rate limit'}
+        fstate['cred_seq'] += 1
+        return {'code': 0, 'data': {'Credential': 'cred-%d' % fstate['cred_seq']}}
+    if url.endswith('/api/QQLogin/CheckLoginStatus'):
+        calls['status'] += 1
+        auth = (headers or {}).get('Authorization', '')
+        if fstate['mode'] == 'unauthorized' and auth.endswith('cred-1'):
+            return {'code': -1, 'message': 'Unauthorized'}
+        return {'code': 0, 'data': {'isLogin': False, 'loginPhase': 'waiting_qrcode',
+                                    'qrcodeurl': 'https://txz.qq.com/p?k=demo', 'qrLoginAccepted': fstate['qrAccepted'],
+                                    'loginError': ''}}
+    if url.endswith('/api/QQLogin/GetQQLoginInfo'):
+        return {'code': 0, 'data': {'uin': '12345', 'nick': 'tester'}}
+    raise AssertionError(url)
+orig_http = napcat._http_json
+napcat._http_json = fake_http
+try:
+    if os.path.exists(napcat._auth_cache_path()): os.remove(napcat._auth_cache_path())
+    s1 = napcat.login_status(webdir)
+    assert s1['available'] is True and s1['isLogin'] is False and s1['qrUrl'] == 'https://txz.qq.com/p?k=demo'
+    assert calls == {'login': 1, 'status': 1}
+    s2 = napcat.login_status(webdir)
+    assert s2['available'] is True and s2['qrUrl'] == s1['qrUrl'] and calls['login'] == 1 and calls['status'] == 2
+    auth_path = napcat._auth_cache_path()
+    assert os.path.isfile(auth_path)
+    if os.name == 'posix': assert (os.stat(auth_path).st_mode & 0o777) == 0o600
+    fstate['mode'] = 'unauthorized'  # 缓存凭证失效（HTTP 200 + code:-1）→ 自动重登一次
+    s3 = napcat.login_status(webdir)
+    assert s3['available'] is True and calls['login'] == 2 and calls['status'] == 4
+    assert '两步验证' not in s3['error']
+    cache = napcat._read_auth_cache(); key = list(cache.keys())[0]
+    cache[key]['at'] = 0  # 让缓存凭证过期，进入登录接口
+    napcat._write_auth_cache(cache)
+    fstate['mode'] = 'rate'
+    s4 = napcat.login_status(webdir)
+    assert s4['available'] is True and s4['stale'] is True and s4['qrUrl'] == s1['qrUrl'] and calls['login'] == 3
+    s5 = napcat.login_status(webdir)  # 冷却期内不重复打登录接口
+    assert s5['available'] is True and s5['stale'] is True and calls['login'] == 3
+    fstate['mode'] = 'ok'; fstate['qrAccepted'] = True
+    cache = napcat._read_auth_cache(); cache[key]['at'] = 0; cache[key]['retryAt'] = 0
+    napcat._write_auth_cache(cache)
+    s6 = napcat.login_status(webdir)
+    assert s6['available'] is True and s6['qrAccepted'] is True and s6['stale'] is False and calls['login'] == 4
+finally:
+    napcat._http_json = orig_http
+
 # 非法 QQ 号
 try:
     napcat.ensure_account_file(mdisc, 'abc'); raise AssertionError('应拒绝非数字 QQ')

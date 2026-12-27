@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/app_state.dart';
 import '../../core/qqbot.dart';
@@ -29,6 +30,7 @@ class _QqbotPageState extends State<QqbotPage> {
   DateTime _autoTriedAt = DateTime.fromMillisecondsSinceEpoch(0);
   String _autoFailedKey = '';
   DateTime _nextPollAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _recoverUntil = DateTime.fromMillisecondsSinceEpoch(0);
   bool _wasConnected = false;
 
   @override
@@ -75,6 +77,7 @@ class _QqbotPageState extends State<QqbotPage> {
   }
 
   int _pollSeconds() {
+    if (DateTime.now().isBefore(_recoverUntil)) return 3;
     if (!c.supported || c.instances.length != 1) return 8;
     final inst = c.instances.first;
     final login = _asMap(c.napcat?['login']);
@@ -106,12 +109,14 @@ class _QqbotPageState extends State<QqbotPage> {
     if (!mounted) return;
     setState(() {
       _autoFailedKey = ok ? '' : key;
+      if (ok) _recoverUntil = DateTime.now().add(const Duration(seconds: 20));
     });
     if (ok) _maybeAuto();
   }
 
   void _maybeAuto() {
     if (!mounted || c.busy || c.loading || c.checking || !c.supported) return;
+    if (DateTime.now().isBefore(_recoverUntil)) return;
     final list = c.instances;
     if (list.length != 1) return;
     final inst = list.first;
@@ -158,13 +163,24 @@ class _QqbotPageState extends State<QqbotPage> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('已复制$label')));
   }
 
-  Future<void> _open(String url) async {
-    if (!await openExternalUrl(url) && mounted) {
+  Future<bool> _open(String url) async {
+    if (await openExternalUrl(url)) return true;
+    if (mounted) {
       await _copy('地址', url);
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('没有自动打开浏览器，地址已复制：$url')));
       }
     }
+    return false;
+  }
+
+  Future<void> _openPanel(String url, String username, String password) async {
+    final opened = await _open(url);
+    if (!opened || password.isEmpty || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: password));
+    if (!mounted) return;
+    final who = username.isEmpty ? '' : '（账号 $username）';
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('已复制面板密码$who，打开后粘贴即可登录')));
   }
 
   Future<bool> _confirm(String title, String body) async {
@@ -218,6 +234,7 @@ class _QqbotPageState extends State<QqbotPage> {
     if (mounted) {
       setState(() {
         _autoFailedKey = done ? '' : _currentAutoKey();
+        if (done) _recoverUntil = DateTime.now().add(const Duration(seconds: 20));
       });
       _maybeAuto();
     }
@@ -380,10 +397,17 @@ class _QqbotPageState extends State<QqbotPage> {
     final nick = loggedIn ? '${login['nick'] ?? ''}' : '';
     final scanUrl = _napcatLoginUrl();
     final panelUrl = _panelUrl(inst);
+    final panelAuth = _asMap(inst['panelAuth']);
+    final panelUsername = '${panelAuth['username'] ?? ''}';
+    final panelPassword = '${panelAuth['password'] ?? ''}';
+    final qrUrl = loginAvailable && !loggedIn ? '${login['qrUrl'] ?? ''}'.trim() : '';
+    final qrAccepted = login['qrAccepted'] == true;
+    final recovering = running && !connected && bound.isNotEmpty && DateTime.now().isBefore(_recoverUntil) && !(loggedIn && bound == loginQq);
     final token = '${inst['onebotToken'] ?? ''}';
     final btnDisabled = c.busy || c.loading || c.checking;
     final autoFailed = _autoFailedKey.isNotEmpty && _autoFailedKey == _autoKeyFor(inst);
-    var scanIsPrimary = false;
+    var scanActionAdded = false;
+    var showQr = false;
     Widget hero;
     final actions = <Widget>[];
 
@@ -394,6 +418,8 @@ class _QqbotPageState extends State<QqbotPage> {
         icon: const Icon(Icons.play_arrow),
         label: const Text('一键启动并接入'),
       ));
+    } else if (recovering) {
+      hero = _statusHero(icon: Icons.sync, title: '正在恢复登录 QQ $bound', subtitle: '服务刚重启，正在用这个账号自动登录，请稍等几秒。');
     } else if (loggedIn && loginQq.isNotEmpty) {
       if (bound == loginQq && connected) {
         hero = _statusHero(
@@ -434,14 +460,25 @@ class _QqbotPageState extends State<QqbotPage> {
         ));
       }
     } else if (loginAvailable && !loggedIn) {
-      hero = _statusHero(icon: Icons.qr_code_scanner, title: '等待手机 QQ 扫码登录', subtitle: '用手机 QQ 扫码登录后，会自动接好，不用再点。');
+      showQr = qrUrl.isNotEmpty;
+      hero = qrAccepted
+          ? _statusHero(icon: Icons.how_to_reg, title: '已扫码，请在手机上确认', subtitle: '在手机 QQ 里点确认后会自动接好，不用再点。')
+          : _statusHero(icon: Icons.qr_code_scanner, title: '等待手机 QQ 扫码登录', subtitle: '用手机 QQ 扫下面的二维码，登录后会自动接好，不用再点。');
       if (scanUrl != null) {
-        scanIsPrimary = true;
-        actions.add(FilledButton.icon(
-          onPressed: () => _open(scanUrl),
-          icon: const Icon(Icons.open_in_browser),
-          label: const Text('打开扫码登录页'),
-        ));
+        scanActionAdded = true;
+        if (qrUrl.isEmpty) {
+          actions.add(FilledButton.icon(
+            onPressed: () => _open(scanUrl),
+            icon: const Icon(Icons.open_in_browser),
+            label: const Text('打开扫码登录页'),
+          ));
+        } else {
+          actions.add(OutlinedButton.icon(
+            onPressed: () => _open(scanUrl),
+            icon: const Icon(Icons.open_in_browser),
+            label: const Text('打不开二维码？用浏览器登录'),
+          ));
+        }
       }
       actions.add(OutlinedButton(
         onPressed: btnDisabled ? null : () => _manualConnect(inst, '连接 QQ'),
@@ -452,7 +489,7 @@ class _QqbotPageState extends State<QqbotPage> {
         icon: Icons.check_circle,
         good: true,
         title: '已接入 QQ $bound · 正在工作',
-        subtitle: loginAvailable ? '连接正常。' : '连接已就绪；读不到 NapCat 登录信息（可能开了两步验证），实际以 NapCat 面板为准。',
+        subtitle: loginAvailable ? '连接正常。' : '连接已就绪；NapCat 登录信息读取稍慢，会自动重试（开了两步验证时以 NapCat 面板为准）。',
       );
       actions.add(OutlinedButton.icon(
         onPressed: btnDisabled ? null : () => _manualConnect(inst, '重新连接 QQ $bound'),
@@ -474,14 +511,28 @@ class _QqbotPageState extends State<QqbotPage> {
     final access = inst['access'];
     return _card(context, 'QQ 机器人', [
       hero,
+      if (showQr)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: QqLoginQrPanel(data: qrUrl, accepted: qrAccepted),
+        ),
       if ((c.napcat?['loginHint'] ?? '').toString().isNotEmpty && loginAvailable)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text('${c.napcat?['loginHint']}', style: Theme.of(context).textTheme.bodySmall)),
+      if (panelUsername.isNotEmpty && panelPassword.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('${inst['backendName'] ?? '机器人'} 面板账号：$panelUsername；点“模型/高级设置”会自动复制密码。', style: Theme.of(context).textTheme.bodySmall),
+        ),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         ...actions,
-        if (scanUrl != null && !scanIsPrimary)
+        if (scanUrl != null && !scanActionAdded)
           OutlinedButton.icon(onPressed: () => _open(scanUrl), icon: const Icon(Icons.qr_code), label: const Text('打开扫码登录页')),
-        OutlinedButton.icon(onPressed: () => _open(panelUrl), icon: const Icon(Icons.settings), label: const Text('模型/高级设置')),
+        OutlinedButton.icon(
+          onPressed: () => _openPanel(panelUrl, panelUsername, panelPassword),
+          icon: const Icon(Icons.settings),
+          label: Text(panelPassword.isNotEmpty ? '模型/高级设置（自动复制密码）' : '模型/高级设置'),
+        ),
       ]),
       if (access is Map && access['fields'] is List && (access['fields'] as List).isNotEmpty) ...[
         const SizedBox(height: 14),
@@ -620,6 +671,43 @@ class _QqbotPageState extends State<QqbotPage> {
       if (p is Map) out.add(Text('· 平台 ${p['id'] ?? ''}｜${p['type'] ?? ''}｜${p['enable'] == true ? '启用' : '停用'}', style: const TextStyle(fontSize: 12)));
     }
     return out;
+  }
+}
+
+class QqLoginQrPanel extends StatelessWidget {
+  final String data;
+  final bool accepted;
+  const QqLoginQrPanel({super.key, required this.data, this.accepted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.black12),
+          ),
+          child: QrImageView(
+            data: data,
+            version: QrVersions.auto,
+            size: 200,
+            backgroundColor: Colors.white,
+            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+            semanticsLabel: 'QQ 登录二维码',
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          accepted ? '已扫码，请在手机上确认' : '打开手机 QQ 扫一扫（二维码过期会自动刷新）',
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
+      ]),
+    );
   }
 }
 

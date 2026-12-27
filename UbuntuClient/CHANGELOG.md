@@ -4,6 +4,31 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.9 + GrayRouter 脚本包 1.59.2 · 2026-12-27
+
+> QQBot 登录链路可靠性修正：NapCat 状态探测改为复用登录凭证并缓存上次有效快照，不再每次轮询都打 `/api/auth/login` 触发限流来回跳（也不会再把限流误报成「两步验证」）；切号时把目标 QQ 写入 `webui.json.autoLoginAccount` 并在配置无变化时跳过 NapCat 重启；AstrBot 面板自动生成并托管强密码，客户端一键复制密码并打开面板；客户端 QQBot 页直接显示二维码并自动刷新，扫码确认阶段有明确提示。客户端 1.55.9+1、脚本包 1.59.2。
+
+### 脚本包 1.59.2
+
+- NapCat 登录状态：新增 `napcat-auth.json`（root 0600）凭证缓存（按配置目录+端口+token 散列，TTL 600 秒），轮询不再重复登录；缓存凭证失效（HTTP 200 + `code:-1`）自动重登一次；`/api/auth/login` 触发 `login rate limit` 时进入 15 秒冷却并回退最近 90 秒内的有效快照（`stale=true`），提示改为「NapCat 登录接口繁忙，稍后自动重试」；状态新增 `qrAccepted`。
+- 切号与无变化快速路径：`put_entry`/`migrate_entry` 真检测差异（无变化不备份不写盘）；`set_auto_login` 原子更新 `webui.json.autoLoginAccount`（写前备份、可回滚）；仅当 NapCat 配置迁移有变化或 NapCat 未运行时才重启，避免同号接入/仅补 autoLogin 时误杀会话；返回新增 `autoLoginChanged`/`napcatRestarted`。
+- AstrBot 面板凭据：`astrbot_driver.py` 新增 `generate_panel_password`/`panel_info`/`set_panel_password`（24 位含大小写与数字，PBKDF2-SHA256 600000 轮 + 旧版 MD5 兼容，`password_storage_upgraded=true`、`password_change_required=false`，保留 `onboarding_pending`）；首次 `onebot-connect` 生成强密码并与适配器改动合并到同一次停/写/启动事务，成功后明文只存 root 0600 `secrets.json` 的 `panelAuth`；状态返回通用 `panelAuth{username,password,managed}`（仅配置摘要匹配时给出明文密码，面板自行改密后自动隐去）。
+- 测试：`tools/test-qqbot.sh` 新增凭证缓存/失效重登/限流回退与冷却/qrAccepted、`put_entry` 与 `migrate_entry` 无变化、`set_auto_login` 备份回滚、AstrBot 密码格式与 secrets 保留、面板托管视图用例。
+
+### 桌面客户端（1.55.9+1）
+
+- QQBot 页：等待扫码时用纯 Dart `qr_flutter` 在页面内直接渲染二维码（每 3 秒随状态刷新，过期自动换新），已扫码时显示「已扫码，请在手机上确认」；浏览器打开扫码页降级为辅助按钮。
+- 自动接入后 20 秒恢复期：期间显示「正在恢复登录 QQ …」并暂停自动重连判定，避免 NapCat 重启/快速登录窗口内二维码闪烁或重复触发接入；状态轮询保持 3 秒。
+- AstrBot 面板：状态带 `panelAuth` 且托管有效时，QQBot 页显示「AstrBot 面板账号：astrbot；点“模型/高级设置”会自动复制密码」；按钮点击先复制密码再打开面板并提示按键结果；托管失效/旧脚本包自动退回普通「模型/高级设置」。
+- 依赖：新增 `qr_flutter 4.1.0`（BSD-3，传递 `qr 3.0.3`），仅本地生成二维码，不依赖后端图片或浏览器。
+
+### 验证
+
+- `flutter analyze` 0 issues；`flutter test` 93/93 通过（新增二维码面板渲染/扫码确认文案用例）；Windows release 构建成功；白名单打包 25 个文件、13,279,752 B sha256 `8d3efada80626ce97c51ca46ebf79cc576e1589fc1e3ac58517a1d8bf296da00`；`qr_flutter 4.1.0`（传递 `qr 3.0.3`）已写入 `pubspec.lock`。
+- `tools/test-qqbot.sh` 通过（新增缓存/限流冷却与回退/无变化写入/autoLogin 备份回滚/面板密码格式与托管视图用例）；`tools/test-ctl-validate.sh` 200 passed / 8 failed（8 条为既有 Windows 资源类旧用例）；签名包 `GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d` 通过 `sign_release.py verify` 与 `prepare_router_candidate.py --validate`；`check_versions.py --line ubuntu --tag v1.55.9` 通过。
+- 真机（192.168.60.1）：脚本包 1.59.2 已部署且 4 个后端文件 sha256 与本地一致（升级快照 `scripts-20261227_090058_pre-update-1798362058563104078.tar.gz`；审查加固覆盖更新快照 `scripts-20261227_091414_pre-update-1798362854101451166.tar.gz`）；最终版约 3.7 秒/次连续 61 次（约 3 分 48 秒）`qqbot-status` 全为 `available=true/stale=false/无超时`，`napcat-auth.json` 与 `secrets.json` 均 root:root 0600。
+- 真机接入：经主人确认仅重启 AstrBot 一次，`qqbot-onebot-connect astrbot` 返回 `autoLoginChanged=true`、`napcatRestarted=false`、`migratedEntries=0`、`adapterChanged=false`、`backup=webui.json.bak_qqbot_20261227-173718`；`webui.json.autoLoginAccount=3908995825`；`panelAuth` 已托管（`managed=true`，密码 24 位），AstrBot 内 `password_storage_upgraded=true/password_change_required=false/onboarding_pending=true`，用托管密码调 `/api/auth/login` HTTP 200 且返回 token；AstrBot WebUI 200；NapCat 未重启、仍 `waiting_qrcode` 待主人扫码。详见 `docs/release-v1.55.9.md`。
+
 ## Ubuntu Soft Router 客户端 1.55.8 + GrayRouter 脚本包 1.59.1 · 2026-12-27
 
 > QQBot 全自动管理：一键安装并接入、NapCat 登录后自动检测当前 QQ 并自动接入/切换、名单直接填 QQ/群号（保存后自动重启 AstrBot 一次生效）、技术细节统一折叠到「高级详情」；脚本包 1.59.1 新增后端驱动与 NapCat 账号迁移/回滚。客户端 1.55.8+1、脚本包 1.59.1。已发布（2026-12-27）：GitHub Release `v1.55.8`（全局 Latest，tag `778b282`；Release 流水线 run `52068585566` success，Ubuntu Client CI run `52068546808` success；资产 `UbuntuSoftRouter-1.55.8-windows-x64.zip` 13,525,938 B sha256 `b61ee752772735bf746ef3aadd377d16f9307abd83abfd22475e836cdb789712`、`GrayRouter-1.59.1.zip` 6,660,746 B sha256 `2711b895b797ab8f14d6729b09d7c76ec65bd16e3b5a64164908cb915b70afd2`、`SHA256SUMS`、`release-v1.55.8.md`；预发布 `scriptpack-v1.59.1` 资产同哈希）。真机（192.168.60.1）已升级脚本包并完成 `onebot-connect` 实测：自动创建并启用 `grayrouter-onebot` 适配器、把受管条目迁入现有 `onebot11_3033363202.json`（保留 `nb2` 与未知字段、写前备份）、NapCat 重启成功、预检通过、AstrBot WebUI 200；NapCat 当前 `isLogin=false / waiting_qrcode`，待主人扫码后验证真实收发。
