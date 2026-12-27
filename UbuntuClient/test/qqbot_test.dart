@@ -1,3 +1,5 @@
+// 项目统一使用 prism_ui；Flutter 3.47+ 将 flutter/material.dart 标为 deprecated，暂保留以复用 Material 对话框/输入组件。
+// ignore_for_file: deprecated_member_use
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

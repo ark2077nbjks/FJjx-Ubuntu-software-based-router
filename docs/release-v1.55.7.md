@@ -44,5 +44,5 @@
 
 ## 验证
 
-- 已自动验证：`flutter test` 90/90；`flutter analyze lib test` 0 error（2 info 为 `flutter/material.dart` 在 Flutter 3.47+ 的 deprecated 提示）；`flutter build windows --release` 成功；`tools/test-qqbot.sh` 通过；`tools/test-ctl-validate.sh` 193 passed / 8 failed（8 条既有 Windows Git Bash 资源类旧用例；QQBot 32 条全 PASS）；`tools/test_version_format.py` 8/8；`python tools/check_versions.py --line ubuntu --tag v1.55.7` 通过；`GrayRouter-1.59.0.zip` 验签与候选包校验通过。
+- 已自动验证：`flutter test` 90/90；`flutter analyze lib test` 0 issues（`qqbot_page.dart`/`qqbot_test.dart` 保留 `flutter/material.dart` 并加 `ignore_for_file: deprecated_member_use` 注释）；`flutter build windows --release` 成功；`tools/test-qqbot.sh` 通过；`tools/test-ctl-validate.sh` 193 passed / 8 failed（8 条既有 Windows Git Bash 资源类旧用例；QQBot 32 条全 PASS）；`tools/test_version_format.py` 8/8；`python tools/check_versions.py --line ubuntu --tag v1.55.7` 通过；`GrayRouter-1.59.0.zip` 验签与候选包校验通过。
 - 真机（192.168.60.1）：脚本包 1.59.0（caps 103，含 13 条 qqbot）；镜像 `soulter/astrbot:v4.30.5` 2.91 GB 拉取成功；AstrBot 容器 `grayrouter-qqbot-astrbot` 运行，`0.0.0.0:6185` HTTP 200；`qqbot-status`/`qqbot-catalog`/ctl 日志可读；`onebot-connect` 未创建适配器时按预期报预检失败且未改 NapCat 配置。

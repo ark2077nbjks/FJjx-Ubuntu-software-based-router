@@ -1,4 +1,6 @@
 // QQBot 页（P1）：只读看板 + 当前配置摘要 + 浏览器 WebUI 入口 + 必要运维（安装/连接/备份/卸载等）。
+// 项目统一使用 prism_ui；Flutter 3.47+ 将 flutter/material.dart 标为 deprecated，暂保留以复用 Material 对话框/输入组件。
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
