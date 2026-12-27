@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `UbuntuSoftRouter-1.55.9-windows-x64.zip` | 客户端 1.55.9（白名单打包，不含本机配置）；解压后双击 `ubuntu_soft_router.exe`；13,279,752 B，sha256 `8d3efada80626ce97c51ca46ebf79cc576e1589fc1e3ac58517a1d8bf296da00` |
+| `UbuntuSoftRouter-1.55.9-windows-x64.zip` | 客户端 1.55.9（GitHub 流水线构建，白名单打包不含本机配置）；解压后双击 `ubuntu_soft_router.exe`；13,560,306 B，sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74` |
 | `GrayRouter-1.59.2.zip` | 脚本包 1.59.2（已签名；`GrayRouter-1.59.2/SHA256SUMS`，Ed25519 k1；另托管在预发布 `scriptpack-v1.59.2`；6,663,934 B，sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`） |
 | `SHA256SUMS` | 客户端与脚本包 zip 的 SHA256 |
 
@@ -30,7 +30,7 @@
 
 ## 验证
 
-- `flutter analyze` 0 issues；`flutter test --no-pub` 93/93 通过（新增二维码面板语义/扫码确认文案用例）；`flutter build windows --release` 成功；`tools/pack_ubuntu_client.py` 白名单打包 25 个文件，跳过运行期配置。
+- `flutter analyze` 0 issues；`flutter test --no-pub` 93/93 通过（新增二维码面板语义/扫码确认文案用例）；`flutter build windows --release` 成功；`tools/pack_ubuntu_client.py` 本机构建白名单打包 25 项（24 个文件，无运行期配置）、13,279,752 B、sha256 `8d3efada80626ce97c51ca46ebf79cc576e1589fc1e3ac58517a1d8bf296da00`；GitHub 流水线构建的 Release 资产为 13,560,306 B、sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`（流水线机器与本地工具链的输出字节差异，以 Release/SHA256SUMS 为准）。
 - `tools/test-qqbot.sh` 通过：新增凭证缓存/失效重登/限流回退与冷却/qrAccepted、`put_entry`/`migrate_entry` 无变化、`set_auto_login` 备份回滚、AstrBot 密码格式（PBKDF2/MD5 校验）与 secrets 保留、面板托管/主人自设密码不覆盖用例。
 - `tools/test-ctl-validate.sh`：200 passed / 8 failed（8 条为既有 Windows Git Bash 资源类旧用例，与本次未改 ctl 无关；需临时 PATH 提供 `python3` 包装才能跑出该基线）。
 - `python tools/check_versions.py --line ubuntu --tag v1.55.9` 通过；签名包 `GrayRouter-1.59.2.zip` 通过 `sign_release.py verify` 与 `prepare_router_candidate.py --validate`。
@@ -38,7 +38,11 @@
 
 ## 发布记录（2026-12-27）
 
-- 待流水线与 GitHub Release 创建后补充。
+- GitHub Release `v1.55.9`（Latest，tag `v1.55.9`，提交 `18e5a25`；Release 流水线 run [`52090751176`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/runs/52090751176) success；Ubuntu Client CI run [`52090657873`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/runs/52090657873) success）：https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/v1.55.9
+- 预发布 `scriptpack-v1.59.2`（tag 同提交 `18e5a25`，资产 `GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`，与 Release 资产同哈希）。
+- Release 资产（API 回读）：`UbuntuSoftRouter-1.55.9-windows-x64.zip` 13,560,306 B sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`、`GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`、`SHA256SUMS` 196 B（两行与上述一致）、`release-v1.55.9.md`（与本记录同步）。
+- 远端下载验证（`gh release download v1.55.9`）：客户端 zip 13,560,306 B sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`、脚本包 zip 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`、`SHA256SUMS` 均与 GitHub API digest/清单一致；客户端 zip 解压 24 个文件（白名单清单 25 项含顶层目录），无 `config.json`/`known_hosts.json`/`window.json`/`speedtest_custom.json`；全文件含 exe 字节扫描未出现 `adminzyfy`/`D:\Users`/`C:\Users`/`E:\Ai`/`dsh-3agent`/QQ 号 `3908995825`/`3033363202`；`zy-star` 与 `192.168.60.1` 仅命中 `data/app.so` 中内置默认主机地址与目录示例常量（`lib/core/config.dart`、`lib/core/docker.dart`、`lib/ui/pages/docker_page.dart`），exe 本身 0 命中；脚本包 147 个文件同样无本机路径/用户名/QQ 号（仅 `192.168.60.1` 为产品默认路由 IP 常量）。
+- Release note 附件 `release-v1.55.9.md` 已同步为本记录版本（`gh release edit` + `gh release upload --clobber`）。
 
 ## 已知限制与待主人
 

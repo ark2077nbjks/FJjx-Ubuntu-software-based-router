@@ -6,13 +6,13 @@
 
 ## Ubuntu Soft Router 客户端 1.55.9 + GrayRouter 脚本包 1.59.2 · 2026-12-27
 
-> QQBot 登录链路可靠性修正：NapCat 状态探测改为复用登录凭证并缓存上次有效快照，不再每次轮询都打 `/api/auth/login` 触发限流来回跳（也不会再把限流误报成「两步验证」）；切号时把目标 QQ 写入 `webui.json.autoLoginAccount` 并在配置无变化时跳过 NapCat 重启；AstrBot 面板自动生成并托管强密码，客户端一键复制密码并打开面板；客户端 QQBot 页直接显示二维码并自动刷新，扫码确认阶段有明确提示。客户端 1.55.9+1、脚本包 1.59.2。
+> QQBot 登录链路可靠性修正：NapCat 状态探测改为复用登录凭证并缓存上次有效快照，不再每次轮询都打 `/api/auth/login` 触发限流来回跳（也不会再把限流误报成「两步验证」）；切号时把目标 QQ 写入 `webui.json.autoLoginAccount` 并在配置无变化时跳过 NapCat 重启；AstrBot 面板自动生成并托管强密码（面板已由主人自设密码时不覆盖），客户端一键复制密码并打开面板；客户端 QQBot 页直接显示二维码并自动刷新，扫码确认阶段有明确提示。客户端 1.55.9+1、脚本包 1.59.2。已发布（2026-12-27）：GitHub Release `v1.55.9`（全局 Latest，tag `v1.55.9`，提交 `18e5a25`；Release 流水线 run `52090751176` success、Ubuntu Client CI run `52090657873` success；Release 资产 `UbuntuSoftRouter-1.55.9-windows-x64.zip` 13,560,306 B sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`、`GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`、`SHA256SUMS`、`release-v1.55.9.md`；预发布 `scriptpack-v1.59.2` 资产同哈希）。真机 192.168.60.1 已部署 1.59.2 并实测：61 次连续探测无失败/无 stale；经主人确认仅重启 AstrBot 一次后托管密码写入成功且 `/api/auth/login` HTTP 200 返回 token，`autoLoginAccount` 对齐 3908995825，NapCat 未重启、当前等待主人扫码。
 
 ### 脚本包 1.59.2
 
-- NapCat 登录状态：新增 `napcat-auth.json`（root 0600）凭证缓存（按配置目录+端口+token 散列，TTL 600 秒），轮询不再重复登录；缓存凭证失效（HTTP 200 + `code:-1`）自动重登一次；`/api/auth/login` 触发 `login rate limit` 时进入 15 秒冷却并回退最近 90 秒内的有效快照（`stale=true`），提示改为「NapCat 登录接口繁忙，稍后自动重试」；状态新增 `qrAccepted`。
+- NapCat 登录状态：新增 `napcat-auth.json`（root 0600）凭证缓存（按配置目录+端口+token 散列，TTL 600 秒），轮询不再重复登录；缓存凭证失效（HTTP 200 + `code:-1`）自动重登一次；`/api/auth/login` 触发 `login rate limit`、HTTP 429/403/503 或任意失败登录时进入 15 秒冷却并回退最近 90 秒内的有效快照（`stale=true`），提示改为「NapCat 登录接口繁忙，稍后自动重试」；状态新增 `qrAccepted`。
 - 切号与无变化快速路径：`put_entry`/`migrate_entry` 真检测差异（无变化不备份不写盘）；`set_auto_login` 原子更新 `webui.json.autoLoginAccount`（写前备份、可回滚）；仅当 NapCat 配置迁移有变化或 NapCat 未运行时才重启，避免同号接入/仅补 autoLogin 时误杀会话；返回新增 `autoLoginChanged`/`napcatRestarted`。
-- AstrBot 面板凭据：`astrbot_driver.py` 新增 `generate_panel_password`/`panel_info`/`set_panel_password`（24 位含大小写与数字，PBKDF2-SHA256 600000 轮 + 旧版 MD5 兼容，`password_storage_upgraded=true`、`password_change_required=false`，保留 `onboarding_pending`）；首次 `onebot-connect` 生成强密码并与适配器改动合并到同一次停/写/启动事务，成功后明文只存 root 0600 `secrets.json` 的 `panelAuth`；状态返回通用 `panelAuth{username,password,managed}`（仅配置摘要匹配时给出明文密码，面板自行改密后自动隐去）。
+- AstrBot 面板凭据：`astrbot_driver.py` 新增 `generate_panel_password`/`panel_info`/`set_panel_password`（24 位含大小写与数字，PBKDF2-SHA256 600000 轮 + 旧版 MD5 兼容，`password_storage_upgraded=true`、`password_change_required=false`，保留 `onboarding_pending`）；`onebot-connect` 仅在无托管密码且面板无密码/仍强制改密时生成强密码并与适配器改动合并到同一次停/写/启动事务，面板已由主人自设密码时不覆盖；成功后明文只存 root 0600 `secrets.json` 的 `panelAuth`；状态返回通用 `panelAuth{username,password,managed}`（仅配置摘要匹配时给出明文密码，面板自行改密后自动隐去）。
 - 测试：`tools/test-qqbot.sh` 新增凭证缓存/失效重登/限流回退与冷却/qrAccepted、`put_entry` 与 `migrate_entry` 无变化、`set_auto_login` 备份回滚、AstrBot 密码格式与 secrets 保留、面板托管视图用例。
 
 ### 桌面客户端（1.55.9+1）
@@ -24,7 +24,7 @@
 
 ### 验证
 
-- `flutter analyze` 0 issues；`flutter test` 93/93 通过（新增二维码面板渲染/扫码确认文案用例）；Windows release 构建成功；白名单打包 25 个文件、13,279,752 B sha256 `8d3efada80626ce97c51ca46ebf79cc576e1589fc1e3ac58517a1d8bf296da00`；`qr_flutter 4.1.0`（传递 `qr 3.0.3`）已写入 `pubspec.lock`。
+- `flutter analyze` 0 issues；`flutter test` 93/93 通过（新增二维码面板渲染/扫码确认文案用例）；Windows release 构建成功；本机白名单打包 25 项（24 个文件，无运行期配置）、13,279,752 B sha256 `8d3efada80626ce97c51ca46ebf79cc576e1589fc1e3ac58517a1d8bf296da00`；GitHub 流水线 Release 资产 13,560,306 B sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`，远端下载哈希与 API/`SHA256SUMS` 一致，全文件/exe 字节扫描无本机路径、用户名与 QQ 号（仅 `app.so` 含内置默认主机与目录示例常量）；`qr_flutter 4.1.0`（传递 `qr 3.0.3`）已写入 `pubspec.lock`。
 - `tools/test-qqbot.sh` 通过（新增缓存/限流冷却与回退/无变化写入/autoLogin 备份回滚/面板密码格式与托管视图用例）；`tools/test-ctl-validate.sh` 200 passed / 8 failed（8 条为既有 Windows 资源类旧用例）；签名包 `GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d` 通过 `sign_release.py verify` 与 `prepare_router_candidate.py --validate`；`check_versions.py --line ubuntu --tag v1.55.9` 通过。
 - 真机（192.168.60.1）：脚本包 1.59.2 已部署且 4 个后端文件 sha256 与本地一致（升级快照 `scripts-20261227_090058_pre-update-1798362058563104078.tar.gz`；审查加固覆盖更新快照 `scripts-20261227_091414_pre-update-1798362854101451166.tar.gz`）；最终版约 3.7 秒/次连续 61 次（约 3 分 48 秒）`qqbot-status` 全为 `available=true/stale=false/无超时`，`napcat-auth.json` 与 `secrets.json` 均 root:root 0600。
 - 真机接入：经主人确认仅重启 AstrBot 一次，`qqbot-onebot-connect astrbot` 返回 `autoLoginChanged=true`、`napcatRestarted=false`、`migratedEntries=0`、`adapterChanged=false`、`backup=webui.json.bak_qqbot_20261227-173718`；`webui.json.autoLoginAccount=3908995825`；`panelAuth` 已托管（`managed=true`，密码 24 位），AstrBot 内 `password_storage_upgraded=true/password_change_required=false/onboarding_pending=true`，用托管密码调 `/api/auth/login` HTTP 200 且返回 token；AstrBot WebUI 200；NapCat 未重启、仍 `waiting_qrcode` 待主人扫码。详见 `docs/release-v1.55.9.md`。
