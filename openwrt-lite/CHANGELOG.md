@@ -4,6 +4,18 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.9.2（纯前端版本）· 2026-12-27
+
+### 桌面端：连接设备显示名（PTR 反查）（桌面端）
+
+- **背景**：AP 模式下路由器端 `devices()` 的 hostname 只取自 `/tmp/dhcp.leases`（关闭 DHCP 的 R4AC 上通常为 `-`），连接设备只能显示 IP。本版在桌面端新增纯 Dart UDP PTR 反查：后台向同网段 `.1` 网关与路由器自身查询，拿到可用名字就替换 IP 展示；失败 / 超时静默回退 IP / MAC，全程不阻塞界面、不发额外 SSH 命令、不新增依赖、不落盘。
+- 新增 `desktop/lib/core/device_names.dart`：`buildPtrQuery` / `parsePtrResponse`（校验 ID / QR / TC / RCODE，支持压缩指针，防指针环 / 越界 / 超长 / 保留位型，按 RDLENGTH 跳过非 PTR 记录）；`sanitizePtrName`（去控制符 / 零宽 / 双向符 / 尾点 / `.lan`，过滤 `bogon`、`localhost` 等黑名单与等于自身 IP 的结果，按 rune 截断 32 + `…`）；`dnsCandidates`（同网段 `.1` + 路由器自身，非 IPv4 不发包）；`DeviceNameBook`（后台 4 并发、单 IP 800ms 硬上限、每个候选独立 socket 且 `send` 返回 0 时补发一次以避开 Windows ICMP 端口不可达复位、正缓存 30 分钟 / 负缓存 5 分钟、512 条 LRU、缓存键绑定 `(ip, mac)` 防 IP 复用串名、合并通知 ≤120ms、`clear()` / `dispose()` 作废在途结果）；`deviceDisplayLabel`（手动别名预留 > 租约 hostname > PTR > IP > MAC）。名字只用于展示，不进业务逻辑。
+- `desktop/lib/core/app_state.dart`：新增 `deviceNames`（随 `AppState` 构造体监听页面的 `notifyListeners`、`dispose()` 时移除监听并释放）；`_refreshInner` 拿到设备表后 `unawaited(deviceNames.sync(...))`；`_clearData()` 与设备表清空分支调用 `clear()`，断连 / 切换路由器 / 退出时在途查询作废。
+- `desktop/lib/ui/pages/overview_page.dart`：仪表盘设备卡与「连接设备 · 详情」的标题改走 `deviceDisplayLabel`；详情 note 仅在名字来自反查时追加「· 名字来自反查」（租约主机名已有「主机 …」不重复），没有名字不加解释；顺序保持路由器返回顺序不重排。
+- 新增 `desktop/test/device_names_test.dart` 26 项：方案 §4.3 真实报文 golden（70 字节成功 / 64 字节 bogon）、解析边界（ID / QR / TC / RCODE / AN / 截断 / 压缩指针成环越界 / 保留位型 / CNAME+TXT 跳过按 RDLENGTH 推进 / RDATA 内压缩指针）、清洗、展示优先级、正负 TTL（注入时钟）、同 IP 换 MAC 失效、设备消失 prune、`clear()` 在途作废、LRU 上限、多设备通知合并、`dispose()` 后晚到回包不抛不通知、`.lan`、不可用 IP / 非 IPv4 路由器地址不发包、静默超时、端口关闭、双候选一死一活；全部本机 loopback 假 DNS，离线可跑。
+- **验证**：`flutter analyze` 0 issues、`flutter test` 123 项全部通过（含 0.9.1.4 安卓/桌面既有 97 项 + 新增 26 项）；真机只读探针（走真实 `DeviceNameBook` + 当前 R4AC 设备表）：`192.168.60.52 → LAPTOP-HS7JNVG9`，其余 bogon / 不可达设备回退 IP 或 MAC，6 台设备一轮只触发 1 次合并通知；未弹窗口。
+- **版本**：`kAppVersion=0.9.2`（pubspec `0.9.2+14`，versionCode 14），纯前端版本，路由器端组件包保持 0.8.5 不变；桌面端与安卓端共用 `desktop/lib`，安卓端同享本功能（CI 同出 APK 资产，0.9.1.4+ 可一键更新）。
+
 ## 0.9.1.4（纯前端版本）· 2026-12-26
 
 ### 安卓端：一键更新（App 内下载 APK + 系统安装器）（安卓/桌面端）

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_update.dart';
 import 'config.dart';
 import 'credential_store.dart';
+import 'device_names.dart';
 import 'models.dart';
 import 'package_ops.dart';
 import 'router_api.dart';
@@ -99,6 +100,9 @@ class AppState extends ChangeNotifier {
 
   /// 连接设备（0.7.7）：Wi-Fi 关联站点 + ARP 邻居；旧版本路由器端为空。
   List<LanDevice> devices = const <LanDevice>[];
+
+  /// 连接设备显示名（0.9.2）：纯 Dart UDP PTR 反查（后台、失败静默、只用于展示）。
+  final DeviceNameBook deviceNames = DeviceNameBook();
   CheckResult? check;
   UpdateOutcome? lastUpdate;
   String? lastUpdateError;
@@ -130,6 +134,7 @@ class AppState extends ChangeNotifier {
     );
     api = RouterApi(client);
     pkg = PackageOps(api);
+    deviceNames.addListener(notifyListeners);
   }
 
   static Future<AppState> create() async {
@@ -155,6 +160,8 @@ class AppState extends ChangeNotifier {
     detail.dispose();
     deskUpdate.dispose();
     uiPrefs.dispose();
+    deviceNames.removeListener(notifyListeners);
+    deviceNames.dispose();
     super.dispose();
   }
 
@@ -358,6 +365,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearData() {
+    deviceNames.clear();
     caps = null;
     state = null;
     components = const <ComponentInfo>[];
@@ -436,12 +444,14 @@ class AppState extends ChangeNotifier {
       } catch (_) {
         // 旧版本路由器端无 devices 命令 → 保持为空，不阻塞刷新
       }
+      unawaited(deviceNames.sync(devices, config.host));
     } else {
       components = const <ComponentInfo>[];
       check = null;
       camoText = null;
       srunCheck = null;
       devices = const <LanDevice>[];
+      deviceNames.clear();
     }
     lastSync = DateTime.now();
   }

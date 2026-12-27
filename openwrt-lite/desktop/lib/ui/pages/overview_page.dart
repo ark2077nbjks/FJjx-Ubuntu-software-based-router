@@ -9,6 +9,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_names.dart';
 import '../../core/guide.dart';
 import '../../core/models.dart';
 import '../../core/traffic_meter.dart';
@@ -1219,11 +1220,14 @@ GrDetailSpec _devicesDetailSpec(AppState state) => GrDetailSpec(
         final wired = devs.where((d) => !d.isWifi).toList();
         GrDetailRow row(LanDevice d) {
           // 0.9.0.1（F）：显示 0.8.5 路由器端 devices 已取到的连接时长（秒 → 人话；有线/邻居为 '-' 不显示）。
+          // 0.9.2：显示名走 deviceDisplayLabel（手动别名 > 租约主机名 > PTR 反查 > IP > MAC）。
           final dur = connectedDurationCn(d.connected);
+          final ptr = state.deviceNames.nameOf(d);
           return GrDetailRow(
-            label: d.label,
+            label: deviceDisplayLabel(d, state.deviceNames),
             value: d.isWifi ? '${d.band} ${d.signal}dBm' : (d.band == '-' ? '有线/邻居' : d.band),
             note: '${d.mac} · 接口 ${d.iface}${d.hostname != '-' ? ' · 主机 ${d.hostname}' : ''}'
+                '${ptr != null && ptr.source == DeviceNameSource.ptr ? ' · 名字来自反查' : ''}'
                 '${dur != null ? ' · 已连接 $dur' : ''}',
           );
         }
@@ -1313,7 +1317,7 @@ class _DevicesCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      d.label,
+                      deviceDisplayLabel(d, state.deviceNames),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.footnote
