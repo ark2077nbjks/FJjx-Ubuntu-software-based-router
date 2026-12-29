@@ -329,10 +329,21 @@ class AppState extends ChangeNotifier {
   /// 当前外观模式（来自 config.json，缺省深色）。
   GrThemeMode get themeMode => grThemeModeFromStorage(config.themeMode);
 
+  /// 当前主题预设（来自 config.json，缺省深海蓝）。
+  GrThemePreset get themePreset => grThemePresetFromStorage(config.themePreset);
+
   /// 切换并落盘主题外观（深色 / 浅色 / 跟随系统）。纯客户端偏好，不触发任何网络采样。
   void setThemeMode(GrThemeMode mode) {
     if (themeMode == mode) return;
     config.themeMode = mode.storageKey;
+    config.save();
+    _notify();
+  }
+
+  /// 切换并落盘主题预设（6 套内置主题）。纯客户端偏好，不触发任何网络采样。
+  void setThemePreset(GrThemePreset preset) {
+    if (themePreset == preset) return;
+    config.themePreset = preset.storageKey;
     config.save();
     _notify();
   }

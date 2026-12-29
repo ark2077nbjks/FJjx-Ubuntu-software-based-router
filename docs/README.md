@@ -1,6 +1,8 @@
 # 文档地图（docs/README.md）
 
-> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.3.md`](release-v1.55.3.md)；1.52 时代根 README 原文见 [`history-netpanel.md`](history-netpanel.md)，OpenWrt 早期摘要见 [`history-openwrt-lite-root.md`](history-openwrt-lite-root.md)。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
+> **2026-12-29 补记**：QQBot 管理已从客户端页面移到 AI/网页，操作入口、ctl 队列 Python 模板、14 条命令与故障速查统一见 [`qqbot-manual.md`](qqbot-manual.md)（适用于脚本包 1.59.2）。客户端 1.55.10 已发布为 8 页（移除 QQBot 页）；最新发布说明见 [`release-v1.55.10.md`](release-v1.55.10.md)。
+>
+> **2026-12-23 现状**：仓库门面 / 当前版本 / 仓库地图见根 [`README.md`](../README.md)；Ubuntu 线新客户端见 [`UbuntuClient/README.md`](../UbuntuClient/README.md)；最新发布说明见 [`release-v1.55.10.md`](release-v1.55.10.md)；1.52 时代根 README 原文见 [`history-netpanel.md`](history-netpanel.md)，OpenWrt 早期摘要见 [`history-openwrt-lite-root.md`](history-openwrt-lite-root.md)。**下面这张表是 2026-12-07 的历史文档地图**（NetPanel 时期），保留参考；其中版本号/目录已过时。
 
 更新：2026-12-07 18:30，总指挥维护。接手的 AI 先读 `AGENTS.md` 顶部「当前状态」，再按下表找文档。新鲜度一列是 12-07 18:30 的核对结果，不是承诺；以文件内的日期为准。
 

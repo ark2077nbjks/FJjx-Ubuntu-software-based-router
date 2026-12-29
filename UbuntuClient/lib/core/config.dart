@@ -11,6 +11,7 @@ class AppConfig {
   String keyPath;
   bool autoConnect; // 启动时自动连接（config.json 的 autoConnect）
   String themeMode; // 外观模式：dark / light / system（缺省 dark，保持旧界面）
+  String themePreset; // 主题预设：deep_sea / turquoise / tundra / amber / crimson / violet（缺省 deep_sea）
 
   /// 仅内存，不写进 config.json。
   String password;
@@ -22,6 +23,7 @@ class AppConfig {
     this.keyPath = '',
     this.autoConnect = false,
     this.themeMode = 'dark',
+    this.themePreset = 'deep_sea',
     this.password = '',
   });
 
@@ -32,6 +34,7 @@ class AppConfig {
         'keyPath': keyPath,
         'autoConnect': autoConnect,
         'themeMode': grThemeModeFromStorage(themeMode).storageKey,
+        'themePreset': grThemePresetFromStorage(themePreset).storageKey,
       };
 
   factory AppConfig.fromJson(Map<String, dynamic> m) => AppConfig(
@@ -41,6 +44,7 @@ class AppConfig {
         keyPath: (m['keyPath'] ?? '').toString(),
         autoConnect: m['autoConnect'] == true,
         themeMode: grThemeModeFromStorage(m['themeMode']).storageKey,
+        themePreset: grThemePresetFromStorage(m['themePreset']).storageKey,
       );
 
   static File get _file =>

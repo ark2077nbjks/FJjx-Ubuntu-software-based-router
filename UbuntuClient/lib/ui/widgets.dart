@@ -9,47 +9,45 @@ import 'package:prism_ui/prism_ui.dart';
 import 'glyphs.dart';
 import 'theme.dart';
 
+export 'theme_tokens.dart' show GrTokens;
+
 /// 语义色调：成功 / 警告 / 失败 / 信息 / 中性 / 主色。
 enum GrTone { ok, warn, fail, info, neutral, primary }
 
 ({Color fg, Color bg}) grToneColors(BuildContext context, GrTone tone) {
-  final c = context.colorScheme;
+  final t = GrTokens.of(context);
   return switch (tone) {
-    GrTone.ok => (fg: c.onSuccessContainer, bg: c.successContainer),
-    GrTone.warn => (fg: c.onWarningContainer, bg: c.warningContainer),
-    GrTone.fail => (fg: c.onErrorContainer, bg: c.errorContainer),
-    GrTone.info => (fg: c.onPrimaryContainer, bg: c.primaryContainer),
-    GrTone.primary => (fg: c.onPrimary, bg: c.primary),
-    GrTone.neutral => (fg: c.onSurfaceVariant, bg: c.surfaceContainerHighest),
+    GrTone.ok => (fg: t.onOkContainer, bg: t.okContainer),
+    GrTone.warn => (fg: t.onWarnContainer, bg: t.warnContainer),
+    GrTone.fail => (fg: t.onFailContainer, bg: t.failContainer),
+    GrTone.info => (fg: t.onInfoContainer, bg: t.infoContainer),
+    GrTone.primary => (fg: t.onPrimary, bg: t.primary),
+    GrTone.neutral => (fg: t.textSecondary, bg: t.block),
   };
 }
 
 /// 色调对应的前景色（用于图标、强调文字）。
 Color grToneFg(BuildContext context, GrTone tone) {
-  final c = context.colorScheme;
+  final t = GrTokens.of(context);
   return switch (tone) {
-    GrTone.ok => c.success,
-    GrTone.warn => c.warning,
-    GrTone.fail => c.error,
-    GrTone.info => c.primary,
-    GrTone.primary => c.primary,
-    GrTone.neutral => c.outline,
+    GrTone.ok => t.ok,
+    GrTone.warn => t.warn,
+    GrTone.fail => t.fail,
+    GrTone.info => t.info,
+    GrTone.primary => t.primary,
+    GrTone.neutral => t.outline,
   };
 }
 
-/// 卡片投影：FlClash 仪表盘同款的一层柔和阴影（深色下更轻）。
+/// 卡片投影：由主题令牌提供（深色更轻、浅色更淡）。
 List<BoxShadow> grShadow(BuildContext context) {
-  final dark = context.colorScheme.brightness == Brightness.dark;
-  return dark
-      ? const [
-          BoxShadow(color: Color(0x30000000), offset: Offset(0, 8), blurRadius: 24),
-        ]
-      : const [
-          BoxShadow(color: Color(0x14000000), offset: Offset(0, 8), blurRadius: 24),
-        ];
+  final t = GrTokens.of(context);
+  return [
+    BoxShadow(color: t.shadowColor, offset: const Offset(0, 8), blurRadius: 24),
+  ];
 }
 
-/// 圆角大卡片（FlClash 仪表盘 32 dp 圆角、SurfaceLevel.card 填充）。
+/// 统一圆角卡片：实色主题卡片（16dp），可选点击；玻璃仅外层壳使用。
 class GrCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -62,33 +60,31 @@ class GrCard extends StatelessWidget {
   const GrCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(18),
     this.fill,
     this.onTap,
-    this.radius = 28,
+    this.radius = 16,
     this.border,
     this.glass = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final t = GrTokens.of(context);
     final shape = AppShape.all(radius);
     final content = Padding(padding: padding, child: child);
     if (glass) {
       return LiquidGlass(
-        style: LiquidGlassStyle.regular(cs),
+        style: LiquidGlassStyle.regular(context.colorScheme),
         borderRadius: BorderRadius.circular(radius),
         shadows: grShadow(context),
         child: content,
       );
     }
-    final side = border == null
-        ? BorderSide.none
-        : BorderSide(color: border!, width: 1);
+    final side = BorderSide(color: border ?? t.border, width: 1);
     final box = Container(
       decoration: ShapeDecoration(
-        color: fill ?? SurfaceLevel.card.colorOf(cs),
+        color: fill ?? t.card,
         shape: shape.copyWith(side: side),
         shadows: grShadow(context),
       ),
@@ -103,6 +99,27 @@ class GrCard extends StatelessWidget {
             ),
     );
     return box;
+  }
+}
+
+/// 统一内嵌块：比卡片深一层/浅一层的实色面（12dp），用于代码块、表单分组、列表底板。
+class GrInset extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const GrInset({super.key, required this.child, this.padding = const EdgeInsets.all(12)});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GrTokens.of(context);
+    return Container(
+      padding: padding,
+      decoration: ShapeDecoration(
+        color: t.inset,
+        shape: AppShape.all(t.radiusInset).copyWith(side: BorderSide(color: t.border, width: 1)),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -206,6 +223,50 @@ class SectionTitle extends StatelessWidget {
             ),
           ),
           ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// 页面头部：标题 / 说明 / 右侧状态或操作。
+class GrPageHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const GrPageHeader({super.key, required this.title, this.subtitle, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GrTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTextStyle.title2.of(context, emphasized: true).copyWith(color: t.textPrimary),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    style: AppTextStyle.footnote.of(context).copyWith(color: t.textSecondary, height: 1.5),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -346,7 +407,7 @@ class InfoBanner extends StatelessWidget {
     final t = grToneColors(context, tone);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: ShapeDecoration(color: t.bg, shape: AppShape.all(18)),
+      decoration: ShapeDecoration(color: t.bg, shape: AppShape.all(12)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -378,12 +439,12 @@ class MonoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final t = GrTokens.of(context);
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: ShapeDecoration(
-        color: SurfaceLevel.inset.colorOf(cs),
-        shape: AppShape.all(18),
+        color: t.inset,
+        shape: AppShape.all(t.radiusInset).copyWith(side: BorderSide(color: t.border, width: 1)),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(14),
@@ -394,7 +455,7 @@ class MonoBox extends StatelessWidget {
             fontFamilyFallback: const ['Consolas', 'Cascadia Mono', 'Courier New'],
             fontSize: 12.5,
             height: 1.6,
-            color: cs.onSurface.withValues(alpha: 0.9),
+            color: t.textPrimary,
           ),
         ),
       ),
@@ -541,7 +602,7 @@ class _SideSheetHostState extends State<SideSheetHost> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final req = _request;
     return _SideSheetHostScope(
       host: this,
@@ -557,7 +618,7 @@ class _SideSheetHostState extends State<SideSheetHost> {
                   child: ModalBarrier(
                     dismissible: true,
                     onDismiss: close,
-                    color: GrThemeTokens.of(context).sheetBarrier,
+                    color: tk.sheetBarrier,
                     semanticsLabel: '关闭详情面板',
                   ),
                 ),
@@ -574,13 +635,13 @@ class _SideSheetHostState extends State<SideSheetHost> {
                       autofocus: true,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: SurfaceLevel.card.colorOf(cs),
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
-                          border: Border(left: BorderSide(color: cs.outline.withValues(alpha: 0.25))),
+                          color: tk.card,
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+                          border: Border(left: BorderSide(color: tk.border)),
                           boxShadow: grShadow(context),
                         ),
                         child: ClipRRect(
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
                           child: _GrDetailSheet(
                             title: req.title,
                             onClose: close,

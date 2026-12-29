@@ -5,24 +5,24 @@
 > | 产品 | 设备 | 入口 |
 > |---|---|---|
 > | **GrayRouter OpenWrt Lite**：组件化伪装 / 校园网认证（路由器端 CLI + GrayRouter Desk 桌面端，FlClash 同款液态玻璃界面） | 小米路由器 4A 百兆版（R4AC，OpenWrt） | [openwrt-lite/README.md](openwrt-lite/README.md) · Release `openwrt-lite-v*` · 版本见该 README |
-> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，6 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 版本见该 README |
+> | **Ubuntu 校园网软路由 · GrayRouter 脚本包 + Ubuntu Soft Router 客户端**：把 Ubuntu 小主机变成能共享校园网的软路由 + Windows 客户端（Flutter，8 页） | Ubuntu 小主机 | [UbuntuClient/README.md](UbuntuClient/README.md) · Release `v1.*` · 版本见该 README |
 
 ## 给 AI / 接手的人（先看这里）
 
 1. **先读 [`AGENTS.md`](AGENTS.md) 顶部「当前状态」**：两条线的目录边界、tag 前缀、发布 SOP、worktree 规矩、Latest 规则。
-2. **按线找文档**：Ubuntu 线 → [`UbuntuClient/README.md`](UbuntuClient/README.md)（客户端）+ [`Ubuntuflie/`](Ubuntuflie/)（脚本包）；OpenWrt 线 → [`openwrt-lite/README.md`](openwrt-lite/README.md)。
+2. **按线找文档**：Ubuntu 线 → [`UbuntuClient/README.md`](UbuntuClient/README.md)（客户端）+ [`Ubuntuflie/`](Ubuntuflie/)（脚本包）+ [`docs/qqbot-manual.md`](docs/qqbot-manual.md)（QQBot AI/网页管理手册）；OpenWrt 线 → [`openwrt-lite/README.md`](openwrt-lite/README.md)。
 3. **版本一致性**：发布前跑 `python tools/check_versions.py --line ubuntu|openwrt`（发版 workflow 严格拦；日常 CI 以 `--warn` 报告）。
 4. **历史内容**：1.52 时代 NetPanel 的完整说明见 [`docs/history-netpanel.md`](docs/history-netpanel.md)；OpenWrt 早期摘要见 [`docs/history-openwrt-lite-root.md`](docs/history-openwrt-lite-root.md)。
 
 ## 这是什么
 
-- **Ubuntu 线**（`UbuntuClient/` + `Ubuntuflie/`）：把一台 Ubuntu 小主机变成能共享校园网的软路由（GrayRouter 脚本包），配一个 Windows 客户端 Ubuntu Soft Router（Flutter，6 页：连接 / 总览 / 设备 / 无线 / 组件 / 系统）。
+- **Ubuntu 线**（`UbuntuClient/` + `Ubuntuflie/`）：把一台 Ubuntu 小主机变成能共享校园网的软路由（GrayRouter 脚本包），配一个 Windows 客户端 Ubuntu Soft Router（Flutter，8 页：总览 / 设备 / 无线 / 组件 / 系统 / 测速 / Docker / 连接；2026-12-29 起移除客户端 QQBot 管理页，QQBot 改由 AI/网页管理，见 [`docs/qqbot-manual.md`](docs/qqbot-manual.md)）。
 - **OpenWrt 线**（`openwrt-lite/`）：在小米路由器 4A 百兆版（R4AC / OpenWrt）上运行的轻量后端（路由器端 CLI）+ GrayRouter Desk 桌面端（Flutter）。
 - 适用场景：宿舍 / 实验室只有一条需要网页登录（深澜 srun 一类）的校园网，想把网络分给手机、平板、第二台电脑。
 
 ## 快速开始
 
-- **Ubuntu 线**：到 [Releases](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases) 下载 `v*` 最新版（客户端 zip + `GrayRouter-<脚本包版本>.zip` + `SHA256SUMS`）；安装与用法看 [`UbuntuClient/README.md`](UbuntuClient/README.md)。
+- **Ubuntu 线**：到 [Releases](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases) 下载 `v*` 最新版（客户端 zip + `GrayRouter-<脚本包版本>.zip` + `SHA256SUMS`）；安装与用法看 [`UbuntuClient/README.md`](UbuntuClient/README.md)，QQBot 管理看 [`docs/qqbot-manual.md`](docs/qqbot-manual.md)。
 - **OpenWrt 线**：到 Releases 下载 `openwrt-lite-v*` 最新版；部署与用法看 [`openwrt-lite/README.md`](openwrt-lite/README.md)。
 - **历史版本（1.52.x 及以前，旧 NetPanel）**：说明已归档到 [`docs/history-netpanel.md`](docs/history-netpanel.md)。
 
@@ -40,7 +40,7 @@
 
 | 目录 | 是什么 | 状态 |
 |---|---|---|
-| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，6 页） | 在用 |
+| [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，8 页） | 在用 |
 | [`Ubuntuflie/`](Ubuntuflie/) | **GrayRouter 脚本包**后端（Ubuntu 软路由脚本、组件、更新包签名校验） | 在用 |
 | [`openwrt-lite/`](openwrt-lite/README.md) | **GrayRouter OpenWrt Lite**（另一产品：小米路由器 4A + GrayRouter Desk 桌面端） | 在用（另一条维护线） |
 | [`Windowsfile/`](Windowsfile/) | NetPanel 面板（.NET 10 / WPF） | 历史（≤1.52.x） |

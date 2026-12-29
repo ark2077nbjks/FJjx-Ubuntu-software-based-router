@@ -1,5 +1,6 @@
 // 外壳：FlClash 同款 prism_ui NavigationSidebar（展开/收起）+ 顶栏 + 环境光背景。
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
@@ -14,7 +15,6 @@ import 'pages/components_page.dart';
 import 'pages/connect_page.dart';
 import 'pages/devices_page.dart';
 import 'pages/docker_page.dart';
-import 'pages/qqbot_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/speedtest_page.dart';
 import 'pages/system_page.dart';
@@ -37,7 +37,6 @@ const List<NavItem> kNavItems = [
   NavItem(AppGlyphs.settings, '系统', '系统操作、配置存档、脚本与诊断'),
   NavItem(AppGlyphs.speed, '测速', '网速、网站连通性与游戏延迟（在路由器上测）'),
   NavItem(AppGlyphs.resources, 'Docker', '容器、镜像与启停管理（不重启 dockerd / 不自动 prune）'),
-  NavItem(AppGlyphs.puzzle, 'QQBot', 'QQ 机器人：只读看板、浏览器 WebUI 与必要运维'),
   NavItem(AppGlyphs.link, '连接', '连接配置与 SSH 状态'),
 ];
 
@@ -80,6 +79,12 @@ class _ShellState extends State<Shell> with WindowListener {
       try {
         if (await windowManager.isMinimized()) widget.state.setWindowHidden(true);
       } catch (_) {}
+      if (mounted && Platform.environment['USR_OPEN_APPEARANCE'] == '1') {
+        await showFloatingDialog<void>(
+          context: context,
+          child: _GrAppearanceDialog(state: widget.state),
+        );
+      }
     });
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycleState);
   }
@@ -162,8 +167,6 @@ class _ShellState extends State<Shell> with WindowListener {
       await s.refreshSystem();
     } else if (_index == 6) {
       await s.refreshDocker();
-    } else if (_index == 7) {
-      // QQBot 页自行刷新只读看板。
     } else {
       await s.refreshOverview();
     }
@@ -185,8 +188,6 @@ class _ShellState extends State<Shell> with WindowListener {
         return SpeedtestPage(state: s, onNavigate: _go);
       case 6:
         return DockerPage(state: s);
-      case 7:
-        return QqbotPage(state: s);
       default:
         return ConnectPage(state: s, embedded: true);
     }
@@ -198,10 +199,10 @@ class _ShellState extends State<Shell> with WindowListener {
     return AnimatedBuilder(
       animation: s,
       builder: (context, _) {
-        final cs = context.colorScheme;
+        final tk = GrTokens.of(context);
         if (!s.connected) {
           return Surface(
-            color: cs.surface,
+            color: tk.page,
             child: Stack(
               children: [
                 const Positioned.fill(child: _GrAmbient()),
@@ -218,7 +219,7 @@ class _ShellState extends State<Shell> with WindowListener {
         final item = kNavItems[_index];
         final busy = s.busy || s.connecting;
         return Surface(
-          color: cs.surface,
+          color: tk.page,
           child: Stack(
             children: [
               const Positioned.fill(child: _GrAmbient()),
@@ -280,43 +281,25 @@ class _ShellState extends State<Shell> with WindowListener {
   }
 }
 
-/// 环境光背景：柔和光晕（颜色按深/浅主题令牌取值），液态玻璃面板会在上面产生折射与高光。
+/// 背景：统一的主题实色页面底 + 极轻的单主色顶部渐变（不再使用多色 ambient 光斑）。
 class _GrAmbient extends StatelessWidget {
   const _GrAmbient();
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    final tokens = GrThemeTokens.of(context);
+    final tk = GrTokens.of(context);
     return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [cs.surface, Color.alphaBlend(tokens.ambientWash, cs.surface)],
-              ),
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [tk.page, tk.ambientTint],
           ),
-          Positioned(left: -160, top: -150, child: _blob(tokens.ambientPrimary, 460)),
-          Positioned(right: -120, bottom: -170, child: _blob(tokens.ambientSecondary, 480)),
-          Positioned(right: 280, top: -180, child: _blob(tokens.ambientTertiary, 400)),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _blob(Color color, double size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
-        ),
-      );
 }
 
 class _Sidebar extends StatelessWidget {
@@ -336,10 +319,10 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     return Surface(
-      color: cs.chromeSurface,
-      shape: BorderDirectional(end: Divider.createBorderSide(context)),
+      color: tk.card,
+      shape: BorderDirectional(end: BorderSide(color: tk.divider)),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: expanded ? 1.0 : 0.0),
         duration: const Duration(milliseconds: 250),
@@ -380,14 +363,14 @@ class _SidebarStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     if (!expanded) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: cs.success, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: tk.ok, shape: BoxShape.circle),
         ),
       );
     }
@@ -395,7 +378,7 @@ class _SidebarStatus extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
       child: GrCard(
         glass: true,
-        radius: 22,
+        radius: 14,
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,7 +388,7 @@ class _SidebarStatus extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: BoxDecoration(color: cs.success, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: tk.ok, shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -417,7 +400,7 @@ class _SidebarStatus extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.subheadline
                           .of(context, emphasized: true)
-                          .copyWith(color: cs.onSurface),
+                          .copyWith(color: tk.textPrimary),
                     ),
                   ),
                 ),
@@ -430,7 +413,7 @@ class _SidebarStatus extends StatelessWidget {
                 _sub,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                style: AppTextStyle.caption1.of(context).copyWith(color: tk.textSecondary),
               ),
             ),
           ],
@@ -457,36 +440,33 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final busy = state.busy || state.connecting;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 10, 24, 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: tk.divider)),
+      ),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
+                GlyphIcon(item.glyph, size: 18, color: tk.textTertiary),
+                const SizedBox(width: 8),
                 Text(
                   item.label,
-                  style: AppTextStyle.pageTitle
-                      .of(context, emphasized: true)
-                      .copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.desc,
-                  style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+                  style: AppTextStyle.caption1.of(context, emphasized: true).copyWith(color: tk.textSecondary),
                 ),
               ],
             ),
           ),
           if (busy) ...[
-            ActivityIndicator(size: 16, color: cs.primary),
+            ActivityIndicator(size: 16, color: tk.primary),
             const SizedBox(width: 8),
             Text(
               state.connecting ? '正在连接软路由…' : '处理中…',
-              style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant),
+              style: AppTextStyle.footnote.of(context).copyWith(color: tk.textSecondary),
             ),
             const SizedBox(width: 6),
           ],
@@ -565,18 +545,22 @@ class _GrTitleBarState extends State<_GrTitleBar> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    final brightness = cs.brightness;
-    return SizedBox(
+    final tk = GrTokens.of(context);
+    final brightness = tk.brightness;
+    return Container(
       height: 40,
+      decoration: BoxDecoration(
+        color: tk.card,
+        border: Border(bottom: BorderSide(color: tk.divider)),
+      ),
       child: Row(
         children: [
           const SizedBox(width: 14),
-          GlyphIcon(AppGlyphs.link, size: 14, color: cs.onSurfaceVariant),
+          GlyphIcon(AppGlyphs.link, size: 14, color: tk.textSecondary),
           const SizedBox(width: 6),
           Text(
             'Ubuntu Soft Router',
-            style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: cs.onSurfaceVariant),
+            style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: tk.textSecondary),
           ),
           Expanded(
             child: GestureDetector(
@@ -602,49 +586,278 @@ class _GrTitleBarState extends State<_GrTitleBar> with WindowListener {
   }
 }
 
-/// 标题栏主题菜单：深色 / 浅色 / 跟随系统；选择立即生效并写入 config.json。
+/// 标题栏「外观」面板：6 套内置主题 + 深色/浅色/跟随系统，实时生效并写入 config.json。
 class GrThemeMenuButton extends StatelessWidget {
   final AppState state;
   const GrThemeMenuButton({super.key, required this.state});
 
   @override
   Widget build(BuildContext context) {
-    final current = state.themeMode;
-    return PopupAnchor(
-      targetBuilder: (open) => IconButton(
-        tooltip: '主题外观（当前：${current.label}）',
-        padding: EdgeInsets.zero,
-        iconSize: 17,
-        style: ButtonStyle.from(
-          minimumSize: const Size.square(32),
-          fixedSize: const Size.square(32),
-          tapTargetSize: TapTargetSize.shrinkWrap,
-          foregroundColor: context.colorScheme.onSurfaceVariant,
-        ),
-        onPressed: open,
-        icon: const GlyphIcon(AppGlyphs.palette, size: 17),
+    final tk = GrTokens.of(context);
+    final preset = state.themePreset;
+    final mode = state.themeMode;
+    return IconButton(
+      tooltip: '主题外观（当前：${preset.label}·${mode.label}）',
+      padding: EdgeInsets.zero,
+      iconSize: 17,
+      style: ButtonStyle.from(
+        minimumSize: const Size.square(32),
+        fixedSize: const Size.square(32),
+        tapTargetSize: TapTargetSize.shrinkWrap,
+        foregroundColor: tk.textSecondary,
       ),
-      popupBuilder: (_) => PopupMenu(
-        items: [
-          PopupMenuItem(
-            label: '深色',
-            subtitle: '深色玻璃 · 默认',
-            checked: current == GrThemeMode.dark,
-            onPressed: () => state.setThemeMode(GrThemeMode.dark),
+      onPressed: () => showFloatingDialog<void>(
+        context: context,
+        child: _GrAppearanceDialog(state: state),
+      ),
+      icon: const GlyphIcon(AppGlyphs.palette, size: 17),
+    );
+  }
+}
+
+class _GrAppearanceDialog extends StatelessWidget {
+  final AppState state;
+  const _GrAppearanceDialog({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final tk = GrTokens.of(context);
+        final currentPreset = state.themePreset;
+        final currentMode = state.themeMode;
+        return Container(
+          width: 640,
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+          decoration: BoxDecoration(
+            color: tk.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: tk.border),
+            boxShadow: grShadow(context),
           ),
-          PopupMenuItem(
-            label: '浅色',
-            subtitle: '明亮浅色 · 适合白天',
-            checked: current == GrThemeMode.light,
-            onPressed: () => state.setThemeMode(GrThemeMode.light),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const GlyphIcon(AppGlyphs.palette, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '外观',
+                        style: AppTextStyle.title2
+                            .of(context, emphasized: true)
+                            .copyWith(color: tk.textPrimary),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: GlyphIcon(AppGlyphs.close, size: 18, color: tk.textSecondary),
+                    ),
+                  ],
+                ),
+                Text(
+                  '6 套内置主题 · 实时预览并写入本机配置',
+                  style: AppTextStyle.footnote.of(context).copyWith(color: tk.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  '主题',
+                  style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: tk.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final p in kGrThemePresets)
+                      _ThemeCard(
+                        preset: p,
+                        selected: p == currentPreset,
+                        dark: currentMode == GrThemeMode.dark ||
+                            (currentMode == GrThemeMode.system &&
+                                tk.brightness == Brightness.dark),
+                        onTap: () => state.setThemePreset(p),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '显示模式',
+                  style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(color: tk.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final m in GrThemeMode.values) ...[
+                      Expanded(
+                        child: _ModeCard(
+                          mode: m,
+                          selected: m == currentMode,
+                          onTap: () => state.setThemeMode(m),
+                        ),
+                      ),
+                      if (m != GrThemeMode.values.last) const SizedBox(width: 10),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '当前：${currentPreset.label} · ${currentMode.label}',
+                        style: AppTextStyle.caption1.of(context).copyWith(color: tk.textSecondary),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('完成'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+      },
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  final GrThemePreset preset;
+  final bool selected;
+  final bool dark;
+  final VoidCallback onTap;
+  const _ThemeCard({required this.preset, required this.selected, required this.dark, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = GrTokens.of(context);
+    final palette = grPaletteFor(preset, dark ? Brightness.dark : Brightness.light);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '主题 ${preset.label}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 188,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: selected ? palette.page : tk.page,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? palette.primary : tk.border, width: selected ? 2 : 1),
           ),
-          PopupMenuItem(
-            label: '跟随系统',
-            subtitle: '跟随 Windows 外观设置',
-            checked: current == GrThemeMode.system,
-            onPressed: () => state.setThemeMode(GrThemeMode.system),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: palette.page,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Center(
+                  child: Container(
+                    width: 22,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: palette.primary,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      preset.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.footnote
+                          .of(context, emphasized: true)
+                          .copyWith(color: tk.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      preset.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1.of(context).copyWith(color: tk.textSecondary, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: GlyphIcon(AppGlyphs.checkCircle, size: 16, color: palette.primary),
+                ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  final GrThemeMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ModeCard({required this.mode, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = GrTokens.of(context);
+    final subtitle = switch (mode) {
+      GrThemeMode.dark => '深色界面',
+      GrThemeMode.light => '明亮浅色',
+      GrThemeMode.system => '跟随 Windows',
+    };
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '显示模式 ${mode.label}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? tk.primaryContainer : tk.page,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? tk.primary : tk.border, width: selected ? 2 : 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                mode.label,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: selected ? tk.onPrimaryContainer : tk.textPrimary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: AppTextStyle.caption1.of(context).copyWith(
+                  color: selected ? tk.onPrimaryContainer : tk.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

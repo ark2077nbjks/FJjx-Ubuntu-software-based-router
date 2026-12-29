@@ -33,6 +33,49 @@ void main() {
     expect(invalid.themeMode, 'dark');
   });
 
+  test('主题预设 6 套取值与标签完整，缺省/未知值回退深海蓝，大小写与空白归一', () {
+    expect(GrThemePreset.values.length, 6);
+    expect(GrThemePreset.deepSea.storageKey, 'deep_sea');
+    expect(GrThemePreset.deepSea.label, '深海蓝');
+    expect(GrThemePreset.turquoise.storageKey, 'turquoise');
+    expect(GrThemePreset.tundra.label, '苔原绿');
+    expect(GrThemePreset.amber.label, '琥珀');
+    expect(GrThemePreset.crimson.label, '绯霞');
+    expect(GrThemePreset.violet.label, '暮山紫');
+    expect(grThemePresetFromStorage(null), GrThemePreset.deepSea);
+    expect(grThemePresetFromStorage('nope'), GrThemePreset.deepSea);
+    expect(grThemePresetFromStorage(' VIOLET '), GrThemePreset.violet);
+  });
+
+  test('AppConfig 旧配置缺 themePreset 时默认深海蓝，新配置可往返并校验非法值', () {
+    final old = AppConfig.fromJson({'host': '192.168.60.1', 'port': 22, 'user': 'zy-star'});
+    expect(old.themePreset, 'deep_sea');
+    expect(old.toJson()['themePreset'], 'deep_sea');
+    final violet = AppConfig.fromJson({...old.toJson(), 'themePreset': 'violet'});
+    expect(violet.themePreset, 'violet');
+    expect(violet.toJson()['themePreset'], 'violet');
+    final invalid = AppConfig.fromJson({...old.toJson(), 'themePreset': 'neon'});
+    expect(invalid.themePreset, 'deep_sea');
+    // 旧配置缺 themeMode 同样保留深色。
+    expect(old.themeMode, 'dark');
+  });
+
+  test('AppState.setThemePreset 更新配置并通知，重复设置不重复通知', () {
+    final state = AppState(AppConfig());
+    var notices = 0;
+    state.addListener(() => notices++);
+    expect(state.themePreset, GrThemePreset.deepSea);
+    state.setThemePreset(GrThemePreset.amber);
+    expect(state.themePreset, GrThemePreset.amber);
+    expect(state.config.themePreset, 'amber');
+    expect(notices, 1);
+    state.setThemePreset(GrThemePreset.amber);
+    expect(notices, 1);
+    state.setThemePreset(GrThemePreset.violet);
+    expect(notices, 2);
+    state.dispose();
+  });
+
   test('AppState.setThemeMode 更新内存配置并通知，重复设置不重复通知', () {
     final state = AppState(AppConfig());
     var notices = 0;

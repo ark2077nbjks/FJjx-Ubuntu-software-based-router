@@ -64,12 +64,12 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final (bg, fg) = switch (tone) {
-      _PillTone.idle => (SurfaceLevel.block.colorOf(cs), cs.onSurfaceVariant),
-      _PillTone.ok => (cs.successContainer, cs.onSuccessContainer),
-      _PillTone.warn => (cs.warningContainer, cs.onWarningContainer),
-      _PillTone.fail => (cs.errorContainer, cs.onErrorContainer),
+      _PillTone.idle => (tk.block, tk.textSecondary),
+      _PillTone.ok => (tk.okContainer, tk.onOkContainer),
+      _PillTone.warn => (tk.warnContainer, tk.onWarnContainer),
+      _PillTone.fail => (tk.failContainer, tk.onFailContainer),
     };
     return Container(
       height: 22,
@@ -122,6 +122,11 @@ class _SystemPageState extends State<SystemPage> {
     return PageScroll(
       storageKey: 'scroll-system',
       children: [
+        const GrPageHeader(
+          title: '系统管理',
+          subtitle: '系统操作、配置存档、脚本与诊断',
+        ),
+        const SizedBox(height: 14),
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
           const SizedBox(height: 12),
@@ -184,7 +189,6 @@ class _SystemInfoCard extends StatelessWidget {
 
     return GrCard(
       glass: true,
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
       child: Row(
         spacing: 14,
@@ -357,7 +361,6 @@ class _ActionsCard extends StatelessWidget {
     ];
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,7 +396,7 @@ class _ActionsCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
-          Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+          Container(height: 1, color: GrTokens.of(context).divider),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -440,10 +443,10 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     return PressSurface(
-      fill: SurfaceLevel.block.colorOf(cs),
-      shape: AppShape.all(24),
+      fill: tk.block,
+      shape: AppShape.all(tk.radiusInset),
       onPressed: onTap,
       childFills: true,
       child: Padding(
@@ -451,7 +454,7 @@ class _ActionTile extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            GrIconBox(glyph, cs.error, size: 40),
+            GrIconBox(glyph, tk.fail, size: 40),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -515,7 +518,6 @@ class _SnapshotsCard extends StatelessWidget {
     final busy = s.busy || s.connecting;
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -550,7 +552,7 @@ class _SnapshotsCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < snaps.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
                 child: Row(
@@ -634,7 +636,6 @@ class _BackupsCard extends StatelessWidget {
     final busy = s.busy || s.connecting;
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -669,7 +670,7 @@ class _BackupsCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < backups.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
                 child: Column(
@@ -769,7 +770,6 @@ class _ScriptsCard extends StatelessWidget {
     final busy = s.busy || s.connecting;
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -882,7 +882,6 @@ class _TimeCard extends StatelessWidget {
         : '设备时间 ${t.now.isEmpty ? '—' : t.now} · 偏差 ${t.offset}s · 来源 ${t.source.isEmpty ? '—' : t.source}'
             '${t.last.isEmpty ? '' : ' · 上次对时 ${t.last}'}';
     return GrCard(
-      radius: 28,
       padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
       child: Row(
         spacing: 12,
@@ -978,7 +977,6 @@ class _LogsCard extends StatelessWidget {
     final busy = s.busy || s.connecting;
     final off = s.logsUnsupported;
     return GrCard(
-      radius: 28,
       padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
       child: Row(
         spacing: 12,
@@ -1134,10 +1132,10 @@ class _LogSourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     return PressSurface(
-      fill: selected ? cs.primaryContainer : SurfaceLevel.block.colorOf(cs),
-      shape: AppShape.all(12),
+      fill: selected ? tk.primaryContainer : tk.block,
+      shape: AppShape.all(10),
       onPressed: onTap,
       childFills: true,
       child: Padding(
@@ -1145,7 +1143,7 @@ class _LogSourceChip extends StatelessWidget {
         child: Text(
           src.id.length > 5 ? src.id.substring(5) : src.id,
           style: AppTextStyle.caption1.of(context).copyWith(
-                color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                color: selected ? tk.onPrimaryContainer : tk.textSecondary,
                 fontSize: 11.5,
               ),
         ),

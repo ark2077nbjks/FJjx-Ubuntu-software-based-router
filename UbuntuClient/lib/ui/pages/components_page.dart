@@ -208,7 +208,13 @@ class _ComponentsPageState extends State<ComponentsPage> {
   Widget build(BuildContext context) {
     final s = widget.state;
     final comps = s.components;
-    final children = <Widget>[];
+    final children = <Widget>[
+      const GrPageHeader(
+        title: '组件管理',
+        subtitle: '基础 / 认证 / 伪装 / 自定义组件的开关与卸载重装',
+      ),
+      const SizedBox(height: 14),
+    ];
 
     if (s.lastError.isNotEmpty) {
       children.add(InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error));
@@ -371,7 +377,6 @@ class _CompCard extends StatelessWidget {
     }
 
     return GrCard(
-      radius: 24,
       padding: const EdgeInsets.fromLTRB(16, 12, 14, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -428,7 +433,7 @@ class _CompCard extends StatelessWidget {
   }
 
   Widget _detailView(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final d = detail;
     if (d == null) {
       return Padding(
@@ -444,10 +449,10 @@ class _CompCard extends StatelessWidget {
           GlyphIcon(
             u.isActive ? AppGlyphs.checkCircle : AppGlyphs.removeCircle,
             size: 13,
-            color: u.isActive ? cs.success : cs.outline,
+            color: u.isActive ? tk.ok : tk.outline,
           ),
           Expanded(
-            child: Tooltip(message: u.name, child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context).copyWith(color: cs.onSurface))),
+            child: Tooltip(message: u.name, child: Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context).copyWith(color: tk.textPrimary))),
           ),
           Text('${u.active} · ${u.enabled}', style: _cap(context)),
         ],
@@ -457,9 +462,9 @@ class _CompCard extends StatelessWidget {
       lines.add(Row(
         spacing: 6,
         children: [
-          GlyphIcon(f.ok ? AppGlyphs.check : AppGlyphs.close, size: 13, color: f.ok ? cs.success : cs.error),
+          GlyphIcon(f.ok ? AppGlyphs.check : AppGlyphs.close, size: 13, color: f.ok ? tk.ok : tk.fail),
           Expanded(child: Tooltip(message: f.path, child: Text(f.path, maxLines: 1, overflow: TextOverflow.ellipsis, style: _cap(context)))),
-          if (!f.ok) Text('缺失', style: _cap(context).copyWith(color: cs.error)),
+          if (!f.ok) Text('缺失', style: _cap(context).copyWith(color: tk.fail)),
         ],
       ));
     }
@@ -467,11 +472,12 @@ class _CompCard extends StatelessWidget {
     if (d.last.isNotEmpty) lines.add(Text('最近：${d.last}', style: _cap(context)));
     if (lines.isEmpty) lines.add(Text('没有细项数据', style: _cap(context)));
 
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 4),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: ShapeDecoration(color: SurfaceLevel.block.colorOf(cs), shape: AppShape.all(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 5, children: lines),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: GrInset(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 5, children: lines),
+      ),
     );
   }
 }

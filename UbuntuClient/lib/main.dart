@@ -84,17 +84,18 @@ class UsrApp extends StatefulWidget {
   State<UsrApp> createState() => _UsrAppState();
 }
 
-class _UsrAppState extends State<UsrApp> {
-  static final ThemeData _lightTheme = buildGrTheme(Brightness.light);
-  static final ThemeData _darkTheme = buildGrTheme(Brightness.dark);
-
+class _UsrAppState extends State<UsrApp> with WidgetsBindingObserver {
   late GrThemeMode _themeMode;
+  late GrThemePreset _preset;
 
   @override
   void initState() {
     super.initState();
     _themeMode = widget.state.themeMode;
+    _preset = widget.state.themePreset;
     widget.state.addListener(_onStateChanged);
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_syncWindowBrightness());
   }
 
   @override
@@ -104,19 +105,49 @@ class _UsrAppState extends State<UsrApp> {
       oldWidget.state.removeListener(_onStateChanged);
       widget.state.addListener(_onStateChanged);
       _themeMode = widget.state.themeMode;
+      _preset = widget.state.themePreset;
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.state.removeListener(_onStateChanged);
     super.dispose();
   }
 
-  /// 只有主题模式变化才重建 PrismApp；采样/刷新等数据通知不牵动根应用。
+  Brightness get _resolvedBrightness => switch (_themeMode) {
+        GrThemeMode.dark => Brightness.dark,
+        GrThemeMode.light => Brightness.light,
+        GrThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      };
+
+  Future<void> _syncWindowBrightness() async {
+    try {
+      await windowManager.setBrightness(_resolvedBrightness);
+    } catch (_) {
+      // 测试环境/未初始化窗口管理器时忽略；不影响应用内主题。
+    }
+  }
+
+  /// 只有主题模式或预设变化才重建 PrismApp；采样/刷新等数据通知不牵动根应用。
   void _onStateChanged() {
     final mode = widget.state.themeMode;
-    if (mode != _themeMode && mounted) setState(() => _themeMode = mode);
+    final preset = widget.state.themePreset;
+    if ((mode != _themeMode || preset != _preset) && mounted) {
+      setState(() {
+        _themeMode = mode;
+        _preset = preset;
+      });
+      unawaited(_syncWindowBrightness());
+    }
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (!mounted) return;
+    unawaited(_syncWindowBrightness());
+    if (_themeMode == GrThemeMode.system) setState(() {});
   }
 
   @override
@@ -125,8 +156,8 @@ class _UsrAppState extends State<UsrApp> {
       title: 'Ubuntu Soft Router',
       debugShowCheckedModeBanner: false,
       themeMode: _flutterThemeMode(_themeMode),
-      theme: _lightTheme,
-      darkTheme: _darkTheme,
+      theme: buildGrTheme(Brightness.light, preset: _preset),
+      darkTheme: buildGrTheme(Brightness.dark, preset: _preset),
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: const [
@@ -137,11 +168,20 @@ class _UsrAppState extends State<UsrApp> {
       liquidGlass: LiquidGlassQuality.ultra,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
-        return ViewScope(
-          size: size,
-          isMobile: size.width < 600,
-          // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区。
-          child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
+        final brightness = switch (_themeMode) {
+          GrThemeMode.dark => Brightness.dark,
+          GrThemeMode.light => Brightness.light,
+          GrThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness,
+        };
+        final tokens = buildGrTokens(_preset, grPaletteFor(_preset, brightness));
+        return GrTokensScope(
+          tokens: tokens,
+          child: ViewScope(
+            size: size,
+            isMobile: size.width < 600,
+            // FlClash 同款：无边框窗口四周 6px 拖拽缩放热区。
+            child: DragToResizeArea(resizeEdgeSize: 6, child: child!),
+          ),
         );
       },
       home: Shell(state: widget.state, initialIndex: widget.initialPage),

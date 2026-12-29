@@ -126,6 +126,13 @@ class _ConnectPageState extends State<ConnectPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.embedded) ...[
+                    const GrPageHeader(
+                      title: '连接配置',
+                      subtitle: 'SSH 主机、凭据与身份校验',
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   if (!widget.embedded) ...[
                     const SizedBox(height: 20),
                     Row(
@@ -168,7 +175,6 @@ class _ConnectPageState extends State<ConnectPage> {
                     const SizedBox(height: 12),
                   ],
                   GrCard(
-                    radius: 28,
                     padding: const EdgeInsets.all(22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,10 +289,10 @@ class _HostKeyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final p = prompt;
-    final bg = p.changed ? cs.errorContainer : cs.warningContainer;
-    final fg = p.changed ? cs.onErrorContainer : cs.onWarningContainer;
+    final bg = p.changed ? tk.failContainer : tk.warnContainer;
+    final fg = p.changed ? tk.onFailContainer : tk.onWarnContainer;
     final title = p.changed ? '警告：主机指纹变了' : '首次连接：请核对主机指纹';
     final body = p.changed
         ? '之前记录的指纹：${KnownHosts.lookup(p.host, p.port) ?? '—'} · 现在这台主机给的是：${p.fingerprint}。'
@@ -294,7 +300,7 @@ class _HostKeyCard extends StatelessWidget {
         : '这台主机（${p.host}:${p.port}）还没被信任过。请先核对指纹（例如在路由器上执行 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub）——确认一致才点「信任并继续」；会记住它，下次自动比对。';
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: ShapeDecoration(color: bg, shape: AppShape.all(18)),
+      decoration: ShapeDecoration(color: bg, shape: AppShape.all(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -395,7 +401,6 @@ class _CandidatesPanel extends StatelessWidget {
     final s = state;
     final list = s.candidates;
     return GrCard(
-      radius: 24,
       padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -469,7 +474,7 @@ class _CandidatesPanel extends StatelessWidget {
   }
 }
 
-/// 候选行：IP:端口 · 来源 · 状态 · 类型徽标（非 Ubuntu 用 cs.error 标出）· 指纹已信任。
+/// 候选行：IP:端口 · 来源 · 状态 · 类型徽标（非 Ubuntu 用失败语义色标出）· 指纹已信任。
 class _CandidateRow extends StatelessWidget {
   final NetCandidate candidate;
   final VoidCallback onPick;
@@ -477,14 +482,14 @@ class _CandidateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final c = candidate;
     final bk = classifyBanner(c.probe.banner);
     final badge = c.probe.ok && c.probe.banner.isNotEmpty ? bannerBadge(bk, c.probe.banner) : '';
-    final badgeColor = bk == BannerKind.dropbear ? cs.error : cs.onSurfaceVariant;
+    final badgeColor = bk == BannerKind.dropbear ? tk.fail : tk.textSecondary;
     return PressSurface(
-      fill: SurfaceLevel.block.colorOf(cs),
-      shape: AppShape.all(14),
+      fill: tk.block,
+      shape: AppShape.all(tk.radiusInset),
       onPressed: onPick,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -494,7 +499,7 @@ class _CandidateRow extends StatelessWidget {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: c.probe.ok ? cs.success : cs.outline,
+                color: c.probe.ok ? tk.ok : tk.outline,
                 shape: BoxShape.circle,
               ),
             ),
@@ -507,11 +512,11 @@ class _CandidateRow extends StatelessWidget {
                     '${c.host}:${c.port}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: cs.onSurface),
+                    style: AppTextStyle.footnote.of(context, emphasized: true).toTabular.copyWith(color: tk.textPrimary),
                   ),
                   Text.rich(
                     TextSpan(
-                      style: AppTextStyle.caption1.of(context).copyWith(color: cs.onSurfaceVariant),
+                      style: AppTextStyle.caption1.of(context).copyWith(color: tk.textSecondary),
                       children: [
                         TextSpan(text: '${candidateSourceLabel(c.source)} · ${c.probe.statusText}'),
                         if (badge.isNotEmpty) TextSpan(text: ' · $badge', style: TextStyle(color: badgeColor)),
@@ -524,7 +529,7 @@ class _CandidateRow extends StatelessWidget {
                 ],
               ),
             ),
-            GlyphIcon(AppGlyphs.chevronForward, size: 16, color: cs.onSurfaceVariant),
+            GlyphIcon(AppGlyphs.chevronForward, size: 16, color: tk.textSecondary),
           ],
         ),
       ),
@@ -540,13 +545,13 @@ class _DeviceGateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final g = gate;
-    final bg = cs.warningContainer;
-    final fg = cs.onWarningContainer;
+    final bg = tk.warnContainer;
+    final fg = tk.onWarnContainer;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: ShapeDecoration(color: bg, shape: AppShape.all(18)),
+      decoration: ShapeDecoration(color: bg, shape: AppShape.all(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -601,7 +606,7 @@ class _IdentityBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final s = state;
     final d = s.device;
     final kind = d?.kind;
@@ -610,18 +615,18 @@ class _IdentityBar extends StatelessWidget {
     final Color fg;
     final String text;
     if (kind == DeviceKind.ubuntu) {
-      bg = cs.warningContainer;
-      fg = cs.onWarningContainer;
+      bg = tk.warnContainer;
+      fg = tk.onWarnContainer;
       text = '已连接 · Ubuntu · 未检测到 GrayRouter 脚本包$host';
     } else if (kind == DeviceKind.otherLinux || kind == DeviceKind.unknown) {
-      bg = cs.errorContainer;
-      fg = cs.onErrorContainer;
+      bg = tk.failContainer;
+      fg = tk.onFailContainer;
       text = '已连接 · ${d!.describe}（已手动放行）$host';
     } else {
       final gv = (d?.grayVersion ?? '').isNotEmpty ? d!.grayVersion : s.scriptVersion;
       final ver = gv.isEmpty ? '' : ' · GrayRouter $gv';
-      bg = cs.successContainer;
-      fg = cs.onSuccessContainer;
+      bg = tk.okContainer;
+      fg = tk.onOkContainer;
       text = '已连接 · Ubuntu 软路由$ver$host';
     }
     final ok = kind == null || kind == DeviceKind.grayRouter;

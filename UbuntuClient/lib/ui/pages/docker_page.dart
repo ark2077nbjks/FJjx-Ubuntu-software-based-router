@@ -288,7 +288,13 @@ class _DockerPageState extends State<DockerPage> {
     final s = widget.state;
     final ov = s.dockerOverview;
     final locked = _locked(s);
-    final children = <Widget>[];
+    final children = <Widget>[
+      const GrPageHeader(
+        title: 'Docker 管理',
+        subtitle: '容器、镜像与启停管理（只读展示与确认操作）',
+      ),
+      const SizedBox(height: 14),
+    ];
 
     if (s.dockerError.isNotEmpty) {
       children.add(InfoBanner('刷新 Docker 失败：${s.dockerError}', tone: GrTone.fail, glyph: AppGlyphs.error));
@@ -306,8 +312,7 @@ class _DockerPageState extends State<DockerPage> {
       ));
       children.add(const SizedBox(height: 12));
       children.add(GrCard(
-        radius: 28,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
         child: Row(
           spacing: 12,
           children: [
@@ -369,8 +374,7 @@ class _DockerPageState extends State<DockerPage> {
   Widget _pullProgressBanner(BuildContext context, AppState s) {
     final cs = context.colorScheme;
     return GrCard(
-      radius: 24,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
         spacing: 12,
         children: [
@@ -418,7 +422,7 @@ class _DockerPageState extends State<DockerPage> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: ShapeDecoration(
-            color: SurfaceLevel.inset.colorOf(cs),
+            color: GrTokens.of(context).inset,
             shape: AppShape.all(18),
           ),
           child: Column(
@@ -441,8 +445,7 @@ class _DockerPageState extends State<DockerPage> {
       ));
     }
     return GrCard(
-      radius: 32,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -476,8 +479,7 @@ class _DockerPageState extends State<DockerPage> {
     final cs = context.colorScheme;
     final list = ov.containers;
     return GrCard(
-      radius: 32,
-      padding: const EdgeInsets.fromLTRB(20, 16, 18, 14),
+            padding: const EdgeInsets.fromLTRB(20, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -509,7 +511,7 @@ class _DockerPageState extends State<DockerPage> {
             )
           else
             for (var i = 0; i < list.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               _containerTile(context, list[i], locked),
             ],
         ],
@@ -598,8 +600,7 @@ class _DockerPageState extends State<DockerPage> {
     final cs = context.colorScheme;
     final list = ov.images;
     return GrCard(
-      radius: 32,
-      padding: const EdgeInsets.fromLTRB(20, 16, 18, 14),
+            padding: const EdgeInsets.fromLTRB(20, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -631,7 +632,7 @@ class _DockerPageState extends State<DockerPage> {
             )
           else
             for (var i = 0; i < list.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
@@ -1004,7 +1005,6 @@ class _ContainerDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
     final c = _latestContainer(state, container);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1020,8 +1020,7 @@ class _ContainerDetailSheet extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         GrCard(
-          radius: 22,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1045,7 +1044,7 @@ class _ContainerDetailSheet extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: ShapeDecoration(color: SurfaceLevel.inset.colorOf(cs), shape: AppShape.all(16)),
+                decoration: ShapeDecoration(color: GrTokens.of(context).inset, shape: AppShape.all(12)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1143,7 +1142,6 @@ class _LogsSheetState extends State<_LogsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1176,7 +1174,7 @@ class _LogsSheetState extends State<_LogsSheet> {
             ),
             TextButton.icon(
               onPressed: _loading || _text.isEmpty ? null : _copy,
-              icon: GlyphIcon(_copied ? AppGlyphs.check : AppGlyphs.copy, size: 16, color: _copied ? cs.success : null),
+              icon: GlyphIcon(_copied ? AppGlyphs.check : AppGlyphs.copy, size: 16, color: _copied ? GrTokens.of(context).ok : null),
               label: Text(_copied ? '已复制' : '复制'),
             ),
           ],

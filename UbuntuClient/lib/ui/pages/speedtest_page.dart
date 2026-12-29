@@ -809,7 +809,6 @@ class _SpeedtestPageState extends State<SpeedtestPage> {
     }
 
     return GrCard(
-      radius: 24,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -877,7 +876,6 @@ class _SpeedtestPageState extends State<SpeedtestPage> {
     };
 
     return GrCard(
-      radius: 24,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -990,6 +988,11 @@ class _SpeedtestPageState extends State<SpeedtestPage> {
     return PageScroll(
       storageKey: 'speedtest',
       children: [
+        const GrPageHeader(
+          title: '网络测速',
+          subtitle: '在路由器上测网速、网站连通性与游戏延迟',
+        ),
+        const SizedBox(height: 14),
         if (_comp != 'ready')
           _statusCard(context)
         else ...[
@@ -1162,13 +1165,10 @@ class _JobView extends StatelessWidget {
         ? const <(String, String)>[]
         : _metrics();
     final errText = failed ? j.humanError : '';
+    final tk = GrTokens.of(context);
 
-    return Container(
+    return GrInset(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      decoration: ShapeDecoration(
-        color: SurfaceLevel.inset.colorOf(cs),
-        shape: AppShape.all(16),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1234,8 +1234,8 @@ class _JobView extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: ShapeDecoration(
-                      color: cs.surface.withValues(alpha: 0.65),
-                      shape: AppShape.all(12),
+                      color: tk.card,
+                      shape: AppShape.all(8).copyWith(side: BorderSide(color: tk.border)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

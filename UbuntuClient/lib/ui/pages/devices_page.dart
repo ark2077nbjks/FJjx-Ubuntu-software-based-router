@@ -78,12 +78,12 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final (bg, fg) = switch (tone) {
-      _PillTone.idle => (SurfaceLevel.block.colorOf(cs), cs.onSurfaceVariant),
-      _PillTone.ok => (cs.successContainer, cs.onSuccessContainer),
-      _PillTone.warn => (cs.warningContainer, cs.onWarningContainer),
-      _PillTone.fail => (cs.errorContainer, cs.onErrorContainer),
+      _PillTone.idle => (tk.block, tk.textSecondary),
+      _PillTone.ok => (tk.okContainer, tk.onOkContainer),
+      _PillTone.warn => (tk.warnContainer, tk.onWarnContainer),
+      _PillTone.fail => (tk.failContainer, tk.onFailContainer),
     };
     return Container(
       height: 22,
@@ -147,6 +147,11 @@ class _DevicesPageState extends State<DevicesPage> {
     return PageScroll(
       storageKey: 'scroll-devices',
       children: [
+        const GrPageHeader(
+          title: '设备管理',
+          subtitle: '在线设备、黑名单与静态租约',
+        ),
+        const SizedBox(height: 14),
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
           const SizedBox(height: 12),
@@ -200,7 +205,7 @@ class _DeviceSummary extends StatelessWidget {
   const _DeviceSummary({required this.state});
 
   Widget _tile(BuildContext context, String value, String label, {Color? color}) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -213,7 +218,7 @@ class _DeviceSummary extends StatelessWidget {
               style: AppTextStyle.title2
                   .of(context, emphasized: true)
                   .toTabular
-                  .copyWith(color: color ?? cs.onSurface, letterSpacing: -0.3),
+                  .copyWith(color: color ?? tk.textPrimary, letterSpacing: -0.3),
             ),
             const SizedBox(height: 2),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _capStyle(context)),
@@ -225,18 +230,17 @@ class _DeviceSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final s = state;
     final online = s.onlineDeviceCount;
     final blocked = s.blockedDeviceCount;
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.all(8),
       child: Row(
         children: [
-          _tile(context, '$online', '在线设备', color: online > 0 ? cs.success : null),
+          _tile(context, '$online', '在线设备', color: online > 0 ? tk.ok : null),
           _tile(context, '${s.devices.length}', '设备总数'),
-          _tile(context, '$blocked', '已拉黑', color: blocked > 0 ? cs.error : null),
+          _tile(context, '$blocked', '已拉黑', color: blocked > 0 ? tk.fail : null),
           _tile(context, '${s.dhcpLeases.length}', 'DHCP 租约'),
           _tile(context, '${s.staticLeases.length}', '静态租约'),
         ],
@@ -268,7 +272,6 @@ class _DeviceListCard extends StatelessWidget {
     final busy = s.busy || s.connecting;
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,7 +322,7 @@ class _DeviceListCard extends StatelessWidget {
                   children: [
                     if (wide) ...[_headerRow(context), const SizedBox(height: 2)],
                     for (var i = 0; i < devices.length; i++) ...[
-                      if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+                      if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
                       wide ? _wideRow(context, s, devices[i]) : _narrowRow(context, s, devices[i]),
                     ],
                   ],
@@ -520,7 +523,6 @@ class _DhcpLeaseCard extends StatelessWidget {
         ? all
         : all.where((l) => '${l.name} ${l.mac} ${l.ip}'.toLowerCase().contains(needle)).toList();
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -541,7 +543,7 @@ class _DhcpLeaseCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < leases.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 child: Row(
@@ -591,7 +593,6 @@ class _StaticLeaseCard extends StatelessWidget {
         : all.where((l) => '${l.name} ${l.mac} ${l.ip}'.toLowerCase().contains(needle)).toList();
     final busy = state.busy || state.connecting;
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -624,7 +625,7 @@ class _StaticLeaseCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < leases.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 child: Row(
@@ -651,7 +652,7 @@ class _StaticLeaseCard extends StatelessWidget {
               ),
             ],
           const SizedBox(height: 8),
-          Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+          Container(height: 1, color: GrTokens.of(context).divider),
           const SizedBox(height: 10),
           Row(
             spacing: 10,

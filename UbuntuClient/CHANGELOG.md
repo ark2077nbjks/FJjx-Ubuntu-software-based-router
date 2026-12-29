@@ -4,6 +4,34 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## Ubuntu Soft Router 客户端 1.55.10 + GrayRouter 脚本包 1.59.2 · 2026-12-29
+
+> 全站多主题 UI 视觉统一 + 移除客户端 QQBot 管理页（9→8 页）并清 QQBot 孤儿代码/依赖 + 新增 `docs/qqbot-manual.md` 供 AI/网页管理；客户端 1.55.10+1，脚本包 1.59.2 无改动沿用。已发布（2026-12-29）：GitHub Release `v1.55.10`（tag `v1.55.10`，流水线与资产哈希见 `docs/release-v1.55.10.md`）。
+
+### 移除客户端 QQBot 管理页 + QQBot AI/网页管理手册（2026-12-29，纯客户端、0 后端改动）
+
+- 页面与导航：客户端 9→8 页，删除 QQBot 导航项与页面（`kNavItems` 8 项：测速 5、Docker 6、连接默认 7）；`USR_START_PAGE` 范围改为 0..7；顶栏刷新/时间分支不再引用 QQBot 页。
+- 孤儿清理：删除 `lib/ui/pages/qqbot_page.dart`、`lib/core/qqbot.dart`、`lib/core/poll_gate.dart`、`lib/core/url_opener.dart`、`test/qqbot_test.dart`、`test/poll_gate_test.dart`；移除仅 QQBot 页使用的 `GrStatusHero`/`GrSectionCard`；移除 `qr_flutter` 直接依赖与锁文件中 `qr`/`qr_flutter`；`ctl_client.dart` 只读白名单去掉 6 条 `qqbot-*`。
+- 文档：新增 `docs/qqbot-manual.md`（AI ctl 队列 Python 模板、14 条命令与错误码、副作用、AstrBot 6185 / NapCat 6099 网页操作、忘记密码兜底）；同步根 `README.md`、`UbuntuClient/README.md`、`docs/README.md` 的 8 页口径与手册链接。
+- 验证：`flutter analyze --no-pub` 0 issues；`flutter test --no-pub` 93/93（原有 107 条减去 QQBot 专属 10 条与 `poll_gate` 4 条）；Windows release 构建成功；8 页 × 1280×720 × 深/浅 16 张截图 + OCR（AI Profile `plans/screenshots/remove-qqbot/`）；真机只读核验 ctl `qqbot-status astrbot`、AstrBot 6185、NapCat `/webui/`（不重启容器）。
+- 边界与发布：后端 `Ubuntuflie/` 零改动，QQBot 容器、扫码登录状态、名单、备份、AstrBot 面板均未动；本项随 1.55.10 发布。
+
+### 全站多主题 UI 视觉统一（2026-12-28，纯客户端、0 新依赖、0 后端改动）
+
+- 外观：新增 6 套内置主题（深海蓝 / 松石青 / 苔原绿 / 琥珀 / 绯霞 / 暮山紫）× 深色 / 浅色 / 跟随系统；标题栏调色盘打开「外观」面板实时预览并写入 `config.json`（`themePreset` + `themeMode`，缺省/非法值回落深海蓝/深色）；窗口标题栏亮度随解析主题同步。
+- 令牌与页面：新增 `lib/core/appearance.dart`、`lib/ui/theme_presets.dart`、`lib/ui/theme_tokens.dart`；重写 `lib/ui/theme.dart`/`lib/ui/widgets.dart`/`lib/ui/shell.dart` 主题与外壳取色；9 页统一 `GrPageHeader`/`GrSectionCard`/`GrCard`/`GrInset` 令牌并移除裸色、`SurfaceLevel` 直取、自造半透明底与硬编码色板；无线频谱与总览趋势图改用固定低饱和图表色板；状态色跨主题固定、二维码固定黑白；内容区实色、玻璃仅外壳；顶栏去掉与页头重复的标题副标题，改紧凑面包屑。
+- 测试：新增 `test/ui_token_gate_test.dart`（扫描 9 页禁止裸色/`SurfaceLevel`/固定状态色/白名单外 `withValues` 并要求 `GrPageHeader`）、`test/theme_tokens_test.dart`（6×2 对比度与 ColorScheme 对齐）、`test/theme_menu_test.dart`（外观面板切换与持久化），扩展 `test/appearance_test.dart`；`flutter analyze lib test` 0 issues，`flutter test` 107/107 通过，Windows release 构建成功。
+- 验证：156 张多主题截图（默认 54 + 其余主题 90 + 外观面板 12）与 OCR/颜色审计存 AI Profile `68-现状快照-2026-12-28-全站多主题UI视觉统一.md` 与 `plans/screenshots/ui-v3/`；最终观感、实机切换与标题栏亮度待主人目视验收；本项随 1.55.10 发布（2026-12-29 移除 QQBot 页后为 8 页）。
+
+### 前端优化 P0（2026-12-27，纯客户端、0 新依赖、0 后端改动）
+
+- 公共件：`GrPageHeader` / `GrStatusHero` / `GrSectionCard`（`lib/ui/widgets.dart`）+ 纯函数轮询门控 `lib/core/poll_gate.dart`；日志/诊断复用 `SideSheetHost` 右侧滑出面板；按钮/确认框继续复用现有公共组件。
+- QQBot 页重做（`lib/ui/pages/qqbot_page.dart`）：页面收敛为状态主卡（唯一主动作 + 次要动作）→ 账号/连接提示 → 权限名单 → 默认折叠的「高级详情」；主流程文案改为「机器人程序 / QQ 登录 / 平台账号」，NapCat 字样只在高级详情；字段缺失（无 `napcat` / `panelAuth`）时静默降级；日志/诊断改为右侧侧栏；保留 1.59.2 的安装、扫码、接入、切号、名单、断开、备份恢复、复制密码、卸载全部路径与自动接入/冷却/断开暂停逻辑，ctl 命令与参数未改。
+- 轮询与可见性：等待扫码/恢复期 5s、已登录过渡 10s、运行稳定 30s、空闲/未支持/多实例 15s；连续失败 2 次退避 60s；窗口隐藏/最小化暂停、恢复后补刷一次；忙碌中不轮询；页面显示最近更新时间；顶栏刷新联动本页并显示该页同步时间。
+- 导航修正：QQBot 图标由 `puzzle` 改为 `qrCode`，描述改为「QQ 机器人：一键登录、接入与名单管理」，不再与组件页重复。
+- 验证：`flutter analyze` 0 issues；`flutter test` 100/100 通过（新增 `poll_gate_test.dart` 与 QQBot 状态矩阵/侧栏/中立文案用例）；`flutter build windows --release` 成功；9 页 × 1000×640/1280×720/1920×1080 × 深/浅主题截图存 AI Profile `plans/screenshots/p0-frontend/`。
+- 说明：本轮只有 1 个用户可见大项，当时按月度窗口攒批；随 1.55.10 一并发布（QQBot 页后在 2026-12-29 移除）。Docker 等其他页面统一、Docker Timer 隐藏门控留 P1。
+
 ## Ubuntu Soft Router 客户端 1.55.9 + GrayRouter 脚本包 1.59.2 · 2026-12-27
 
 > QQBot 登录链路可靠性修正：NapCat 状态探测改为复用登录凭证并缓存上次有效快照，不再每次轮询都打 `/api/auth/login` 触发限流来回跳（也不会再把限流误报成「两步验证」）；切号时把目标 QQ 写入 `webui.json.autoLoginAccount` 并在配置无变化时跳过 NapCat 重启；AstrBot 面板自动生成并托管强密码（面板已由主人自设密码时不覆盖），客户端一键复制密码并打开面板；客户端 QQBot 页直接显示二维码并自动刷新，扫码确认阶段有明确提示。客户端 1.55.9+1、脚本包 1.59.2。已发布（2026-12-27）：GitHub Release `v1.55.9`（全局 Latest，tag `v1.55.9`，提交 `18e5a25`；Release 流水线 run `52090751176` success、Ubuntu Client CI run `52090657873` success；Release 资产 `UbuntuSoftRouter-1.55.9-windows-x64.zip` 13,560,306 B sha256 `5c6bd9ea33991ae97cca0b6faa616c39989d0ce355587e4d03d82ad6f274fc74`、`GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`、`SHA256SUMS`、`release-v1.55.9.md`；预发布 `scriptpack-v1.59.2` 资产同哈希）。真机 192.168.60.1 已部署 1.59.2 并实测：61 次连续探测无失败/无 stale；经主人确认仅重启 AstrBot 一次后托管密码写入成功且 `/api/auth/login` HTTP 200 返回 token，`autoLoginAccount` 对齐 3908995825，NapCat 未重启、当前等待主人扫码。

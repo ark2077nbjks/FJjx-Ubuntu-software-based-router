@@ -36,12 +36,12 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final (bg, fg) = switch (tone) {
-      _PillTone.idle => (SurfaceLevel.block.colorOf(cs), cs.onSurfaceVariant),
-      _PillTone.ok => (cs.successContainer, cs.onSuccessContainer),
-      _PillTone.warn => (cs.warningContainer, cs.onWarningContainer),
-      _PillTone.fail => (cs.errorContainer, cs.onErrorContainer),
+      _PillTone.idle => (tk.block, tk.textSecondary),
+      _PillTone.ok => (tk.okContainer, tk.onOkContainer),
+      _PillTone.warn => (tk.warnContainer, tk.onWarnContainer),
+      _PillTone.fail => (tk.failContainer, tk.onFailContainer),
     };
     return Container(
       height: 22,
@@ -196,6 +196,11 @@ class _WirelessPageState extends State<WirelessPage> {
     return PageScroll(
       storageKey: 'scroll-wireless',
       children: [
+        const GrPageHeader(
+          title: '无线网络',
+          subtitle: '当前频段、2.4G / 5G 切换与频谱',
+        ),
+        const SizedBox(height: 14),
         if (s.lastError.isNotEmpty) ...[
           InfoBanner(s.lastError, tone: GrTone.fail, glyph: AppGlyphs.error),
           const SizedBox(height: 12),
@@ -254,7 +259,6 @@ class _WirelessPageState extends State<WirelessPage> {
     final ap = w?.isAp ?? false;
     return GrCard(
       glass: true,
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
       child: Row(
         spacing: 14,
@@ -331,7 +335,6 @@ class _WirelessPageState extends State<WirelessPage> {
     final curLabel = w == null ? '未读取' : '当前 ${w.bandLabel} · 信道 ${w.channelNow ?? '—'}';
 
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,7 +436,6 @@ class _WirelessPageState extends State<WirelessPage> {
         .of(context)
         .copyWith(color: cs.onSurfaceVariant, fontSize: 12.8, height: 1.5);
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -491,7 +493,7 @@ class _WirelessPageState extends State<WirelessPage> {
                 borderRadius: const BorderRadius.all(Radius.circular(999)),
                 child: LinearProgressIndicator(
                   minHeight: 3,
-                  backgroundColor: cs.outline.withValues(alpha: 0.12),
+                  backgroundColor: GrTokens.of(context).divider,
                 ),
               ),
               const SizedBox(height: 8),
@@ -549,14 +551,13 @@ class _WirelessPageState extends State<WirelessPage> {
   }
 
   Widget _spectrumChart(BuildContext context, String chartBand, List<WifiSpectrumPoint> points, int? localCh) {
-    final cs = context.colorScheme;
-    final bg = SurfaceLevel.block.colorOf(cs);
+    final tk = GrTokens.of(context);
     return Container(
       height: 232,
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
-        border: Border.all(color: cs.outline.withValues(alpha: 0.12)),
+        color: tk.block,
+        borderRadius: BorderRadius.all(Radius.circular(tk.radiusCard)),
+        border: Border.all(color: tk.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: CustomPaint(
@@ -564,11 +565,12 @@ class _WirelessPageState extends State<WirelessPage> {
           chartBand: chartBand,
           points: points,
           localApChannel: localCh,
-          primary: cs.primary,
-          grid: cs.outline,
-          text: cs.onSurfaceVariant,
-          surface: bg,
-          onSurface: cs.onSurface,
+          primary: tk.primary,
+          grid: tk.border,
+          text: tk.textSecondary,
+          surface: tk.block,
+          onSurface: tk.textPrimary,
+          palette: tk.chart,
         ),
         child: const SizedBox.expand(),
       ),
@@ -580,7 +582,7 @@ class _WirelessPageState extends State<WirelessPage> {
     return Column(
       children: [
         for (var i = 0; i < points.length; i++) ...[
-          if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+          if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
           Opacity(
             opacity: points[i].stale ? 0.55 : 1,
             child: Padding(
@@ -650,7 +652,6 @@ class _WirelessPageState extends State<WirelessPage> {
     final cs = context.colorScheme;
     final stations = w?.stations ?? const <WifiStation>[];
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -674,7 +675,7 @@ class _WirelessPageState extends State<WirelessPage> {
             )
           else
             for (var i = 0; i < stations.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.12)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 child: Row(
@@ -742,7 +743,6 @@ class _NotesCardState extends State<_NotesCard> {
     final armed = w?.guardArmed ?? false;
     final left = (w?.guardDeadline ?? 0) - nowSec;
     return GrCard(
-      radius: 32,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -786,19 +786,6 @@ class _NotesCardState extends State<_NotesCard> {
   }
 }
 
-const List<Color> _kWifiBssPalette = [
-  Color(0xFF2F80ED),
-  Color(0xFF27AE60),
-  Color(0xFFF2994A),
-  Color(0xFF9B51E0),
-  Color(0xFFEB5757),
-  Color(0xFF00A3A3),
-  Color(0xFFD4A017),
-  Color(0xFF6C5CE7),
-  Color(0xFFE84393),
-  Color(0xFF8D6E63),
-];
-
 class _WifiSpectrumPainter extends CustomPainter {
   final String chartBand;
   final List<WifiSpectrumPoint> points;
@@ -808,6 +795,7 @@ class _WifiSpectrumPainter extends CustomPainter {
   final Color text;
   final Color surface;
   final Color onSurface;
+  final List<Color> palette;
 
   const _WifiSpectrumPainter({
     required this.chartBand,
@@ -818,6 +806,7 @@ class _WifiSpectrumPainter extends CustomPainter {
     required this.text,
     required this.surface,
     required this.onSurface,
+    required this.palette,
   });
 
   Color _bssColor(String bssid) {
@@ -825,7 +814,7 @@ class _WifiSpectrumPainter extends CustomPainter {
     for (final c in bssid.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
-    return _kWifiBssPalette[h % _kWifiBssPalette.length];
+    return palette.isEmpty ? primary : palette[h % palette.length];
   }
 
   TextPainter _tp(String s, TextStyle style, {double? maxWidth}) {
@@ -951,6 +940,14 @@ class _WifiSpectrumPainter extends CustomPainter {
     }
   }
 
+  bool _samePalette(List<Color> a, List<Color> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   bool shouldRepaint(covariant _WifiSpectrumPainter old) =>
       old.chartBand != chartBand ||
@@ -960,5 +957,6 @@ class _WifiSpectrumPainter extends CustomPainter {
       old.grid != grid ||
       old.text != text ||
       old.surface != surface ||
-      old.onSurface != onSurface;
+      old.onSurface != onSurface ||
+      !_samePalette(old.palette, palette);
 }

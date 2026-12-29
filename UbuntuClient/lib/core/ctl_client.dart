@@ -34,7 +34,6 @@ class CtlClient {
     'snapshot-list', 'backup-list', 'opt-status', 'sqm-get', 'sqm-stats', 'limit-list',
     'traffic-now', 'traffic-summary', 'traffic-report', 'cron-get', 'comp-list', 'comp-detail',
     'time-status', 'diag', 'log-sources', 'log-tail', 'caps', 'docker-overview', 'docker-logs',
-    'qqbot-catalog', 'qqbot-status', 'qqbot-backends', 'qqbot-backend-logs', 'qqbot-backups', 'qqbot-diag',
   };
 
   Future<void> _tail = Future<void>.value();

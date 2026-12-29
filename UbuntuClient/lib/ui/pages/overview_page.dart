@@ -66,7 +66,6 @@ EdgeInsets _cardPadding(_Density d) => switch (d) {
   _Density.mobile => const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
 };
 
-double _cardRadius(_Density d) => d == _Density.mobile ? 34 : 32;
 
 /// 仪表盘文字角色（同 FlClash DashboardText）。
 abstract final class _Dt {
@@ -85,12 +84,11 @@ abstract final class _Dt {
   static TextStyle rowTitle(BuildContext c) => AppTextStyle.subheadline.of(c, emphasized: true);
 }
 
-Color _series2(BuildContext c) =>
-    Color.alphaBlend(c.colorScheme.primary.withValues(alpha: 0.45), SurfaceLevel.card.colorOf(c.colorScheme));
+Color _series2(BuildContext c) => GrTokens.of(c).chart[1];
 
-Color _blockColor(BuildContext c) => SurfaceLevel.block.colorOf(c.colorScheme);
+Color _blockColor(BuildContext c) => GrTokens.of(c).block;
 
-Color _insetColor(BuildContext c) => SurfaceLevel.inset.colorOf(c.colorScheme);
+Color _insetColor(BuildContext c) => GrTokens.of(c).inset;
 
 // ---------------------------------------------------------------------------
 // 数字格式化
@@ -267,6 +265,7 @@ class _OverviewPageState extends State<OverviewPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
           children: [
+            const GrPageHeader(title: '运行总览', subtitle: '外网、网口与运行状态'),
             sized(topH, hero),
             sized(topH, row([(1, up), (1, down)])),
             sized(controlH, band),
@@ -286,13 +285,15 @@ class _OverviewPageState extends State<OverviewPage> {
     }
 
     final rows = <Widget>[
+      const GrPageHeader(title: '运行总览', subtitle: '外网、网口与运行状态'),
       sized(topH, row([(2, hero), (1, up), (1, down)])),
       sized(controlH, row([(2, band), (2, tRefresh)])),
       sized(middleH, row([(1, lan), (1, storage), (1, services), (1, memory)])),
     ];
-    final rowsHeight = padding.vertical + topH + controlH + middleH + gap * 3;
-    final tablesFit = constraints.maxHeight >= rowsHeight + tableMinH;
-    final fills = constraints.maxHeight >= rowsHeight + summaryH;
+    final headerH = 62.0 * scale;
+    final rowsHeight = padding.vertical + headerH + topH + controlH + middleH + gap * 3;
+    final tablesFit = constraints.maxHeight >= rowsHeight + gap + tableMinH;
+    final fills = constraints.maxHeight >= rowsHeight + gap + summaryH;
     final summary = row([
       (2, _QuickStatsCard(state: s, onNavigate: widget.onNavigate)),
       (2, _NicSummaryCard(state: s)),
@@ -350,6 +351,7 @@ class _OverviewPageState extends State<OverviewPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap,
         children: [
+          const GrPageHeader(title: '运行总览', subtitle: '外网、网口与运行状态'),
           sized(topH, _StatusHeroCard(state: s)),
           sized(topH, _SpeedCard(state: s, up: true)),
           sized(topH, _SpeedCard(state: s, up: false)),
@@ -393,11 +395,11 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final (bg, fg) = switch (tone) {
-      _ChipTone.idle => (_blockColor(context), cs.onSurfaceVariant),
-      _ChipTone.ok => (cs.successContainer, cs.onSuccessContainer),
-      _ChipTone.warn => (cs.warningContainer, cs.onWarningContainer),
+      _ChipTone.idle => (tk.block, tk.textSecondary),
+      _ChipTone.ok => (tk.okContainer, tk.onOkContainer),
+      _ChipTone.warn => (tk.warnContainer, tk.onWarnContainer),
     };
     return Container(
       height: 24,
@@ -541,8 +543,6 @@ class _StatusHeroCard extends StatelessWidget {
     );
 
     return GrCard(
-      glass: true,
-      radius: _cardRadius(d),
       padding: _cardPadding(d),
       child: Row(
         spacing: 16,
@@ -667,10 +667,9 @@ class _SpeedCard extends StatelessWidget {
     final figure = compact ? AppTextStyle.largeTitle : AppTextStyle.display;
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: EdgeInsets.zero,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(_cardRadius(d)),
+        borderRadius: BorderRadius.circular(GrTokens.of(context).radiusCard),
         child: Stack(
           children: [
             Positioned(
@@ -826,7 +825,6 @@ class _BandBar extends StatelessWidget {
     }
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: EdgeInsets.fromLTRB(pad.left, 8, 8, 8),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -898,7 +896,6 @@ class _ToggleTile extends StatelessWidget {
     final padding = compact ? const EdgeInsets.fromLTRB(10, 0, 12, 0) : const EdgeInsets.fromLTRB(12, 0, 16, 0);
     final change = onChanged;
     return GrCard(
-      radius: _cardRadius(d),
       padding: EdgeInsets.zero,
       onTap: change == null ? null : () => change(!value),
       child: Padding(
@@ -972,7 +969,6 @@ class _LanIpCard extends StatelessWidget {
     final extra = rest.isEmpty ? null : rest.first;
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: pad,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1146,7 +1142,6 @@ class _MeterCard extends StatelessWidget {
     final avail = math.max(0, total - used);
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: pad,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1320,7 +1315,6 @@ class _ServiceStatusCard extends StatelessWidget {
     final bad = total - active;
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: pad,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1367,7 +1361,7 @@ Future<void> _showServicesDialog(BuildContext context, AppState state) {
     context: context,
     title: '服务状态',
     builder: (ctx) {
-      final cs = ctx.colorScheme;
+      final tk = GrTokens.of(ctx);
       return Column(
         children: [
           for (final e in units.entries)
@@ -1379,7 +1373,7 @@ Future<void> _showServicesDialog(BuildContext context, AppState state) {
                     width: 8,
                     height: 8,
                     decoration: ShapeDecoration(
-                      color: e.value == 'active' ? cs.success : cs.error,
+                      color: e.value == 'active' ? tk.ok : tk.fail,
                       shape: AppShape.circle,
                     ),
                   ),
@@ -1387,13 +1381,13 @@ Future<void> _showServicesDialog(BuildContext context, AppState state) {
                   Expanded(
                     child: Text(
                       e.key,
-                      style: AppTextStyle.footnote.of(ctx).copyWith(color: cs.onSurface),
+                      style: AppTextStyle.footnote.of(ctx).copyWith(color: tk.textPrimary),
                     ),
                   ),
                   Text(
                     e.value,
                     style: AppTextStyle.footnote.of(ctx, emphasized: true).copyWith(
-                      color: e.value == 'active' ? cs.success : cs.error,
+                      color: e.value == 'active' ? tk.ok : tk.fail,
                     ),
                   ),
                 ],
@@ -1415,6 +1409,7 @@ Future<void> _showPhysicalNicsSheet(BuildContext context, AppState state) {
     title: '物理网卡',
     builder: (ctx) {
       final cs = ctx.colorScheme;
+      final tk = GrTokens.of(ctx);
       if (nics.isEmpty) {
         return Text('没有读到物理网卡', style: AppTextStyle.footnote.of(ctx).copyWith(color: cs.onSurfaceVariant));
       }
@@ -1434,7 +1429,7 @@ Future<void> _showPhysicalNicsSheet(BuildContext context, AppState state) {
                 Text(
                   nics[i].isUp ? '已连接' : '未连接',
                   style: AppTextStyle.footnote.of(ctx, emphasized: true).copyWith(
-                    color: nics[i].isUp ? cs.success : cs.onSurfaceVariant,
+                    color: nics[i].isUp ? tk.ok : cs.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1474,6 +1469,7 @@ class _NicTableCard extends StatelessWidget {
 
   Widget _row(BuildContext context, IfInfo n, NicHw? hw, RolesInfo? r) {
     final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     final up = hw?.carrier ?? n.isUp;
     final speed = hw?.speedMbps;
     return Padding(
@@ -1490,7 +1486,7 @@ class _NicTableCard extends StatelessWidget {
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: ShapeDecoration(color: up ? cs.success : cs.outline, shape: AppShape.circle),
+                  decoration: ShapeDecoration(color: up ? tk.ok : cs.outline, shape: AppShape.circle),
                 ),
                 Flexible(
                   child: Text(
@@ -1498,7 +1494,7 @@ class _NicTableCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.footnote.of(context, emphasized: true).copyWith(
-                      color: up ? cs.success : cs.onSurfaceVariant,
+                      color: up ? tk.ok : cs.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -1525,7 +1521,6 @@ class _NicTableCard extends StatelessWidget {
     final rowH = (compact ? 36.0 : 44.0) * scope.scale;
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: pad,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1562,7 +1557,7 @@ class _NicTableCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < nics.length; i++) ...[
-              if (i > 0) Container(height: 1, color: cs.outline.withValues(alpha: 0.18)),
+              if (i > 0) Container(height: 1, color: GrTokens.of(context).divider),
               SizedBox(height: rowH, child: _row(context, nics[i], hw[nics[i].name], r)),
             ],
         ],
@@ -1594,7 +1589,6 @@ class _SystemInfoCard extends StatelessWidget {
     ];
 
     return GrCard(
-      radius: _cardRadius(d),
       padding: pad,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1645,8 +1639,7 @@ class _QuickStatsCard extends StatelessWidget {
   const _QuickStatsCard({required this.state, this.onNavigate});
 
   Widget _stat(BuildContext context, String count, String label, VoidCallback? onTap) {
-    final scope = _DashScope.of(context);
-    final shape = AppShape.all(_cardRadius(scope.density) - 8);
+    final shape = AppShape.all(GrTokens.of(context).radiusInset);
     final child = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: 2,
@@ -1671,8 +1664,6 @@ class _QuickStatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = _DashScope.of(context);
-    final d = scope.density;
     final nics = state.physicalIfaces;
     final st = state.stats;
     // 在线设备与设备页同源（dev-list）；旧脚本包拿不到 dev-list 时回退到严格状态的邻居数。
@@ -1683,7 +1674,6 @@ class _QuickStatsCard extends StatelessWidget {
     final active = st?.unitsActive ?? 0;
     final nav = onNavigate;
     return GrCard(
-      radius: _cardRadius(d),
       padding: const EdgeInsets.all(8),
       child: Row(
         children: [
@@ -1709,7 +1699,6 @@ class _NicSummaryCard extends StatelessWidget {
     final r = state.roles;
     return GrCard(
       onTap: () => _showPhysicalNicsSheet(context, state),
-      radius: _cardRadius(d),
       padding: _cardPadding(d),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1805,12 +1794,13 @@ class _TrafficTrendSheetState extends State<_TrafficTrendSheet> {
   Widget build(BuildContext context) {
     final s = widget.state;
     final cs = context.colorScheme;
+    final tk = GrTokens.of(context);
     return AnimatedBuilder(
       animation: s,
       builder: (context, _) {
         final r = s.trafficReport;
-        final downColor = cs.primary;
-        final upColor = cs.success;
+        final downColor = tk.chart[0];
+        final upColor = tk.chart[1];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1832,7 +1822,7 @@ class _TrafficTrendSheetState extends State<_TrafficTrendSheet> {
             if (s.trafficError.isNotEmpty) ...[
               Text(
                 '读取失败：${s.trafficError}',
-                style: AppTextStyle.footnote.of(context).copyWith(color: cs.error, height: 1.5),
+                style: AppTextStyle.footnote.of(context).copyWith(color: tk.fail, height: 1.5),
               ),
               const SizedBox(height: 10),
               Align(
@@ -1891,10 +1881,9 @@ class _TrafficStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return Container(
+    final tk = GrTokens.of(context);
+    return GrInset(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: ShapeDecoration(color: SurfaceLevel.inset.colorOf(cs), shape: AppShape.all(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1906,7 +1895,7 @@ class _TrafficStat extends StatelessWidget {
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
-              Text(label, style: AppTextStyle.footnote.of(context).copyWith(color: cs.onSurfaceVariant)),
+              Text(label, style: AppTextStyle.footnote.of(context).copyWith(color: tk.textSecondary)),
             ],
           ),
           const SizedBox(height: 4),
@@ -1919,7 +1908,7 @@ class _TrafficStat extends StatelessWidget {
               style: AppTextStyle.title2
                   .of(context, emphasized: true)
                   .toTabular
-                  .copyWith(color: cs.onSurface),
+                  .copyWith(color: tk.textPrimary),
             ),
           ),
         ],

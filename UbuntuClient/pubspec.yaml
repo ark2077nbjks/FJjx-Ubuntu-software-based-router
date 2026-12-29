@@ -1,7 +1,7 @@
 name: ubuntu_soft_router
 description: "Ubuntu Soft Router 管理客户端 — Flutter + prism_ui（FlClash 同款液态玻璃）"
 publish_to: 'none'
-version: 1.55.9+1
+version: 1.55.10+1
 
 environment:
   sdk: ^3.14.3
@@ -10,8 +10,6 @@ dependencies:
   flutter:
     sdk: flutter
   prism_ui: ^0.1.3
-  # 纯 Dart 本地生成登录二维码，不依赖后端图片或系统浏览器。
-  qr_flutter: ^4.1.0
   dartssh2: ^4.5.0
   multicast_dns: ^0.3.3+1
   window_manager: 0.4.0
