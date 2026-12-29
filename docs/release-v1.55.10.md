@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `UbuntuSoftRouter-1.55.10-windows-x64.zip` | 客户端 1.55.10（GitHub 流水线构建，白名单打包不含本机配置）；解压后双击 `ubuntu_soft_router.exe`；大小与 sha256 见本页末尾发布记录及 `SHA256SUMS` |
+| `UbuntuSoftRouter-1.55.10-windows-x64.zip` | 客户端 1.55.10（GitHub 流水线构建，白名单打包不含本机配置）；解压后双击 `ubuntu_soft_router.exe`；13,043,551 B，sha256 `fec0f49b996e9962d9d924c09f42e901ba5122b725a2a18e2fabf5efd3a82af6` |
 | `GrayRouter-1.59.2.zip` | 脚本包 1.59.2（已签名；与 v1.55.9 的脚本包为同一份资产，`Ubuntuflie/` 本轮零改动；6,663,934 B，sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`） |
 | `SHA256SUMS` | 客户端与脚本包 zip 的 SHA256 |
 | `release-v1.55.10.md` | 本发布说明 |
@@ -50,4 +50,8 @@
 
 ## 发布记录（2026-12-29）
 
-- GitHub Release `v1.55.10`：发布流水线、资产大小与 sha256、Release 说明附件同步情况待流水线完成后回填；脚本包资产与 `scriptpack-v1.59.2` 同哈希。
+- GitHub Release `v1.55.10`（Latest，tag `v1.55.10`，提交 `6ab4169`；Release 流水线 run [`52489683898`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/runs/52489683898) success；Ubuntu Client CI run [`52489672113`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/actions/runs/52489672113) success）。
+- Release 资产（API 回读）：`UbuntuSoftRouter-1.55.10-windows-x64.zip` 13,043,551 B sha256 `fec0f49b996e9962d9d924c09f42e901ba5122b725a2a18e2fabf5efd3a82af6`、`GrayRouter-1.59.2.zip` 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`、`SHA256SUMS` 197 B、`release-v1.55.10.md`（本说明）。
+- 远端下载验证（`gh release download v1.55.10` 到工作区 `tmp/release-v1.55.10-dl/`）：客户端 zip 13,043,551 B sha256 `fec0f49b996e9962d9d924c09f42e901ba5122b725a2a18e2fabf5efd3a82af6`、脚本包 zip 6,663,934 B sha256 `1c33974027743f35c73de3e87f0113d570e0d8241fa5b39df891aeccd53f641d`，与 `SHA256SUMS` 及 API digest 完全一致；脚本包资产与 `scriptpack-v1.59.2` 同哈希。
+- 客户端 zip 白名单校验：24 个条目、解压 30,839,332 B，运行期配置 `config.json` / `known_hosts.json` / `window.json` / `speedtest_custom.json` 均不含；逐文件字节扫描无本机用户名 `adminzyfy`、无 `C:/Users` 本机路径（内嵌默认主机 `192.168.60.1` 为既有常量）。
+- Release note 附件 `release-v1.55.10.md` 已同步为本记录版本（`gh release edit` + `gh release upload --clobber`）。
