@@ -43,7 +43,7 @@
 | [`UbuntuClient/`](UbuntuClient/README.md) | **Ubuntu Soft Router 客户端**（Flutter + prism_ui，8 页） | 在用 |
 | [`Ubuntuflie/`](Ubuntuflie/) | **GrayRouter 脚本包**后端（Ubuntu 软路由脚本、组件、更新包签名校验） | 在用 |
 | [`openwrt-lite/`](openwrt-lite/README.md) | **GrayRouter OpenWrt Lite**（另一产品：小米路由器 4A + GrayRouter Desk 桌面端） | 在用（另一条维护线） |
-| [`Windowsfile/`](Windowsfile/) | NetPanel 面板（.NET 10 / WPF） | 历史（≤1.52.x） |
+| [`Windowsfile/`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/tree/main/Windowsfile) | NetPanel 面板（.NET 10 / WPF） | 历史（≤1.52.x） |
 | [`tools/`](tools/) | 发布 / 验签 / 预检脚本（`sign_release.py`、`pack_ubuntu_client.py`、`prepare_router_candidate.py`…） | 在用 |
 | [`docs/`](docs/) | 历史文档（ARCHITECTURE / DEPLOY / HANDOFF…）+ 各版发布说明 `release-v*.md` | 历史 + 发布说明 |
 | `plan/`、`ui-design/` | 早期方案 / 复查记录 / UI 设计稿 | 历史存档 |

@@ -15,6 +15,7 @@ class _TestDockerState extends AppState {
   _TestDockerState() : super(AppConfig());
 
   final actions = <String>[];
+  int refreshCalls = 0;
   final removedContainers = <String>[];
   final removedImages = <String>[];
   DockerCreateSpec? created;
@@ -30,7 +31,9 @@ class _TestDockerState extends AppState {
   DockerApiResult actionResult = DockerApiResult.success();
 
   @override
-  Future<void> refreshDocker({bool quiet = false}) async {}
+  Future<void> refreshDocker({bool quiet = false}) async {
+    refreshCalls++;
+  }
 
   @override
   Future<void> recheckDockerCaps() async {
@@ -317,6 +320,28 @@ void main() {
     await _pumpFrames(tester);
     expect(state.pulled, 'alpine:latest');
     expect(find.byType(AlertDialog), findsNothing);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('Docker 页：窗口隐藏时暂停 15 秒轮询，恢复可见后继续', (tester) async {
+    final state = _TestDockerState()
+      ..connected = true
+      ..dockerLoaded = true
+      ..dockerOverview = _overview()
+      ..dockerSync = DateTime(2026, 12, 30, 11);
+    addTearDown(state.dispose);
+
+    await _pumpPage(tester, state);
+    expect(state.refreshCalls, 1); // 进入页面先拉一次。
+
+    state.setWindowHidden(true);
+    await tester.pump(const Duration(seconds: 16));
+    expect(state.refreshCalls, 1);
+
+    state.setWindowHidden(false);
+    await tester.pump(const Duration(seconds: 16));
+    expect(state.refreshCalls, 2);
 
     await _unmount(tester);
   });

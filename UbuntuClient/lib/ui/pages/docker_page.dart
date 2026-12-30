@@ -145,10 +145,11 @@ class _DockerPageState extends State<DockerPage> {
       final s = widget.state;
       if (s.connected && !s.busy && !s.connecting) unawaited(s.refreshDocker());
     });
+    // 窗口最小化/隐藏时跳过轮询（AppState.windowHidden 由 Shell 维护），恢复可见后下一拍继续。
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
       final s = widget.state;
-      if (!s.connected || s.busy || s.connecting || s.dockerLoading || s.dockerPullBusy || s.dockerUnsupported) {
+      if (!s.connected || s.windowHidden || s.busy || s.connecting || s.dockerLoading || s.dockerPullBusy || s.dockerUnsupported) {
         return;
       }
       unawaited(s.refreshDocker(quiet: true));

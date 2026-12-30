@@ -4,6 +4,14 @@
 > 版本源：客户端 `UbuntuClient/pubspec.yaml` + `lib/core/app_version.dart`；脚本包 `Ubuntuflie/VERSION`。发布前跑 `python tools/check_versions.py --line ubuntu`。
 > OpenWrt 线（`openwrt-lite/`）见 [`openwrt-lite/CHANGELOG.md`](../openwrt-lite/CHANGELOG.md)。
 
+## 未发布
+
+### Docker 页隐藏轮询门控与 README 小修（2026-12-30，纯客户端 + 文档、0 后端改动）
+
+- Docker 页 15 秒轮询在窗口最小化/隐藏（`AppState.windowHidden`）时跳过，恢复可见后下一拍继续刷新；连接/忙碌/加载/拉取/旧脚本包等既有判定不变。
+- 文档：根 `README.md` 的 `Windowsfile/` 目录链接改为指向 GitHub main 的绝对地址（sparse 工作树也可点）；`UbuntuClient/README.md` 系统页说明中的「客户端 v1.55.6」改为当前客户端版本号（信息卡随构建显示 `kAppVersion`）。
+- 验证：`flutter analyze --no-pub` 0 issues；`flutter test --no-pub` 94/94 通过（新增 1 条窗口隐藏/恢复轮询用例）。
+
 ## Ubuntu Soft Router 客户端 1.55.10 + GrayRouter 脚本包 1.59.2 · 2026-12-29
 
 > 全站多主题 UI 视觉统一 + 移除客户端 QQBot 管理页（9→8 页）并清 QQBot 孤儿代码/依赖 + 新增 `docs/qqbot-manual.md` 供 AI/网页管理；客户端 1.55.10+1，脚本包 1.59.2 无改动沿用。已发布（2026-12-29）：GitHub Release `v1.55.10`（tag `v1.55.10`，流水线与资产哈希见 `docs/release-v1.55.10.md`）。
