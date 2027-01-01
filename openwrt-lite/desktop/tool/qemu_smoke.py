@@ -17,7 +17,6 @@
 """
 import argparse
 import functools
-import gzip
 import hashlib
 import http.server
 import json
@@ -28,6 +27,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+import zlib
 
 try:
     import pexpect
@@ -63,7 +63,8 @@ CASES = {
 }
 
 ARCH_SLICE_KEY = 'x86_64-2410'
-PROMPT_RE = r'root@OpenWrt:[^\r\n]*# ?'
+# 首次启动时控制台提示符可能先以 root@(none):~# 出现（hostname 还没被 init 设置），故不限定主机名
+PROMPT_RE = r'root@[^\r\n:]+:[^\r\n]*# ?'
 
 BOOT_TIMEOUT = 480
 INSTALL_TIMEOUT = 900
@@ -104,8 +105,20 @@ def ensure_image(version, cache_dir):
         if got != meta['sha256']:
             raise RuntimeError(f'镜像 sha256 不符（{version}）：期望 {meta["sha256"]} 实际 {got}')
     log(f'解压镜像 → {raw_path}')
-    with gzip.open(gz_path, 'rb') as src, open(raw_path + '.part', 'wb') as dst:
-        shutil.copyfileobj(src, dst)
+    # 24.10.8 的 combined.img.gz 在合法 gzip 成员之后还挂了 34 字节尾巴（b'# fake certificate...'），
+    # gzip.open().read() 会把它当第二个成员头而报 BadGzipFile；这里用 zlib 只解第一个成员，忽略尾部杂项。
+    d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    with open(gz_path, 'rb') as src, open(raw_path + '.part', 'wb') as dst:
+        while True:
+            chunk = src.read(1 << 20)
+            if not chunk:
+                break
+            dst.write(d.decompress(chunk))
+            if d.eof:
+                extra = d.unused_data + src.read()
+                if extra:
+                    log(f'  忽略 gzip 成员之后的尾部 {len(extra)} 字节（{extra[:24]!r}）')
+                break
     os.replace(raw_path + '.part', raw_path)
     return raw_path
 
@@ -447,6 +460,13 @@ def main():
         ser = Serial(child, log_path)
         ser.wait_prompt(args.boot_timeout)
         log('已进入 OpenWrt 串口控制台')
+        # 早期提示符（root@(none)）出现时 netifd 还没建 br-lan；等 br-lan 出现（boot 完成）再做网络操作
+        out = ser.run(
+            'n=0; while [ $n -lt 90 ] && [ ! -d /sys/class/net/br-lan ]; do n=$((n+1)); sleep 1; done; echo BR_WAIT=$n',
+            180,
+        )
+        log('  ' + ' | '.join(x.strip() for x in out.replace('\r', '').split('\n') if x.strip())[-200:])
+        ser.run('sleep 2; echo SYS_READY', 30)
 
         if spec['net'] != 'none':
             # hostonly：不配默认路由、不允许 DHCP 回退（保持「只通 10.0.2.2、不通公网」）
