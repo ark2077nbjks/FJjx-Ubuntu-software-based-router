@@ -4,7 +4,7 @@ import 'dart:io';
 
 /// 桌面端版本（0.8.3.1 起与路由器端组件包版本解耦：组件包版本见 openwrt-lite/VERSION，
 /// 纯前端改动只升这里；pubspec.yaml 的 version 按 pub 规范只能是三段+构建号，写 <前三段>+N）。
-const String kAppVersion = '0.9.2';
+const String kAppVersion = '0.10.0';
 
 class AppConfig {
   String host;
@@ -16,7 +16,8 @@ class AppConfig {
   bool rememberPassword;
 
   AppConfig({
-    this.host = '192.168.60.2',
+    // 0.10.0：默认留空 = 启动/连接时自动发现（网段扫描 + 兼容候选）；旧配置里已保存的 host 照读。
+    this.host = '',
     this.port = 22,
     this.user = 'root',
     this.authType = 'key',

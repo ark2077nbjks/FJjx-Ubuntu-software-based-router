@@ -47,7 +47,7 @@ Future<void> main(List<String> args) async {
       print('component: ${c.id} ${c.name} installed=${c.installed} running=${c.running} supported=${c.supported} needKb=${c.needKb}');
     }
     final pkgVer = await PackageOps.packageVersion();
-    print('packageVersion=$pkgVer (locate: ${PackageOps.locate().tar})');
+    print('packageVersion=$pkgVer (index: ${PackageOps.locate().index})');
     final chk = await api.checkConfig(expectVersion: pkgVer);
     print('check: ok=${chk.ok} p/w/f/i=${chk.pass}/${chk.warn}/${chk.fail}/${chk.info} items=${chk.items.length} '
         'sum=${chk.pass + chk.warn + chk.fail + chk.info}');

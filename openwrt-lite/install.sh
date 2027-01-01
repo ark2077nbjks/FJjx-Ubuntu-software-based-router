@@ -1,17 +1,17 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite 组件安装脚本（v0.6.9）
-#  适用：OpenWrt 25.12+（apk）及其他标准 OpenWrt（opkg 仅核心组件通用）
-#        核心组件（base）不挑硬件；伪装/深澜二进制目前仅支持 mipsel 架构
-#        R4AC（小米 4A 百兆版 / mipsel_24kc / OpenWrt 25.12.6）为完整验证平台
+#  GrayRouter OpenWrt Lite 组件安装脚本
+#  适用：标准 OpenWrt（apk 系统 25.12+，或 opkg 系统 24.10 / 23.05）
+#  核心组件（base）不挑硬件；伪装 / 深澜是否可装，取决于当前安装包是否内置了本机
+#  架构的二进制（桌面端下发的切片按架构内置；Release 整包从 bin/ 按架构选取）。
 #  用法：把整个 openwrt-lite 目录传到路由器，以 root 执行
 #        sh install.sh [--component all|camo|srun|base]
 #
 #  组件划分：
-#    base  基础组件：总控脚本 grayrouter-owrt、开机规则服务、默认配置
+#    base  基础组件：总控脚本 grayrouter-owrt、开机规则服务、默认配置、后端参数 camo.env
 #    camo  伪装组件：UA2F 程序与服务（搭配总控的 TTL/IPID/NTP 规则）
 #    srun  深澜认证组件：bitsrun 压缩程序、值守服务、srun.yaml 配置模板
-#    all   全部组件（默认，等同原完整安装）
+#    all   全部组件（默认，等同原完整安装；切片缺失的组件会自动跳过并标注 SKIPPED）
 #  camo / srun 依赖 base，安装时会自动一并安装 base。
 # ============================================================
 set -eu
@@ -38,8 +38,9 @@ usage() {
                     camo  伪装组件（UA2F + TTL/IPID/NTP 规则）；自动带上基础组件
                     srun  深澜认证组件（bitsrun + 值守服务 + 配置模板）；自动带上基础组件
                     base  仅基础组件（总控脚本、开机规则服务、默认配置）
-  --install-deps  缺少 UA2F 依赖库时，用 deps/*.apk 离线安装（仅 apk 系统且匹配架构/内核）
-  --force-arch    跳过架构检查（替换了 ua2f / bitsrun 二进制时使用）
+  --install-deps  缺少伪装组件依赖库时自动安装：先试 deps/*.apk 离线（仅 apk 系统且内核匹配），
+                  仍缺再按缺失库对应的包名在线安装（apk / opkg）
+  --force-arch    跳过切片内置二进制检查（手动替换了 ua2f / bitsrun 二进制时使用）
   -h, --help      显示本帮助
 
 安装只写入程序文件和默认配置，不会自动开启伪装层或改动网络。
@@ -83,30 +84,88 @@ esac
 ARCH=$(sed -n "s/^DISTRIB_ARCH='\([^']*\)'/\1/p" /etc/openwrt_release | head -1)
 [ -n "${ARCH:-}" ] || ARCH=unknown
 
-if [ "$FORCE_ARCH" -ne 1 ]; then
-    if [ "$WANT_CAMO" -eq 1 ] && [ "$ARCH" != "mipsel_24kc" ]; then
-        if [ "$COMPONENT" = "all" ]; then
-            echo "提示: 当前架构 $ARCH 不支持伪装组件（内置 UA2F 仅 mipsel_24kc），已跳过伪装组件。"
-            WANT_CAMO=0
-        else
-            echo "错误: 伪装组件内置 UA2F 二进制仅支持 mipsel_24kc（当前架构: $ARCH）。" >&2
-            echo "      其他架构请替换 files/usr/bin/ua2f 后加 --force-arch，或只安装核心/深澜组件。" >&2
-            exit 1
+# ---------- 伪装后端参数（camo.env，由 build_pkg_asset.py 按 bin/manifest.json 生成） ----------
+CAMO_ENV_SRC="$FILES/usr/lib/grayrouter-owrt/camo.env"
+CAMO_PROVIDER=ua2f
+CAMO_FILES="/usr/bin/ua2f /etc/init.d/ua2f"
+CAMO_SVC=ua2f
+CAMO_PROC=ua2f
+CAMO_CFG=/etc/config/ua2f
+CAMO_TABLES="inet ua2f"
+CAMO_PORTS=10110
+CAMO_LOG=/tmp/grayrouter-owrt-ua2f.log
+# shellcheck disable=SC1090
+[ -f "$CAMO_ENV_SRC" ] && . "$CAMO_ENV_SRC"
+
+# ---------- 上游二进制来源解析 ----------
+# 布局 1（桌面端下发的切片）：二进制已平铺在 files/usr/bin/ua2f、files/usr/lib/grayrouter-owrt/bitsrun.gz
+# 布局 2（Release 整包，含 bin/manifest.json）：按本机架构与系统版本从 bin/ 里选对应文件
+# 解析结果：SRC_UA2F / SRC_BITS；为空表示当前安装包未内置本机架构可用的二进制
+SRC_UA2F=""
+SRC_BITS=""
+[ -x "$FILES/usr/bin/ua2f" ] && SRC_UA2F="$FILES/usr/bin/ua2f"
+[ -f "$FILES/usr/lib/grayrouter-owrt/bitsrun.gz" ] && SRC_BITS="$FILES/usr/lib/grayrouter-owrt/bitsrun.gz"
+
+# 系统版本桶：>= 24.10 → 2410，其余（<= 23.05）→ 2305；解析失败按 2410
+rel_bucket() {
+    rel=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'/\1/p" /etc/openwrt_release | head -1)
+    major=${rel%%.*}
+    rest=${rel#*.}
+    minor=${rest%%.*}
+    case "$major" in ''|*[!0-9]*) echo 2410; return ;; esac
+    case "$minor" in ''|*[!0-9]*) minor=0 ;; esac
+    if [ "$major" -gt 24 ] || { [ "$major" -eq 24 ] && [ "$minor" -ge 10 ]; }; then
+        echo 2410
+    else
+        echo 2305
+    fi
+}
+
+# 架构 → bitsrun 通用包名（与 bin/manifest.json 的 map 一致；仅 Release 整包兜底用）
+srun_abi_for() {
+    case "$1" in
+        mipsel*) echo mipsle_softfloat ;;
+        mips*) echo mips_softfloat ;;
+        x86_64) echo amd64 ;;
+        aarch64*) echo arm64 ;;
+        arm_cortex-a7*|arm_cortex-a9*|arm_cortex-a15*) echo arm_v7 ;;
+        riscv64*) echo riscv64 ;;
+        *) echo "" ;;
+    esac
+}
+
+if [ -f "$BASE_DIR/bin/manifest.json" ]; then
+    REL_BUCKET=$(rel_bucket)
+    if [ -z "$SRC_UA2F" ] && [ -f "$BASE_DIR/bin/ua2f/$ARCH/ua2f-$REL_BUCKET" ]; then
+        SRC_UA2F="$BASE_DIR/bin/ua2f/$ARCH/ua2f-$REL_BUCKET"
+    fi
+    if [ -z "$SRC_BITS" ]; then
+        SRUN_ABI=$(srun_abi_for "$ARCH")
+        if [ -n "$SRUN_ABI" ] && [ -f "$BASE_DIR/bin/srun/$SRUN_ABI/bitsrun.gz" ]; then
+            SRC_BITS="$BASE_DIR/bin/srun/$SRUN_ABI/bitsrun.gz"
         fi
     fi
-    if [ "$WANT_SRUN" -eq 1 ]; then
-        case "$ARCH" in
-            mipsel*) ;;
-            *)
-                if [ "$COMPONENT" = "all" ]; then
-                    echo "提示: 当前架构 $ARCH 不支持深澜认证组件（内置 bitsrun 仅 mipsel），已跳过深澜组件。"
-                    WANT_SRUN=0
-                else
-                    echo "错误: 深澜认证组件内置 bitsrun 二进制仅支持 mipsel 架构（当前架构: $ARCH）。" >&2
-                    echo "      其他架构请替换 files/usr/lib/grayrouter-owrt/bitsrun.gz 后加 --force-arch。" >&2
-                    exit 1
-                fi ;;
-        esac
+fi
+
+# ---------- 组件可用性检查（按「当前切片是否内置本机架构的二进制」，不再维护架构名单） ----------
+if [ "$FORCE_ARCH" -ne 1 ]; then
+    if [ "$WANT_CAMO" -eq 1 ] && [ -z "$SRC_UA2F" ]; then
+        if [ "$COMPONENT" = "all" ]; then
+            echo "提示: 本切片未内置 camo（arch=$ARCH），已跳过伪装组件（SKIPPED）。"
+            WANT_CAMO=0
+        else
+            echo "错误: 本切片未内置 camo（arch=$ARCH），请换用完整切片" >&2
+            exit 3
+        fi
+    fi
+    if [ "$WANT_SRUN" -eq 1 ] && [ -z "$SRC_BITS" ]; then
+        if [ "$COMPONENT" = "all" ]; then
+            echo "提示: 本切片未内置 srun（arch=$ARCH），已跳过深澜认证组件（SKIPPED）。"
+            WANT_SRUN=0
+        else
+            echo "错误: 本切片未内置 srun（arch=$ARCH），请换用完整切片" >&2
+            exit 3
+        fi
     fi
 fi
 
@@ -120,42 +179,108 @@ has_lib() {
     return 1
 }
 
+is_mips_arch() {
+    case "$ARCH" in
+        mips*|mipsel*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 check_libs() {
     missing=""
-    for lib in libc.so libgcc_s.so.1 libatomic.so.1 libuci.so libmnl.so.0 libnetfilter_conntrack.so.3 libnetfilter_queue.so.1 libnfnetlink.so.0; do
+    libs="libc.so libgcc_s.so.1 libmnl.so.0 libuci.so libnetfilter_conntrack.so.3 libnetfilter_queue.so.1 libnfnetlink.so.0"
+    # libatomic 只在 mips/mipsel 需要（其它架构的 UA2F 构建不依赖）
+    if is_mips_arch; then
+        libs="$libs libatomic.so.1"
+    fi
+    for lib in $libs; do
         has_lib "$lib" || missing="$missing $lib"
     done
     [ -z "$missing" ]
 }
 
+# 缺失库 → 在线安装包名（libuci / libmnl 默认镜像必有，缺了只提示）
+lib_pkg_for() {
+    case "$1" in
+        libnetfilter_conntrack.so.3) echo libnetfilter-conntrack3 ;;
+        libnetfilter_queue.so.1) echo libnetfilter-queue1 ;;
+        libnfnetlink.so.0) echo libnfnetlink0 ;;
+        libatomic.so.1) echo libatomic1 ;;
+        *) echo "" ;;
+    esac
+}
+KMOD_PKGS="kmod-nf-conntrack-netlink kmod-nft-queue kmod-nft-tproxy"
+
+pkg_mgr() {
+    if command -v apk >/dev/null 2>&1 && [ -s /lib/apk/db/installed ]; then
+        echo apk
+    elif command -v opkg >/dev/null 2>&1; then
+        echo opkg
+    else
+        echo none
+    fi
+}
+
 if [ "$WANT_CAMO" -eq 1 ] && ! check_libs; then
-    if [ "$WANT_DEPS" -eq 1 ] && [ -d "$DEPS" ]; then
-        if command -v apk >/dev/null 2>&1; then
-            echo "检测到伪装组件依赖库缺失，尝试离线安装 deps/*.apk ..."
-            # 一次传入全部 apk，让 apk 同时解析相互依赖
+    TRIED=""
+    CORE_PKGS=""
+    if [ "$WANT_DEPS" -eq 1 ]; then
+        PM=$(pkg_mgr)
+        # 1) 离线：仅 apk 系统可用 deps/*.apk（内核/架构匹配时有效）；失败不退出，继续尝试在线
+        if [ "$PM" = "apk" ] && [ -d "$DEPS" ]; then
+            echo "检测到伪装组件依赖库缺失，先尝试离线安装 deps/*.apk ..."
+            TRIED="deps/*.apk"
             if ! apk add --no-network --allow-untrusted "$DEPS"/*.apk; then
-                echo "错误: 离线安装失败（可能是内核/架构不匹配或空间不足）。" >&2
-                echo "      请按当前 OpenWrt 版本从官方源安装依赖后重试：" >&2
-                echo "      apk add kmod-nf-conntrack-netlink libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0 libatomic1" >&2
-                echo "      或只安装核心/深澜组件。" >&2
-                exit 1
+                echo "提示: 离线安装未成功（可能内核/架构不匹配或空间不足），继续尝试在线安装 ..."
             fi
-        elif command -v opkg >/dev/null 2>&1; then
-            echo "错误: 检测到 opkg 系统（OpenWrt 24.10 及更早），deps/ 仅提供 apk 离线包。" >&2
-            echo "      请先执行: opkg update && opkg install kmod-nf-conntrack-netlink libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0 libatomic1" >&2
-            echo "      安装依赖后再重试（或去掉 --install-deps 自行确认依赖已装好）。" >&2
-            exit 1
-        else
-            echo "错误: 未找到 apk/opkg 包管理器，无法自动安装依赖。" >&2
-            exit 1
+        fi
+        # 2) 在线：按缺失库映射包名。核心库批次必须成功；kmod 批次失败只警告（UA2F 仍可能运行）
+        if ! check_libs; then
+            for lib in $missing; do
+                pkg=$(lib_pkg_for "$lib")
+                [ -n "$pkg" ] && CORE_PKGS="$CORE_PKGS $pkg"
+            done
+            case "$PM" in
+                apk|opkg)
+                    echo "尝试在线安装依赖库（$PM）..."
+                    TRIED="$TRIED $CORE_PKGS $KMOD_PKGS"
+                    if [ "$PM" = "apk" ]; then
+                        apk update || true
+                        CORE_OK=1
+                        [ -n "$CORE_PKGS" ] && { apk add $CORE_PKGS || CORE_OK=0; }
+                        if [ "$CORE_OK" -eq 1 ]; then
+                            apk add $KMOD_PKGS || echo "警告: kmod 依赖（$KMOD_PKGS）未全部装上，UA2F 仍可能正常运行。"
+                        fi
+                    else
+                        opkg update || true
+                        CORE_OK=1
+                        [ -n "$CORE_PKGS" ] && { opkg install $CORE_PKGS || CORE_OK=0; }
+                        if [ "$CORE_OK" -eq 1 ]; then
+                            opkg install $KMOD_PKGS || echo "警告: kmod 依赖（$KMOD_PKGS）未全部装上，UA2F 仍可能正常运行。"
+                        fi
+                    fi
+                    ;;
+                *)
+                    echo "提示: 未找到 apk/opkg 包管理器，无法在线安装依赖。"
+                    ;;
+            esac
         fi
     fi
     if ! check_libs; then
-        check_libs || true
         echo "错误: 缺少伪装组件（UA2F）运行所需依赖库:$missing" >&2
-        echo "      请先安装 libnetfilter-queue1 libnetfilter-conntrack3 libnfnetlink0" >&2
-        echo "      以及 libatomic1。" >&2
-        echo "      可运行 sh install.sh --component camo --install-deps 尝试离线安装。" >&2
+        if [ -n "$TRIED" ]; then
+            echo "      本次已尝试安装:$TRIED" >&2
+        fi
+        echo "      请对照以下常见原因排查：" >&2
+        echo "        1) 设备没有外网或软件源不可用（可改用离线 deps/*.apk：仅 apk 系统且内核匹配时有效）" >&2
+        echo "        2) 自编译固件未开启内核选项 CONFIG_NF_CONNTRACK_NETLINK 等" >&2
+        echo "        3) overlay 空间不足" >&2
+        if [ -n "$CORE_PKGS" ]; then
+            echo "      也可手动安装后重试：apk add $CORE_PKGS $KMOD_PKGS（opkg 系统换 opkg install）" >&2
+        else
+            echo "      可运行 sh install.sh --component camo --install-deps 尝试自动安装依赖。" >&2
+        fi
+        echo "      或只安装核心/深澜组件（--component base / srun）。" >&2
         exit 1
     fi
 fi
@@ -180,11 +305,18 @@ fi
     [ -f "$FILES/etc/init.d/grayrouter-owrt" ] || { echo "错误: 缺少 files/etc/init.d/grayrouter-owrt" >&2; exit 1; }
 }
 [ "$WANT_CAMO" -eq 1 ] && {
-    [ -f "$FILES/usr/bin/ua2f" ] || { echo "错误: 缺少 files/usr/bin/ua2f" >&2; exit 1; }
-    [ -f "$FILES/etc/init.d/ua2f" ] || { echo "错误: 缺少 files/etc/init.d/ua2f" >&2; exit 1; }
+    [ -n "$SRC_UA2F" ] || { echo "错误: 缺少伪装组件二进制（本切片未内置 camo，arch=$ARCH）" >&2; exit 1; }
+    for f in $CAMO_FILES; do
+        case "$f" in
+            /usr/bin/ua2f)
+                [ -n "$SRC_UA2F" ] || { echo "错误: 缺少伪装组件二进制 $f" >&2; exit 1; } ;;
+            *)
+                [ -f "$FILES$f" ] || { echo "错误: 缺少 files$f" >&2; exit 1; } ;;
+        esac
+    done
 }
 [ "$WANT_SRUN" -eq 1 ] && {
-    [ -f "$FILES/usr/lib/grayrouter-owrt/bitsrun.gz" ] || { echo "错误: 缺少 files/usr/lib/grayrouter-owrt/bitsrun.gz" >&2; exit 1; }
+    [ -n "$SRC_BITS" ] || { echo "错误: 缺少深澜认证组件二进制（本切片未内置 srun，arch=$ARCH）" >&2; exit 1; }
     [ -f "$FILES/etc/init.d/grayrouter-srun" ] || { echo "错误: 缺少 files/etc/init.d/grayrouter-srun" >&2; exit 1; }
 }
 
@@ -193,7 +325,9 @@ ts=$(date '+%Y%m%d-%H%M%S')
 BKP="$GR_ETC/backup-install-$ts"
 BACKUP_LIST=""
 [ "$WANT_BASE" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt $GR_ETC/config $GR_ETC/version"
-[ "$WANT_CAMO" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /usr/bin/ua2f /etc/init.d/ua2f"
+if [ "$WANT_CAMO" -eq 1 ]; then
+    for f in $CAMO_FILES; do BACKUP_LIST="$BACKUP_LIST $f"; done
+fi
 [ "$WANT_SRUN" -eq 1 ] && BACKUP_LIST="$BACKUP_LIST /etc/init.d/grayrouter-srun $GR_ETC/srun.yaml"
 for p in $BACKUP_LIST; do
     if [ -f "$p" ]; then
@@ -213,7 +347,7 @@ if [ -d "$1" ] && [ $# -gt 1 ]; then
     done
 fi
 
-mkdir -p /etc/init.d /usr/sbin "$GR_ETC"
+mkdir -p /etc/init.d /usr/sbin /usr/lib/grayrouter-owrt "$GR_ETC"
 
 # ---------- 基础组件 ----------
 if [ "$WANT_BASE" -eq 1 ]; then
@@ -221,6 +355,12 @@ if [ "$WANT_BASE" -eq 1 ]; then
     chmod 0755 /usr/sbin/grayrouter-owrt
     cp "$FILES/etc/init.d/grayrouter-owrt" /etc/init.d/grayrouter-owrt
     chmod 0755 /etc/init.d/grayrouter-owrt
+
+    # 伪装后端参数（camo.env）：总控按它找后端文件/服务/表；缺了总控会回退内置默认值
+    if [ -f "$FILES/usr/lib/grayrouter-owrt/camo.env" ]; then
+        cp "$FILES/usr/lib/grayrouter-owrt/camo.env" /usr/lib/grayrouter-owrt/camo.env
+        chmod 0644 /usr/lib/grayrouter-owrt/camo.env
+    fi
 
     if [ -f "$GR_ETC/config" ]; then
         echo "保留已有配置: $GR_ETC/config"
@@ -238,19 +378,40 @@ fi
 
 # ---------- 伪装组件 ----------
 if [ "$WANT_CAMO" -eq 1 ]; then
-    mkdir -p /usr/bin
-    cp "$FILES/usr/bin/ua2f" /usr/bin/ua2f
-    chmod 0755 /usr/bin/ua2f
-    cp "$FILES/etc/init.d/ua2f" /etc/init.d/ua2f
-    chmod 0755 /etc/init.d/ua2f
+    # 安装前二进制自检：能跑通 --version 才说明与系统版本匹配
+    # （桶选错 / 系统过旧时动态链接器会直接报 "Error loading shared library libuci.so.xxxxx" 之类）
+    if ! UA2F_VER_OUT=$("$SRC_UA2F" --version 2>&1); then
+        echo "错误: 伪装组件二进制无法在本系统运行（$SRC_UA2F --version 失败）：" >&2
+        printf '%s\n' "$UA2F_VER_OUT" | sed 's/^/      /' >&2
+        echo "      二进制与系统版本不匹配（桶选错/系统过旧），请换用与当前 OpenWrt 版本匹配的安装包。" >&2
+        exit 4
+    fi
+    for f in $CAMO_FILES; do
+        src="$FILES$f"
+        # Release 整包布局：/usr/bin/ua2f 没平铺在 files/，用按架构解析出的 SRC_UA2F
+        if [ ! -f "$src" ] && [ "$f" = "/usr/bin/ua2f" ]; then
+            src="$SRC_UA2F"
+        fi
+        if [ ! -f "$src" ]; then
+            echo "错误: 缺少伪装组件文件 $f" >&2
+            exit 1
+        fi
+        mkdir -p "$(dirname "$f")"
+        cp "$src" "$f"
+        chmod 0755 "$f"
+    done
 fi
 
 # ---------- 深澜认证组件 ----------
-# bitsrun 解压后 9.4MB 超过 R4AC 的 overlay 容量，故以 3.1MB 压缩包存放，
+# bitsrun 解压后 9.4MB 超过小容量 overlay，故以 3MB 级压缩包存放，
 # srun login/auto 时临时解压到 /tmp 执行，用完即删。
 if [ "$WANT_SRUN" -eq 1 ]; then
+    if command -v gzip >/dev/null 2>&1 && ! gzip -t "$SRC_BITS" 2>/dev/null; then
+        echo "错误: 深澜认证组件压缩包校验失败（$SRC_BITS），安装包可能损坏。" >&2
+        exit 4
+    fi
     mkdir -p /usr/lib/grayrouter-owrt
-    cp "$FILES/usr/lib/grayrouter-owrt/bitsrun.gz" /usr/lib/grayrouter-owrt/bitsrun.gz
+    cp "$SRC_BITS" /usr/lib/grayrouter-owrt/bitsrun.gz
     chmod 0644 /usr/lib/grayrouter-owrt/bitsrun.gz
     cp "$FILES/etc/init.d/grayrouter-srun" /etc/init.d/grayrouter-srun
     chmod 0755 /etc/init.d/grayrouter-srun
@@ -269,9 +430,9 @@ fi
 # sysupgrade 时 OpenWrt 会保留 /lib/upgrade/keep.d/grayrouter-owrt 列出的路径
 if [ "$WANT_BASE" -eq 1 ]; then
     mkdir -p /lib/upgrade/keep.d
-    cat > /lib/upgrade/keep.d/grayrouter-owrt <<'KEEPEOF'
+    cat > /lib/upgrade/keep.d/grayrouter-owrt <<KEEPEOF
 /etc/grayrouter-owrt/
-/etc/config/ua2f
+$CAMO_CFG
 KEEPEOF
     chmod 0644 /lib/upgrade/keep.d/grayrouter-owrt
     echo "已写入 sysupgrade 保留清单: /lib/upgrade/keep.d/grayrouter-owrt"
@@ -279,7 +440,7 @@ fi
 MANIFEST="$GR_ETC/manifest.sha256"
 if command -v sha256sum >/dev/null 2>&1; then
     : > "$MANIFEST.tmp"
-    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt /usr/bin/ua2f /etc/init.d/ua2f /usr/lib/grayrouter-owrt/bitsrun.gz /etc/init.d/grayrouter-srun; do
+    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt $CAMO_FILES /usr/lib/grayrouter-owrt/bitsrun.gz /etc/init.d/grayrouter-srun; do
         [ -f "$f" ] && sha256sum "$f" >> "$MANIFEST.tmp" || true
     done
     if [ -s "$MANIFEST.tmp" ]; then
@@ -305,8 +466,9 @@ fi
 if [ "$WANT_CAMO" -eq 1 ]; then
     cat <<EOF
   [伪装组件]
-    UA2F 二进制   : /usr/bin/ua2f
-    UA2F 服务     : /etc/init.d/ua2f（当前不随开机自启，camo on 时才启用）
+    伪装后端      : $CAMO_PROVIDER
+    后端文件      : $CAMO_FILES
+    后端服务      : /etc/init.d/$CAMO_SVC（当前不随开机自启，camo on 时才启用）
 EOF
 fi
 if [ "$WANT_SRUN" -eq 1 ]; then
@@ -325,12 +487,13 @@ cat <<EOF
 EOF
 if [ "$WANT_CAMO" -eq 1 ]; then
     cat <<EOF
-  grayrouter-owrt camo on      开启伪装层（UA2F + TTL 128 + 随机 IPID + NTP 服务器/123 劫持）
-  grayrouter-owrt camo status  查看伪装层
+  grayrouter-owrt l3 on        开启 L3 伪装（TTL 128 + 随机 IPID + NTP 服务器/123 劫持）
+  grayrouter-owrt ua on        开启 UA 改写（$CAMO_PROVIDER）
+  grayrouter-owrt camo on      一键开启 L3 + UA（兼容旧命令）
 EOF
 fi
 cat <<EOF
-  grayrouter-owrt router on    切到路由模式（会改 LAN 为 192.168.168.1，180 秒内需 confirm）
+  grayrouter-owrt router on    切到路由模式（swconfig 设备会改 LAN 为 192.168.168.1，180 秒内需 confirm）
 EOF
 if [ "$WANT_SRUN" -eq 1 ]; then
     cat <<EOF

@@ -380,7 +380,7 @@ class _ComponentCardState extends State<_ComponentCard> {
     final ok = await confirmDialog(
       context,
       title: '卸载伪装组件',
-      message: '将移除 UA2F 程序、服务、配置及 4 张伪装 nft 表。\n\n深澜组件与账号配置不受影响。',
+      message: '将移除 UA 改写后端程序、服务与配置，以及 TTL / IPID / NTP 伪装规则（nft 表）。\n\n深澜组件与账号配置不受影响。',
       confirmLabel: '卸载',
       danger: true,
     );
@@ -431,7 +431,7 @@ class _BaseInfoSection extends StatelessWidget {
   static const List<(String, String)> _items = [
     ('grayrouter-owrt 总控脚本', '状态、伪装、深澜、体检、更新等功能的入口'),
     ('开机规则服务', '开机自动恢复伪装规则与自动认证守护'),
-    ('ua2f 程序', '明文 HTTP User-Agent 改写引擎'),
+    ('UA 改写后端', '明文 HTTP User-Agent 改写引擎（ua2f，随伪装组件按架构内置）'),
     ('/etc/grayrouter-owrt 配置', '总配置、伪装标志、NTP 备份、账号模板与校验清单'),
   ];
 

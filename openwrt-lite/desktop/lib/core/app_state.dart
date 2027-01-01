@@ -227,6 +227,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> connect({bool silent = false, bool allowAutoDiscover = true}) async {
     if (connecting || busy) return;
+    if (config.host.trim().isEmpty) {
+      // 0.10.0：未配置地址（全新安装默认留空）→ 直接自动发现；成功后 discoverRouter 会写回地址并连接。
+      await discoverRouter();
+      return;
+    }
     connecting = true;
     connError = null;
     notifyListeners();
@@ -280,34 +285,62 @@ class AppState extends ChangeNotifier {
 
   bool _discovering = false;
 
-  /// 候选地址（与 manage.ps1 同思路）：当前配置 → 固定 AP/router 地址 → 本机所在网段的 .1/.2。
+  /// 候选地址（0.10.0）：① 已保存的 host（非空）② 本机各 IPv4 所在 /24 的 .1–.10（去重）
+  /// ③ 末尾追加兼容候选 192.168.60.2 / 192.168.168.1（仅未出现时；保 R4AC 既有体验）。
   Future<List<String>> _discoverCandidates() async {
     final list = <String>[];
+    final seen = <String>{};
     void add(String raw) {
       final t = raw.trim();
-      if (t.isNotEmpty && !list.contains(t)) list.add(t);
+      if (t.isNotEmpty && seen.add(t)) list.add(t);
     }
 
     add(config.host);
-    add('192.168.60.2');
-    add('192.168.168.1');
     try {
       final ifaces = await NetworkInterface.list(includeLoopback: false, type: InternetAddressType.IPv4);
       for (final iface in ifaces) {
         for (final a in iface.addresses) {
           final parts = a.address.split('.');
           if (parts.length != 4) continue;
-          add('${parts[0]}.${parts[1]}.${parts[2]}.1');
-          add('${parts[0]}.${parts[1]}.${parts[2]}.2');
+          final prefix = '${parts[0]}.${parts[1]}.${parts[2]}';
+          for (var i = 1; i <= 10; i++) {
+            add('$prefix.$i');
+          }
         }
       }
     } catch (_) {
-      // 枚举网卡失败就只用固定候选
+      // 枚举网卡失败就只用兼容候选
     }
+    add('192.168.60.2');
+    add('192.168.168.1');
     return list;
   }
 
-  /// 自动探测：逐个候选尝试 SSH 并验证是 OpenWrt；找到后写入配置并正式连接。
+  Future<bool> _tcpReachable(String host, int port) async {
+    try {
+      final s = await Socket.connect(host, port, timeout: const Duration(milliseconds: 400));
+      s.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 并发预筛（每批 4 个，单个 TCP 连接超时 400ms）：只对端口可达的候选做完整 SSH 探测，
+  /// 避免网段扫描时每个不可达地址都要等完整 SSH 超时。
+  Future<List<String>> _filterReachable(List<String> candidates) async {
+    final alive = <String>[];
+    for (var i = 0; i < candidates.length; i += 4) {
+      final batch = candidates.sublist(i, i + 4 > candidates.length ? candidates.length : i + 4);
+      final flags = await Future.wait([for (final h in batch) _tcpReachable(h, config.port)]);
+      for (var k = 0; k < batch.length; k++) {
+        if (flags[k]) alive.add(batch[k]);
+      }
+    }
+    return alive;
+  }
+
+  /// 自动探测：先 TCP 预筛候选，再逐个尝试 SSH 并验证是 OpenWrt；找到后写入配置并正式连接。
   /// 返回是否成功；全程有 busyLabel 进度提示，失败恢复原配置 host。
   Future<bool> discoverRouter() async {
     if (_discovering || connecting || busy) return false;
@@ -316,7 +349,11 @@ class AppState extends ChangeNotifier {
     busyProgress = null;
     String? found;
     try {
-      for (final host in await _discoverCandidates()) {
+      final candidates = await _discoverCandidates();
+      busyLabel = '正在探测路由器（${candidates.length} 个候选地址）…';
+      notifyListeners();
+      final alive = await _filterReachable(candidates);
+      for (final host in alive) {
         busyLabel = '正在探测 $host …';
         notifyListeners();
         try {
@@ -336,7 +373,7 @@ class AppState extends ChangeNotifier {
         await client.close();
       }
       if (found == null) {
-        connError = '自动探测失败：候选地址（当前配置 / 192.168.60.2 / 192.168.168.1 / 本机网段）中未找到 OpenWrt 路由器';
+        connError = '未发现 GrayRouter 设备：请确认电脑与路由器在同一网段，或在设置里手动填写地址。';
         _toast(connError!, error: true);
         return false;
       }
@@ -559,17 +596,21 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// 目标设备的架构/系统版本（来自 capabilities；没有则留空由 PackageOps 现读 /etc/openwrt_release）。
+  String get _targetArch => caps?.arch ?? '';
+  String get _targetRelease => caps?.osRelease ?? '';
+
   Future<void> installComponent(String id) async {
     final cn = componentName(id);
     await _run('正在上传安装包并安装 $cn …', () async {
-      await pkg.installComponent(id, onProgress: _reportUploadProgress);
+      await pkg.installComponent(id, arch: _targetArch, release: _targetRelease, onProgress: _reportUploadProgress);
       return '$cn 安装完成';
     });
   }
 
   Future<void> installFromScratch() async {
     await _run('正在上传安装包并安装 OpenWrt Lite（约 1 分钟）…', () async {
-      await pkg.installFromScratch(onProgress: _reportUploadProgress);
+      await pkg.installFromScratch(arch: _targetArch, release: _targetRelease, onProgress: _reportUploadProgress);
       return 'OpenWrt Lite 安装完成';
     });
   }
@@ -646,11 +687,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// 网络模式切换：router on / off / confirm（危险操作由界面弹窗确认后调用）。
-  Future<String?> routerOn() => _runCommand('正在切换到 Router 模式…', () => api.routerOn());
-  Future<String?> routerOff() => _runCommand('正在切回 AP 桥接模式…', () => api.routerOff());
+  /// on/off 返回切换结果（含 new_lan_ip / switched=false 原因），供界面按实际结果提示。
+  Future<RouterSwitchResult?> routerOn() => _runCommand('正在切换到 Router 模式…', () => api.routerOn());
+  Future<RouterSwitchResult?> routerOff() => _runCommand('正在切回 AP 桥接模式…', () => api.routerOff());
   Future<String?> routerConfirm() => _runCommand('正在确认网络模式…', () => api.routerConfirm());
 
-  Future<String?> _runCommand(String label, Future<String> Function() action) async {
+  Future<T?> _runCommand<T>(String label, Future<T> Function() action) async {
     if (busy || connecting || !connected) {
       _toast('尚未连接路由器', error: true);
       return null;
@@ -780,7 +822,12 @@ class AppState extends ChangeNotifier {
     lastUpdateError = null;
     await _run(force ? '正在强制重装/修复（保留配置）…' : '正在上传安装包并更新…', () async {
       try {
-        final outcome = await pkg.update(force: force, onProgress: _reportUploadProgress);
+        final outcome = await pkg.update(
+          force: force,
+          arch: _targetArch,
+          release: _targetRelease,
+          onProgress: _reportUploadProgress,
+        );
         lastUpdate = outcome;
         if (!outcome.ok) {
           final msg = outcome.message.isNotEmpty ? outcome.message : _updateReasonText(outcome.reason);
@@ -890,13 +937,13 @@ class AppState extends ChangeNotifier {
     4) Wi-Fi 无线设置        ：LuCI「网络 → 无线」（改 SSID / 密码 / 信道）
     5) 重启路由器            ：LuCI「系统 → 重启」，或 SSH 执行 reboot
     6) 固件升级（sysupgrade）：LuCI「系统 → 备份/升级」；本工具已写 /lib/upgrade/keep.d/grayrouter-owrt，
-                               固件升级后保留 /etc/grayrouter-owrt/ 与 /etc/config/ua2f
+                               固件升级后保留 /etc/grayrouter-owrt/ 与 UA 改写后端配置（ua2f 为 /etc/config/ua2f）
     7) 系统日志 / 启动项     ：LuCI「状态 → 系统日志」「系统 → 启动项 / 计划任务」，或 logread
     8) 时间同步（NTP）       ：LuCI「系统 → 系统 → 时间同步」，或 grayrouter-owrt timesync（HTTP 校时）
 
   SSH 登录路由器（在电脑终端执行）：
     ssh -i <私钥文件> root@$h
-  本工具只负责两个组件：伪装组件（UA2F / TTL / IPID / NTP 劫持）与深澜认证组件（srun）。
+  本工具只负责两个组件：伪装组件（UA 改写 / TTL 统一 / 随机 IPID / NTP 劫持）与深澜认证组件（srun）。
     它们的安装、开启、关闭、卸载、账号、测试登录、自动认证与更新，请用本桌面端或 grayrouter-owrt 命令。
 =====================================================================================''';
   }
@@ -924,12 +971,9 @@ class AppState extends ChangeNotifier {
     required String password,
     required bool rememberPassword,
   }) async {
+    // 0.10.0：地址允许留空 = 自动发现（连接/保存后自动扫描网段）。
     final newHost = host.trim();
     final newUser = user.trim().isEmpty ? 'root' : user.trim();
-    if (newHost.isEmpty) {
-      _toast('路由器地址不能为空', error: true);
-      return;
-    }
     if (port <= 0 || port > 65535) {
       _toast('端口应为 1-65535', error: true);
       return;

@@ -7,22 +7,24 @@
 #    sh /tmp/gr-bootstrap.sh
 #
 #  或指定镜像/离线包地址：
-#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-0.4.0.tar.gz
+#    sh bootstrap.sh --url http://<PC>:<port>/grayrouter-openwrt-lite-<组件包版本>.tar.gz
 #
 #  只装某个组件：
 #    sh bootstrap.sh --component camo    # 只装/修复伪装组件
 #    sh bootstrap.sh --component srun    # 只装/修复深澜认证组件
 #    sh bootstrap.sh --component all     # 默认：全部组件
 #
-#  说明：装了 UA2F 的 R4AC 访问 GitHub 可能较慢；电脑与路由器在同一网络时，
-#        优先用 PC 侧的 openwrt-lite/deploy.sh。
+#  说明：设备访问 GitHub 可能较慢；电脑与路由器在同一网络时，优先用 PC 侧的
+#        openwrt-lite/deploy.sh（只上传本机架构的二进制，体积小）或桌面端。
+#        整包约 24 MB（解包约 32 MB），请确保 /tmp 有足够空间。
 # ============================================================
 set -eu
 
-VERSION=0.4.0
+# 路由器端组件包版本（tar.gz 名）与发布 tag 分离：0.10.0 起桌面/发行 tag 与组件包版本解耦
+PKG_VERSION=0.8.6
+TAG="openwrt-lite-v0.10.0"
 REPO=ark2077nbjks/FJjx-Ubuntu-software-based-router
-TAG="openwrt-lite-v$VERSION"
-PKG="grayrouter-openwrt-lite-$VERSION.tar.gz"
+PKG="grayrouter-openwrt-lite-$PKG_VERSION.tar.gz"
 URL="https://github.com/$REPO/releases/download/$TAG/$PKG"
 COMPONENT=all
 DO_CAMO=1
@@ -37,10 +39,11 @@ usage() {
                       $URL
   --component X       安装哪些组件：all（默认）/ camo / srun / base
   --no-camo           安装全部组件但不自动开启伪装层（仅对 all/camo 有效）
-  --no-deps           不尝试离线安装 deps/*.apk
+  --no-deps           不自动安装伪装依赖库（离线 deps/*.apk + 在线 apk/opkg）
   -h, --help          显示本帮助
 
-当前包版本: $VERSION
+当前组件包: $PKG_VERSION（Release $TAG）
+整包约 24 MB / 解包约 32 MB，低内存设备请确保 /tmp 空间足够（或改用 deploy.sh / 桌面端）
 不会切换 router 模式，不会修改 IP / Wi-Fi / 网络配置。
 EOF
 }
@@ -115,7 +118,9 @@ case "$COMPONENT" in
         if [ "$DO_CAMO" -eq 1 ]; then
             grayrouter-owrt camo on
             grayrouter-owrt camo status
-            pidof ua2f >/dev/null || { echo "错误: UA2F 进程未启动，请查看 logread -e ua2f" >&2; exit 1; }
+            # L3 伪装无 UA 后端也能生效（如 base-only / 未知架构）；UA 后端未运行只提示不失败
+            grayrouter-owrt camo status | grep -q '运行中' || \
+                echo "提示: UA 改写后端未运行（无后端或启动失败），L3 伪装仍已开启；查看 logread -e ua2f" >&2
         fi
         ;;
     srun)
@@ -129,6 +134,6 @@ esac
 grayrouter-owrt status
 cd /
 rm -rf "$TMP"
-echo "部署完成（OpenWrt Lite $VERSION，组件 $COMPONENT）。"
+echo "部署完成（OpenWrt Lite 组件包 $PKG_VERSION / $TAG，组件 $COMPONENT）。"
 echo "提示：AP 模式下伪装只对路由器自身流量生效；下游设备需在可现场操作时执行"
 echo "      grayrouter-owrt router on 并在 180 秒内执行 grayrouter-owrt router confirm。"

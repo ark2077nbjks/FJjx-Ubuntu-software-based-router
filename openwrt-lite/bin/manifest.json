@@ -1,0 +1,469 @@
+{
+  "schema": 1,
+  "updated": "2027-01-01",
+  "upstream": {
+    "ua2f": {
+      "repo": "Zxilly/UA2F",
+      "tag": "v5.2.0",
+      "pkg_version": "4.10.2-r1",
+      "license": "GPL-3.0-only"
+    },
+    "bitsrun": {
+      "repo": "Mmx233/BitSrunLoginGo",
+      "tag": "v1.6.8",
+      "license": "AGPL-3.0"
+    }
+  },
+  "buckets": {
+    "2305": "release <= 23.05",
+    "2410": "release >= 24.10"
+  },
+  "camo": {
+    "default": "ua2f",
+    "backends": {
+      "ua2f": {
+        "files": [
+          "/usr/bin/ua2f",
+          "/etc/init.d/ua2f"
+        ],
+        "service": "ua2f",
+        "process": "ua2f",
+        "config": "/etc/config/ua2f",
+        "nft_tables": [
+          "inet ua2f"
+        ],
+        "ports": [
+          10110
+        ],
+        "log": "/tmp/grayrouter-owrt-ua2f.log"
+      }
+    }
+  },
+  "sources": {
+    "ua2f:mipsel_24kc:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_mipsel_24kc-23.05.5.ipk",
+      "size": 265695,
+      "sha256": "f8cb73ded39c27fb2bf61f0e9f79f5817eaee784e8c6c7cda43588efac8409f6",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:mipsel_24kc:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_mipsel_24kc-24.10.0.ipk",
+      "size": 267154,
+      "sha256": "a9828fa08b3e83bf2b47aad2519225fed9217a6107a60373ba03e888587a41a0",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:mips_24kc:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_mips_24kc-23.05.5.ipk",
+      "size": 270021,
+      "sha256": "f1846d4e4336bd4040a915e9f466377f02c42998cb56bee8cfef098762e38fcc",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:mips_24kc:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_mips_24kc-24.10.0.ipk",
+      "size": 271346,
+      "sha256": "6a3efde28f9fc288c8fdbf81f5e95e925b838ea99503fa7d47e2b0a60b47cea8",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_cortex-a53:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_aarch64_cortex-a53-23.05.5.ipk",
+      "size": 248134,
+      "sha256": "37cb46c1e81540d1d90f58235dbfdbb2411feb7be3b7a9c1e97f6381dc38afbc",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_cortex-a53:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_aarch64_cortex-a53-24.10.0.ipk",
+      "size": 249306,
+      "sha256": "f4b94cc16f6d20866e426b3356da0dc811258fcc965c649fd25c99db9647c099",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_cortex-a72:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_aarch64_cortex-a72-23.05.5.ipk",
+      "size": 248110,
+      "sha256": "8210d42073c636f9a09c8cb1ecfe98e939718384eaa9945699fd50cfc3dc1b63",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_cortex-a72:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_aarch64_cortex-a72-24.10.0.ipk",
+      "size": 249232,
+      "sha256": "77dc2697b3d1042667754dff372bfe9c3bd23fb47170e7da55f1327915622bff",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_generic:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_aarch64_generic-23.05.5.ipk",
+      "size": 248174,
+      "sha256": "d3f762b2b058b74047d6f808129b8852d901e40620455f58b206821d6e3fc2fe",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:aarch64_generic:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_aarch64_generic-24.10.0.ipk",
+      "size": 249278,
+      "sha256": "8541937d1bcc30ccd316079aa286b7209d2a8281a02010387f301125638a3b02",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a7_neon-vfpv4:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_arm_cortex-a7_neon-vfpv4-23.05.5.ipk",
+      "size": 247816,
+      "sha256": "f1420e4d935e5d68891fc35190a05714d1a21c63f154fd9ae51f80b1662d1c15",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a7_neon-vfpv4:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_arm_cortex-a7_neon-vfpv4-24.10.0.ipk",
+      "size": 248709,
+      "sha256": "33dc37ba30b36e08acee2ef41af3bc0951a7a8329aba402cff775c967068c92c",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a9_vfpv3-d16:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_arm_cortex-a9_vfpv3-d16-23.05.5.ipk",
+      "size": 246860,
+      "sha256": "4380ef6d2127c4c75efede748711781ab5b4faae3895998876d2d64fad454bd7",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a9_vfpv3-d16:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_arm_cortex-a9_vfpv3-d16-24.10.0.ipk",
+      "size": 247988,
+      "sha256": "365706c5318a80183547124066d1cb837dbb9d62e5d72e19c99e4a7a0ba4fbdd",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a15_neon-vfpv4:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_arm_cortex-a15_neon-vfpv4-23.05.5.ipk",
+      "size": 250876,
+      "sha256": "cf1ed7628533e3e94f365fbec94cd4cb5952ea27014a4c27e207b3697029b067",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:arm_cortex-a15_neon-vfpv4:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_arm_cortex-a15_neon-vfpv4-24.10.0.ipk",
+      "size": 251923,
+      "sha256": "442ae524e3a2c90b73ecb154d910d6286ceeffeafc13ec0e3470dfcfb29e2c88",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:x86_64:2305": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-1_x86_64-23.05.5.ipk",
+      "size": 244372,
+      "sha256": "ee9e394828c633696f5ec7a4feee5dd4086396dbd6192cd48d4c6b83d466849c",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "ua2f:x86_64:2410": {
+      "url": "https://github.com/Zxilly/UA2F/releases/download/v5.2.0/ua2f_4.10.2-r1_x86_64-24.10.0.ipk",
+      "size": 245038,
+      "sha256": "703f8c962eec28200b3c4068081c1479cb2eb6877583cbe38f55cec0e93d36a8",
+      "extract": {
+        "kind": "ipk",
+        "member": "./usr/bin/ua2f"
+      }
+    },
+    "srun:mipsle_softfloat": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_mipsle_softfloat.tar.gz",
+      "size": 2987541,
+      "sha256": "3379048f9150eadda7c343d317146c8aa0f8ea3da2bfd1fb9d66d809b6c0dd0f",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    },
+    "srun:mips_softfloat": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_mips_softfloat.tar.gz",
+      "size": 2984562,
+      "sha256": "b5181987ecf1492127f71d42666c9cae39210ac2caadd573587d503353a0b7a5",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    },
+    "srun:arm64": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_arm64.tar.gz",
+      "size": 2962243,
+      "sha256": "1dc2fad455db0a6eb4a4d1ee357b35e76b02bf9f1a09366e582b85d15e060c7c",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    },
+    "srun:arm_v7": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_arm_v7.tar.gz",
+      "size": 3157582,
+      "sha256": "34c537107460dd8435b4bc11bfea3f9cf2283fc3137b8fa082775f2ff24a3646",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    },
+    "srun:amd64": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_amd64.tar.gz",
+      "size": 3292873,
+      "sha256": "56d96735c236c4ee23ad325befd90f2b91d5c6fb8182c23f339bafd198f400b0",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    },
+    "srun:riscv64": {
+      "url": "https://github.com/Mmx233/BitSrunLoginGo/releases/download/v1.6.8/bitsrun_linux_riscv64.tar.gz",
+      "size": 3124005,
+      "sha256": "442ab7b64dcc6d4c18e0ce1eb3e1c953b8a8e736feba9705ca694010145c8c62",
+      "extract": {
+        "kind": "tgz",
+        "member": "bitsrun"
+      }
+    }
+  },
+  "ua2f": {
+    "mipsel_24kc": {
+      "2305": {
+        "source": "ua2f:mipsel_24kc:2305",
+        "file": "bin/ua2f/mipsel_24kc/ua2f-2305",
+        "bin_sha256": "53ca2db0eb128f2281225221508d3c96fc5ef6c8aea1e4c652ea9355ed90e2c8",
+        "bin_size": 750212
+      },
+      "2410": {
+        "source": "ua2f:mipsel_24kc:2410",
+        "file": "bin/ua2f/mipsel_24kc/ua2f-2410",
+        "bin_sha256": "379984951cc2a659dd37f497fe4e4aa2305f0010dbae12afd9e9d9a1a26f6d7a",
+        "bin_size": 758208
+      }
+    },
+    "mips_24kc": {
+      "2305": {
+        "source": "ua2f:mips_24kc:2305",
+        "file": "bin/ua2f/mips_24kc/ua2f-2305",
+        "bin_sha256": "5da49fa2b00607aec2b8c67c863fd190401a5024dee86753397f23a225075c12",
+        "bin_size": 750580
+      },
+      "2410": {
+        "source": "ua2f:mips_24kc:2410",
+        "file": "bin/ua2f/mips_24kc/ua2f-2410",
+        "bin_sha256": "b01214dac6d9e35dd32cb028aa1b2686637174f2bb4737ffbfb41f998ffd7247",
+        "bin_size": 758892
+      }
+    },
+    "aarch64_cortex-a53": {
+      "2305": {
+        "source": "ua2f:aarch64_cortex-a53:2305",
+        "file": "bin/ua2f/aarch64_cortex-a53/ua2f-2305",
+        "bin_sha256": "0f74c6263750b9cf8ff2c5a34a026e8f5433933bc0ec367385359d448bd89934",
+        "bin_size": 674304
+      },
+      "2410": {
+        "source": "ua2f:aarch64_cortex-a53:2410",
+        "file": "bin/ua2f/aarch64_cortex-a53/ua2f-2410",
+        "bin_sha256": "b064a87c7b7b2caacf8a447e65e6c861c01cc47de00c48989ba721dcf38eaf07",
+        "bin_size": 678800
+      }
+    },
+    "aarch64_cortex-a72": {
+      "2305": {
+        "source": "ua2f:aarch64_cortex-a72:2305",
+        "file": "bin/ua2f/aarch64_cortex-a72/ua2f-2305",
+        "bin_sha256": "3296eb45e5048adacf614b1bcde806861f49d0427925326890d403c08fdf417c",
+        "bin_size": 674992
+      },
+      "2410": {
+        "source": "ua2f:aarch64_cortex-a72:2410",
+        "file": "bin/ua2f/aarch64_cortex-a72/ua2f-2410",
+        "bin_sha256": "b9443c95ae4bc48ecdcefb7ebd17852a9e032f549fb3cc706ea44cff4b659575",
+        "bin_size": 679584
+      }
+    },
+    "aarch64_generic": {
+      "2305": {
+        "source": "ua2f:aarch64_generic:2305",
+        "file": "bin/ua2f/aarch64_generic/ua2f-2305",
+        "bin_sha256": "708301433db8ce19d83004f0d6d02e97567b69778a64d2e2de827ac1776507ad",
+        "bin_size": 674976
+      },
+      "2410": {
+        "source": "ua2f:aarch64_generic:2410",
+        "file": "bin/ua2f/aarch64_generic/ua2f-2410",
+        "bin_sha256": "9242d8da75406125458322dfe4b1802ce92d3acbcd85bcd4da8e04ef89d72904",
+        "bin_size": 679560
+      }
+    },
+    "arm_cortex-a7_neon-vfpv4": {
+      "2305": {
+        "source": "ua2f:arm_cortex-a7_neon-vfpv4:2305",
+        "file": "bin/ua2f/arm_cortex-a7_neon-vfpv4/ua2f-2305",
+        "bin_sha256": "0b3932321d3ef6d6124c13de2bdf7591a44a837fcf957aaaa47cbe495c8a3f50",
+        "bin_size": 615660
+      },
+      "2410": {
+        "source": "ua2f:arm_cortex-a7_neon-vfpv4:2410",
+        "file": "bin/ua2f/arm_cortex-a7_neon-vfpv4/ua2f-2410",
+        "bin_sha256": "6efc8d7cf7f1265340b5648cfad7f7add56adfb6e2829618075d405cf76cc008",
+        "bin_size": 625964
+      }
+    },
+    "arm_cortex-a9_vfpv3-d16": {
+      "2305": {
+        "source": "ua2f:arm_cortex-a9_vfpv3-d16:2305",
+        "file": "bin/ua2f/arm_cortex-a9_vfpv3-d16/ua2f-2305",
+        "bin_sha256": "e3e6891ba108b2d5fa32e620c5bfd49b5394af29b6db28f66221e1093ef3ba55",
+        "bin_size": 615560
+      },
+      "2410": {
+        "source": "ua2f:arm_cortex-a9_vfpv3-d16:2410",
+        "file": "bin/ua2f/arm_cortex-a9_vfpv3-d16/ua2f-2410",
+        "bin_sha256": "c00e55aff110727e23873c0fe4d36db69695413e3a48301a8e4f5254f32f6a17",
+        "bin_size": 625388
+      }
+    },
+    "arm_cortex-a15_neon-vfpv4": {
+      "2305": {
+        "source": "ua2f:arm_cortex-a15_neon-vfpv4:2305",
+        "file": "bin/ua2f/arm_cortex-a15_neon-vfpv4/ua2f-2305",
+        "bin_sha256": "ee67b6b109b15c38cdb7b290947c6ad32ea113e68fcc7e74128ca3fabb44f24f",
+        "bin_size": 626152
+      },
+      "2410": {
+        "source": "ua2f:arm_cortex-a15_neon-vfpv4:2410",
+        "file": "bin/ua2f/arm_cortex-a15_neon-vfpv4/ua2f-2410",
+        "bin_sha256": "44d26c031355f41129c1229dd663e43f23006f45719320d7bdc726af145aecb8",
+        "bin_size": 636308
+      }
+    },
+    "x86_64": {
+      "2305": {
+        "source": "ua2f:x86_64:2305",
+        "file": "bin/ua2f/x86_64/ua2f-2305",
+        "bin_sha256": "d98d6285bc63fa95e8f1e7c96d18c555bc1b89502bc044115d9da146e6d72136",
+        "bin_size": 624752
+      },
+      "2410": {
+        "source": "ua2f:x86_64:2410",
+        "file": "bin/ua2f/x86_64/ua2f-2410",
+        "bin_sha256": "1238703c1a3b6af01870637303004ee012168f4aa642c2d47b82c8e0d75a7fa2",
+        "bin_size": 629416
+      }
+    }
+  },
+  "srun": {
+    "mipsle_softfloat": {
+      "source": "srun:mipsle_softfloat",
+      "file": "bin/srun/mipsle_softfloat/bitsrun.gz",
+      "gz_sha256": "f91ab460e094b4d4bcc5eadba57ad7111710fbf54e72ad46c958c4317ac61bf0",
+      "gz_size": 3110476
+    },
+    "mips_softfloat": {
+      "source": "srun:mips_softfloat",
+      "file": "bin/srun/mips_softfloat/bitsrun.gz",
+      "gz_sha256": "f0d36067263f5af9af14bd6de501ea37581b6dda03979a9826614e6c86033cb6",
+      "gz_size": 3134484
+    },
+    "arm64": {
+      "source": "srun:arm64",
+      "file": "bin/srun/arm64/bitsrun.gz",
+      "gz_sha256": "1cc56c31ff4ff061c20ca86ddd1fdc822da79bd693489f6800de28f0bd35b316",
+      "gz_size": 3086768
+    },
+    "arm_v7": {
+      "source": "srun:arm_v7",
+      "file": "bin/srun/arm_v7/bitsrun.gz",
+      "gz_sha256": "f4df673bcd1a79d2a838efb37c463f5b801b8eb99b8c4e2a1ebb19fdda71cf58",
+      "gz_size": 3289615
+    },
+    "amd64": {
+      "source": "srun:amd64",
+      "file": "bin/srun/amd64/bitsrun.gz",
+      "gz_sha256": "9b646bf32cdc3f2ce06750c1b082a9edd22cb4be395f408888efc0e4d9f1a0aa",
+      "gz_size": 3415116
+    },
+    "riscv64": {
+      "source": "srun:riscv64",
+      "file": "bin/srun/riscv64/bitsrun.gz",
+      "gz_sha256": "b95d94582aca59b7bcd97301189fcaa3b314e7e2dd2e9d04cf80168147678115",
+      "gz_size": 3244732
+    }
+  },
+  "map": {
+    "mipsel_24kc": {
+      "ua2f": "mipsel_24kc",
+      "srun": "mipsle_softfloat"
+    },
+    "mips_24kc": {
+      "ua2f": "mips_24kc",
+      "srun": "mips_softfloat"
+    },
+    "aarch64_cortex-a53": {
+      "ua2f": "aarch64_cortex-a53",
+      "srun": "arm64"
+    },
+    "aarch64_cortex-a72": {
+      "ua2f": "aarch64_cortex-a72",
+      "srun": "arm64"
+    },
+    "aarch64_generic": {
+      "ua2f": "aarch64_generic",
+      "srun": "arm64"
+    },
+    "arm_cortex-a7_neon-vfpv4": {
+      "ua2f": "arm_cortex-a7_neon-vfpv4",
+      "srun": "arm_v7"
+    },
+    "arm_cortex-a9_vfpv3-d16": {
+      "ua2f": "arm_cortex-a9_vfpv3-d16",
+      "srun": "arm_v7"
+    },
+    "arm_cortex-a15_neon-vfpv4": {
+      "ua2f": "arm_cortex-a15_neon-vfpv4",
+      "srun": "arm_v7"
+    },
+    "x86_64": {
+      "ua2f": "x86_64",
+      "srun": "amd64"
+    },
+    "riscv64": {
+      "ua2f": null,
+      "srun": "riscv64",
+      "prefix": true
+    }
+  }
+}

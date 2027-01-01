@@ -100,7 +100,7 @@ class CamoConfigSection extends StatelessWidget {
         const SectionTitle('模块说明', glyph: AppGlyphs.layers),
         _LayerCard(
           rows: [
-            (AppGlyphs.wrap, 'UA2F（明文 HTTP UA）', '改写明文 HTTP 请求的 User-Agent；HTTPS 不解密。'),
+            (AppGlyphs.wrap, 'UA 改写（明文 HTTP UA）', '改写明文 HTTP 请求的 User-Agent（当前后端 ua2f）；HTTPS 不解密。'),
             (AppGlyphs.clock, 'TTL 统一', '统一出站 TTL，避免系统差异被识别。'),
             (AppGlyphs.shuffle, 'IPID 随机化', 'nftables 随机 IPID（仅未分片包）。'),
             (AppGlyphs.target, 'NTP 服务器 / 123 劫持', 'UDP 123 重定向到路由器，统一时间戳。'),

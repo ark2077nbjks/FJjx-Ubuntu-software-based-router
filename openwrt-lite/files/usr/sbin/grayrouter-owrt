@@ -1,7 +1,7 @@
 #!/bin/sh
 # ============================================================
-#  GrayRouter OpenWrt Lite（OpenWrt 25.12+；R4AC 完整支持，其他设备按能力启用）
-#  轻量后端：状态 / 能力探测 / 组件管理 / 伪装层（UA2F + TTL + NTP）/ 路由模式切换
+#  GrayRouter OpenWrt Lite（OpenWrt 23.05+，fw4/nft；通用设备，按能力启用）
+#  轻量后端：状态 / 能力探测 / 组件管理 / L3 伪装（TTL/IPID/NTP）+ UA 改写后端 / 模式切换
 #  只依赖 OpenWrt 自带 uci/nft/procd，不依赖 systemd/NetworkManager
 # ============================================================
 set -u
@@ -33,6 +33,9 @@ GR_SRUN_INTERVAL=${GR_SRUN_INTERVAL:-60}
 GR_SRUN_IFACE=${GR_SRUN_IFACE:-}
 GR_VERSION_FILE=$GR_ETC/version
 GR_MANIFEST=$GR_ETC/manifest.sha256
+# camo 后端参数（§4.10 契约）：由 build_pkg_asset.py 从 manifest.camo 生成，随 base 切片安装到
+# /usr/lib/grayrouter-owrt/camo.env；缺失时 load_camo_env 回填 ua2f 同值（兼容 0.8.5 旧装）
+GR_CAMO_ENV=/usr/lib/grayrouter-owrt/camo.env
 GR_KEEP_FILE=/lib/upgrade/keep.d/grayrouter-owrt
 
 die() { echo "错误: $*" >&2; exit 1; }
@@ -59,7 +62,7 @@ lan_ip_now() {
     echo "${ip%/*}"
 }
 
-write_ua2f_cfg() {
+camo_cfg_ua2f() {
     mkdir -p /etc/config
     cat >/etc/config/ua2f <<EOF
 config ua2f 'enabled'
@@ -81,6 +84,48 @@ config ua2f 'main'
 	option session_ttl '300'
 EOF
     chmod 600 /etc/config/ua2f
+}
+
+# ---------- 伪装（ua）后端契约（§4.10）：camo.env 变量 + 配置钩子 ----------
+load_camo_env() {
+    [ -f "$GR_CAMO_ENV" ] && . "$GR_CAMO_ENV"
+    : "${CAMO_PROVIDER:=ua2f}" "${CAMO_FILES:=/usr/bin/ua2f /etc/init.d/ua2f}" \
+      "${CAMO_SVC:=ua2f}" "${CAMO_PROC:=ua2f}" "${CAMO_CFG:=/etc/config/ua2f}" \
+      "${CAMO_TABLES:=inet ua2f}" "${CAMO_PORTS:=$GR_UA2F_PORT}" \
+      "${CAMO_LOG:=/tmp/grayrouter-owrt-ua2f.log}"
+}
+
+# CAMO_TABLES 以 | 分隔多张表（每项 "family name"，如 inet ua2f；单表时与旧格式一致）。
+# 用法: camo_table_each <回调函数>；回调依次收到 "family name" 两个参数（如 del_table / table_exists）
+camo_table_each() {
+    local cb="$1" old_ifs t
+    load_camo_env
+    old_ifs=$IFS; IFS='|'
+    for t in $CAMO_TABLES; do
+        IFS=$old_ifs
+        [ -n "$t" ] && "$cb" $t
+    done
+    IFS=$old_ifs
+    return 0
+}
+
+# UA3F 后端（预留；接入时只需补 manifest/camo.env 与本函数）。契约要求其 L3 改写全关
+camo_cfg_ua3f() {
+    [ -f /etc/config/ua3f ] || return 0
+    uci -q set ua3f.enabled.enabled=1 2>/dev/null || true
+    uci -q set ua3f.l3_rewrite_ttl=0 2>/dev/null || true
+    uci -q set ua3f.l3_rewrite_ipid=0 2>/dev/null || true
+    uci -q set ua3f.l3_rewrite_tcpts=0 2>/dev/null || true
+    uci -q set ua3f.l3_rewrite_tcpwin=0 2>/dev/null || true
+    uci -q commit ua3f 2>/dev/null || true
+}
+
+camo_cfg_apply() {
+    case "$CAMO_PROVIDER" in
+        ua2f) camo_cfg_ua2f ;;
+        ua3f) camo_cfg_ua3f ;;
+        *)    camo_cfg_ua2f ;;
+    esac
 }
 
 apply_ttl() {
@@ -158,8 +203,9 @@ sync_time_http() {
 
 apply_ntp() {
     [ "$GR_NTP_REDIRECT" = "1" ] || return 0
-    local ip ntp_orig
+    local ip ntp_orig lan_if
     ip=$(lan_ip_now)
+    lan_if=$(lan_iface)
     mkdir -p "$GR_ETC"
     if [ ! -f "$GR_ETC/ntp_server.orig" ]; then
         ntp_orig=$(uci -q get system.ntp.enable_server 2>/dev/null || echo 0)
@@ -171,7 +217,7 @@ apply_ntp() {
 table ip grayrouter_ntp {
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
-		iifname "br-lan" udp dport 123 dnat to $ip:123
+		iifname "$lan_if" udp dport 123 dnat to $ip:123
 	}
 }
 EOF
@@ -180,33 +226,17 @@ EOF
     [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
 }
 
-camo_status() {
-    local ua_state=stopped ttl_state=off ipid_state=off ntp_state=off ntp_flag=0 scope
-    if [ ! -x /usr/bin/ua2f ] || [ ! -f /etc/init.d/ua2f ]; then
-        echo "  UA2F(明文HTTP UA) : 未安装（缺少 /usr/bin/ua2f 或 /etc/init.d/ua2f）"
-        echo "  TTL 统一          : 未安装"
-        echo "  IPID 随机化       : 未安装"
-        echo "  NTP 服务器/劫持   : 未安装"
-        echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
-        echo "  说明              : 伪装组件未安装；请用电脑端桌面软件 GrayRouter Desk 安装，或执行："
-        echo "                      grayrouter-owrt component install camo"
-        return 0
-    fi
-    if pidof ua2f >/dev/null 2>&1; then ua_state=running; fi
-    table_exists ip grayrouter_ttl && ttl_state="on (TTL=$GR_TTL)"
-    table_exists ip grayrouter_ipid && ipid_state="on (nft 随机 IPID，仅未分片包)"
-    table_exists ip grayrouter_ntp && ntp_state=on
-    ntp_flag=$(uci -q get system.ntp.enable_server 2>/dev/null || echo 0)
-    [ "$(current_mode)" = "router" ] && scope="router 模式（LAN→WAN 转发生效）" || scope="AP 桥接模式（仅本机流量；下游需 router on）"
-    echo "  UA2F(明文HTTP UA) : $ua_state | nft inet ua2f=$(table_exists inet ua2f && echo yes || echo no)"
-    echo "  TTL 统一          : $ttl_state"
-    echo "  IPID 随机化       : $ipid_state（nft native，非 rkp-ipid）"
-    echo "  NTP 服务器/劫持   : server=$ntp_flag | 123劫持=$ntp_state"
-    echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
-    echo "  生效范围          : $scope"
+# ---------------- L3 伪装（单方法能力：TTL / IPID / NTP，独立于任何 UA 后端） ----------------
+
+l3_ready() { command -v nft >/dev/null 2>&1; }
+
+l3_status() {        # 只读；不出现 ua2f/ua3f 字样
+    table_exists ip grayrouter_ttl  && echo "TTL 统一: on"   || echo "TTL 统一: off"
+    table_exists ip grayrouter_ipid && echo "IPID 随机化: on" || echo "IPID 随机化: off"
+    table_exists ip grayrouter_ntp  && echo "NTP 服务器: on"  || echo "NTP 服务器: off"
 }
 
-camo_rules() {
+l3_rules() {
     need_root
     apply_ttl || { echo "警告: TTL 规则加载失败"; return 1; }
     apply_ipid || { echo "警告: IPID 规则加载失败"; return 1; }
@@ -214,24 +244,107 @@ camo_rules() {
     return 0
 }
 
-camo_on() {
+l3_on() {
     need_root
-    [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ] || die "伪装组件未安装（缺少 ua2f）。请用电脑端桌面软件 GrayRouter Desk「组件」页安装伪装组件，或在安装包目录执行：sh install.sh --component camo"
-    mkdir -p "$GR_ETC"
-    write_ua2f_cfg
-    if [ -x /etc/init.d/ua2f ]; then
-        /etc/init.d/ua2f enable >/dev/null 2>&1 || true
-        /etc/init.d/ua2f restart >/tmp/grayrouter-owrt-ua2f.log 2>&1 || \
-            echo "警告: UA2F 启动失败，见 logread -e ua2f / /tmp/grayrouter-owrt-ua2f.log"
-    fi
-    [ -x /etc/init.d/grayrouter-owrt ] && /etc/init.d/grayrouter-owrt enable >/dev/null 2>&1 || true
-    echo on > "$GR_ETC/camo_enabled"
+    l3_ready || die "缺少 nft，无法启用 L3 伪装"
+    apply_ttl
+    apply_ipid
+    apply_ntp
     sync_time_http || true
-    camo_rules || true
+    l3_status
+}
+
+l3_off() {
+    need_root
+    local t ntp_restore=0
+    for t in grayrouter_ttl grayrouter_ipid grayrouter_ntp; do
+        table_exists ip "$t" && nft delete table ip "$t"
+    done
+    # ntp server 复原（原 camo_off 同段）
+    [ -f "$GR_ETC/ntp_server.orig" ] && ntp_restore=$(cat "$GR_ETC/ntp_server.orig")
+    case "$ntp_restore" in 0|1) ;; *) ntp_restore=0 ;; esac
+    uci -q set system.ntp.enable_server="$ntp_restore" 2>/dev/null || true
+    uci -q commit system 2>/dev/null || true
+    rm -f "$GR_ETC/ntp_server.orig"
+    [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
+    echo "L3: off"
+}
+
+# ---------------- UA：可换后端（camo.env 的 CAMO_* 流程） ----------------
+
+ua_backend_ready() {
+    load_camo_env
+    [ -n "$CAMO_PROVIDER" ] && [ "$CAMO_PROVIDER" != none ] || return 1
+    for f in $CAMO_FILES; do [ -e "$f" ] || return 1; done
+    return 0
+}
+
+ua_status() {
+    load_camo_env
+    ua_backend_ready || { echo "UA 改写: 未安装（无后端）"; return 0; }
+    local st="已停" tbs="" t old_ifs
+    pidof "$CAMO_PROC" >/dev/null 2>&1 && st="运行中"
+    old_ifs=$IFS; IFS='|'
+    for t in $CAMO_TABLES; do
+        IFS=$old_ifs
+        [ -n "$t" ] || continue
+        if table_exists $t; then tbs="$tbs $t=yes"; else tbs="$tbs $t=no"; fi
+    done
+    IFS=$old_ifs
+    [ -n "$tbs" ] && echo "UA 改写: $CAMO_PROVIDER $st | nft$tbs" || echo "UA 改写: $CAMO_PROVIDER $st"
+}
+
+ua_on() {
+    need_root; load_camo_env
+    ua_backend_ready || { echo "UA 改写: 未安装（无后端），跳过"; return 0; }
+    camo_cfg_apply
+    /etc/init.d/"$CAMO_SVC" enable >/dev/null 2>&1 || true
+    /etc/init.d/"$CAMO_SVC" restart >"$CAMO_LOG" 2>&1 || \
+        echo "警告: UA 后端（$CAMO_PROVIDER）启动失败，见 logread -e $CAMO_SVC / $CAMO_LOG"
+    ua_status
+}
+
+ua_off() {
+    need_root; load_camo_env
+    if ua_backend_ready; then
+        /etc/init.d/"$CAMO_SVC" stop >/dev/null 2>&1 || true
+        /etc/init.d/"$CAMO_SVC" disable >/dev/null 2>&1 || true
+        uci -q set "${CAMO_SVC}.enabled.enabled=0" 2>/dev/null || true
+        uci -q commit "$CAMO_SVC" 2>/dev/null || true
+    fi
+    camo_table_each del_table
+    echo "UA 改写: off"
+}
+
+# ---------------- camo：兼容入口（= l3 + ua；对外与 0.8.5 行为一致） ----------------
+
+camo_status() {
+    local ntp_flag=0 ntp_state=off scope=""
+    echo "== L3 伪装 =="
+    l3_status
+    ntp_flag=$(uci -q get system.ntp.enable_server 2>/dev/null || echo 0)
+    table_exists ip grayrouter_ntp && ntp_state=on
+    [ "$(current_mode)" = "router" ] && scope="router 模式（LAN→WAN 转发生效）" || scope="AP 桥接模式（仅本机流量；下游需 router on）"
+    echo "  NTP 服务器/劫持   : server=$ntp_flag | 123劫持=$ntp_state"
+    echo "  Flash Cookie 拦截 : 未实现（无通用规则，需按学校 AC 抓包定向）"
+    echo "  生效范围          : $scope"
+    echo "== UA 改写 =="
+    ua_status
+}
+
+camo_rules() { l3_rules; }
+
+camo_on() {
+    load_camo_env
+    l3_on
+    ua_on || true
+    [ -x /etc/init.d/grayrouter-owrt ] && /etc/init.d/grayrouter-owrt enable >/dev/null 2>&1 || true
+    mkdir -p "$GR_ETC"
+    echo on > "$GR_ETC/camo_enabled"
     echo "伪装层已尝试启用："
     camo_status
     echo "提示：仅明文 HTTP 的 UA 会被改写；HTTPS 不解密、不装证书。"
-    echo "提示：UA2F 不改包长度，原 UA 短于自定义 UA 时会被截断/空格补齐；短 UA 应用可能仍是不完整 UA。"
+    echo "提示：UA 后端不改包长度，原 UA 短于自定义 UA 时会被截断/空格补齐；短 UA 应用可能仍是不完整 UA。"
     if [ "$(current_mode)" != "router" ]; then
         echo "注意：当前为 AP 桥接模式，客户端二层转发流量不经过本机 L3 伪装规则；"
         echo "      仅路由器自身发起的流量生效。要对下游设备生效，请执行 grayrouter-owrt router on"
@@ -239,51 +352,51 @@ camo_on() {
 }
 
 camo_off() {
-    need_root
-    local ntp_restore=0
-    if ! camo_installed && [ ! -f "$GR_ETC/camo_enabled" ] && ! table_exists ip grayrouter_ttl && ! table_exists ip grayrouter_ipid && ! table_exists ip grayrouter_ntp && ! table_exists inet ua2f; then
+    load_camo_env
+    if ! table_exists ip grayrouter_ttl && ! table_exists ip grayrouter_ipid && ! table_exists ip grayrouter_ntp \
+        && [ ! -f "$GR_ETC/camo_enabled" ] && ! ua_backend_ready; then
         echo "伪装组件未安装（也没有伪装规则在运行），无需关闭。"
         return 0
     fi
-    [ -f /etc/init.d/ua2f ] && {
-        /etc/init.d/ua2f stop >/dev/null 2>&1 || true
-        /etc/init.d/ua2f disable >/dev/null 2>&1 || true
-    }
-    uci -q set "ua2f.enabled.enabled=0" 2>/dev/null || true
-    uci -q commit ua2f 2>/dev/null || true
-    del_table inet ua2f
-    del_table ip grayrouter_ttl
-    del_table ip grayrouter_ipid
-    del_table ip grayrouter_ntp
+    l3_off >/dev/null
+    ua_off >/dev/null
     rm -f "$GR_ETC/camo_enabled"
     if [ -x /etc/init.d/grayrouter-owrt ]; then
         /etc/init.d/grayrouter-owrt disable >/dev/null 2>&1 || true
     fi
-    [ -f "$GR_ETC/ntp_server.orig" ] && ntp_restore=$(cat "$GR_ETC/ntp_server.orig")
-    case "$ntp_restore" in 0|1) ;; *) ntp_restore=0 ;; esac
-    uci -q set system.ntp.enable_server="$ntp_restore" 2>/dev/null || true
-    uci -q commit system 2>/dev/null || true
-    rm -f "$GR_ETC/ntp_server.orig"
-    [ -x /etc/init.d/sysntpd ] && /etc/init.d/sysntpd restart >/dev/null 2>&1 || true
-    echo "伪装层与 NTP 劫持已关闭（UA2F 服务已停用）。"
+    echo "伪装层与 NTP 劫持已关闭（UA 后端服务已停用）。"
+    camo_status
 }
 
 router_on() {
+    local json=0 style old_lan_ip=""
+    [ "${1:-}" = "--json" ] && json=1
     need_root
     [ "$(current_mode)" = "router" ] && die "已经是 router 模式；如需重来先执行 router off"
     command -v nft >/dev/null 2>&1 || die "缺少 nft"
+
+    style=$(switch_style)
+    case "$style" in
+        swconfig) ;;
+        *)
+            # mode_switch 插槽：dsa/none 一期仅识别并降级（不 die），桌面据 JSON 提示手动配 LAN/WAN
+            if [ "$json" = "1" ]; then
+                printf '{"ok":true,"switched":false,"reason":"unsupported-switch","switch":"%s","new_lan_ip":null}\n' "$(json_esc "$style")"
+            else
+                echo "当前网络结构为 $style，暂不自动切换；WAN 配好即可认证（如需本机 router 模式，请按 OpenWrt 文档手动配置 LAN/WAN）"
+            fi
+            return 0 ;;
+    esac
 
     mkdir -p "$GR_BACKUP"
     for f in network firewall dhcp system wireless; do
         [ -f "/etc/config/$f" ] && cp "/etc/config/$f" "$GR_BACKUP/$f"
     done
     date '+%F %T' > "$GR_BACKUP/created"
-    echo "已保存当前 AP 配置备份到 $GR_BACKUP"
+    old_lan_ip=$(lan_ip_now)
+    [ "$json" = "1" ] || echo "已保存当前 AP 配置备份到 $GR_BACKUP"
 
-    uci -q show network 2>/dev/null | grep -q "switch_vlan" || \
-        die "当前 network 没有 swconfig switch_vlan：自动切换 router/AP 仅支持 swconfig 设备（如 R4AC）；本机请按 OpenWrt 文档手动配置 LAN/WAN（可先看 grayrouter-owrt capabilities）"
-
-    # swconfig：VLAN1 = LAN(4 2) + CPU(6t)；VLAN2 = 物理 WAN(0) + CPU(6t)
+    # swconfig：VLAN1 = LAN(4 2) + CPU(6t)；VLAN2 = 物理 WAN(0) + CPU(6t)（R4AC 的 swconfig 事实，保留）
     for i in $(uci -q show network | sed -n "s/^network\.@switch_vlan\[\([0-9]*\)\]\.vlan='2'\$/\1/p" | sort -rn); do
         uci -q delete "network.@switch_vlan[$i]"
     done
@@ -365,18 +478,40 @@ router_on() {
         echo "router-up-done $(date '+%F %T')" >>/tmp/grayrouter-owrt-router.log
     ) >/dev/null 2>&1 &
 
-    echo "已写入 router 模式配置并开始后台重启网络。"
-    echo "新的 LAN 管理地址: http://$GR_LAN_IP/ （WAN 口自动 DHCP；LAN 口开 DHCP + NAT）"
-    echo "！！当前若从上游 192.168.60.x 网段访问，重启后会失联；请改连 R4AC 的 Wi-Fi 或 LAN 口访问 $GR_LAN_IP"
-    echo "确认能访问后立即执行: grayrouter-owrt router confirm"
-    echo "180 秒内不确认会自动回滚到 AP 模式（日志 /tmp/grayrouter-owrt-router.log）"
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"switched":true,"new_lan_ip":"%s","old_lan_ip":"%s"}\n' "$(json_esc "$GR_LAN_IP")" "$(json_esc "$old_lan_ip")"
+    else
+        echo "已写入 router 模式配置并开始后台重启网络。"
+        echo "新的 LAN 管理地址: http://$GR_LAN_IP/ （WAN 口自动 DHCP；LAN 口开 DHCP + NAT）"
+        echo "！！重启后管理地址变为 http://$GR_LAN_IP/；若当前从旧网段访问会失联，请改连本机的 LAN 口或 Wi-Fi 后访问"
+        echo "确认能访问后立即执行: grayrouter-owrt router confirm"
+        echo "180 秒内不确认会自动回滚到 AP 模式（日志 /tmp/grayrouter-owrt-router.log）"
+    fi
 }
 
 router_off() {
     need_root
-    local no_guard=0
-    [ "${1:-}" = "--no-guard" ] && no_guard=1
+    local no_guard=0 style="" json=0 restored_ip="" a=""
+    for a in "$@"; do
+        case "$a" in
+            --no-guard) no_guard=1 ;;
+            --json) json=1 ;;
+        esac
+    done
+    style=$(switch_style)
+    if [ "$style" != "swconfig" ]; then
+        # 与 router_on 对称：dsa/none 设备没有自动切换过，直接返回（不因缺备份而 die）
+        if [ "$json" = "1" ]; then
+            printf '{"ok":true,"switched":false,"reason":"unsupported-switch","switch":"%s","new_lan_ip":null}\n' "$(json_esc "$style")"
+        else
+            echo "当前网络结构为 $style，未做自动切换，无需 router off"
+        fi
+        return 0
+    fi
     [ -f "$GR_BACKUP/network" ] || die "找不到 AP 备份：$GR_BACKUP"
+    # 从 AP 备份里读 LAN IP（用于 JSON/提示；读不到留空）
+    restored_ip=$(uci -q -c "$GR_BACKUP" get network.lan.ipaddr 2>/dev/null | awk '{print $1}')
+    [ -n "$restored_ip" ] || restored_ip=$(uci -q -c "$GR_BACKUP" show network 2>/dev/null | sed -n "s/^network\.lan\.ipaddr='\([^']*\)'.*/\1/p" | head -1)
     if [ "$no_guard" = "0" ]; then
         if [ -f /tmp/gr_guard.pid ]; then
             kill "$(cat /tmp/gr_guard.pid)" 2>/dev/null || true
@@ -405,9 +540,13 @@ router_off() {
         echo "ap-restore-done $(date '+%F %T')" >>/tmp/grayrouter-owrt-ap.log
     ) >/dev/null 2>&1 &
 
-    echo "已恢复 AP 配置（备份 $GR_BACKUP）并开始后台重启网络。"
-    echo "AP 管理地址恢复为备份中的 LAN IP（本机原为 http://192.168.60.2/）。"
-    echo "日志: /tmp/grayrouter-owrt-ap.log"
+    if [ "$json" = "1" ]; then
+        printf '{"ok":true,"switched":true,"reason":"","switch":"swconfig","new_lan_ip":"%s"}\n' "$(json_esc "$restored_ip")"
+    else
+        echo "已恢复 AP 配置（备份 $GR_BACKUP）并开始后台重启网络。"
+        echo "AP 管理地址恢复为备份中的 LAN IP${restored_ip:+（http://$restored_ip/）}。"
+        echo "日志: /tmp/grayrouter-owrt-ap.log"
+    fi
 }
 
 router_confirm() {
@@ -483,25 +622,53 @@ openwrt_arch() {
 }
 
 pkg_manager() {
-    if command -v apk >/dev/null 2>&1; then echo apk
+    # apk 需确认数据库已初始化（部分系统残留 apk 命令但未真正使用）
+    if command -v apk >/dev/null 2>&1 && [ -s /lib/apk/db/installed ]; then echo apk
     elif command -v opkg >/dev/null 2>&1; then echo opkg
     else echo none; fi
 }
 
 switch_style() {
+    # mode_switch 插槽：swconfig（现有自动切换）/ dsa（一期仅识别降级）/ none
     if uci -q show network 2>/dev/null | grep -q 'switch_vlan'; then echo swconfig
-    else echo other; fi
+    elif uci -q show network 2>/dev/null | grep -q 'bridge-vlan'; then echo dsa
+    else echo none; fi
 }
 
 wan_iface() {
-    local i=""
+    local i="" dev=""
     [ -n "$GR_SRUN_IFACE" ] && { echo "$GR_SRUN_IFACE"; return; }
+    # 首选 OpenWrt 标准接口（ubus/network.sh），失败再回退 uci / ip route
+    if [ -r /lib/functions/network.sh ]; then
+        dev=$(
+            . /lib/functions/network.sh 2>/dev/null || exit 0
+            network_find_wan __gr_if 2>/dev/null || exit 0
+            network_get_device __gr_dev "$__gr_if" 2>/dev/null || exit 0
+            printf '%s' "$__gr_dev"
+        )
+        [ -n "$dev" ] && { echo "$dev"; return; }
+    fi
     i=$(uci -q get network.wan.device 2>/dev/null || true)
     if [ -n "$i" ]; then set -- $i; [ -n "${1:-}" ] && { echo "$1"; return; }; fi
     i=$(uci -q get network.wan.ifname 2>/dev/null || true)
     if [ -n "$i" ]; then set -- $i; [ -n "${1:-}" ] && { echo "$1"; return; }; fi
     i=$(ip route show default 2>/dev/null | sed -n 's/.*[[:space:]]dev[[:space:]]\([^[:space:]]*\).*/\1/p' | head -1)
     echo "$i"
+}
+
+lan_iface() {
+    local dev="" i=""
+    if [ -r /lib/functions/network.sh ]; then
+        dev=$(
+            . /lib/functions/network.sh 2>/dev/null || exit 0
+            network_get_device __gr_dev lan 2>/dev/null || exit 0
+            printf '%s' "$__gr_dev"
+        )
+        [ -n "$dev" ] && { echo "$dev"; return; }
+    fi
+    i=$(uci -q get network.lan.device 2>/dev/null || true)
+    if [ -n "$i" ]; then set -- $i; [ -n "${1:-}" ] && { echo "$1"; return; }; fi
+    echo "br-lan"
 }
 
 srun_iface() { wan_iface; }
@@ -578,10 +745,14 @@ srun_login() {
         esac
     done
     if [ -n "$explicit" ]; then iface=$explicit; else iface=$(srun_iface); fi
-    if [ -z "$explicit" ] && [ "$(current_mode)" != "router" ]; then
-        die "当前是 AP 模式，不应由 R4AC 做校园网认证；请先 router on（或显式 --iface 网卡）"
+    # 不绑模式：有可用的 WAN 网卡就允许认证（AP 模式下也常用于本机直连认证）
+    if [ -z "$iface" ]; then
+        if [ "$(current_mode)" = "router" ]; then
+            die "未找到 WAN 网卡：请确认 WAN 已配置/已拨号，或显式 --iface <网卡>"
+        fi
+        die "未找到 WAN 网卡：请先 router on（或显式 --iface <网卡>，或在系统里配好 WAN）"
     fi
-    ip link show dev "$iface" >/dev/null 2>&1 || die "找不到网卡 ${iface:-（未发现 WAN 接口）}：请检查 network.wan.device，或用 --iface 指定 WAN 网卡"
+    ip link show dev "$iface" >/dev/null 2>&1 || die "找不到网卡 $iface：请检查 network.wan.device，或用 --iface 指定 WAN 网卡"
     ip=$(iface_ipv4 "$iface")
     [ -n "$ip" ] || die "网卡 $iface 尚未取得 IPv4，请先确认 WAN 已连接校园网并拿到地址（ifstatus wan）"
     echo "深澜认证: 接口 $iface (IP $ip)，门户 $(form_val domain)，账号 $(form_val username)"
@@ -597,10 +768,10 @@ srun_login() {
 
 srun_ensure() {
     [ -f "$GR_SRUN_MARK" ] || return 0
-    [ "$(current_mode)" = "router" ] || return 0
     local miss iface ip rc
     if miss=$(srun_cfg_missing); then echo "配置未完成: $miss"; return 1; fi
     iface=$(srun_iface)
+    [ -n "$iface" ] || { echo "未找到 WAN 网卡，跳过"; return 0; }
     ip=$(iface_ipv4 "$iface")
     [ -n "$ip" ] || { echo "WAN($iface) 尚无 IPv4，跳过"; return 0; }
     if srun_is_online; then echo "在线，跳过登录"; return 0; fi
@@ -617,11 +788,9 @@ srun_watch() {
     case "$interval" in ''|*[!0-9]*|0) interval=60 ;; esac
     sleep 25
     while [ -f "$GR_SRUN_MARK" ]; do
-        if [ "$(current_mode)" = "router" ]; then
-            echo "---- $(date '+%F %T') ----" >> "$GR_SRUN_WATCH_LOG"
-            srun_ensure >> "$GR_SRUN_WATCH_LOG" 2>&1
-            tail -n 120 "$GR_SRUN_WATCH_LOG" > "$GR_SRUN_WATCH_LOG.tmp" 2>/dev/null && mv "$GR_SRUN_WATCH_LOG.tmp" "$GR_SRUN_WATCH_LOG"
-        fi
+        echo "---- $(date '+%F %T') ----" >> "$GR_SRUN_WATCH_LOG"
+        srun_ensure >> "$GR_SRUN_WATCH_LOG" 2>&1
+        tail -n 120 "$GR_SRUN_WATCH_LOG" > "$GR_SRUN_WATCH_LOG.tmp" 2>/dev/null && mv "$GR_SRUN_WATCH_LOG.tmp" "$GR_SRUN_WATCH_LOG"
         sleep "$interval"
     done
 }
@@ -638,9 +807,9 @@ srun_auto_on() {
     echo on > "$GR_SRUN_MARK"
     /etc/init.d/grayrouter-srun enable >/dev/null 2>&1 || true
     /etc/init.d/grayrouter-srun restart >/dev/null 2>&1 || true
-    echo "已开启深澜自动认证（每 ${GR_SRUN_INTERVAL} 秒检查一次；仅 router 模式且 WAN 有 IPv4 时执行）。"
-    if [ "$(current_mode)" != "router" ]; then
-        echo "注意：当前是 AP 模式，需切到 router 模式（grayrouter-owrt router on）并让 WAN 口接入校园网后才会真正登录。"
+    echo "已开启深澜自动认证（每 ${GR_SRUN_INTERVAL} 秒检查一次；检测到 WAN 网卡有 IPv4 时执行登录）。"
+    if [ -z "$(srun_iface)" ]; then
+        echo "注意：未找到 WAN 网卡。请确认 WAN 已配置（router 模式，或在系统里配好 WAN）后再观察 srun check。"
     fi
 }
 
@@ -660,25 +829,28 @@ srun_auto_off() {
 
 camo_modules() {
     # 伪装模块注册表：implemented=false 的模块仅展示不可开关。
-    # 未来新增伪装能力时：在此登记一条，并在 camo_on/camo_off/status 中实现对应逻辑，桌面端自动出现。
-    local json=0
+    # ua 项是可换后端（provider 取自 camo.env）；ttl/ipid/ntp 为 L3 单方法能力，状态独立读取。
+    local json=0 ua=off ttl=off ipid=off ntp=off
     [ "${1:-}" = "--json" ] && json=1
+    load_camo_env
+    ua_backend_ready && pidof "$CAMO_PROC" >/dev/null 2>&1 && ua=on
+    table_exists ip grayrouter_ttl && ttl=on
+    table_exists ip grayrouter_ipid && ipid=on
+    table_exists ip grayrouter_ntp && ntp=on
     if [ "$json" = "1" ]; then
-        cat <<'GR_JSON'
-{"ok":true,"modules":[
-{"id":"ua2f","name":"UA2F 明文 HTTP UA 改写","implemented":true,"desc":"把明文 HTTP 流量的 User-Agent 改写成统一值"},
-{"id":"ttl","name":"TTL 统一","implemented":true,"desc":"出口 TTL 统一为 128，隐藏经过软路由的痕迹"},
-{"id":"ipid","name":"IPID 随机化","implemented":true,"desc":"未分片包的 IPID 随机化，防指纹比对"},
-{"id":"ntp","name":"NTP 服务器 / 123 劫持","implemented":true,"desc":"内置 NTP 服务器并劫持 123 端口，统一设备时钟"},
-{"id":"flash","name":"Flash Cookie 拦截","implemented":false,"desc":"无通用规则，需按学校 AC 抓包后定向实现"}
-]}
-GR_JSON
+        printf '{"ok":true,"provider":"%s","modules":[\n' "$(json_esc "$CAMO_PROVIDER")"
+        printf '{"id":"ua","name":"UA 改写（%s）","implemented":true,"state":"%s","desc":"把明文 HTTP 流量的 User-Agent 改写成统一值"},\n' "$(json_esc "$CAMO_PROVIDER")" "$ua"
+        printf '{"id":"ttl","name":"TTL 统一","implemented":true,"state":"%s","desc":"出口 TTL 统一为 %s，隐藏经过路由器的痕迹"},\n' "$ttl" "$GR_TTL"
+        printf '{"id":"ipid","name":"IPID 随机化","implemented":true,"state":"%s","desc":"未分片包的 IPID 随机化，防指纹比对"},\n' "$ipid"
+        printf '{"id":"ntp","name":"NTP 服务器 / 123 劫持","implemented":true,"state":"%s","desc":"内置 NTP 服务器并劫持 123 端口，统一设备时钟"},\n' "$ntp"
+        printf '{"id":"flash","name":"Flash Cookie 拦截","implemented":false,"state":"off","desc":"无通用规则，需按学校 AC 抓包后定向实现"}\n'
+        printf ']}\n'
     else
-        echo "伪装模块注册表:"
-        echo "  ua2f : UA2F 明文 HTTP UA 改写（已实现）"
-        echo "  ttl  : TTL 统一（已实现）"
-        echo "  ipid : IPID 随机化（已实现）"
-        echo "  ntp  : NTP 服务器 / 123 劫持（已实现）"
+        echo "伪装模块注册表（UA 后端: $CAMO_PROVIDER）:"
+        [ "$ua" = on ] && echo "  ua   : UA 改写（后端 $CAMO_PROVIDER，运行中）" || echo "  ua   : UA 改写（后端 $CAMO_PROVIDER，未运行/未安装）"
+        [ "$ttl" = on ] && echo "  ttl  : TTL 统一（已开启）" || echo "  ttl  : TTL 统一（未开启）"
+        [ "$ipid" = on ] && echo "  ipid : IPID 随机化（已开启）" || echo "  ipid : IPID 随机化（未开启）"
+        [ "$ntp" = on ] && echo "  ntp  : NTP 服务器 / 123 劫持（已开启）" || echo "  ntp  : NTP 服务器 / 123 劫持（未开启）"
         echo "  flash: Flash Cookie 拦截（未实现：需按学校 AC 抓包）"
     fi
     return 0
@@ -689,7 +861,7 @@ srun_status() {
     echo "深澜(srun)认证:"
     if [ -f "$GR_SRUN_GZ" ] && [ -x /etc/init.d/grayrouter-srun ]; then
         echo "  组件         : 已安装"
-        echo "  程序         : bitsrun (BitSrunLoginGo 1.6.8 softfloat, $(du -k "$GR_SRUN_GZ" 2>/dev/null | awk '{print $1}') KB 压缩存储)"
+        echo "  程序         : bitsrun (BitSrunLoginGo, $(du -k "$GR_SRUN_GZ" 2>/dev/null | awk '{print $1}') KB 压缩存储)"
     else
         echo "  组件         : 未安装（缺少 bitsrun.gz 或 /etc/init.d/grayrouter-srun）"
         echo "  程序         : 未安装（请用电脑端桌面软件 GrayRouter Desk「组件」页安装深澜认证组件）"
@@ -798,10 +970,9 @@ srun_set() {
     if [ -f "$GR_SRUN_MARK" ]; then
         echo "自动认证已开启：守护进程会在下次检查（≤${GR_SRUN_INTERVAL}s）使用新配置。"
     fi
-    if [ "$(current_mode)" = "router" ]; then
-        echo "下一步: grayrouter-owrt srun login --debug 测试一次；成功后 srun auto on 开启自动认证。"
-    else
-        echo "注意：当前是 AP 模式，配置已保存但不会真正认证；需在可现场操作时切 router 模式（WAN 口接校园网）后再 srun login / srun auto on。"
+    echo "下一步: grayrouter-owrt srun login --debug 测试一次；成功后 srun auto on 开启自动认证。"
+    if [ "$(current_mode)" != "router" ]; then
+        echo "提示：当前为 AP 模式；只要本机有 WAN 网卡（或用 --iface 指定网卡）即可直接 srun login。"
     fi
 }
 
@@ -814,7 +985,7 @@ srun_detect() {
     local iface ip resp code="" loc="" portal_url="" portal_host="" direct=no msg=""
     iface=$(ip route show 2>/dev/null | awk '$1=="default"{for(i=2;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
     if [ -z "$iface" ]; then
-        msg="没有默认路由接口（需 router 模式接入校园网后再检测）"
+        msg="没有默认路由接口（WAN 未连接或尚未取得地址；请检查 WAN 后重试）"
         if [ "$json" = "1" ]; then printf '{"ok":false,"reason":"no-iface","message":"%s"}\n' "$(json_esc "$msg")"
         else echo "错误：$msg"; fi
         return 1
@@ -907,8 +1078,10 @@ srun_check() {
         adv="深澜认证组件未安装：请用电脑端桌面软件 GrayRouter Desk「组件」页安装，或执行 sh install.sh --component srun"
     elif [ "$cfg" != "ok" ]; then
         adv="先填账号密码：在电脑端桌面软件 GrayRouter Desk「深澜」页填写，或 grayrouter-owrt srun set --domain D --username U --user-type T --password-stdin"
+    elif [ -z "$iface" ]; then
+        adv="未找到 WAN 网卡：请先 router on，或显式 --iface <网卡>，或在系统里配好 WAN 接口"
     elif [ "$mode" != "router" ]; then
-        adv="当前 AP 模式：配置已保存，但 AP 下探测走的是上游网络（在线不代表已过深澜）；需现场 router on 并把 WAN 口接校园网后再 srun login / srun auto on"
+        adv="当前 AP 模式：探测走的是上游网络（在线不代表已过深澜）；有可用 WAN 网卡时可直接 srun login（或用 --iface 指定网卡）"
     elif [ "$has_ip" != "yes" ]; then
         adv="WAN($iface) 没有 IPv4：检查网线/WAN 口接线与校园网是否为 DHCP 接入（ifstatus wan）"
     elif [ "$online" = "yes" ]; then
@@ -922,7 +1095,8 @@ srun_check() {
 
 # ---------------- 组件管理（0.3.0） ----------------
 
-camo_installed() { [ -x /usr/bin/ua2f ] && [ -f /etc/init.d/ua2f ]; }
+# camo（UA 改写后端）是否已装到系统：按 camo.env 的 CAMO_FILES 判断（缺 env 时回填 ua2f 兼容 0.8.5）
+camo_installed() { ua_backend_ready; }
 srun_installed() { [ -f "$GR_SRUN_GZ" ] && [ -x /etc/init.d/grayrouter-srun ]; }
 
 # ---------------- 组件表（0.5.0 单一数据源：名称/检测/空间估算/说明） ----------------
@@ -951,7 +1125,7 @@ component_cn() {
 component_desc() {
     case "$1" in
         base) echo "总控脚本 grayrouter-owrt、开机规则服务、默认配置" ;;
-        camo) echo "UA2F 明文 HTTP UA 改写 + TTL 统一 + 随机 IPID + NTP 服务器/123 劫持规则" ;;
+        camo) load_camo_env; echo "L3 伪装（TTL 统一 + 随机 IPID + NTP 服务器/123 劫持）+ UA 改写后端（$CAMO_PROVIDER）" ;;
         srun) echo "bitsrun 压缩程序（BitSrunLoginGo）、grayrouter-srun 值守服务、srun.yaml 配置模板" ;;
         *) echo "" ;;
     esac
@@ -976,30 +1150,42 @@ component_update_need_kb() {
     echo "$sum"
 }
 
+# 安装包源（切片目录）里是否带该组件文件：未安装前判断架构是否内置，卸载后也能再装回
+pkg_has_camo() {
+    load_camo_env
+    [ -n "$CAMO_PROVIDER" ] && [ "$CAMO_PROVIDER" != none ] || return 1
+    local pkg
+    pkg=$(component_find_pkg 2>/dev/null) || return 1
+    for f in $CAMO_FILES; do [ -f "$pkg/files$f" ] || return 1; done
+    return 0
+}
+
+pkg_has_srun() {
+    local pkg
+    pkg=$(component_find_pkg 2>/dev/null) || return 1
+    [ -f "$pkg/files$GR_SRUN_GZ" ]
+}
+
 component_supported() {
-    local arch
-    arch=$(openwrt_arch)
     case "$1" in
         base|all) return 0 ;;
-        camo) [ "$arch" = "mipsel_24kc" ] && return 0; return 1 ;;
-        srun) case "$arch" in mipsel*) return 0 ;; *) return 1 ;; esac ;;
+        camo) camo_installed || pkg_has_camo ;;
+        srun) srun_installed || pkg_has_srun ;;
         *) return 1 ;;
     esac
 }
 
 component_support_reason() {
-    local arch
-    arch=$(openwrt_arch)
     case "$1" in
         base|all) echo "" ;;
-        camo) component_supported camo || echo "内置 UA2F 二进制仅支持 mipsel_24kc（当前 $arch）" ;;
-        srun) component_supported srun || echo "内置 bitsrun 二进制仅支持 mipsel 架构（当前 $arch）" ;;
+        camo) component_supported camo || echo "本机架构 $(openwrt_arch) 未内置 UA2F 二进制" ;;
+        srun) component_supported srun || echo "本机架构 $(openwrt_arch) 未内置 bitsrun 二进制" ;;
         *) echo "未知组件" ;;
     esac
 }
 
 component_camo_running() {
-    camo_installed && pidof ua2f >/dev/null 2>&1 && table_exists ip grayrouter_ttl && table_exists ip grayrouter_ipid
+    camo_installed && pidof "$CAMO_PROC" >/dev/null 2>&1 && table_exists ip grayrouter_ttl && table_exists ip grayrouter_ipid
 }
 
 component_watch_running() {
@@ -1052,8 +1238,9 @@ component_list() {
 manifest_refresh() {
     command -v sha256sum >/dev/null 2>&1 || return 0
     local f tmp="$GR_MANIFEST.tmp.$$"
+    load_camo_env
     : > "$tmp"
-    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt /usr/bin/ua2f /etc/init.d/ua2f /usr/lib/grayrouter-owrt/bitsrun.gz /etc/init.d/grayrouter-srun; do
+    for f in /usr/sbin/grayrouter-owrt /etc/init.d/grayrouter-owrt $CAMO_FILES "$CAMO_CFG" "$GR_SRUN_GZ" /etc/init.d/grayrouter-srun; do
         [ -f "$f" ] && sha256sum "$f" >> "$tmp" 2>/dev/null || true
     done
     if [ -s "$tmp" ]; then
@@ -1107,7 +1294,7 @@ component_verify() {
 capabilities() {
     local json=0
     [ "${1:-}" = "--json" ] && json=1
-    local id=OpenWrt rel=unknown arch kernel model pkg iface ip lan sw ov_free="" mem="" c
+    local id=OpenWrt rel=unknown arch kernel model pkg iface ip lan sw lanif="" camo_provider="" prov_l3="" mode_switch=false comp_camo=false comp_srun=false reason_camo="" reason_srun="" ov_free="" ov_used="" ov_total="" mem="" c
     local b_nft=false b_sha=false b_nc=false b_sw=false
     local ov_json=null mem_json=null ov_used_json=null ov_total_json=null mem_total_json=null
     local gw="" gw_json=null dns_json=null dn="" dns_str="" dn_n=0
@@ -1228,10 +1415,18 @@ capabilities() {
     command -v sha256sum >/dev/null 2>&1 && b_sha=true
     command -v nc >/dev/null 2>&1 && b_nc=true
     command -v swconfig >/dev/null 2>&1 && b_sw=true
+    # 能力提供者（§4.12.3 / §4.13.2）：桌面据 providers 决定显示；缺字段按旧默认兼容
+    load_camo_env
+    camo_provider=${CAMO_PROVIDER:-ua2f}
+    lanif=$(lan_iface)
+    if [ "$sw" = "swconfig" ]; then mode_switch=true; fi
+    if l3_ready; then prov_l3=nft; else prov_l3=none; fi
+    if component_supported camo; then comp_camo=true; reason_camo=""; else reason_camo=$(component_support_reason camo); fi
+    if component_supported srun; then comp_srun=true; reason_srun=""; else reason_srun=$(component_support_reason srun); fi
     if [ "$json" = "1" ]; then
-        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","switch":"%s","overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"mem_cached_kb":%s,"mem_buffers_kb":%s,"mem_slab_kb":%s,"procs_detail":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"net_iface":"%s","net_rx_bytes":%s,"net_tx_bytes":%s,"net_devs":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
+        printf '{"ok":true,"backend":"%s","mode":"%s","os":{"id":"%s","release":"%s","arch":"%s","kernel":"%s","model":"%s"},"pkg":"%s","wan_iface":"%s","wan_ipv4":"%s","lan_ip":"%s","lan_iface":"%s","switch":"%s","camo_provider":"%s","components":{"base":true,"camo":%s,"srun":%s},"components_reason":{"camo":"%s","srun":"%s"},"mode_switch":%s,"providers":{"l3":"%s","ua":"%s","mode_switch":"%s","pkg":"%s"},"modules":["l3_ttl","l3_ipid","l3_ntp","ua"],"overlay_free_kb":%s,"overlay_used_kb":%s,"overlay_total_kb":%s,"mem_avail_kb":%s,"mem_total_kb":%s,"mem_cached_kb":%s,"mem_buffers_kb":%s,"mem_slab_kb":%s,"procs_detail":%s,"gateway":%s,"dns":%s,"load1":%s,"load5":%s,"load15":%s,"uptime_s":%s,"procs":%s,"conntrack":%s,"leases":%s,"stat_idle":%s,"stat_total":%s,"net_iface":"%s","net_rx_bytes":%s,"net_tx_bytes":%s,"net_devs":%s,"tools":{"nft":%s,"sha256sum":%s,"nc":%s,"swconfig":%s}}\n' \
             "$(gr_version)" "$(current_mode)" "$(json_esc "$id")" "$(json_esc "$rel")" "$(json_esc "$arch")" "$(json_esc "$kernel")" "$(json_esc "$model")" \
-            "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$sw" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
+            "$pkg" "$(json_esc "$iface")" "$(json_esc "$ip")" "$(json_esc "$lan")" "$(json_esc "$lanif")" "$sw" "$(json_esc "$camo_provider")" "$comp_camo" "$comp_srun" "$(json_esc "$reason_camo")" "$(json_esc "$reason_srun")" "$mode_switch" "$prov_l3" "$(json_esc "$camo_provider")" "$sw" "$pkg" "$ov_json" "$ov_used_json" "$ov_total_json" "$mem_json" "$mem_total_json" \
             "$mcj" "$mbj" "$msj" "$pdj" \
             "$gw_json" "$dns_json" "$l1" "$l5" "$l15" "$ut" "$pj" "$cj" "$lj" "$sij" "$stj" \
             "$(json_esc "$net_if")" "$nrx" "$ntx" "$ndj" \
@@ -1243,8 +1438,8 @@ capabilities() {
         echo "  设备型号  : $model"
         echo "  包管理器  : $pkg"
         echo "  出口/WAN  : ${iface:-未发现}（IPv4 ${ip:-无}）"
-        echo "  LAN 地址  : $lan"
-        echo "  交换芯片  : $sw（router on/off 自动切换仅支持 swconfig）"
+        echo "  LAN 地址  : $lan（接口 ${lanif:-未知}）"
+        echo "  交换芯片  : $sw（自动切换模式: $mode_switch）"
         echo "  网关/DNS  : ${gw:-未知} / ${dns_str:-未知}"
         echo "  负载/运行 : ${load1:-?} ${load5:-?} ${load15:-?}（运行 ${uptime_s:-?} 秒，连接 ${conntrack:-?}，在线设备 ${leases:-?}）"
         echo "  流量累计  : ${net_if:-未知} 接收 ${net_rx:-?} B，发送 ${net_tx:-?} B"
@@ -1258,6 +1453,7 @@ capabilities() {
                 echo "  组件 $c  : 暂不支持（$(component_support_reason "$c")）"
             fi
         done
+        echo "  能力提供  : l3=$prov_l3 ua=$camo_provider mode_switch=$sw pkg=$pkg"
     fi
 }
 
@@ -1613,6 +1809,7 @@ srun_operator_cn() {
 component_status() {
     local json=0
     [ "${1:-}" = "--json" ] && json=1
+    load_camo_env
     local camo=off camo_run=off srun=off srun_cfg=na srun_auto=off svc=off online=unknown
     local iface ip has_ip=no mode base=off ver verify
     mode=$(current_mode)
@@ -1649,7 +1846,7 @@ component_status() {
         else
             echo "  [伪装组件] 已安装 | 未开启（camo off）"
         fi
-        echo "             功能：UA2F 改明文 HTTP User-Agent + TTL=$GR_TTL + 随机 IPID + NTP 服务器/123 劫持"
+        echo "             功能：UA 改写后端（$CAMO_PROVIDER）+ TTL=$GR_TTL + 随机 IPID + NTP 服务器/123 劫持（L3 可独立用 l3 on 开启）"
     else
         echo "  [伪装组件] 未安装（桌面软件「组件」页选「安装伪装组件」，或执行 grayrouter-owrt component install camo）"
     fi
@@ -1716,12 +1913,14 @@ component_remove() {
     mode=$(current_mode)
     case "$what" in
         camo)
+            load_camo_env
             if camo_installed; then
                 camo_off >/dev/null 2>&1 || true
-                rm -f /usr/bin/ua2f /etc/init.d/ua2f /etc/config/ua2f /tmp/grayrouter-owrt-ua2f.log
+                for f in $CAMO_FILES; do rm -f "$f"; done
+                rm -f "$CAMO_CFG" "$CAMO_LOG"
                 rm -f "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig"
                 manifest_refresh
-                echo "已卸载伪装组件：UA2F 程序、服务、配置及 4 张伪装 nft 表已移除，NTP 服务开关已恢复原值。"
+                echo "已卸载伪装组件：UA 改写后端（$CAMO_PROVIDER）程序、服务、配置及 L3/UA nft 表已移除，NTP 服务开关已恢复原值。"
             else
                 echo "伪装组件本来就未安装，无需卸载。"
             fi
@@ -1757,6 +1956,9 @@ component_remove() {
             if camo_installed || srun_installed; then
                 die "还有伪装组件或深澜认证组件未卸载，请先分别卸载（或用 component remove all）"
             fi
+            if table_exists ip grayrouter_ttl || table_exists ip grayrouter_ipid || table_exists ip grayrouter_ntp; then
+                l3_off >/dev/null 2>&1 || true
+            fi
             if [ -f "$GR_SRUN_CFG" ] && [ "$purge" != "1" ]; then
                 die "还有深澜账号配置 $GR_SRUN_CFG；如确定要删除请加 --purge-config，或先卸载深澜组件"
             fi
@@ -1774,6 +1976,7 @@ component_remove() {
                 rm -f "$GR_CONF" "$GR_ETC/camo_enabled" "$GR_ETC/ntp_server.orig" "$GR_VERSION_FILE"
                 echo "已删除 $GR_CONF（$GR_ETC 目录内其它文件保留）"
             fi
+            rm -f /usr/lib/grayrouter-owrt/camo.env
             rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
             echo "已卸载基础组件：总控脚本、开机规则服务、默认配置。"
             ;;
@@ -1781,10 +1984,12 @@ component_remove() {
             if [ "$mode" = "router" ]; then
                 die "当前为 router 模式。请先执行 grayrouter-owrt router off 恢复 AP 后再整体卸载"
             fi
-            if camo_installed || [ -x /etc/init.d/ua2f ]; then
+            load_camo_env
+            if camo_installed || table_exists ip grayrouter_ttl || table_exists ip grayrouter_ipid || table_exists ip grayrouter_ntp; then
                 camo_off >/dev/null 2>&1 || true
             fi
-            rm -f /usr/bin/ua2f /etc/init.d/ua2f /etc/config/ua2f /tmp/grayrouter-owrt-ua2f.log
+            for f in $CAMO_FILES; do rm -f "$f"; done
+            rm -f "$CAMO_CFG" "$CAMO_LOG"
             rm -f "$GR_SRUN_MARK"
             if [ -x /etc/init.d/grayrouter-srun ]; then
                 /etc/init.d/grayrouter-srun stop >/dev/null 2>&1 || true
@@ -1798,13 +2003,15 @@ component_remove() {
             # 删除总控脚本自身放在最后（ash 仍持有已打开的文件描述符，可继续执行）
             rm -f /etc/init.d/grayrouter-owrt /usr/sbin/grayrouter-owrt
             rm -f "$GR_MANIFEST"
+            rm -f /usr/lib/grayrouter-owrt/camo.env
             rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
             rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
             rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
-            rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log /tmp/grayrouter-owrt-ua2f.log
-            for t in "inet ua2f" "ip grayrouter_ttl" "ip grayrouter_ipid" "ip grayrouter_ntp"; do
+            rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log "$CAMO_LOG"
+            for t in "ip grayrouter_ttl" "ip grayrouter_ipid" "ip grayrouter_ntp"; do
                 nft delete table $t >/dev/null 2>&1 || true
             done
+            camo_table_each del_table
             if [ "$purge" = "1" ]; then
                 rm -f "$GR_KEEP_FILE"
                 rm -rf "$GR_ETC"
@@ -1815,7 +2022,7 @@ component_remove() {
                     echo "注意：保留了深澜账号配置 $GR_SRUN_CFG（含密码，权限 600）。如需删除请加 --purge-config。"
                 fi
             fi
-            echo "已卸载全部组件：伪装（UA2F/TTL/IPID/NTP 规则）、深澜认证、基础组件。"
+            echo "已卸载全部组件：伪装（UA 改写后端 / L3 TTL/IPID/NTP 规则）、深澜认证、基础组件。"
             echo "网络配置未改动；系统依赖库（libnetfilter-* 等）保留。"
             ;;
     esac
@@ -1842,10 +2049,13 @@ show_status() {
 }
 
 show_diag() {
+    load_camo_env
+    local ports="123" p
+    for p in $CAMO_PORTS; do ports="$ports|$p"; done
     echo "=== nft tables ==="; nft list tables 2>&1
-    echo "=== ua2f process ==="; ps 2>/dev/null | grep '[u]a2f' || echo "(none)"
-    echo "=== listen 10110/123 ==="; netstat -lnup 2>/dev/null | grep -E ":(123|$GR_UA2F_PORT) " || true; netstat -lnt 2>/dev/null | grep -E ":($GR_UA2F_PORT|80|443) " || true
-    echo "=== logread ==="; logread 2>/dev/null | grep -iE "ua2f|grayrouter|ntp" | tail -15
+    echo "=== $CAMO_PROC process ==="; ps 2>/dev/null | grep "$CAMO_PROC" | grep -v grep || echo "(none)"
+    echo "=== listen $ports/80/443 ==="; netstat -lnup 2>/dev/null | grep -E ":($ports) " || true; netstat -lnt 2>/dev/null | grep -E ":($ports|80|443) " || true
+    echo "=== logread ==="; logread 2>/dev/null | grep -iE "$CAMO_PROVIDER|$CAMO_SVC|grayrouter|ntp" | tail -15
     echo "=== interfaces ==="; ip -4 addr 2>/dev/null | grep -E "^[0-9]+:|inet "
 }
 
@@ -1853,8 +2063,9 @@ show_diag() {
 
 config_export() {
     command -v tar >/dev/null 2>&1 || { echo "config export: tar 不可用" >&2; exit 1; }
+    load_camo_env
     local files="" f
-    for f in "$GR_ETC" /etc/config/ua2f; do
+    for f in "$GR_ETC" "$CAMO_CFG"; do
         [ -e "$f" ] && files="$files $f"
     done
     if [ -z "$files" ]; then
@@ -1913,11 +2124,11 @@ config_import() {
 devices() {
     local json=0
     [ "${1:-}" = "--json" ] && json=1
-    command -v iw >/dev/null 2>&1 || { echo "devices: iw 不可用" >&2; exit 1; }
     local tmp="/tmp/gr-devs.$$"
     mkdir -p "$tmp"
-    # 1) Wi-Fi 关联站点（仅 AP 接口；频段由信道频率判定）
-    local ifc freq band wifi_n=0
+    : > "$tmp/wifi"
+    # 1) Wi-Fi 关联站点（仅 AP 接口；频段由信道频率判定）；系统无 iw 时循环自然跳过
+    local ifc freq band wifi_n=0 lanif
     for ifc in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
         case "$ifc" in *ap*) ;; *) continue ;; esac
         # iw 输出：`channel 149 (5745 MHz), width: ...`——$2 是信道号，$3 是带括号的 MHz（旧版误把信道号当 MHz，永远得到 "?"）
@@ -1938,8 +2149,9 @@ devices() {
             END { emit() }
         ' >> "$tmp/wifi"
     done
-    # 2) ARP 邻居（只取已解析的完整表项）
-    awk 'NR>1 && $3=="0x2" && $1!="-" {print "arp\tbr-lan\t-\t" tolower($4) "\t-\t-\t" $1}' /proc/net/arp 2>/dev/null > "$tmp/arp"
+    # 2) ARP 邻居（只取已解析的完整表项；接口取 LAN 设备名）
+    lanif=$(lan_iface)
+    awk -v ifc="$lanif" 'NR>1 && $3=="0x2" && $1!="-" {print "arp\t" ifc "\t-\t" tolower($4) "\t-\t-\t" $1}' /proc/net/arp 2>/dev/null > "$tmp/arp"
     # 3) DHCP 主机名（Router 模式才有；AP 模式 DHCP 在上级，主机名显示 -）
     if [ -f /tmp/dhcp.leases ]; then
         awk '{gsub(/ /,"_",$4); if ($4=="") $4="-"; print tolower($2) "\t" $4}' /tmp/dhcp.leases > "$tmp/leases"
@@ -1980,9 +2192,12 @@ usage() {
     cat <<EOF
 用法: grayrouter-owrt <命令>
   status                  查看模式、网络、伪装层、资源
-  camo on|off|status      开启/关闭/查看伪装层（UA2F + TTL + 随机 IPID + NTP）
+  l3 on|off|status        L3 伪装（TTL 统一 / IPID 随机化 / NTP 服务器+123 劫持；独立开关，无需安装组件）
+  ua on|off|status        UA 改写后端（可换后端；无后端时 on 仅提示不报错）
+  camo on|off|status      兼容入口 = l3 + ua（开启/关闭/查看整个伪装层）
   timesync                用 HTTP Date 头校准系统时间（无 RTC/NTP 不通时用）
   router on|off|confirm   切换 router 模式 / 恢复 AP 模式 / 确认不自动回滚
+                          （仅 swconfig 设备自动切换；dsa/none 设备只提示并按 JSON 返回，不报错）
   srun status             查看深澜认证配置、接口与最近结果（不显示密码）
   srun check              体检：模式/接口 IPv4/是否在线/配置/auto/建议（只读）
   srun detect [--json]    检测校园网门户地址（204=已直连；3xx 重定向给出门户）
@@ -1990,13 +2205,13 @@ usage() {
                           写入/更新 srun.yaml 的 form 字段（密码从标准输入读，不进命令行；
                           user_type 留空 = 校园网 / 门户默认类型）
   srun login [--iface IF] [--auto] [--debug]
-                          手动执行一次深澜认证（需 router 模式且 WAN 有 IPv4）
-  srun auto on|off        开启/关闭开机自动认证与掉线重登守护（仅 router 模式执行）
+                          手动执行一次深澜认证（不绑模式：WAN 网卡有 IPv4 即可；--iface 可显式指定）
+  srun auto on|off        开启/关闭开机自动认证与掉线重登守护（检测到 WAN 网卡有 IPv4 时执行）
   version                 显示 OpenWrt Lite 程序版本（路由器端）
   check-config [--json] [--expect-version V]
                           配置体检 12 项（系统/组件/账号/模式/网口/联网/自动/空间/内存/版本）；
                           退出码 0=配置够用，1=有不足项；--json 输出机器可读结果
-  capabilities [--json]   设备与能力探测：系统/版本/架构/包管理器/WAN 接口/交换芯片/空间/工具/组件支持
+  capabilities [--json]   设备与能力探测：系统/版本/架构/包管理器/WAN/LAN 接口/交换芯片/空间/工具/组件支持/能力提供者(providers)
   component status [--json]      查看组件安装、运行与版本状态（JSON 供电脑端/桌面端）
   component list [--json]        组件表（id、中文名、是否安装/运行、当前设备是否支持、需求空间、说明）
   component verify [--json]      按 manifest.sha256 校验已安装程序文件是否完整
@@ -2006,7 +2221,7 @@ usage() {
                           安装、修复或更新组件（需本地已有安装包，如 /tmp/openwrt-lite）
   component remove camo|srun|base|all [--purge-config]
                           卸载组件（卸载深澜默认保留 srun.yaml 账号配置）
-  config export           导出配置（/etc/grayrouter-owrt + ua2f 配置）：tar.gz 直接输出到
+  config export           导出配置（/etc/grayrouter-owrt + UA 改写后端配置）：tar.gz 直接输出到
                           stdout（电脑侧 ssh > 本地文件；桌面端读原始字节保存）
   config import --from /tmp/x.tar.gz [--json]
                           导入配置包覆盖 /etc/grayrouter-owrt（导入前自动备份到 /tmp），
@@ -2036,9 +2251,25 @@ case "$cmd" in
             *) usage; exit 2 ;;
         esac
         ;;
+    l3)
+        case "${2:-status}" in
+            on) l3_on ;;
+            off) l3_off ;;
+            status) l3_status ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
+    ua)
+        case "${2:-status}" in
+            on) ua_on ;;
+            off) ua_off ;;
+            status) ua_status ;;
+            *) usage; exit 2 ;;
+        esac
+        ;;
     router)
         case "${2:-}" in
-            on) router_on ;;
+            on) router_on "${3:-}" ;;
             off) router_off "${3:-}" ;;
             confirm) router_confirm ;;
             *) usage; exit 2 ;;

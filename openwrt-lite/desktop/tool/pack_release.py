@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""发版打包（0.8.0+；0.8.3.1 起支持纯前端版本）：把当前构建打成 GitHub Release 资产 + sha256（不负责上传）。
+"""发版打包（0.8.0+；0.8.3.1 起支持纯前端版本；0.10.0 起支持版本解耦的全量版本）：把当前构建打成 GitHub Release 资产 + sha256（不负责上传）。
 
 两种模式：
-  · 全量版本（桌面端 kAppVersion == openwrt-lite/VERSION，如 0.9.0）：
+  · 全量版本（--full；含 0.10.0 起桌面端 0.10.x 与组件包 0.8.x 版本号不同但同批发行的版本）：
       桌面端资产 + 路由器端组件包 tar.gz 一起打包。
-  · 纯前端版本（桌面端 kAppVersion 与组件包版本不同，如 0.8.3.1 对 0.8.3；或加 --desktop-only）：
+  · 纯前端版本（--desktop-only；或未加 --full 且桌面端 kAppVersion 与组件包版本不同，如 0.8.3.1 对 0.8.3）：
       只打桌面端资产（setup / zip / sha256），不重打、不动路由器端组件包；
       pubspec.yaml 的 version 按 pub 规范写前三段+构建号（0.8.3.1 → 0.8.3+N）。
       版本真源：桌面端 = lib/core/config.dart 的 kAppVersion；路由器组件包 = openwrt-lite/VERSION。
+  模式判定：--full / --desktop-only 显式指定优先；都未给时仅当 DESK_VER == PKG_VER 自动按全量。
 
 前置步骤（人工执行）：
   1) 在 openwrt-lite/desktop 下执行：flutter build windows --release
      （全量版本先跑 python openwrt-lite/desktop/tool/build_pkg_asset.py 刷新内置包 assets/pkg/）
-  2) 本脚本：python openwrt-lite/desktop/tool/pack_release.py [--desktop-only]
+  2) 本脚本：python openwrt-lite/desktop/tool/pack_release.py [--full|--desktop-only]
 
 产物（仓库根 _release/，已 .gitignore；旧版本桌面端资产会被清理）：
   grayrouter-desk-<kAppVersion>-windows-x64-setup.exe         安装版（Inno Setup，可在线更新）
@@ -28,6 +29,7 @@ ISCC 查找顺序：环境变量 ISCC、PATH、%LOCALAPPDATA%\\Programs\\Inno Se
 C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe、C:\\Program Files\\Inno Setup 6\\ISCC.exe。
 """
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -54,6 +56,7 @@ ISS_DIR = os.path.join(DESKTOP, 'windows', 'packaging', 'exe')
 # 路由器端组件包版本（openwrt-lite/VERSION，三段）；纯前端版本时保持不变。
 PKG_VER = open(os.path.join(OL, 'VERSION'), encoding='utf-8').read().strip()
 DESKTOP_ONLY_FLAG = '--desktop-only' in sys.argv[1:]
+FULL_FLAG = '--full' in sys.argv[1:]
 # --android：只把构建好的 APK 打成安卓 Release 资产（grayrouter-desk-<ver>-android.apk + .sha256），
 # 不碰 Windows 资产（CI android job 没有 Windows 构建，也没有 ISCC）。
 ANDROID_ONLY = '--android' in sys.argv[1:]
@@ -72,23 +75,32 @@ _m = re.search(r"kAppVersion = '([^']+)'", cfg)
 DESK_VER = _m.group(1) if _m else ''
 if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', DESK_VER):
     die(f'lib/core/config.dart 的 kAppVersion 不是 3~4 段数字版本：{DESK_VER!r}')
-# 桌面端版本与组件包版本不同 → 纯前端版本（只打桌面资产，不重打路由器组件包）。
-desktop_only = DESKTOP_ONLY_FLAG or DESK_VER != PKG_VER
-if DESKTOP_ONLY_FLAG and DESK_VER == PKG_VER:
-    die('--desktop-only 需要桌面端版本与路由器组件包版本不同（当前 kAppVersion == openwrt-lite/VERSION）')
+# 0.10.0 起桌面端（0.10.x）与组件包（0.8.x）版本有意长期解耦，版本号相等不再能代表「全量」：
+# 显式旗标优先；都未给时，版本相等 → 全量，版本不同 → 按旧行为纯前端（只打桌面资产，不重打路由器组件包）。
+if DESKTOP_ONLY_FLAG and FULL_FLAG:
+    die('--full 与 --desktop-only 不能同时使用')
+desktop_only = DESKTOP_ONLY_FLAG or (not FULL_FLAG and DESK_VER != PKG_VER)
 pub = open(os.path.join(DESKTOP, 'pubspec.yaml'), encoding='utf-8').read()
 # pub 规范 version 只能是三段+构建号：0.8.3.1 的 pubspec 写 0.8.3+N。
 pub_base = '.'.join(DESK_VER.split('.')[:3])
 if not re.search(rf'^version: {re.escape(pub_base)}\+\d+$', pub, re.M):
     die(f'pubspec.yaml 的 version 不是 {pub_base}+N（先升版本）')
-pkg_ver_path = os.path.join(DESKTOP, 'assets', 'pkg', 'VERSION')
-pkg_ver = open(pkg_ver_path, encoding='utf-8').read().strip() if os.path.isfile(pkg_ver_path) else ''
+def _index_ver(path):
+    """从 assets/pkg/index.json 读内嵌组件包版本（0.8.6+ 切片索引）；缺文件/损坏返回 ''。"""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return str(json.load(fh).get('version') or '')
+    except Exception:
+        return ''
+
+
+pkg_ver = _index_ver(os.path.join(DESKTOP, 'assets', 'pkg', 'index.json'))
 if pkg_ver != PKG_VER:
-    die(f'assets/pkg/VERSION 是 {pkg_ver!r}，应为路由器端组件包版本 {PKG_VER}（全量版本先运行 python tool/build_pkg_asset.py）')
+    die(f'assets/pkg/index.json 的版本是 {pkg_ver!r}，应为路由器端组件包版本 {PKG_VER}（全量版本先运行 python tool/build_pkg_asset.py）')
 if not ANDROID_ONLY:
     if not os.path.isfile(os.path.join(BUILD, 'grayrouter_desk.exe')):
         die('缺 Release 构建，先 flutter build windows --release')
-    built_ver = open(os.path.join(BUILD, 'data', 'flutter_assets', 'assets', 'pkg', 'VERSION'), encoding='utf-8').read().strip()
+    built_ver = _index_ver(os.path.join(BUILD, 'data', 'flutter_assets', 'assets', 'pkg', 'index.json'))
     if built_ver != PKG_VER:
         die(f'Release 构建里内嵌的组件包是 {built_ver!r}，应为 {PKG_VER}，先重新 flutter build windows --release')
 print(f'mode: {"android（APK " + DESK_VER + "）" if ANDROID_ONLY else ("desktop-only（纯前端 " + DESK_VER + "，组件包保持 " + PKG_VER + "）" if desktop_only else "full（桌面端 " + DESK_VER + " + 组件包 " + PKG_VER + "）")}')
@@ -126,7 +138,10 @@ if ANDROID_ONLY:
     if not os.path.isfile(apk_src):
         die('缺 APK 构建，先 flutter build apk --release')
     with zipfile.ZipFile(apk_src) as z:
-        av = z.read('assets/flutter_assets/assets/pkg/VERSION').decode().strip()
+        try:
+            av = str(json.loads(z.read('assets/flutter_assets/assets/pkg/index.json').decode('utf-8')).get('version') or '')
+        except Exception:
+            av = ''
     if av != PKG_VER:
         die(f'APK 内嵌组件包是 {av!r}，应为 {PKG_VER}（先 python tool/build_pkg_asset.py 再 flutter build apk --release）')
     apk_dst = os.path.join(REL, f'grayrouter-desk-{DESK_VER}-android.apk')
@@ -156,10 +171,13 @@ with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as z:
             arc = f if rel == '.' else rel + '/' + f
             z.write(full, arc)
 with zipfile.ZipFile(zip_path) as z:
-    zv = z.read('data/flutter_assets/assets/pkg/VERSION').decode().strip()
+    try:
+        zv = str(json.loads(z.read('data/flutter_assets/assets/pkg/index.json').decode('utf-8')).get('version') or '')
+    except Exception:
+        zv = ''
     names = z.namelist()
 if zv != PKG_VER:
-    die(f'zip 内嵌组件包 VERSION={zv} != {PKG_VER}')
+    die(f'zip 内嵌组件包 index.json version={zv!r} != {PKG_VER}')
 if 'file_selector_windows_plugin.dll' not in names:
     die('zip 缺少 file_selector_windows_plugin.dll')
 print('zip', os.path.getsize(zip_path), 'bytes,', len(names), 'entries')

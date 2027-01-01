@@ -76,8 +76,8 @@ jobs:
         run: flutter build windows --release
       - name: 安装 Inno Setup（编译安装版安装器）
         run: choco install innosetup -y --no-progress
-      - name: 打包 Release 资产（zip + setup + sha256，纯前端/全量自动判定）
-        run: python tool/pack_release.py
+      - name: 打包 Release 资产（zip + setup + sha256；tag 发布时 --full 同时出路由器端组件包 tar.gz）
+        run: python tool/pack_release.py ${{ startsWith(github.ref, 'refs/tags/openwrt-lite-v') && '--full' || '' }}
       - name: 上传构建工件
         uses: actions/upload-artifact@v4
         with:
@@ -135,6 +135,47 @@ jobs:
             _release/grayrouter-desk-*-android.apk
             _release/grayrouter-desk-*-android.apk.sha256
           if-no-files-found: error
+          retention-days: 14
+
+  qemu-smoke:
+    name: QEMU 冒烟（${{ matrix.case }}）
+    # 仅手动 workflow_dispatch 触发（不在 push/tag 上跑）；release 不依赖本 job，不阻塞发版。
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [full-apk, full-opkg, base-only, offline-deps]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安装 QEMU 与 pexpect
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          python -m pip install --disable-pip-version-check pexpect
+      - name: 校验内置二进制与 manifest 一致（bin/）
+        run: python openwrt-lite/desktop/tool/fetch_binaries.py --check
+      - name: 生成内置组件包（assets/pkg，不入库）
+        run: python openwrt-lite/desktop/tool/build_pkg_asset.py
+      - name: QEMU 冒烟 ${{ matrix.case }}
+        run: |
+          python openwrt-lite/desktop/tool/qemu_smoke.py \
+            --case "${{ matrix.case }}" \
+            --pkg-dir openwrt-lite/desktop/assets/pkg \
+            --log-dir qemu-logs
+      - name: 上传串口日志与结果（含失败时）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-logs-${{ matrix.case }}-${{ github.run_id }}
+          path: |
+            qemu-logs/*.serial.log
+            qemu-logs/*.result.json
+          if-no-files-found: warn
           retention-days: 14
 
   release:

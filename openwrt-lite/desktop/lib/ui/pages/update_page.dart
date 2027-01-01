@@ -78,7 +78,7 @@ class UpdatePanel extends StatelessWidget {
     GrTone tone;
     if (pkgVer.isEmpty) {
       title = '未内置更新包';
-      desc = '开发环境请先运行 python tool/build_pkg_asset.py 生成 assets/pkg/openwrt-lite.tar.gz，再重新构建或运行桌面端。';
+      desc = '开发环境请先运行 python tool/build_pkg_asset.py 生成 assets/pkg/index.json 与切片，再重新构建或运行桌面端。';
       tone = GrTone.warn;
     } else if (routerVer == pkgVer) {
       title = '版本一致：v$pkgVer';

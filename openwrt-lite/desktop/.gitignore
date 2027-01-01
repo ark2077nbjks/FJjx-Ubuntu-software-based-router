@@ -49,3 +49,6 @@ app.*.map.json
 
 # 内置更新包产物（打包前用 tool/build_pkg_asset.py 生成，不入库）
 /assets/pkg/
+
+# 上游源文件下载缓存（tool/fetch_binaries.py，不入库）
+/tool/.cache/

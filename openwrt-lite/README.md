@@ -6,18 +6,27 @@
 > 本目录包含**路由器端组件包**（`grayrouter-owrt` 等，组件化安装 / 更新 / 伪装 / 深澜认证）与 **GrayRouter Desk 桌面端**（[`desktop/`](desktop/README.md)，Windows，Android 版 0.9.0 基线新增（实验），Flutter + prism_ui 液态玻璃界面），
 > 由 `openwrt-lite-v*` Release 发布（setup 安装版 / zip 便携版 / sha256；纯前端版本只更新桌面端）。桌面端说明与构建见 [`desktop/README.md`](desktop/README.md)，逐版记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-面向小米路由器 4A 百兆版（R4AC / MT7628 / `mipsel_24kc`）的轻量 OpenWrt 后端。
-不依赖 NetworkManager、systemd、apt、netplan，使用 OpenWrt 25.12 原生组件：
+面向**标准 OpenWrt 路由器**的轻量后端（0.10.0 起通用化；最初面向小米路由器 4A 百兆版 R4AC / MT7628 / `mipsel_24kc` 开发，该设备仍是当前唯一人工实测基线）。
+不依赖 NetworkManager、systemd、apt、netplan，使用 OpenWrt 原生组件：
 
 - `uci`、`procd`/`rc.common`、`busybox`
 - `nftables`（使用独立表保存伪装规则，不改写 `fw4` 表）
 - 系统自带 `sysntpd`
-- 第三方 UA2F 4.10.2（从官方 v5.2.0 release 的 `ua2f_4.10.2-r1_mipsel_24kc-24.10.0.ipk` 提取二进制 + init）
-- 第三方 bitsrun / BitSrunLoginGo 1.6.8（`linux_mipsle_softfloat` 静态二进制，用于深澜 srun 校园网认证）
+- 第三方 UA2F 4.10.2（上游 release v5.2.0 的 18 个 ipk 提取二进制，9 架构 × 23.05/24.10 两桶，按本机架构与系统版本选片）
+- 第三方 bitsrun / BitSrunLoginGo 1.6.8（6 个 ABI 静态二进制，按架构映射选用，用于深澜 srun 校园网认证）
 
-实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，当前为同网段 AP（`192.168.60.2/24`）。
+最初实测环境：OpenWrt 25.12.6 r33311，内核 6.12.112，`R4AC-AP`，同网段 AP（`192.168.60.2/24`）。
 
-当前版本（2026-12-23）：路由器端组件包 `0.8.3` · Windows 桌面端 `0.8.4.1`（纯前端版本，设置 → 外观 的页面切换动画改为 FlClash 同款 无/平滑/淡出 三档）。最新 Release：[`openwrt-lite-v0.8.4.1`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.4.1)（桌面端 setup / zip + sha256）；路由器端安装包见 [`openwrt-lite-v0.8.3`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.8.3)。
+当前版本（2027-01-01）：路由器端组件包 `0.8.6` · Windows / 安卓桌面端 `0.10.0`（全量通用化版本）。最新 Release：[`openwrt-lite-v0.10.0`](https://github.com/ark2077nbjks/FJjx-Ubuntu-software-based-router/releases/tag/openwrt-lite-v0.10.0)。
+
+## 通用化与支持范围（0.10.0 / 路由器端 0.8.6）
+
+- **系统**：OpenWrt 23.05（opkg）、24.10（opkg）、25.12+（apk）——安装脚本同时适配 `apk` 与 `opkg`，按 `/etc/openwrt_release` 的 `DISTRIB_ARCH` / `DISTRIB_RELEASE` 选切片。
+- **内置 UA 改写后端（UA2F）架构**：`mipsel_24kc`、`mips_24kc`、`aarch64_cortex-a53`、`aarch64_cortex-a72`、`aarch64_generic`、`arm_cortex-a7_neon-vfpv4`、`arm_cortex-a9_vfpv3-d16`、`arm_cortex-a15_neon-vfpv4`、`x86_64`；每架构分 `2305`（≤23.05）/ `2410`（≥24.10）两桶。
+- **内置深澜认证程序（bitsrun）ABI**：`mipsle_softfloat`、`mips_softfloat`、`arm64`、`arm_v7`、`amd64`、`riscv64`（`mipsel*`→mipsle_softfloat、`mips*`→mips_softfloat、`aarch64*`→arm64、`arm_cortex-a7/a9/a15*`→arm_v7、`x86_64`→amd64、`riscv64`→riscv64）。
+- **分发方式**：桌面端 / 安卓端内置 `assets/pkg/index.json` + 切片（`<arch>-<bucket>.tar.gz`，共 20 个）+ `base-only.tar.gz` 兜底；连接后按路由器 `capabilities --json` 上报的 `os.arch` 与 `os.release` 自动选片，未知架构或切片缺失时退 base-only（只装基础组件 + L3 伪装，UA 改写显示「未安装（无后端）」）。不再随包分发写死 mipsel 的单份 `openwrt-lite.tar.gz`；命令行用户可下载 Release 里的 `grayrouter-openwrt-lite-0.8.6.tar.gz`（整包，含 `bin/manifest.json` + `bin/`，路由器上 `install.sh` 自己按架构选文件）。
+- **能力拆分**：`l3 on|off|status`（TTL / IPID / NTP，独立、无需任何 UA 后端）；`ua on|off|status`（UA 改写后端插槽，按 `/usr/lib/grayrouter-owrt/camo.env` 的 `CAMO_*` 变量，首版实现 ua2f，后续可接 ua3f）；`camo on|off|status` 保留为兼容入口（= l3 + ua）。`mode_switch` 识别 `swconfig` / `dsa` / `none`：DSA 一期只识别不自动切换（`router on|off --json` 返回 `switched:false`，WAN 配好即可认证）；`srun` 不再强制 router 模式（有可用 IPv4 的接口即可登录）。
+- **边界**：R4AC（mipsel_24kc / 25.12）为人工实测基线；`x86_64` 另有 QEMU 冒烟（`desktop/tool/qemu_smoke.py`：25.12 apk / 24.10 opkg / base-only / 断网降级 4 用例，GitHub Actions `workflow_dispatch` 的 `qemu-smoke` job）；其它架构与 DSA 设备需真机反馈。
 
 ## 界面预览
 
@@ -85,9 +94,9 @@ wget -O /tmp/gr-bootstrap.sh https://raw.githubusercontent.com/ark2077nbjks/FJjx
 sh /tmp/gr-bootstrap.sh
 ```
 
-或从 Release Assets 下载 `grayrouter-openwrt-lite-0.4.0.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
+或从 Release Assets 下载 `grayrouter-openwrt-lite-0.8.6.tar.gz` 传到路由器，解包后 `sh install.sh --install-deps`
 （也可加 `--component camo|srun|base` 只装某个组件；`bootstrap.sh` 同样支持 `--component`）。
-`bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。
+`bootstrap.sh` 支持 `--url <镜像/局域网地址>`；校验 `.sha256` 存在时自动核对。整包内含 `bin/manifest.json` 与各架构二进制，`install.sh` 会按本机架构与系统版本自动选取。
 
 AI 代理可通过 [`AI_DEPLOY.md`](AI_DEPLOY.md) 按固定步骤完成部署与验收。
 
@@ -195,28 +204,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File openwrt-lite\tools\manage.ps
 
 UA2F 动态链接以下库：
 
-- 已内置：`libc`、`libgcc_s.so.1`、`libuci.so.20250120`、`libmnl.so.0`
+- 已内置：`libc`、`libgcc_s.so.1`、`libuci.so.20250120`（各系统自带对应版本）、`libmnl.so.0`
 - 需要安装：`libnetfilter-queue1`、`libnetfilter-conntrack3`、`libnfnetlink0`
-- 另需：`libatomic.so.1`（R4AC 原系统已有；不属于本包内容）
+- 另需：`libatomic.so.1`（目标系统若没有，会一并按缺失提示）
 
-本目录的 `deps/` 带有 R4AC / OpenWrt 25.12.6（内核 6.12.112）的离线 APK：
-
-- `libnetfilter-queue1-1.0.5-r4.apk`
-- `libnetfilter-conntrack3-1.1.0-r1.apk`
-- `libnfnetlink0-1.0.2-r1.apk`
-- `kmod-nf-conntrack-netlink-6.12.112-r1.apk`（与内核版本绑定，其他内核不可直接混用）
-
-缺依赖时可运行 `sh install.sh --install-deps`；它会一次性离线安装 `deps/*.apk`。
-其他架构/内核请用官方 `apk` 源安装匹配版本。本包仅适配 `mipsel_24kc`。
+缺依赖时运行 `sh install.sh --install-deps`：先试本目录 `deps/*.apk` 离线安装（仅 apk 系统且内核/架构匹配时有效，R4AC / OpenWrt 25.12.6 / 内核 6.12.112 的 4 个 APK：`libnetfilter-queue1-1.0.5-r4.apk`、`libnetfilter-conntrack3-1.1.0-r1.apk`、`libnfnetlink0-1.0.2-r1.apk`、`kmod-nf-conntrack-netlink-6.12.112-r1.apk`），仍缺则按缺失库对应的包名在线安装（`apk add` / `opkg update && opkg install`，包名 `libnetfilter-queue1`、`libnetfilter-conntrack3`、`libnfnetlink0`、`kmod-nf-conntrack-netlink`）。在线装不上（无外网、软件源不可用、缺 `CONFIG_NF_CONNTRACK_NETLINK`、空间不足等）时会列出缺失库、原因与处理提示，并以非 0 退出，不会静默成功。`deps/` 只是「内核匹配时」的离线快捷缓存，其他架构/内核走在线源即可。
 
 ## 命令
 
 ```sh
 grayrouter-owrt status                  # 模式、LAN/WAN、时间、伪装层、资源
-grayrouter-owrt camo on                 # 开启伪装层并设为开机恢复
+grayrouter-owrt camo on                 # 开启伪装层并设为开机恢复（= l3 on + ua on）
 grayrouter-owrt camo off                # 关闭并清理 nft 规则/UA2F 服务
 grayrouter-owrt camo status             # 仅查看伪装层
 grayrouter-owrt camo rules              # 仅重载 nft 规则（开机服务调用）
+grayrouter-owrt l3 on|off|status        # 仅 TTL/IPID/NTP（独立，不依赖 UA 后端）
+grayrouter-owrt ua on|off|status        # 仅 UA 改写后端（按 camo.env 插槽，首版 ua2f）
+grayrouter-owrt capabilities --json     # 机读能力（os.arch/os.release/components/mode_switch/providers 等）
 grayrouter-owrt timesync                # 用 HTTP Date 头校准系统时间
 grayrouter-owrt router on|off|confirm   # 切换路由模式 / 恢复 AP 模式 / 确认不回滚
 grayrouter-owrt srun status             # 深澜认证状态（不显示密码）

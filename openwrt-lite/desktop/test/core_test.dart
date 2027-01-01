@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grayrouter_desk/core/app_update.dart';
 import 'package:grayrouter_desk/core/config.dart';
 import 'package:grayrouter_desk/core/models.dart';
+import 'package:grayrouter_desk/core/package_ops.dart';
 import 'package:grayrouter_desk/core/router_api.dart';
 import 'package:grayrouter_desk/core/router_client.dart';
 import 'package:grayrouter_desk/core/theme_presets.dart';
@@ -113,6 +114,92 @@ void main() {
       expect(c.tools, isEmpty);
       expect(c.switchText, '-');
       expect(c.osText, 'OpenWrt ?（内核 ，）');
+      // 0.10.0 新字段：旧组件（0.8.5）没有这些键时走旧默认，不抛错
+      expect(c.lanIface, '');
+      expect(c.camoProvider, 'ua2f');
+      expect(c.components['base'], isTrue);
+      expect(c.components['camo'], isTrue);
+      expect(c.components['srun'], isTrue);
+      expect(c.componentSupported('camo'), isTrue);
+      expect(c.modeSwitch, isFalse);
+      expect(c.providers['l3'], 'nft');
+      expect(c.providers['ua'], 'ua2f');
+      expect(c.modules, isEmpty);
+    });
+
+    test('旧组件 swconfig 默认支持自动切换；新组件按 mode_switch 字段', () {
+      final old = Capabilities.fromJson(const {'switch': 'swconfig', 'pkg': 'opkg'});
+      expect(old.modeSwitch, isTrue);
+      expect(old.providers['mode_switch'], 'swconfig');
+      final dsa = Capabilities.fromJson(const {
+        'switch': 'dsa',
+        'mode_switch': false,
+        'components': {'base': true, 'camo': false, 'srun': true},
+        'components_reason': {'camo': '本机架构 riscv64 未内置 UA2F 二进制'},
+        'providers': {'l3': 'nft', 'ua': 'ua2f', 'mode_switch': 'none', 'pkg': 'apk'},
+        'modules': ['l3_ttl', 'l3_ipid', 'l3_ntp', 'ua'],
+      });
+      expect(dsa.modeSwitch, isFalse);
+      expect(dsa.componentSupported('camo'), isFalse);
+      expect(dsa.componentsReason['camo'], contains('riscv64'));
+      expect(dsa.providers['pkg'], 'apk');
+      expect(dsa.modules, contains('ua'));
+    });
+  });
+
+  group('切片选择（0.10.0 通用化）', () {
+    test('bucketFor：24.10+ 用 2410，23.05 及更早用 2305，解析失败按 2410', () {
+      expect(bucketFor('25.12.5'), '2410');
+      expect(bucketFor('25.12.6'), '2410');
+      expect(bucketFor('24.10.8'), '2410');
+      expect(bucketFor('24.10'), '2410');
+      expect(bucketFor('24.10.0-rc1'), '2410');
+      expect(bucketFor('23.05.5'), '2305');
+      expect(bucketFor('23.05'), '2305');
+      expect(bucketFor('19.07.3'), '2305');
+      expect(bucketFor(''), '2410');
+      expect(bucketFor('weird'), '2410');
+    });
+
+    test('pickSlice：命中架构切片，未收录回退 base-only，两缺返回 null', () {
+      const idx = <String, dynamic>{
+        'schema': 1,
+        'version': '0.8.6',
+        'slices': {
+          'mipsel_24kc-2305': 'mipsel_24kc-2305.tar.gz',
+          'x86_64-2410': 'x86_64-2410.tar.gz',
+        },
+        'fallback': 'base-only.tar.gz',
+      };
+      expect(pickSlice(idx, 'mipsel_24kc', '23.05.5'), 'mipsel_24kc-2305.tar.gz');
+      expect(pickSlice(idx, 'x86_64', '25.12.5'), 'x86_64-2410.tar.gz');
+      expect(pickSlice(idx, 'riscv64_generic', '24.10.1'), 'base-only.tar.gz');
+      expect(pickSlice(idx, '', '25.12.5'), 'base-only.tar.gz');
+      expect(pickSlice(const <String, dynamic>{'slices': <String, dynamic>{}}, 'x86_64', '25.12'), isNull);
+    });
+
+    test('CamoModule.state 与 RouterSwitchResult 解析', () {
+      final m = CamoModule.fromJson(const {'id': 'ua', 'name': 'UA 改写（ua2f）', 'implemented': true, 'state': 'on', 'desc': ''});
+      expect(m.id, 'ua');
+      expect(m.on, isTrue);
+      final off = CamoModule.fromJson(const {'id': 'ttl', 'implemented': true, 'state': 'off'});
+      expect(off.on, isFalse);
+      expect(off.state, 'off');
+      // 旧组件无 state：state 为空串、on=false（界面退回 camo status 文本判定）
+      final old = CamoModule.fromJson(const {'id': 'ua2f', 'implemented': true});
+      expect(old.state, '');
+      expect(old.on, isFalse);
+
+      final sw = RouterSwitchResult.fromJson(const {
+        'ok': true, 'switched': false, 'reason': 'unsupported-switch', 'switch': 'dsa', 'new_lan_ip': null,
+      });
+      expect(sw.ok, isTrue);
+      expect(sw.switched, isFalse);
+      expect(sw.reason, 'unsupported-switch');
+      expect(sw.newLanIp, '');
+      final ok = RouterSwitchResult.fromJson(const {'ok': true, 'switched': true, 'new_lan_ip': '192.168.168.1'});
+      expect(ok.switched, isTrue);
+      expect(ok.newLanIp, '192.168.168.1');
     });
   });
 
@@ -214,7 +301,8 @@ void main() {
   group('AppConfig', () {
     test('默认值', () {
       final c = AppConfig();
-      expect(c.host, '192.168.60.2');
+      // 0.10.0：默认留空 = 连接时自动发现（旧配置里已保存的 host 照读，由下方往返测试覆盖）
+      expect(c.host, '');
       expect(c.port, 22);
       expect(c.user, 'root');
       expect(c.useKey, isTrue);
@@ -245,7 +333,7 @@ void main() {
 
     test('脏数据回退', () {
       final d = AppConfig.fromJson(const {'host': '  ', 'port': 'abc', 'authType': 'weird', 'rememberPassword': 'no'});
-      expect(d.host, '192.168.60.2');
+      expect(d.host, '');
       expect(d.port, 22);
       expect(d.authType, 'key');
       expect(d.rememberPassword, isTrue);

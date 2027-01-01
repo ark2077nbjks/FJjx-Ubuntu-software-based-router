@@ -4,6 +4,28 @@
 > 0.8.3.1 起 openwrt-lite 的变更独立记录在这里；更早的 0.1.0–0.8.3 条目仍在仓库根 `CHANGELOG.md` 的 OpenWrt Lite 段落。
 > 发布说明按版本存放在 `openwrt-lite/releases/`，GitHub Release tag 为 `openwrt-lite-v<版本>`。
 
+## 0.10.0（全量版本 · 通用化）· 2027-01-01
+
+### 路由器端 0.8.6 + 桌面端 0.10.0：从「R4AC 专用」改为「标准 OpenWrt 通用」
+
+- **分发模型（切片 + index）**：内置组件包不再是写死 mipsel 的单份 `openwrt-lite.tar.gz`，改为 `assets/pkg/index.json` + 按「架构 × 系统桶」切片的 `<arch>-<bucket>.tar.gz`（9 架构 × 2305/2410 两桶 = 20 个切片键，产物约 64 MB）+ `base-only.tar.gz` 兜底。新增 `desktop/tool/fetch_binaries.py` 与 `bin/manifest.json`（单一事实源：UA2F v5.2.0 的 18 个 ipk 提取 `./usr/bin/ua2f`、BitSrunLoginGo v1.6.8 的 6 个 ABI tar.gz 提取重压成 `bitsrun.gz`；`--update` / `--check` / `--only`，24 项校验全过）；删除仓库内旧的 `files/usr/bin/ua2f`、`files/usr/lib/grayrouter-owrt/bitsrun.gz`（改由切片/整包在安装时注入原运行路径）；`desktop/tool/build_pkg_asset.py` 改写为按 `bin/manifest.json` 产出 `camo.env`（`CAMO_*` 变量）+ 全部切片 + `base-only.tar.gz` + `index.json`；`pubspec.yaml` 资产改声明整个 `assets/pkg/` 目录。
+- **路由器端 0.8.6（`grayrouter-owrt` / `install.sh`）**：
+  - 能力拆分：新增独立 `l3 on|off|status`（TTL 统一 / IPID 随机化 / NTP 服务器与 123 劫持，不依赖任何 UA 后端、无后端也能开）；新增 `ua on|off|status`（UA 改写后端插槽，按 `/usr/lib/grayrouter-owrt/camo.env` 的 `CAMO_*` 变量走，首版实现 ua2f，后续可加 ua3f）；`camo on|off|status` 保留为兼容入口（= l3 + ua）。
+  - `mode_switch` 插槽：`switch_style` 识别 `swconfig` / `dsa` / `none`；`router on|off --json` 输出 JSON（`ok/switched/reason/switch/new_lan_ip`），非 swconfig（DSA/none）一期只识别不自动切换，返回 `switched:false` 并提示，不再 `die`。
+  - `capabilities --json` 新增 `lan_iface`、`camo_provider`、`components`（base/camo/srun 是否可用）、`components_reason`、`mode_switch`、`providers`、`modules`（`camo modules --json` 条目新增 `state: on|off`）。
+  - `srun` 去掉 router 模式硬门槛（登录只要求有可用 IPv4 的接口）；`devices` 不再硬依赖 `iw`、按 `lan_iface` 取 ARP；`component_supported` 改按「已安装 或 当前切片/整包内置本机架构文件」判断。
+  - `install.sh`：同时支持「切片（二进制平铺）」与「Release 整包（含 `bin/manifest.json`，按本机架构+系统桶选文件）」两种布局；`--install-deps` 先试离线 `deps/*.apk`（仅 apk 系统且内核匹配）再按缺失库在线安装（`apk add` / `opkg install`，包名 `libnetfilter-queue1` / `libnetfilter-conntrack3` / `libnfnetlink0` / `kmod-nf-conntrack-netlink`），失败时列出缺失库、原因与处理提示（不再静默成功）。
+- **桌面端 0.10.0（GrayRouter Desk，Windows/安卓共用 `desktop/lib`）**：
+  - 默认连接地址改为留空 = 自动发现：已保存地址 → 本机各 IPv4 所在 /24 的 `.1`–`.10`（并发 4、单地址 400ms 超时、TCP 80/443/22 预筛）→ 兼容候选 `192.168.60.2`、`192.168.168.1`；失败提示「未发现 GrayRouter 设备…」。设置页可留空或手填。
+  - `package_ops.dart` 改为 index 驱动选片：按路由器上报的 `os.arch` + `os.release` 选 `<arch>-<bucket>`（`bucketFor`：≥24.10→2410、≤23.05→2305、解析失败→2410），缺失退回 `base-only`；选中切片再按原流程上传 `/tmp/gr-pkg` 解包并调 `component update/install`。
+  - `router on/off` 改调 `--json` 版本并按 `RouterSwitchResult` 解析；`guide_actions.dart` 的确认框与横幅改用 `capabilities.lan_ip`、切换返回的 `new_lan_ip` 与 `mode_switch`，非 swconfig 给出「未自动切换」提示。
+  - 旧组件兼容：`capabilities` 新字段全部可选解析（0.10.0 桌面连 0.8.5 旧路由器端仍可正常显示，旧组件按 `switch == swconfig` 推断 `modeSwitch`、`camoProvider` 默认 ua2f、`components` 默认可用）；`camo modules` 新 `state` 字段与旧文本输出双兼容；界面文案去 R4AC / ua2f 硬写（温度未上报显示「未提供」）。
+- **QEMU 冒烟 + CI**：新增 `desktop/tool/qemu_smoke.py`（pexpect 串口驱动 QEMU 官方 x86_64 镜像；宿主机 HTTP 下发切片；用例 `full-apk`（25.12.5 apk）、`full-opkg`（24.10.8 opkg）、`base-only`（含 §4.12.4 l3/ua 三条冒烟）、`offline-deps`（`-nic user,restrict=on` 断网）；镜像 sha256 校验、串口日志与 result JSON 落盘）；`.github/workflows/openwrt-lite.yml` 新增仅 `workflow_dispatch` 的 `qemu-smoke` job（4 用例 matrix、上传串口日志 artifact；`release` 不依赖它，不阻塞发版）。
+- **发版与部署脚本**：`pack_release.py` 新增 `--full`（0.10.0 起桌面端 0.10.x 与组件包 0.8.x 版本号不同但同批发行，不能再只靠「版本相等」推断全量；CI 仅在 `openwrt-lite-v*` tag 时传 `--full`，同时产出 `grayrouter-openwrt-lite-0.8.6.tar.gz`；分支构建仍按旧规则自动判定）；`deploy.sh` 适配 `bin/` 布局（只打包本机架构的 ua2f 与对应 ABI 的 bitsrun.gz，R4AC 上传约 4 MB；UA 后端未运行只提示不失败）；`bootstrap.sh` 版本与 tag 分离（`PKG_VERSION=0.8.6`、`TAG=openwrt-lite-v0.10.0`），放宽 UA 后端进程检查（无后端时 L3 仍生效，只提示）。
+- **已验证**：`flutter analyze` 0 issues；`flutter test` 127 项全部通过（新增切片选择 / 能力兼容解析 / `RouterSwitchResult` / `CamoModule.state` 等用例）；`python -m py_compile` 通过（`fetch_binaries.py`、`build_pkg_asset.py`、`pack_release.py`、`qemu_smoke.py`）；`sh -n` / `bash -n` 通过（`install.sh`、`grayrouter-owrt`、`bootstrap.sh`、`deploy.sh`）；`fetch_binaries.py --check` 24/24 一致；`build_pkg_asset.py` 产出 20 切片 + `base-only.tar.gz` + `index.json`（version 0.8.6，x86_64 切片含 `ua2f` 与 `bitsrun.gz`）；`check_versions.py --line openwrt --tag openwrt-lite-v0.10.0` 通过；workflow YAML 结构校验通过。
+- **尚未验证（需真机 / CI）**：R4AC 真机 R1–R7 回归（发版硬门禁：0.10.0 桌面自动发现→更新 0.8.6、capabilities 断言、组件增删、l3/ua 开关、srun 登录等）；QEMU Q1–Q4 需在 GitHub 手动触发 `workflow_dispatch` 的 `qemu-smoke` 实跑（本机 Windows 无 QEMU）；其它架构真机（DSA 自动切换、arm 类 bitsrun 等）。
+- **版本**：`openwrt-lite/VERSION` 0.8.6（路由器端组件包）；`kAppVersion=0.10.0`（pubspec `0.10.0+15`）。本版为**全量版本**：桌面端安装版 / 便携版 / 安卓 APK + `grayrouter-openwrt-lite-0.8.6.tar.gz` 一起发布。
+
 ## 0.9.2（纯前端版本）· 2026-12-27
 
 ### 桌面端：连接设备显示名（PTR 反查）（桌面端）

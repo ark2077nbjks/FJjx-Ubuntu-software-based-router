@@ -29,7 +29,7 @@ usage() {
   -i, --key PATH SSH 私钥路径（不填则用 ssh-agent / 默认密钥）
   -p, --port N   SSH 端口，默认 22
   --no-camo      只安装，不开启伪装层（UA2F/TTL/IPID/NTP）
-  --no-deps      安装时不尝试离线安装 deps/*.apk
+  --no-deps      不自动安装伪装依赖库（先离线 deps/*.apk，再按缺失库在线 apk/opkg 安装）
   -h, --help     显示本帮助
 
 部署流程：连通性检查 -> 打包 -> SSH 上传 -> sh install.sh
@@ -54,7 +54,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-for f in install.sh files/usr/sbin/grayrouter-owrt files/usr/bin/ua2f files/usr/lib/grayrouter-owrt/bitsrun.gz; do
+for f in install.sh files/usr/sbin/grayrouter-owrt bin/manifest.json; do
     [ -e "$BASE_DIR/$f" ] || { echo "错误: 缺少 $BASE_DIR/$f，请在完整 openwrt-lite 目录内运行" >&2; exit 1; }
 done
 
@@ -70,7 +70,7 @@ do_ssh() {
 echo "[1/4] 检查 SSH 与 OpenWrt: $TARGET:$PORT"
 if ! do_ssh '[ -f /etc/openwrt_release ]' >/dev/null 2>&1; then
     echo "错误: 无法以 root 登录 $TARGET:$PORT，或对端不是 OpenWrt。" >&2
-    echo "      请检查：SSH 密钥（-i）、端口（-p）、路由器 IP，以及当前电脑与 R4AC 是否在同一网络。" >&2
+    echo "      请检查：SSH 密钥（-i）、端口（-p）、路由器 IP，以及当前电脑与路由器是否在同一网络。" >&2
     exit 1
 fi
 ARCH=$(do_ssh "sed -n \"s/^DISTRIB_ARCH='\\([^']*\\)'/\\1/p\" /etc/openwrt_release | head -1" 2>/dev/null | tr -d '\r')
@@ -84,7 +84,21 @@ if command -v cygpath >/dev/null 2>&1; then
     ARCHIVE=$(cygpath -u "$ARCHIVE_LOCAL")
 fi
 trap 'rm -f "$ARCHIVE"' EXIT HUP INT TERM
-tar -czf "$ARCHIVE" -C "$BASE_DIR" install.sh uninstall.sh VERSION files deps
+# 只带本机架构用得到的二进制（bin/ 全量约 30 MB，全带会撑爆低内存设备的 /tmp）
+SRUN_ABI=""
+case "$ARCH" in
+    mipsel*) SRUN_ABI=mipsle_softfloat ;;
+    mips*) SRUN_ABI=mips_softfloat ;;
+    x86_64) SRUN_ABI=amd64 ;;
+    aarch64*) SRUN_ABI=arm64 ;;
+    arm_cortex-a7*|arm_cortex-a9*|arm_cortex-a15*) SRUN_ABI=arm_v7 ;;
+    riscv64*) SRUN_ABI=riscv64 ;;
+esac
+PKG_FILES="install.sh uninstall.sh VERSION files deps bin/manifest.json"
+if [ -d "$BASE_DIR/bin/ua2f/$ARCH" ]; then PKG_FILES="$PKG_FILES bin/ua2f/$ARCH"; fi
+if [ -n "$SRUN_ABI" ] && [ -d "$BASE_DIR/bin/srun/$SRUN_ABI" ]; then PKG_FILES="$PKG_FILES bin/srun/$SRUN_ABI"; fi
+# shellcheck disable=SC2086
+tar -czf "$ARCHIVE" -C "$BASE_DIR" $PKG_FILES
 echo "      包大小: $(wc -c < "$ARCHIVE") 字节"
 
 echo "[3/4] 上传并安装（不改网络配置、不开启 router 模式）"
@@ -102,7 +116,7 @@ if [ "$DO_CAMO" -eq 1 ]; then
     REMOTE="$REMOTE
 grayrouter-owrt camo on
 grayrouter-owrt camo status
-pidof ua2f >/dev/null || { echo '错误: UA2F 进程未启动，请查看 logread -e ua2f' >&2; exit 1; }"
+grayrouter-owrt camo status | grep -q '运行中' || echo '提示: UA 改写后端未运行（无后端或启动失败），L3 伪装仍已开启；查看 logread -e ua2f' >&2"
 fi
 REMOTE="$REMOTE
 grayrouter-owrt status

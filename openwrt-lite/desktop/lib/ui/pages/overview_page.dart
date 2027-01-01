@@ -443,8 +443,8 @@ GrDetailSpec _runDetailSpec(AppState state) => GrDetailSpec(
             ),
             const GrDetailRow(
               label: '温度',
-              value: '无传感器',
-              note: 'R4AC 无温度传感器',
+              value: '未提供',
+              note: '设备未上报温度传感器',
             ),
             if (caps != null && caps.dns.isNotEmpty)
               GrDetailRow(label: 'DNS', value: caps.dns.join('  ·  ')),
@@ -531,7 +531,7 @@ GrDetailSpec _serviceDetailSpec(AppState state) => GrDetailSpec(
         const baseItems = [
           ('grayrouter-owrt 总控脚本', '状态、伪装、深澜、体检、更新等功能的入口'),
           ('开机规则服务', '开机自动恢复伪装规则与自动认证守护'),
-          ('ua2f 程序', '明文 HTTP UA 改写引擎'),
+          ('UA 改写后端', '明文 HTTP UA 改写引擎（ua2f）'),
           ('/etc/grayrouter-owrt 配置', 'config、伪装标志、NTP 备份、深澜账号模板'),
         ];
         return [
@@ -986,22 +986,25 @@ class _CamoStatusCard extends StatelessWidget {
 
   const _CamoStatusCard({required this.state, required this.st});
 
-  /// 模块 id → camo status 文本的判定关键字（未来新模块在此登记映射）
+  /// 旧组件（0.8.5：camo modules --json 无 state 字段）按 camo status 文本判定的关键字。
+  /// 0.10.0+ 直接读 CamoModule.state（on/off），不再依赖文本格式。
   static const Map<String, List<String>> _moduleKeys = {
-    'ua2f': ['UA2F'],
+    'ua': ['UA 改写'],
+    'ua2f': ['UA2F', 'UA 改写'],
     'ttl': ['TTL 统一'],
     'ipid': ['IPID 随机化'],
-    'ntp': ['123劫持=on'],
+    'ntp': ['NTP 服务器 / 123 劫持', '123劫持=on'],
   };
 
-  bool _moduleOn(String id, String text) {
-    final keys = _moduleKeys[id];
+  bool _moduleOn(CamoModule m, String text) {
+    if (m.state.isNotEmpty) return m.on;
+    final keys = _moduleKeys[m.id];
     if (keys == null || text.isEmpty) return false;
     for (final l in text.split('\n')) {
       final t = l.trim();
       if (keys.any(t.contains)) {
         final v = t.contains('：') ? t.split('：').last : t;
-        return v.contains('running') || v.contains('on');
+        return v.contains('running') || v.contains('运行中') || v.contains('on');
       }
     }
     return false;
@@ -1063,9 +1066,7 @@ class _CamoStatusCard extends StatelessWidget {
                               width: 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color: installed && _moduleOn(m.id, text)
-                                    ? cs.success
-                                    : cs.outline,
+                                color: _moduleOn(m, text) ? cs.success : cs.outline,
                                 shape: BoxShape.circle,
                               ),
                             ),

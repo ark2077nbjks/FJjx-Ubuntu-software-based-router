@@ -85,9 +85,24 @@ class RouterApi {
   }
 
   /// 网络模式切换（router on / off / confirm）。
-  Future<String> routerOn() => _checked('grayrouter-owrt router on');
-  Future<String> routerOff() => _checked('grayrouter-owrt router off');
+  /// 0.10.0+：`router on/off --json` 返回 {ok,switched,reason,switch,new_lan_ip}；
+  /// 旧组件（0.8.5）不认 --json 只回文本：从「`http://<ip>/`」兜底解析新 LAN 地址。
+  Future<RouterSwitchResult> routerOn() => _routerSwitch('router on');
+  Future<RouterSwitchResult> routerOff() => _routerSwitch('router off');
   Future<String> routerConfirm() => _checked('grayrouter-owrt router confirm');
+
+  Future<RouterSwitchResult> _routerSwitch(String sub) async {
+    final r = await client.exec('grayrouter-owrt $sub --json');
+    final j = tryDecodeJsonObject(r.out);
+    if (j != null && (r.code == 0 || j['ok'] == true)) {
+      return RouterSwitchResult.fromJson(j);
+    }
+    if (r.code != 0) {
+      throw RouterException(r.text.isNotEmpty ? r.text : '网络模式切换失败（rc=${r.code}）', code: r.code);
+    }
+    final m = RegExp(r'http://([0-9]{1,3}(?:\.[0-9]{1,3}){3})').firstMatch(r.text);
+    return RouterSwitchResult(ok: true, switched: true, newLanIp: m?.group(1) ?? '', message: r.text);
+  }
   Future<String> camoOn() => _checked('grayrouter-owrt camo on');
   Future<String> camoOff() => _checked('grayrouter-owrt camo off');
 
@@ -178,7 +193,7 @@ class RouterApi {
     return r.text;
   }
 
-  /// 导出配置（0.7.2）：路由器端把 /etc/grayrouter-owrt + ua2f 配置打成 tar.gz
+  /// 导出配置（0.7.2）：路由器端把 /etc/grayrouter-owrt + UA 改写后端配置打成 tar.gz
   /// 直接输出到 stdout，桌面端经 execBytes 读原始字节（不按文本解码）。
   Future<({String file, List<int> bytes})> configExport() async {
     final r = await client.execBytes('grayrouter-owrt config export');

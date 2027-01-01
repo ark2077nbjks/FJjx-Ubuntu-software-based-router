@@ -68,6 +68,28 @@ class Capabilities {
   final List<NetDevBytes> netDevs;
   final Map<String, bool> tools;
 
+  // ---- 0.10.0 通用化新增字段（旧组件 0.8.5 没有：解析时走旧默认，不抛错） ----
+  /// LAN 接口名（lan_iface）；旧组件为空。
+  final String lanIface;
+
+  /// UA 改写后端标识（camo_provider，如 ua2f）；旧组件默认 ua2f。
+  final String camoProvider;
+
+  /// 各组件在本机/本安装包内是否可用：base / camo / srun；旧组件默认全部可用。
+  final Map<String, bool> components;
+
+  /// 组件不可用原因（components_reason）；可用时为空串。
+  final Map<String, String> componentsReason;
+
+  /// 是否支持自动模式切换（mode_switch）；旧组件按 switch，用 swconfig 时视为支持。
+  final bool modeSwitch;
+
+  /// 能力提供者：l3 / ua / mode_switch / pkg；旧组件按 0.8.5 事实合成。
+  final Map<String, String> providers;
+
+  /// 已实现能力模块清单（modules）；旧组件为空。
+  final List<String> modules;
+
   const Capabilities({
     required this.backend,
     required this.mode,
@@ -105,8 +127,18 @@ class Capabilities {
     this.netTxBytes,
     this.procsDetail = const <ProcMem>[],
     this.netDevs = const <NetDevBytes>[],
+    this.lanIface = '',
+    this.camoProvider = 'ua2f',
+    this.components = const <String, bool>{'base': true, 'camo': true, 'srun': true},
+    this.componentsReason = const <String, String>{},
+    this.modeSwitch = false,
+    this.providers = const <String, String>{},
+    this.modules = const <String>[],
     required this.tools,
   });
+
+  /// 某组件在本机是否可用（缺省按可用处理，兼容旧组件）。
+  bool componentSupported(String id) => components[id] != false;
 
   factory Capabilities.fromJson(Map<String, dynamic> j) {
     final os = (j['os'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
@@ -115,6 +147,29 @@ class Capabilities {
     tj.forEach((k, v) => tools[k] = v == true);
     final pdj = (j['procs_detail'] as List?) ?? const <Object?>[];
     final ndj = (j['net_devs'] as List?) ?? const <Object?>[];
+    final pkgName = _s(j['pkg']);
+    final switchName = _s(j['switch']);
+    Map<String, dynamic> asMap(Object? v) =>
+        v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};
+    Map<String, bool> parseBools(Object? v) => {
+          for (final e in asMap(v).entries) e.key: e.value == true,
+        };
+    Map<String, String> parseStrs(Object? v) => {
+          for (final e in asMap(v).entries) e.key: _s(e.value),
+        };
+    final comps = parseBools(j['components']);
+    final reasons = parseStrs(j['components_reason']);
+    final provRaw = parseStrs(j['providers']);
+    final provs = provRaw.isNotEmpty
+        ? provRaw
+        : <String, String>{
+            'l3': 'nft',
+            'ua': 'ua2f',
+            'mode_switch': switchName,
+            'pkg': pkgName,
+          };
+    final modRaw = j['modules'];
+    final mods = modRaw is List ? [for (final e in modRaw) _s(e)] : const <String>[];
     return Capabilities(
       backend: _s(j['backend']),
       mode: _s(j['mode']),
@@ -127,7 +182,16 @@ class Capabilities {
       wanIface: _s(j['wan_iface']),
       wanIpv4: _s(j['wan_ipv4']),
       lanIp: _s(j['lan_ip']),
-      switchStyle: _s(j['switch']),
+      switchStyle: switchName,
+      lanIface: _s(j['lan_iface']),
+      camoProvider: _s(j['camo_provider']).isEmpty ? 'ua2f' : _s(j['camo_provider']),
+      components: comps.isEmpty
+          ? const <String, bool>{'base': true, 'camo': true, 'srun': true}
+          : comps,
+      componentsReason: reasons,
+      modeSwitch: j['mode_switch'] is bool ? j['mode_switch'] == true : switchName == 'swconfig',
+      providers: provs,
+      modules: mods,
       overlayFreeKb: _i(j['overlay_free_kb']),
       memAvailKb: _i(j['mem_avail_kb']),
       overlayUsedKb: _i(j['overlay_used_kb']),
@@ -442,18 +506,69 @@ class CheckResult {
   }
 }
 
+/// 网络模式切换结果（router on/off --json，0.10.0+）。
+/// 旧组件（0.8.5）不认 --json，只回文本：switched=true、newLanIp 从文本里的 `http://<ip>/` 兜底解析。
+class RouterSwitchResult {
+  final bool ok;
+  final bool switched;
+
+  /// 未切换原因（如 unsupported-switch）；成功切换时为空。
+  final String reason;
+
+  /// 当前网络结构（swconfig / dsa / none）。
+  final String switchStyle;
+
+  /// 切换后的新 LAN 地址（拿不到为空串）。
+  final String newLanIp;
+
+  /// 原始输出文本（旧组件兜底/提示用）。
+  final String message;
+
+  const RouterSwitchResult({
+    required this.ok,
+    required this.switched,
+    this.reason = '',
+    this.switchStyle = '',
+    this.newLanIp = '',
+    this.message = '',
+  });
+
+  factory RouterSwitchResult.fromJson(Map<String, dynamic> j) => RouterSwitchResult(
+        ok: j['ok'] != false,
+        switched: j['switched'] == true,
+        reason: _s(j['reason']),
+        switchStyle: _s(j['switch']),
+        newLanIp: _s(j['new_lan_ip']),
+        message: '',
+      );
+}
+
 /// 伪装模块注册表（camo modules --json）：桌面端按清单动态渲染分项。
 class CamoModule {
   final String id;
   final String name;
   final bool implemented;
   final String desc;
-  const CamoModule({required this.id, required this.name, required this.implemented, required this.desc});
+
+  /// 运行状态（0.10.0+：on / off）；旧组件无该字段为空串，此时退回 camo status 文本判定。
+  final String state;
+
+  const CamoModule({
+    required this.id,
+    required this.name,
+    required this.implemented,
+    required this.desc,
+    this.state = '',
+  });
+
+  bool get on => state == 'on';
+
   factory CamoModule.fromJson(Map<String, dynamic> j) => CamoModule(
         id: _s(j['id']),
         name: _s(j['name']),
         implemented: j['implemented'] == true,
         desc: _s(j['desc']),
+        state: _s(j['state']),
       );
 }
 

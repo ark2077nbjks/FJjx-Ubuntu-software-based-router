@@ -581,7 +581,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 context,
                 label: '路由器地址',
                 controller: _host,
-                hint: '192.168.60.2',
+                hint: '留空自动发现（如 192.168.168.1）',
                 flex: 4,
                 enabled: !busy,
               ),
