@@ -449,13 +449,28 @@ router_on() {
     uci commit firewall
     table_exists ip grayrouter_ntp && apply_ntp || true
     echo router > "$GR_MODE_FILE"
-    rm -f /tmp/gr_guard_ok
+    rm -f /tmp/gr_guard_ok /tmp/gr_router_up
 
-    # 180 秒内不 confirm 则自动回滚到 AP（防止改 LAN 网段后失联）
+    # 确认窗口守护（router on 调用时立即启动，保底）：
+    #  1) 先等后台网络切换写完 router-up-done（touch /tmp/gr_router_up），最多 1200 秒；
+    #  2) 切换完成后再给满一个确认窗口（默认 180 秒，GR_GUARD_SECS 可覆盖），超时未 confirm 自动回滚 AP。
+    # 不能从调用时就直接倒计时：mt76x8 等慢设备 network restart + dnsmasq 就绪要十几分钟，
+    # 新地址还访问不了就被自动回滚了（R4AC 真机实测整轮切换约 10~13 分钟）。
+    guard_secs=${GR_GUARD_SECS:-180}
     (
         trap '' HUP TERM
-        sleep 180
+        waited=0
+        while [ ! -f /tmp/gr_router_up ] && [ "$waited" -lt 1200 ]; do
+            [ -f /tmp/gr_guard_ok ] && exit 0
+            [ "$(current_mode)" = "router" ] || exit 0
+            sleep 5
+            waited=$((waited + 5))
+        done
         [ -f /tmp/gr_guard_ok ] && exit 0
+        [ "$(current_mode)" = "router" ] || exit 0
+        sleep "$guard_secs"
+        [ -f /tmp/gr_guard_ok ] && exit 0
+        [ "$(current_mode)" = "router" ] || exit 0
         /usr/sbin/grayrouter-owrt router off --no-guard >/dev/null 2>&1
     ) >/dev/null 2>&1 &
     echo $! > /tmp/gr_guard.pid
@@ -476,6 +491,7 @@ router_on() {
         /etc/init.d/sysntpd restart >>/tmp/grayrouter-owrt-router.log 2>&1
         [ -x /sbin/wifi ] && /sbin/wifi reload >>/tmp/grayrouter-owrt-router.log 2>&1
         echo "router-up-done $(date '+%F %T')" >>/tmp/grayrouter-owrt-router.log
+        touch /tmp/gr_router_up
     ) >/dev/null 2>&1 &
 
     if [ "$json" = "1" ]; then
@@ -485,7 +501,7 @@ router_on() {
         echo "新的 LAN 管理地址: http://$GR_LAN_IP/ （WAN 口自动 DHCP；LAN 口开 DHCP + NAT）"
         echo "！！重启后管理地址变为 http://$GR_LAN_IP/；若当前从旧网段访问会失联，请改连本机的 LAN 口或 Wi-Fi 后访问"
         echo "确认能访问后立即执行: grayrouter-owrt router confirm"
-        echo "180 秒内不确认会自动回滚到 AP 模式（日志 /tmp/grayrouter-owrt-router.log）"
+        echo "$guard_secs 秒内不确认会自动回滚到 AP 模式（日志 /tmp/grayrouter-owrt-router.log）"
     fi
 }
 
@@ -517,7 +533,7 @@ router_off() {
             kill "$(cat /tmp/gr_guard.pid)" 2>/dev/null || true
         fi
     fi
-    rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid
+    rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/gr_router_up
 
     for f in network firewall dhcp system wireless; do
         [ -f "$GR_BACKUP/$f" ] && cp "$GR_BACKUP/$f" "/etc/config/$f"
@@ -556,7 +572,7 @@ router_confirm() {
         kill "$(cat /tmp/gr_guard.pid)" 2>/dev/null || true
         rm -f /tmp/gr_guard.pid
     fi
-    echo "已确认 router 模式，取消 180 秒自动回滚。"
+    echo "已确认 router 模式，取消自动回滚。"
 }
 
 # ---------------- 深澜(srun)认证（bitsrun / BitSrunLoginGo） ----------------
@@ -2007,7 +2023,7 @@ component_remove() {
             rmdir /usr/lib/grayrouter-owrt 2>/dev/null || true
             rm -f /tmp/.grayrouter-bitsrun /tmp/grayrouter-srun.log /tmp/grayrouter-srun.last /tmp/grayrouter-srun-watch.log /tmp/grayrouter-srun-watch.log.tmp
             rmdir /tmp/.grayrouter-srun.lock 2>/dev/null || true
-            rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log "$CAMO_LOG"
+            rm -f /tmp/gr_guard_ok /tmp/gr_guard.pid /tmp/gr_router_up /tmp/grayrouter-owrt-router.log /tmp/grayrouter-owrt-ap.log "$CAMO_LOG"
             for t in "ip grayrouter_ttl" "ip grayrouter_ipid" "ip grayrouter_ntp"; do
                 nft delete table $t >/dev/null 2>&1 || true
             done
